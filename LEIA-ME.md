@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.48.0
+
+- **Períodos no plano de estudos (férias, semana de provas…).** No Plano de estudos, o cartão novo "Períodos" → "+ Novo período": dê um nome (ex.: Férias), as datas de início e fim e escolha o plano. Nos dias do período vale esse plano, por cima do ciclo. Ao criar, um plano com o mesmo nome é criado a partir do desta semana, para ajustar na grade.
+- Quando o período acaba, o ciclo recomeça da 1ª semana. Uma semana com "Plano só desta semana" continua vencendo o período.
+
 ## Novidades da v1.47.1
 
 - Relatório de problema mais completo para o desenho nativo da nota (quantos pedaços da página estão na tela sem imagem e em que nível de zoom). Precisa do Traço Nativo 1.0.27.

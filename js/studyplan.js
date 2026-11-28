@@ -25,15 +25,22 @@ const StudyPlan = {
   active() { const P = this.data(); return !!(P && P.cycle && P.cycle.start && P.cycle.seq.length); },
   subjects() { return Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')); },
   /* informação da semana de t: {mon, pos, n, pid, name, days, custom} — null = sem plano (valem as metas antigas) */
+  /* v1.48: períodos (ex.: férias) — {id, name, from, to ('AAAA-MM-DD', inclusive), plan}; nos dias deles vale o plano do período */
+  periods() { const P = this.data(); return (P && P.periods) || []; },
+  periodAt(t) { const k = this.dk(t); return this.periods().find((x) => x.from && x.to && x.from <= k && k <= x.to && this.plan(x.plan)) || null; },
   week(t) {
     const P = this.data(); if (!P || !P.plans.length) return null;
     const mon = this.monOf(t), C = P.cycle || {}, W = (P.weeks || {})[mon], n = (C.seq || []).length;
     let pos = null, pid = null;
     if (C.start && n && mon >= C.start) {
-      const A = [{ from: C.start, pos: 0 }, ...(C.anchors || [])].filter((a) => a.from <= mon && a.from >= C.start).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)).pop();
+      /* depois de um período o ciclo recomeça da 1ª semana (segunda da semana em que o período termina + 1 dia) */
+      const after = this.periods().filter((x) => x.to).map((x) => ({ from: this.monOf(StudyReport.addDays(Date.parse(x.to + 'T12:00'), 1)), pos: 0 }));
+      const A = [{ from: C.start, pos: 0 }, ...(C.anchors || []), ...after].filter((a) => a.from <= mon && a.from >= C.start).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)).pop();
       pos = (((A.pos + this.weeksBetween(A.from, mon)) % n) + n) % n; pid = C.seq[pos];
     }
     if (W && W.plan) pid = W.plan;
+    const per = !(W && (W.plan || W.days)) && this.periodAt(t);
+    if (per) { const p = this.plan(per.plan); return { mon, pos: null, n, pid: p.id, per, custom: false, days: this.planDays(p, mon), name: per.name || p.name }; }
     if (!pid && !(W && W.days)) return null;
     const p = pid && pid !== '-' ? this.plan(pid) : null;
     return { mon, pos, n, pid, custom: !!(W && W.days), days: W && W.days ? W.days : p ? this.planDays(p, mon) : {}, name: pid === '-' ? 'Descanso' : p ? p.name : 'Só esta semana' };
@@ -42,7 +49,7 @@ const StudyPlan = {
   goalFor(key, t, k) { const it = this.dayItems(t); return it ? it.filter((x) => x.f === key && x.k === k).reduce((s, x) => s + x.min, 0) * 60000 : null; },
   /* antes de mudar um plano: guarda como ele era até o domingo passado (as semanas que já passaram não mudam) */
   keepHist(p) {
-    const P = this.data(), cur = this.monOf(Date.now()); if (!P.cycle.start || P.cycle.start >= cur) return;
+    const P = this.data(), cur = this.monOf(Date.now()); if (!((P.cycle.start && P.cycle.start < cur) || this.periods().some((x) => x.plan === p.id && x.from && x.from < cur))) return;
     const until = StudyTimer.dayKey(Date.parse(cur + 'T12:00') - 864e5), H = (p.hist = p.hist || []);
     if (H.length && H[H.length - 1].until >= until) return; H.push({ until, days: clone(p.days) }); if (H.length > 60) H.shift();
   },
@@ -70,7 +77,7 @@ const StudyPlan = {
       el('small', { class: 'pl-ans' }, c.ok + c.no ? `✓${c.ok} ✗${c.no}` : ''))));
   },
   /* "Semana 2/4 · Foco" */
-  label(w) { return w ? (w.pos != null && !w.custom && !(this.data().weeks[w.mon] || {}).plan ? `Semana ${w.pos + 1}/${w.n} · ${w.name}` : w.name + (w.custom ? ' (só esta semana)' : '')) : ''; },
+  label(w) { if (w && w.per) return `${w.name} · até ${this.dateOf(w.per.to).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`; return w ? (w.pos != null && !w.custom && !(this.data().weeks[w.mon] || {}).plan ? `Semana ${w.pos + 1}/${w.n} · ${w.name}` : w.name + (w.custom ? ' (só esta semana)' : '')) : ''; },
   /* painel do cronômetro: hoje no plano */
   todayEl() {
     const d = new Date(); d.setHours(0, 0, 0, 0); const a = d.getTime(), list = this.stats(a, a + 864e5); if (!list) return null;
@@ -86,7 +93,7 @@ const StudyPlan = {
     const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
     const page = el('div', { class: 'settings-page pl-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, 'Plano de estudos')), body);
     if (!this._sel || !P.plans.find((p) => p.id === this._sel)) this._sel = P.plans[0] && P.plans[0].id; this._wk = null;
-    const render = () => { body.innerHTML = ''; body.append(this.cycleCard(render), this.gridCard(render)); };
+    const render = () => { body.innerHTML = ''; body.append(this.cycleCard(render), this.periodCard(render), this.gridCard(render)); };
     render(); document.body.append(page); this._page = page;
     const iv = setInterval(() => { if (!page.isConnected) { clearInterval(iv); this.save(); onClose && onClose(); } }, 500); /* fechou pelo voltar do Android */
   },
@@ -105,7 +112,7 @@ const StudyPlan = {
     const head = el('div', { class: 'pl-thead' }, el('b', {}, tg.title),
       tg.week ? el('button', { class: 'btn ghost', onclick: () => { delete P.weeks[tg.week]; this._wk = null; this.save(); render(); } }, 'Voltar ao plano do ciclo') : null,
       tg.p ? el('button', { class: 'btn ghost', onclick: async () => { const n = await askText('Renomear plano', tg.p.name); if (n) { tg.p.name = n.trim(); this.save(); render(); } } }, 'Renomear') : null,
-      tg.p && P.plans.length > 1 ? el('button', { class: 'btn ghost danger', onclick: async () => { if (!(await confirmBox('Excluir plano', `Excluir "${tg.p.name}"? As semanas do ciclo que usam este plano ficam sem meta.`, 'Excluir', true))) return; P.plans = P.plans.filter((x) => x !== tg.p); P.cycle.seq = P.cycle.seq.filter((id) => id !== tg.p.id); this._sel = P.plans[0].id; this.save(); render(); } }, 'Excluir') : null);
+      tg.p && P.plans.length > 1 ? el('button', { class: 'btn ghost danger', onclick: async () => { if (!(await confirmBox('Excluir plano', `Excluir "${tg.p.name}"? As semanas do ciclo que usam este plano ficam sem meta${(P.periods || []).some((x) => x.plan === tg.p.id) ? ' e os períodos dele são apagados' : ''}.`, 'Excluir', true))) return; P.plans = P.plans.filter((x) => x !== tg.p); P.cycle.seq = P.cycle.seq.filter((id) => id !== tg.p.id); P.periods = (P.periods || []).filter((x) => x.plan !== tg.p.id); this._sel = P.plans[0].id; this.save(); render(); } }, 'Excluir') : null);
     if (!subs.length) return el('div', { class: 'rp-card' }, tabs, head, el('p', { class: 'tm-hint' }, 'Marque pastas como matéria (menu ⋯ da pasta → "Marcar como matéria") para montar o plano.'));
     const tot = { e: 0, q: 0, r: 0, v: 0 }, per = new Map();
     const cols = PL_DOW.map((d) => {
@@ -159,8 +166,34 @@ const StudyPlan = {
     return el('div', { class: 'rp-card pl-cycle' },
       el('div', { class: 'pl-now' }, el('b', {}, w ? this.label(w) : C.start ? 'Esta semana: sem plano' : 'Defina o início do ciclo'), el('small', {}, w ? 'esta semana' : 'enquanto não houver ciclo, valem as metas antigas')),
       el('div', { class: 'pl-line' }, el('label', {}, 'Início do ciclo (segunda)', start), el('div', {}, el('span', { class: 'tm-hint' }, 'Ordem das semanas'), seq)),
-      C.start ? el('div', { class: 'pl-line' }, el('label', {}, 'Esta semana é a', posSel), el('label', {}, 'Plano só desta semana', only), editWeek) : null,
-      C.start ? el('small', { class: 'tm-hint' }, 'Falhou uma semana ou precisa descansar antes? Mude "esta semana é a" e o ciclo segue a partir dela (as semanas que passaram não mudam).') : null);
+      C.start || (w && w.per) ? el('div', { class: 'pl-line' }, C.start && !(w && w.per) ? el('label', {}, 'Esta semana é a', posSel) : null, el('label', {}, 'Plano só desta semana', only), editWeek) : null,
+      C.start && !(w && w.per) ? el('small', { class: 'tm-hint' }, 'Falhou uma semana ou precisa descansar antes? Mude "esta semana é a" e o ciclo segue a partir dela (as semanas que passaram não mudam).') : null);
+  },
+
+  /* v1.48: períodos com outro plano (férias, semana de provas…). Valem por cima do ciclo; uma semana com "plano só desta semana" vence o período */
+  periodCard(render) {
+    const P = this.data(), L = (P.periods = P.periods || []), fmt = (k) => this.dateOf(k).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }), today = this.dk(Date.now());
+    const row = (x) => {
+      const plan = el('select', { class: 'rp-in' }, ...P.plans.map((p) => el('option', { value: p.id }, p.name))); plan.value = x.plan; plan.onchange = () => { x.plan = plan.value; this.save(); render(); };
+      const d = (k) => el('input', { type: 'date', class: 'rp-in', value: x[k] || '', onchange: (ev) => { const v = ev.target.value; if (!v) return render(); x[k] = v; if (x.from > x.to) { if (k === 'from') x.to = v; else x.from = v; } this.save(); render(); } });
+      const st = x.to < today ? 'terminou' : x.from > today ? 'começa ' + fmt(x.from) : 'valendo agora';
+      return el('div', { class: 'pl-per' + (x.from <= today && today <= x.to ? ' on' : '') },
+        el('button', { class: 'pl-pername', onclick: async () => { const n = await askText('Nome do período', x.name); if (n) { x.name = n.trim(); this.save(); render(); } } }, el('b', {}, x.name), el('small', {}, st)),
+        el('label', {}, 'De', d('from')), el('label', {}, 'até', d('to')), el('label', {}, 'Plano', plan),
+        el('button', { class: 'btn ghost', onclick: () => { this._sel = x.plan; this._wk = null; render(); } }, 'Editar plano'),
+        el('button', { class: 'btn ghost danger', onclick: async () => { if (!(await confirmBox('Apagar período', `Apagar "${x.name}"? O plano dele continua na lista.`, 'Apagar', true))) return; P.periods = L.filter((y) => y !== x); this.save(); render(); } }, 'Apagar'));
+    };
+    const add = el('button', { class: 'btn', onclick: async () => {
+      const n = await askText('Nome do período', 'Férias'); if (!n) return; const name = n.trim();
+      let p = P.plans.find((y) => y.name.toLowerCase() === name.toLowerCase());
+      if (!p) { const cur = this.week(Date.now()); p = { id: uid(), name, days: clone(cur ? cur.days : {}) }; P.plans.push(p); }
+      L.push({ id: uid(), name, from: today, to: this.dk(StudyReport.addDays(Date.now(), 30)), plan: p.id });
+      this._sel = p.id; this._wk = null; this.save(); render();
+    } }, '+ Novo período');
+    return el('div', { class: 'rp-card pl-cycle' },
+      el('div', { class: 'pl-now' }, el('b', {}, 'Períodos'), el('small', {}, 'férias, semana de provas… com outro plano')),
+      ...L.slice().sort((a, b) => (a.from < b.from ? -1 : 1)).map(row), add,
+      el('small', { class: 'tm-hint' }, L.length ? 'Nos dias do período vale o plano dele, por cima do ciclo. Quando ele acaba, o ciclo recomeça da 1ª semana.' : 'Ex.: "Férias" de 01/12 a 31/01 com um plano próprio. O plano novo é criado a partir do desta semana; ajuste na grade abaixo.'));
   },
 
   /* ---------- caderno de erros ---------- */
