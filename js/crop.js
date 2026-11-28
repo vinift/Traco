@@ -234,7 +234,7 @@ Object.assign(Editor, {
     /* colchete embaixo de [x1, x2] × [y1, y2] (reta no meio, ponta até x2) */
     const under = (x1, x2, y1, y2, e, kind) => {
       const s = rg && rg.s > 0 ? rg.s : (x2 - x1) * 4, hy = (y1 + y2) / 2, o = rg && rg.s > 0 ? rg.o : hy - s * 0.6, gm = this.bracketGeom(x1, x2, y1, y2, s, o), pen = Store.settings.tools.pen || {}, bs = this.brStyle(kind || 'hyphen');
-      const n = { id: uid(), type: 'shape', kind: 'path', pts: gm.pts.map(r2), rr: gm.rr.map(r2), color: bs.c && e.color ? e.color : pen.color || e.color, width: bs.w && e.width ? e.width : pen.width || e.width, fill: null }; /* v0.47.3: cor e espessura da caneta; v0.56: ou as do atalho (por tipo) */
+      const n = { id: uid(), type: 'shape', kind: 'path', pts: gm.pts.map(r2), rr: gm.rr.map(r2), color: bs.c && e.color ? e.color : pen.color || e.color, width: bs.wn || (bs.w && e.width ? e.width : pen.width || e.width), fill: null }; /* v1.47: ou uma espessura fixa; v0.47.3: cor e espessura da caneta; v0.56: ou as do atalho (por tipo) */
       if (e.dash && e.dash !== 'solid') n.dash = e.dash;
       const np = (kind || 'hyphen') === 'hyphen' && this.qkPen(); if (np && np.br > 0) n.width = np.br; /* v1.41: espessura do colchete desta nota */
       this.recAdd(page, n); this.opCommit(); if (np && np.pen && np.br > 0) this.penTo(np.br); /* …e a caneta fica nela para escrever embaixo */ return true;
@@ -297,8 +297,8 @@ Object.assign(Editor, {
     return { pts: [cx, top, cx, end, cx + tip, end], rr: [0, r, 0] };
   },
   /* espessura/cor do colchete por tipo de atalho: S.quickBrW / S.quickBrC = {tipo: 'atalho'} (sem entrada = da caneta) */
-  brStyle(kind) { const S = Store.settings; return { w: (S.quickBrW || {})[kind] === 'atalho', c: (S.quickBrC || {})[kind] === 'atalho' }; },
-  setBrStyle(kind, which, v) { const S = Store.settings, key = which === 'w' ? 'quickBrW' : 'quickBrC'; S[key] = { ...(S[key] || {}), [kind]: v ? 'atalho' : null }; Store.saveSettings(); },
+  brStyle(kind) { const S = Store.settings, w = (S.quickBrW || {})[kind]; return { w: w === 'atalho', wn: +w > 0 ? +w : 0, c: (S.quickBrC || {})[kind] === 'atalho' }; }, /* v1.47: wn = espessura fixa (uma das predefinidas) */
+  setBrStyle(kind, which, v) { const S = Store.settings, key = which === 'w' ? 'quickBrW' : 'quickBrC'; S[key] = { ...(S[key] || {}), [kind]: typeof v === 'number' && v > 0 ? v : v ? 'atalho' : null }; Store.saveSettings(); },
   /* v0.55: espessura salva POR TIPO de atalho (S.quickWidths = {tipo: px|null}; null/sem entrada = espessura da caneta) */
   qkWidth(kind) { const m = Store.settings.quickWidths || {}; return +m[kind] > 0 ? +m[kind] : null; },
   setQkWidth(kind, w) { const S = Store.settings; S.quickWidths = { ...(S.quickWidths || {}), [kind]: w || null }; Store.saveSettings(); },
@@ -461,7 +461,7 @@ Object.assign(Editor, {
       const n = this.SEQ[k] ? this.seqNext(k) : 0, els = this.quickEls(k, c, n); let y1 = Infinity, y2 = -Infinity;
       for (const e of els) { const bb = elBBox(e); y1 = Math.min(y1, bb.y); y2 = Math.max(y2, bb.y + bb.h); }
       if (br && els.length) { const h = (sq * this.quickOpt().hL) / 2, gm = this.bracketGeom(c.cx - h, c.cx + h, y1, y2, sq, y0), bs = this.brStyle(k), pen = S.tools.pen || {}, e0 = els[0];
-        drawElement(ctx, { type: 'shape', kind: 'path', pts: gm.pts, rr: gm.rr, color: bs.c ? e0.color : pen.color || '#111827', width: Math.max(1, (bs.w ? e0.width : pen.width || 2) * k2), fill: null }); }
+        drawElement(ctx, { type: 'shape', kind: 'path', pts: gm.pts, rr: gm.rr, color: bs.c ? e0.color : pen.color || '#111827', width: Math.max(1, (bs.wn || (bs.w ? e0.width : pen.width || 2)) * k2), fill: null }); }
       for (const e of els) { e.width = Math.max(1, e.width * k2); drawElement(ctx, e); }
     };
     const pct = (v) => (v === 0 ? 'no centro' : v < 0 ? Math.abs(v) + '% p/ cima' : v + '% p/ baixo');
@@ -564,7 +564,9 @@ Object.assign(Editor, {
       } else {
         const BRK = ['brCurve', 'brTop', 'brLines', 'bracketDrop', 'brTip'], bs = this.brStyle(k);
         body.append(info('Colchete criado com toque duplo da caneta em cima do atalho. A prévia mostra como ele fica.'),
-          el('div', { class: 'qk-row' }, el('span', {}, 'Espessura'), chip('caneta', !bs.w, () => { this.setBrStyle(k, 'w', false); draw(); }, 'Espessura selecionada na caneta'), chip('do atalho', bs.w, () => { this.setBrStyle(k, 'w', true); draw(); }, 'Mesma espessura do atalho')),
+          (() => { const ws = [...new Set((UI.widthList ? UI.widthList('pen') : []).map(Number).filter((x) => x > 0))].sort((a, b) => a - b).slice(0, 12); if (bs.wn && !ws.some((x) => Math.abs(x - bs.wn) < 0.01)) ws.push(bs.wn); /* v1.47: também as espessuras predefinidas */
+            return el('div', { class: 'qk-row qk-ws' }, el('span', {}, 'Espessura'), chip('caneta', !bs.w && !bs.wn, () => { this.setBrStyle(k, 'w', false); draw(); }, 'Espessura selecionada na caneta'), chip('do atalho', bs.w, () => { this.setBrStyle(k, 'w', true); draw(); }, 'Mesma espessura do atalho'),
+              ...ws.map((w) => { const b = chip('', !!bs.wn && Math.abs(bs.wn - w) < 0.01, () => { this.setBrStyle(k, 'w', w); draw(); }, String(w).replace('.', ',') + ' px'); b.classList.add('qk-w'); b.append(el('i', { style: { height: Math.max(1, Math.min(8, w)) + 'px' } }), el('small', {}, String(Math.round(w * 10) / 10).replace('.', ','))); return b; })); })(),
           el('div', { class: 'qk-row' }, el('span', {}, 'Cor'), chip('caneta', !bs.c, () => { this.setBrStyle(k, 'c', false); draw(); }, 'Cor selecionada na caneta'), chip('do atalho', bs.c, () => { this.setBrStyle(k, 'c', true); draw(); }, 'Mesma cor do atalho')),
           presetList('br', null, [['brCurve', BR_CURVE], ['brTop', 22], ['brLines', 2], ['bracketDrop', S.hyphenDrop ?? 10], ['brTip', 100]], draw, 'Forma', (c) => [c('Padrão', BRK.every((x) => S[x] == null), () => { for (const x of BRK) delete S[x]; Store.saveSettings(); draw(); }, 'Volta ao colchete padrão')]),
           sl('Curvatura', 'brCurve', 0, 60, BR_CURVE, (v) => (v === 0 ? 'canto reto' : v + '% do quadrado (até o tamanho da ponta)')),
