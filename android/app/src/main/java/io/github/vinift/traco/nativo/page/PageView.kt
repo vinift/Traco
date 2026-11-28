@@ -185,7 +185,9 @@ class PageView(ctx: Context) : View(ctx) {
 
     fun stat(): String = synchronized(lock) {
         var bytes = 0L; for (b in bmps.values) bytes += b.allocationByteCount.toLong()
-        JSONObject().put("bitmaps", bmps.size).put("blocos", places.size).put("miniaturas", prevOf.size).put("mb", bytes / 1048576L).put("cena", scene != null).toString()
+        var falta = 0; var vis = 0; for ((id, _) in places) if (shownLocked(id)) { vis++; if (bmps[id] == null) falta++ } /* v1.47.1: diagnóstico — blocos na tela sem imagem */
+        JSONObject().put("bitmaps", bmps.size).put("blocos", places.size).put("miniaturas", prevOf.size).put("mb", bytes / 1048576L).put("cena", scene != null)
+            .put("naTela", vis).put("semImagem", falta).put("niveis", scene?.lv?.map { it.first }?.joinToString(",") ?: "").put("linger", linger.joinToString(",")).toString()
     }
 
     override fun onDraw(c: Canvas) { try { draw0(c) } catch (_: Throwable) {} }

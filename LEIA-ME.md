@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.47.1
+
+- Relatório de problema mais completo para o desenho nativo da nota (quantos pedaços da página estão na tela sem imagem e em que nível de zoom). Precisa do Traço Nativo 1.0.27.
+
 ## Novidades da v1.47.0
 
 - Atalho rápido → aba Colchete → Espessura: além de "caneta" e "do atalho", agora dá para escolher uma das espessuras predefinidas do grupo (ex.: 1,1). Vale por tipo de atalho, como antes.
