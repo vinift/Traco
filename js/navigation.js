@@ -201,6 +201,12 @@ const Palm = {
     const dx = (e.clientX - this.pen.x) * (S.hand === 'left' ? -1 : 1), dy = e.clientY - this.pen.y;
     return (dx >= (Z.dx ?? -40) && dy >= (Z.dy ?? -120)) ? 1 : false;
   },
+  /* v1.54.0: faixa do lado oposto à mão (destro: esquerda) onde o toque é sempre dedo — nunca barrado por tamanho, zona da mão ou "logo
+     depois da caneta". S.fingerSafe = fração da largura da tela (padrão 0,25; 0 = desligado). Só com a caneta ENCOSTADA o editor ainda
+     ignora o dedo (para não cortar o traço no meio). */
+  safeFrac() { const v = Store.settings && Store.settings.fingerSafe; return v == null ? 0.25 : +v || 0; },
+  safe(x) { const S = Store.settings, f = this.safeFrac(), h = (S && S.hand) || 'right'; if (!f || h === 'none') return false; const W = innerWidth; return h === 'left' ? x > W * (1 - f) : x < W * f; },
+  safeIds: new Set(),
   size() { return +Store.settings.palmSize || 40; },
   big(w, h) { return w >= this.size() || h >= this.size(); },
   penDown() { return typeof Editor !== 'undefined' && Editor.penDown; },
@@ -210,7 +216,8 @@ const Palm = {
     for (const t of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(t, penSeen, { capture: true, passive: true });
     addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' || this.pass.has(e.pointerId)) return; this.ids.delete(e.pointerId); this.hold.delete(e.pointerId); /* v1.46.12: id reaproveitado = o toque antigo já acabou (se o fim dele se perdeu, o id ficava barrado e o toque novo travava no editor) */ this.last = Math.round(Math.max(e.width || 0, e.height || 0));
-      let why = !this.on() ? '' : this.big(e.width, e.height) ? 'tamanho' : this.penDown() ? 'caneta' : (this._zk = this.zoneHit(e)) ? 'zona' : '';
+      const sf = this.safe(e.clientX); if (sf) this.safeIds.add(e.pointerId); else this.safeIds.delete(e.pointerId);
+      let why = !this.on() || sf ? '' : this.big(e.width, e.height) ? 'tamanho' : this.penDown() ? 'caneta' : (this._zk = this.zoneHit(e)) ? 'zona' : '';
       const now = performance.now();
       /* v1.46.13: vários dedos ao mesmo tempo (pinça, 2/3/4 dedos) com um deles FORA da zona da mão = gesto de dedos, não palma.
          Relatório de 28/11: o toque de 4 dedos tinha 1 dedo "ok" e 3 na zona (até 30 s depois de escrever) → o relatório não abria e parecia travado */
@@ -229,7 +236,7 @@ const Palm = {
         if (!this.PROMOTE || Math.hypot(e.clientX - hd.x, e.clientY - hd.y) < (hd.px || this.HOLD_PX)) return stop(e);
         this.promote(e.pointerId, hd); /* arrastou de verdade: entrega ao app como um toque normal que começou lá atrás; este move segue */
       }
-      if (this.on() && this.big(e.width, e.height)) { this.ids.add(e.pointerId); this.cancel(e); stop(e); }
+      if (this.on() && !this.safeIds.has(e.pointerId) && this.big(e.width, e.height)) { this.ids.add(e.pointerId); this.cancel(e); stop(e); }
     }, true);
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { this.pass.delete(e.pointerId); this.okDown.delete(e.pointerId); if (this.hold.has(e.pointerId)) { this.hold.delete(e.pointerId); this.lastUp = performance.now(); return stop(e); } if (!this.ids.has(e.pointerId)) return; this.ids.delete(e.pointerId); this.lastUp = performance.now(); stop(e); }, true);
     /* o clique que o navegador gera no fim do toque da palma, e a rolagem nativa (listas da biblioteca, janelas) */
@@ -239,8 +246,8 @@ const Palm = {
     const sweep = (e) => { if (e.touches && e.touches.length) return; clearTimeout(this._swT); this._swT = setTimeout(() => this.sweep(), 120); };
     addEventListener('touchend', sweep, true); addEventListener('touchcancel', sweep, true);
     addEventListener('touchstart', () => clearTimeout(this._swT), true);
-    addEventListener('touchstart', (e) => { if (!this.on()) return; for (const t of e.changedTouches) if (this.big((t.radiusX || 0) * 2, (t.radiusY || 0) * 2) || this.penDown()) { if (e.cancelable) e.preventDefault(); return; } }, { capture: true, passive: false });
-    addEventListener('touchmove', (e) => { if (!this.on()) return; for (const t of e.touches) if (this.big((t.radiusX || 0) * 2, (t.radiusY || 0) * 2)) { if (e.cancelable) e.preventDefault(); return; } }, { capture: true, passive: false });
+    addEventListener('touchstart', (e) => { if (!this.on()) return; for (const t of e.changedTouches) if (!this.safe(t.clientX) && this.big((t.radiusX || 0) * 2, (t.radiusY || 0) * 2) || this.penDown()) { if (e.cancelable) e.preventDefault(); return; } }, { capture: true, passive: false });
+    addEventListener('touchmove', (e) => { if (!this.on()) return; for (const t of e.touches) if (!this.safe(t.clientX) && this.big((t.radiusX || 0) * 2, (t.radiusY || 0) * 2)) { if (e.cancelable) e.preventDefault(); return; } }, { capture: true, passive: false });
   },
   /* v1.45.8: toque barrado pela zona da mão fica em espera (hold); se andar HOLD_PX, recebe um pointerdown no ponto onde começou
      (o gesto anda tudo, sem perder o começo) e os próximos eventos passam. Parado (palma apoiada) continua ignorado. */

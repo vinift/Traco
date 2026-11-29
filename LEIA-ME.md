@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.54.0
+
+- Faixa "sempre dedo": no lado da tela oposto à mão que escreve (para destro, a esquerda), o toque nunca é tratado como palma, nem logo depois de escrever nem com o dedo deitado. Padrão: 25% da largura da tela. Ajuste em Configurações → Caneta e escrita → "Faixa sempre dedo" (0 desliga). Só enquanto a caneta está encostada escrevendo o dedo continua ignorado, para não cortar o traço.
+
 ## Novidades da v1.53.1
 
 - Corrigida uma causa dos quadrados escuros e da grade bagunçada ao tirar o zoom que aparecia depois de "Verificar atualização" (Traço Nativo com o desenho nativo da nota). A parte web já ajuda sozinha; o APK novo evita o problema na origem.
