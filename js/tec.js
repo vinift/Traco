@@ -325,6 +325,7 @@ const Tec = {
     const matCount = {}; for (const it of items) if (stOk(it)) matCount[it.q.mat || '—'] = (matCount[it.q.mat || '—'] || 0) + 1; /* v1.26: matérias (para os chips do caderno de erros), já com o filtro de situação */
     let list = items.filter((it) => { if (skip && skip.has(it.q.id)) return false; if (only && !only.has(it.q.id)) return false; if (mats && mats.length && !mats.includes(it.q.mat || '—')) return false; return stOk(it); });
     if (keep) list.sort((a, b) => (keep[a.q.id] || 1e9) - (keep[b.q.id] || 1e9)); else if (order === 'seq') list.sort((a, b) => a.si - b.si || +a.num - +b.num); /* v1.37: em ordem = a ordem dos PDFs (os novos no fim) e a de dentro de cada um */ else for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    if (!keep && order !== 'seq') this.spreadHi(list); /* v1.49: PF/PRF espalhadas pelo caderno */
     if (!list.length) return { matCount, n: 0, empty: true };
     const ansi = (t) => String(t || '').replace(/[–—]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x20-\x7e\xa0-\xff]/g, '?');
     const fit = (t, f, sz, w) => { t = ansi(t); if (f.widthOfTextAtSize(t, sz) <= w) return t; while (t.length > 3 && f.widthOfTextAtSize(t + '...', sz) > w) t = t.slice(0, -1); return t + '...'; };
@@ -644,6 +645,15 @@ const Tec = {
   HV: 4,
   /* v1.45.3: questão da Polícia Federal (carreira do usuário) — destaque no cabeçalho */
   /* v1.45.4: devolve 'PF' | 'PRF' | '' (PRF também em destaque, a pedido) */
+  /* v1.49: embaralhado com as questões em destaque (PF/PRF) espalhadas por igual: cada uma cai numa faixa do caderno (faixas de N/m),
+     num ponto ao acaso dentro dela — nunca todas juntas no começo ou no fim */
+  spreadHi(list) {
+    const hi = [], lo = []; for (const x of list) (this.isPF(x.q && x.q.banca) ? hi : lo).push(x);
+    const N = list.length, m = hi.length; if (!m || !lo.length) return list;
+    const st = N / m, pos = hi.map((_, i) => Math.min(N - 1, Math.floor(i * st + Math.random() * st)));
+    let h = 0, l = 0; for (let k = 0; k < N; k++) list[k] = h < m && (pos[h] <= k || l >= lo.length) ? hi[h++] : lo[l++];
+    return list;
+  },
   isPF(s) { s = String(s || ''); const i = s.indexOf(' - '), segs = (i > 0 ? s.slice(i + 3) : s).split('/').map((x) => x.trim());
     if (segs.some((x) => /^(PRF|DPRF|Pol[ií]cia Rodovi[aá]ria Federal.*)$/i.test(x)) || /pol[ií]cia rodovi[aá]ria federal|\(PRF\)|\bDPRF\b/i.test(s)) return 'PRF';
     if (segs.some((x) => /^(PF|DPF|DPF\s.*|Pol[ií]cia Federal.*)$/i.test(x)) || /pol[ií]cia federal|\(PF\)|\bDPF\b/i.test(s)) return 'PF'; return ''; },

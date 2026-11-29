@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.49.0
+
+- **Questões da PF e da PRF espalhadas no embaralhado.** Ao importar questões num caderno embaralhado, ao trocar para "Embaralhado" e ao reorganizar com "todas", as questões em destaque (PF/PRF) agora ficam distribuídas por igual ao longo do caderno, em vez de poderem cair todas juntas no começo ou no fim. A ordem continua aleatória. "Em ordem" e os cadernos que mantêm a numeração não mudam.
+
 ## Novidades da v1.48.0
 
 - **Períodos no plano de estudos (férias, semana de provas…).** No Plano de estudos, o cartão novo "Períodos" → "+ Novo período": dê um nome (ex.: Férias), as datas de início e fim e escolha o plano. Nos dias do período vale esse plano, por cima do ciclo. Ao criar, um plano com o mesmo nome é criado a partir do desta semana, para ajustar na grade.
