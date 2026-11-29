@@ -196,7 +196,11 @@ class PageView(ctx: Context) : View(ctx) {
             val s = scene ?: return
             val d = s.d
             c.save()
-            c.clipRect(s.sl * d, s.st * d, (s.sl + s.sw) * d, (s.st + s.sh) * d)
+            /* v1.52.1: borda do #stage a menos de 3 px da borda da tela (altura em px CSS arredondada para baixo) → estica até a borda; senão sobrava uma faixa do fundo branco da janela */
+            var l = s.sl * d; var t = s.st * d; var r = (s.sl + s.sw) * d; var b = (s.st + s.sh) * d
+            if (l < 3f) l = 0f; if (t < 3f) t = 0f
+            if (r > width - 3f) r = width.toFloat(); if (b > height - 3f) b = height.toFloat()
+            c.clipRect(l, t, r, b)
             c.drawColor(s.desk)
             c.translate((s.sl + s.tx) * d, (s.st + s.ty) * d)
             val k = s.z * d

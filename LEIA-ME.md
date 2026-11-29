@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.52.1
+
+- Corrigida a linha branca fina no pé da tela da nota no Traço Nativo (com o desenho nativo da nota ligado). Precisa do APK novo.
+
 ## Novidades da v1.52.0
 
 - **Padrão da nota também na bolinha do tópico.** Na telinha do atalho, com o tipo "Tópico" escolhido, aba Cor: "📒 Padrão desta nota" com a espessura da bolinha e a do colchete (toque duplo na bolinha), e a opção de a caneta acompanhar. Funciona separado do padrão do hífen: cada um liga e desliga por conta própria, só naquela nota.
