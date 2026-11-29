@@ -1815,3 +1815,6 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .dp-ic{font-size:10px;font-weight:700;color:#fff;background:#dc2626;border-radius:6px;padding:4px 5px}
 .dp-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dp-it small{color:var(--muted);white-space:nowrap}
+/* v1.51: pílula do APK */
+.apk-pill.new{background:var(--accent);color:#fff}
+.apk-pill.new small{color:rgba(255,255,255,.85)}

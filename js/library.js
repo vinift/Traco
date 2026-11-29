@@ -32,7 +32,7 @@ const Library = {
     try { localStorage.setItem('traco-lib-place', JSON.stringify({ folder: this.folder, view: this.view, t: Date.now() })); } catch (_) {} /* v0.29: lembra a pasta/visão sempre (o app volta para ela ao reabrir) */
     const S = this.S, q = this.query.trim();
     HomeTop.render(this.view === 'home' && !this.folder && !q); /* v0.37: data + frase do dia + Continuar + painel de estudo (no lugar do "Olá") */
-    const ver = $('#libVersion'); if (ver) ver.textContent = 'Versão ' + App.version; const uv = $('#updVer'); if (uv) uv.textContent = 'v' + App.version;
+    const ver = $('#libVersion'); if (ver) ver.textContent = 'Versão ' + App.version; const uv = $('#updVer'); if (uv) uv.textContent = 'v' + App.version; ApkPill.paint();
     $('#library').classList.toggle('side-closed', !!S.sideClosed);
     $$('.side-item[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === this.view && !q && (this.view !== 'home' || !this.folder)));
     // pastas na barra lateral
@@ -763,5 +763,34 @@ const HomeTop = {
       el('div', { class: 'hc-info' }, el('small', {}, 'Estudo de hoje'), el('b', {}, goal ? `${T.fmtDur(today)} de ${T.fmtDur(goal)}` : `${T.fmtDur(today)} · descanso`),
         el('span', { class: 'hc-meta' }, streak ? `🔥 ${streak} ${streak === 1 ? 'dia' : 'dias'} seguidos na meta` : 'Bata a meta hoje para começar a sequência')),
       el('div', { class: 'hc-subj' }, el('small', {}, 'Esta semana'), ...(top.length ? top.map((s) => el('div', { class: 'hc-srow' }, el('span', {}, s.name), el('i', { style: { width: Math.max(6, (s.ms / mx) * 100) + '%', background: s.color || 'var(--accent)' } }), el('em', {}, T.fmtDur(s.ms)))) : [el('span', { class: 'hc-meta' }, 'Nada estudado ainda')])));
+  },
+};
+
+/* v1.51: pílula "APK" ao lado do "Verificar atualização" (só no app nativo): mostra a versão instalada e, quando o GitHub
+   tem um APK mais novo (Release nativo-1.0.N), vira "Instalar APK 1.0.N" em destaque. Toque → baixa o APK (Native.appUpdate). */
+const ApkPill = {
+  latest: null, _t: 0,
+  num(v) { const m = String(v || '').match(/(\d+)\.(\d+)\.(\d+)/); return m ? +m[1] * 1e6 + +m[2] * 1e3 + +m[3] : 0; },
+  async check() {
+    if (Date.now() - this._t < 10 * 60000) return; this._t = Date.now();
+    try { const c = JSON.parse(sessionStorage.getItem('traco-apk') || 'null'); if (c && Date.now() - c.t < 15 * 60000) { this.latest = c.v; this.paint(); return; } } catch (_) {}
+    try {
+      const r = await fetch('https://api.github.com/repos/vinift/Traco/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+      if (!r.ok) return; const j = await r.json(); const v = String(j.tag_name || '').replace(/^nativo-/, '');
+      if (!this.num(v)) return; this.latest = v;
+      try { sessionStorage.setItem('traco-apk', JSON.stringify({ v, t: Date.now() })); } catch (_) {}
+      this.paint();
+    } catch (_) {}
+  },
+  paint() {
+    const b = $('#btnApk'); if (!b) return;
+    const on = typeof Native !== 'undefined' && Native.on; b.classList.toggle('hidden', !on); if (!on) return;
+    if (!b._wired) { b._wired = 1; b.onclick = () => { Native.appUpdate(); toast('Baixando o APK… abra o download para instalar', 4000); }; }
+    const cur = Native.info.ver || '', nw = this.latest && this.num(this.latest) > this.num(cur);
+    b.classList.toggle('new', !!nw);
+    b.querySelector('.txt').textContent = nw ? 'Instalar APK' : 'APK';
+    $('#apkVer').textContent = nw ? this.latest : cur ? cur + (this.latest ? ' ✓' : '') : '';
+    b.title = nw ? `Instalar o APK ${this.latest} (instalado: ${cur || '?'})` : 'Baixar o APK do app nativo';
+    this.check();
   },
 };
