@@ -478,7 +478,7 @@ Object.assign(Editor, {
     // ferramenta de texto/post-it: toque com o dedo num espaço vazio cria uma caixa nova
     if (!hit && (this.tool === 'text' || this.tool === 'sticky')) { this._emptyTap = null; this.sel = null; return this.textAt(this.toWorld(p.x, p.y)); }
     this._lastTap = hit ? { id: hit.id, t: now } : null; this.tsel = null;
-    this.sel = hit ? { pageId: page.id, ids: new Set([hit.id]) } : null; // seleciona e continua na ferramenta atual
+    this.sel = hit ? { pageId: page.id, ids: new Set([hit.id]) } : null; this.expandGroups(); // seleciona e continua na ferramenta atual
     this.requestRender();
   },
   tapOnSel(a, p) { // toque (sem arrastar) sobre a seleção: toque duplo num texto abre a edição; caixinha ☐ alterna

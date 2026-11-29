@@ -931,6 +931,9 @@ const Editor = {
     this.opCommit(); toast(on ? 'Bloqueado: não move, não apaga e não é selecionado pelo laço comum' : 'Desbloqueado', 1800);
     if (on) this.sel = null; UI.buildSelBar(); this.requestRender();
   },
+  /* v1.55.0: grupos — itens com o mesmo `grp` (na mesma página) são selecionados juntos */
+  expandGroups() { const s = this.sel; if (!s) return; const page = this.pageById(s.pageId); if (!page) return; const g = new Set(); for (const e of page.elements) if (s.ids.has(e.id) && e.grp) g.add(e.grp); if (!g.size) return; for (const e of page.elements) if (e.grp && g.has(e.grp) && !e.lock) s.ids.add(e.id); },
+  groupSel(on) { const page = this.pageById(this.sel.pageId), id = uid(); for (const e of this.selElements()) { if (e.lock) continue; const n = { ...e }; if (on) n.grp = id; else delete n.grp; this.recReplace(page, e, n); } this.opCommit(); UI.buildSelBar(); this.requestRender(); },
   /* print da área: recorta a página (com modelo, PDF e tudo) como imagem */
   async captureArea(pi, poly) {
     const page = this.note.pages[pi]; if (!page) return;
@@ -1021,30 +1024,34 @@ const Editor = {
       const poly = this.lassoPoly(a).map(toL);
       ids = page.elements.filter((e) => canSel(e) && elInLasso(e, poly)).map((e) => e.id);
     }
-    this.sel = ids.length ? { pageId: page.id, ids: new Set(ids) } : null;
+    this.sel = ids.length ? { pageId: page.id, ids: new Set(ids) } : null; this.expandGroups();
     if (len < 14 && ids.length === 1) this._lastTap = { id: ids[0], t: performance.now() };
     this.requestRender();
   },
   deleteSel() { const page = this.pageById(this.sel.pageId); for (const e of this.selWithAtt()) if (!e.lock) this.recRemove(page, e); this.sel = null; this.opCommit(); }, /* v1.7: a escrita do post-it vai junto */
-  copySel(record = true) { const els = this.selWithAtt(); if (!els.length) return; this.clip = clone(els); if (record) { Clips.add(els); toast(`${els.length} item(ns) copiado(s) · salvo na biblioteca`, 1400); } UI.renderOptions(); },
+  copySel(record = true) { const els = this.selWithAtt(true); if (!els.length) return; this.clip = clone(els); if (record) { Clips.add(els); toast(`${els.length} item(ns) copiado(s) · salvo na biblioteca`, 1400); } UI.renderOptions(); },
   cutSel() { this.copySel(); this.deleteSel(); },
-  duplicateSel() { const keep = this.clip; this.copySel(false); this.paste(20); this.clip = keep || this.clip; },
-  paste(offset) {
+  duplicateSel() { const keep = this.clip; this.copySel(false);
+    /* v1.55.0: tabela duplicada vai para baixo (ou ao lado) da original, sem se sobrepor — em cima, a escrita das duas se misturava */
+    let dx = 20, dy = 20; const page = this.sel && this.pageById(this.sel.pageId);
+    if (page && this.clip && this.clip.some((e) => e.type === 'table')) { const b = bboxUnion(this.clip), H = page.h || Infinity, W = page.w || Infinity; if (b.y + 2 * b.h + 24 <= H) { dx = 0; dy = b.h + 24; } else if (b.x + 2 * b.w + 24 <= W) { dx = b.w + 24; dy = 0; } else { dx = 0; dy = b.h + 24; } }
+    this.paste(dx, dy); this.clip = keep || this.clip; },
+  paste(offset, offY) {
     if (!this.clip || !this.clip.length) return toast('Nada para colar');
     const pi = this.sel ? this.pageIdx(this.pageById(this.sel.pageId)) : this.currentPageIndex(); const page = this.note.pages[pi];
     const b = bboxUnion(this.clip); let dx, dy;
-    if (offset) { dx = offset; dy = offset; }
+    if (offset || offY) { dx = offset || 0; dy = offY ?? offset; }
     else { const c = this.toWorld(this.W / 2, this.H / 2), l = this.local(pi, c.x, c.y); dx = l.x - (b.x + b.w / 2); dy = l.y - (b.y + b.h / 2); }
-    const ids = [];
-    for (const e of this.clip) { const n = transformEl({ ...clone(e), id: uid() }, { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy }); ids.push(n.id); this.recAdd(page, n); }
+    const ids = [], gm = {};
+    for (const e of this.clip) { const n = transformEl({ ...clone(e), id: uid() }, { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy }); if (n.grp) n.grp = gm[n.grp] || (gm[n.grp] = uid()); ids.push(n.id); this.recAdd(page, n); } /* v1.55.0: cópia ganha grupo próprio */
     this.opCommit(); this.sel = { pageId: page.id, ids: new Set(ids) }; if (this.tool !== 'lasso') UI.setTool('lasso', true); this.requestRender();
   },
   /* cola com o centro no ponto da tela (sx, sy), na página que está ali */
   pasteAt(els, sx, sy) {
     if (!els || !els.length || !this.note) return;
     const w = this.toWorld(sx, sy); let pi = this.pageIndexAt(w.x, w.y, true); if (pi < 0) pi = this.currentPageIndex();
-    const page = this.note.pages[pi], l = this.local(pi, w.x, w.y), b = bboxUnion(els), dx = l.x - (b.x + b.w / 2), dy = l.y - (b.y + b.h / 2), ids = [];
-    for (const e of els) { const n = transformEl({ ...clone(e), id: uid() }, { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy }); delete n.lock; ids.push(n.id); this.recAdd(page, n); }
+    const page = this.note.pages[pi], l = this.local(pi, w.x, w.y), b = bboxUnion(els), dx = l.x - (b.x + b.w / 2), dy = l.y - (b.y + b.h / 2), ids = [], gm = {};
+    for (const e of els) { const n = transformEl({ ...clone(e), id: uid() }, { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy }); delete n.lock; if (n.grp) n.grp = gm[n.grp] || (gm[n.grp] = uid()); ids.push(n.id); this.recAdd(page, n); }
     this.opCommit(); this.sel = { pageId: page.id, ids: new Set(ids) }; if (this.tool !== 'lasso') UI.setTool('lasso', true); this.requestRender();
   },
   pasteElements(els) { const keep = this.clip; this.clip = clone(els); this.paste(); this.clip = keep; UI.renderOptions(); },

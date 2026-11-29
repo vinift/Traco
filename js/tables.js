@@ -218,7 +218,7 @@ Object.assign(Editor, {
   /* toque (dedo ou caneta) num post-it recolhido: abre */
   tapFolded(page, x, y) { const s = [...page.elements].reverse().find((e) => e.folded && x >= e.x - 4 && x <= e.x + STICKY_FOLD + 4 && y >= e.y - 4 && y <= e.y + STICKY_FOLD + 4); if (!s) return false; this.unfoldSticky(page, s); return true; },
   /* seleção + escrita dos post-its selecionados, na ordem da página */
-  selWithAtt() { const page = this.pageById(this.sel.pageId), els = this.selElements(), att = this.stickyAtt(page, els, this.sel.ids); return att.size ? page.elements.filter((e) => this.sel.ids.has(e.id) || att.has(e.id)) : els; },
+  selWithAtt(tables) { const page = this.pageById(this.sel.pageId), els = this.selElements(), att = this.stickyAtt(page, els, this.sel.ids); if (tables) for (const e of els) if (e.type === 'table') for (const x of Tables.attached(page, e, this.sel.ids)) att.add(x.id); /* v1.55.0: copiar/duplicar tabela leva a escrita dela */ return att.size ? page.elements.filter((e) => this.sel.ids.has(e.id) || att.has(e.id)) : els; },
   /* prepara a ação de mover/redimensionar: alvos de alinhamento e escrita presa às tabelas */
   prepSel(a) {
     a.prep = true;

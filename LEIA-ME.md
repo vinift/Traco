@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.55.0
+
+- **Agrupar:** selecione vários itens (traços, formas, imagens, textos…) e toque em "Agrupar" na barra da seleção. Depois, tocar ou laçar um item seleciona o grupo inteiro. "Desagrupar" separa de novo. Cópias e duplicados viram um grupo próprio.
+- **Tabelas:** duplicar uma tabela agora leva a escrita dela junto e põe a cópia embaixo (ou ao lado) da original, sem ficar uma em cima da outra — antes as escritas se misturavam. Copiar a tabela também leva a escrita.
+- **Números do atalho rápido** redesenhados com jeito de escrita à mão (inclinados, mais estreitos, 4 aberto, 1 sem base). Os romanos não mudaram.
+
 ## Novidades da v1.54.1
 
 - Os tempos de bloqueio de toque depois da caneta agora são configuráveis em Configurações → Caneta e escrita (0 desliga):
