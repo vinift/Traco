@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.52.0
+
+- **Padrão da nota também na bolinha do tópico.** Na telinha do atalho, com o tipo "Tópico" escolhido, aba Cor: "📒 Padrão desta nota" com a espessura da bolinha e a do colchete (toque duplo na bolinha), e a opção de a caneta acompanhar. Funciona separado do padrão do hífen: cada um liga e desliga por conta própria, só naquela nota.
+
 ## Novidades da v1.51.0
 
 - **Botão do APK na tela inicial.** No Traço Nativo, ao lado de "Verificar atualização", aparece a pílula "APK" com a versão instalada. Quando sai um APK mais novo, ela fica roxa como "Instalar APK 1.0.N". Um toque baixa o APK; depois é só abrir o download para instalar.
