@@ -173,7 +173,7 @@ function templateEditor(tplIn, size = { w: 794, h: 1123 }, { onNotewise } = {}) 
   // importar de PDF: nota vazia exportada do Notewise (ou qualquer PDF com pauta/grade/pontos)
   const impInfo = el('div', { class: 'lbl-sm', style: { marginTop: '6px' } });
   const imp = el('button', { type: 'button', class: 'btn', onclick: async () => {
-    const f = await pickFile('application/pdf,.pdf'); if (!f) return;
+    const f = await pickPdf(false, 'application/pdf,.pdf'); if (!f) return;
     imp.disabled = true; impInfo.textContent = 'Lendo o modelo do PDF…';
     try {
       const det = await detectTemplateFromPdf(f);
@@ -235,6 +235,47 @@ function templateEditor(tplIn, size = { w: 794, h: 1123 }, { onNotewise } = {}) 
 }
 
 /* ===== Nova nota ===== */
+/* v1.50: escolher PDF — no app nativo com o Drive ligado abre a lista dos PDFs do Drive (sempre atualizada; o seletor do
+   Android mostra a lista que o app do Drive guardou da última vez que foi aberto) com busca e "Arquivos do aparelho…".
+   Devolve como o pickFile: File (ou null) / lista de File. */
+async function pickPdf(multiple = false, accept = 'application/pdf') {
+  const dev = () => pickFile(accept, multiple);
+  if (!(typeof Drive !== 'undefined' && Drive.canPick() && Drive.cfg.enabled)) return dev();
+  const sel = new Map(), list = el('div', { class: 'dp-list' }, el('p', { class: 'tm-hint' }, 'Carregando os PDFs do Drive…'));
+  const inp = el('input', { type: 'search', class: 'tp-input dp-q', placeholder: 'Buscar no Drive' });
+  const kb = (n) => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  const when = (t) => { const d = new Date(t), h = new Date(); const same = d.toDateString() === h.toDateString(); return same ? 'hoje ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: d.getFullYear() === h.getFullYear() ? undefined : '2-digit' }); };
+  let done = null, tok = 0, okBtn = null;
+  const paintOk = () => { if (okBtn) { okBtn.textContent = sel.size ? `Importar (${sel.size})` : 'Importar'; okBtn.disabled = !sel.size; } };
+  const take = async (fs) => {
+    const out = []; toast(fs.length > 1 ? `Baixando ${fs.length} PDFs do Drive…` : 'Baixando do Drive…', 60000);
+    try { for (const f of fs) out.push(await Drive.fetchPdf(f)); toast(''); } catch (e) { toast('Não deu para baixar: ' + e.message, 5000); return null; }
+    return multiple ? out : out[0];
+  };
+  const load = async () => {
+    const my = ++tok; let fs;
+    try { fs = await Drive.listPdfs(inp.value.trim()); } catch (e) { if (my !== tok) return; list.replaceChildren(el('p', { class: 'tm-hint' }, 'Não deu para ler o Drive (' + e.message + '). Use "Arquivos do aparelho".')); return; }
+    if (my !== tok) return;
+    list.replaceChildren(...(fs.length ? fs.map((f) => {
+      const row = el('button', { class: 'dp-it' + (sel.has(f.id) ? ' on' : '') }, el('span', { class: 'dp-ic' }, 'PDF'), el('span', { class: 'dp-nm' }, f.name), el('small', {}, when(f.modifiedTime || f.createdTime) + (f.size ? ' · ' + kb(+f.size) : '')));
+      row.onclick = async () => { if (!multiple) { done && done([f]); return; } if (sel.has(f.id)) sel.delete(f.id); else sel.set(f.id, f); row.classList.toggle('on', sel.has(f.id)); paintOk(); };
+      return row;
+    }) : [el('p', { class: 'tm-hint' }, inp.value.trim() ? 'Nenhum PDF com esse nome.' : 'Nenhum PDF no Drive.')]));
+  };
+  inp.addEventListener('input', debounce(load, 350));
+  const body = el('div', { class: 'dp-body' }, inp, list);
+  const picked = new Promise((r) => { done = r; });
+  const btns = [{ label: 'Arquivos do aparelho…', value: 'dev' }, { label: 'Cancelar', value: null }];
+  if (multiple) btns.push({ label: 'Importar', cls: 'primary', value: 'sel' });
+  const modal = openModal({ title: 'Escolher PDF do Drive', body, buttons: btns, wide: true });
+  if (multiple) setTimeout(() => { okBtn = body.closest('.modal').querySelector('.btn.primary'); paintOk(); }, 0);
+  load();
+  const r = await Promise.race([modal, picked.then((fs) => ({ fs }))]);
+  if (r && r.fs) { const back = body.closest('.modal-back'); back && back.remove(); return take(r.fs); }
+  if (r === 'dev') return dev();
+  if (r === 'sel' && sel.size) return take([...sel.values()]);
+  return multiple ? [] : null;
+}
 async function newNoteDialog(folderId) {
   const S = Store.settings;
   const title = el('input', { type: 'text', value: '', placeholder: defaultNoteTitle() });
@@ -402,7 +443,7 @@ const PageManager = {
     ]);
   },
   async insertPdf() {
-    const f = await pickFile('application/pdf'); if (!f) return; toast('Importando PDF…', 8000);
+    const f = await pickPdf(); if (!f) return; toast('Importando PDF…', 8000);
     try { const pages = await importPdfFile(f); Editor.recPages(() => Editor.note.pages.push(...pages)); toast(`${pages.length} página(s) inseridas`); this.render(); }
     catch (e) { toast('Erro ao abrir PDF: ' + e.message, 5000); }
   },

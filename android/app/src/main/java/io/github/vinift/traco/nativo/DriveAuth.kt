@@ -15,12 +15,15 @@ import org.json.JSONObject
  */
 object DriveAuth {
     private const val SCOPE = "https://www.googleapis.com/auth/drive.file"
+    /* v1.50: leitura dos PDFs do Drive (botão "Do Drive" ao importar) — pedida só quando o usuário usa o botão */
+    private const val READ = "https://www.googleapis.com/auth/drive.readonly"
 
     /* mensagem com o código do Google (10 = DEVELOPER_ERROR: cliente Android não cadastrado / SHA-1 ou pacote errado / outro projeto; 16 = cancelado) */
     private fun msg(e: Exception): String { val c = (e as? ApiException)?.statusCode; return (e.message ?: "erro") + if (c != null && e.message?.contains(c.toString()) != true) " (código $c)" else "" }
 
-    fun authorize(a: MainActivity, interactive: Boolean, done: (JSONObject) -> Unit) {
-        val req = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SCOPE))).build()
+    fun authorize(a: MainActivity, interactive: Boolean, read: Boolean = false, done: (JSONObject) -> Unit) {
+        val sc = if (read) listOf(Scope(SCOPE), Scope(READ)) else listOf(Scope(SCOPE))
+        val req = AuthorizationRequest.builder().setRequestedScopes(sc).build()
         val client = Identity.getAuthorizationClient(a)
         client.authorize(req)
             .addOnSuccessListener { r ->

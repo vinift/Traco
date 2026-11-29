@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.50.0
+
+- **Escolher PDF direto do Drive.** No Traço Nativo, com o backup no Drive conectado, ao importar um PDF (adicionar questões, importar PDF, inserir PDF na nota) abre a lista dos PDFs do seu Drive, dos mais novos para os mais antigos, com busca. Ela vem direto do Drive, então o que você acabou de enviar já aparece, sem precisar abrir o app do Drive. "Arquivos do aparelho…" abre o seletor de sempre. Na 1ª vez o Google pede a permissão de leitura do Drive. Precisa do APK novo.
+
 ## Novidades da v1.49.0
 
 - **Questões da PF e da PRF espalhadas no embaralhado.** Ao importar questões num caderno embaralhado, ao trocar para "Embaralhado" e ao reorganizar com "todas", as questões em destaque (PF/PRF) agora ficam distribuídas por igual ao longo do caderno, em vez de poderem cair todas juntas no começo ou no fim. A ordem continua aleatória. "Em ordem" e os cadernos que mantêm a numeração não mudam.

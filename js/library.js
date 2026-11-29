@@ -313,7 +313,7 @@ const Library = {
   },
 
   async importPdf() {
-    const f = await pickFile('application/pdf'); if (!f) return;
+    const f = await pickPdf(); if (!f) return;
     toast('Importando PDF…', 10000);
     try {
       const pages = await importPdfFile(f);

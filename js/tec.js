@@ -700,7 +700,7 @@ const Tec = {
   async addFlow(note) {
     const T = note && note.tec; if (!T || !T.built || this._mounting) return;
     const topic = await this.askTopic(note); if (topic == null) return; /* v1.33: até onde vai este PDF (fica guardado) */
-    const files = await pickFile('application/pdf', true); if (!files || !files.length) return;
+    const files = await pickPdf(true); if (!files || !files.length) return;
     this._mounting = true;
     try {
       toast('Lendo os PDFs…', 60000); const add = [];

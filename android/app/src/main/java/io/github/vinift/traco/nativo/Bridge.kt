@@ -177,6 +177,9 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun driveAuth(id: Int, interactive: Boolean) = a.runOnUiThread {
         DriveAuth.authorize(a, interactive) { res -> reply(id, res) }
     }
+    @JavascriptInterface fun driveAuthRead(id: Int, interactive: Boolean) = a.runOnUiThread {
+        DriveAuth.authorize(a, interactive, true) { res -> reply(id, res) }
+    }
 
     /* ---- outros ---- */
     @JavascriptInterface fun openExternal(url: String) = a.openExternal(url)

@@ -114,6 +114,32 @@ const Drive = {
   /* a chave de acesso (vale ~1 h) fica guardada no aparelho: o backup em segundo plano e o app reaberto continuam sem pedir login */
   persistTok() { DB.put('meta', { token: this.token, exp: this.exp }, 'driveTok').catch(() => {}); },
   async loadTok() { if (this.token && Date.now() < this.exp) return; try { const t = await DB.get('meta', 'driveTok'); if (t && t.exp > Date.now()) { this.token = t.token; this.exp = t.exp; } } catch (_) {} },
+  /* v1.50: ler PDFs do Drive inteiro (botão "Do Drive" ao importar), sempre atualizado — o seletor do Android mostra a lista
+     guardada pelo app do Drive. Escopo drive.readonly pedido só aqui (Bridge.driveAuthRead), chave separada da do backup. */
+  canPick() { return this.native() && typeof TracoNative !== 'undefined' && typeof TracoNative.driveAuthRead === 'function'; },
+  async readToken(fresh) {
+    if (!fresh && this._rt && Date.now() < this._rtExp) return this._rt;
+    const r = await Native.ask('driveAuthRead', true);
+    if (!r || !r.token) throw new Error('Login do Google: ' + ((r && r.error) || 'falhou'));
+    this._rt = r.token; this._rtExp = Date.now() + 50 * 60000; return r.token;
+  },
+  async readFetch(url, retry = true) {
+    const tok = await this.readToken();
+    const res = await fetch(url, { headers: { Authorization: 'Bearer ' + tok } });
+    if (res.status === 401 && retry) { try { await Native.ask('driveForget', tok); } catch (_) {} this._rt = null; return this.readFetch(url, false); }
+    if (!res.ok) throw new Error('Drive ' + res.status);
+    return res;
+  },
+  async listPdfs(text) {
+    let q = "mimeType = 'application/pdf' and trashed = false";
+    if (text) q += " and name contains '" + text.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+    const u = 'https://www.googleapis.com/drive/v3/files?' + new URLSearchParams({ q, orderBy: 'modifiedTime desc', pageSize: '60', fields: 'files(id,name,size,modifiedTime,createdTime)', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
+    return (await (await this.readFetch(u)).json()).files || [];
+  },
+  async fetchPdf(f) {
+    const b = await (await this.readFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '?alt=media&supportsAllDrives=true')).blob();
+    return new File([b], f.name || 'documento.pdf', { type: 'application/pdf' });
+  },
   async getToken() {
     if (this.token && Date.now() < this.exp) return this.token;
     await this.loadTok(); if (this.token && Date.now() < this.exp) return this.token;
