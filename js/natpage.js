@@ -15,7 +15,12 @@ const NatPage = {
     addEventListener('message', (e) => {
       if (e.data !== 'traco-pg' || !e.ports || !e.ports[0]) return;
       const had = this.on(); this.port = e.ports[0]; this._scene = ''; this._frames = '';
-      if (!had && this.on() && typeof Editor !== 'undefined' && Editor.note) { Editor.resetTiles(); Editor.requestRender(); } /* o canal chegou com a nota já aberta: refaz os blocos no modo nativo */
+      this.ports = (this.ports || 0) + 1; try { if (typeof BugRec !== 'undefined') BugRec.push('pgport', { n: this.ports, had, nota: !!(typeof Editor !== 'undefined' && Editor.note) }); } catch (_) {}
+      /* o canal chegou com a nota já aberta: refaz os blocos no modo nativo. v1.53.1: também quando JÁ estava no modo nativo — o Android
+         esvazia a PageView (page.reset) a cada canal novo, e o APK até o 1.0.30 podia mandar um 2º canal na mesma página (onPageFinished de
+         uma navegação do histórico, ex.: o replaceState que tira o ?atualizar= depois do "Verificar atualização"); a página achava que os
+         blocos já estavam lá e ficavam buracos (cor de fora da nota) e grade de outro zoom */
+      if (this.on() && typeof Editor !== 'undefined' && Editor.note) { Editor.resetTiles(); Editor.requestRender(); }
     });
   },
   /* modo nativo ligado (canal pronto + configuração) */

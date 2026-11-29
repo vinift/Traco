@@ -119,7 +119,8 @@ class MainActivity : ComponentActivity() {
                 openExternal(u.toString()); return true // Drive, GitHub, etc.: fora do app
             }
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? = inbox.intercept(req.url)
-            override fun onPageFinished(view: WebView, url: String) { loaded = true; pgChannel(); if (inbox.hasAny()) bridge.event("inbox", null) }
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { pgFresh = true } /* v1.53.1: só documento novo (navegação do histórico não passa aqui) */
+            override fun onPageFinished(view: WebView, url: String) { loaded = true; if (pgFresh) { pgFresh = false; pgChannel() }; if (inbox.hasAny()) bridge.event("inbox", null) }
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) {
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {
@@ -170,6 +171,7 @@ class MainActivity : ComponentActivity() {
 
     /* a caneta passa primeiro pela tinta nativa e depois segue normalmente para a página */
     /* v1.46: canal binário para os pixels dos blocos da nota (ArrayBuffer sem base64) — refeito a cada carga da página */
+    private var pgFresh = true
     private fun pgChannel() {
         if (!pageOk) return
         try {
