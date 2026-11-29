@@ -443,7 +443,13 @@ function snapBracketPath(e) {
     else W[n - 1] = [sx + side(i) * len(i), W[n - 2][1]];
   }
   const pts = []; for (const v of W) pts.push(r2(v[0]), r2(v[1]));
-  return { ...e, pts, bk: 1 };
+  return evenBracket({ ...e, pts, bk: 1 });
+}
+/* v1.53.0: colchete com DOIS cantos ("[", "]"): o 2º canto copia o arredondamento do 1º (o canto feito primeiro, na ordem do traço).
+   O comprimento das pontas fica como desenhado. */
+function evenBracket(e) {
+  if (!e || !e.rr || e.pts.length !== 8) return e;
+  const rr = e.rr.slice(); rr[2] = rr[1]; return { ...e, rr };
 }
 /* v0.31: colchete com a curva grande saía com DOIS cantos (4 vértices) e aí não alinhava. bracketFit junta cantos vizinhos que
    juntos viram ~90° (lado do meio curto) num canto só, no cruzamento das retas de fora, com o raio medido no traço; tira um
@@ -581,7 +587,7 @@ function quickBracket(P, z) {
   if (ends[0] === bot) { V.reverse(); RR.reverse(); }
   const out = { kind: 'path', pts: V.flat().map(r2), rr: RR.map((r) => (r * z < 1.5 ? 0 : r2(r))), bk: 1 };
   const S = pathSamples(out); let err = 0; for (let i = 0; i < n; i += 2) { let d = Infinity; for (let j = 1; j < S.length; j++) d = Math.min(d, distSeg(P[i][0], P[i][1], S[j - 1][0], S[j - 1][1], S[j][0], S[j][1])); err = Math.max(err, d); }
-  return err <= Math.max(6 / z, h * 0.09) ? out : null;
+  return err <= Math.max(6 / z, h * 0.09) ? evenBracket(out) : null;
 }
 function recognizeShape(flat, z = 1) {
   const P = []; for (let i = 0; i < flat.length; i += 3) P.push([flat[i], flat[i + 1]]);

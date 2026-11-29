@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.53.0
+
+- Colchete com dois cantos ("[" ou "]") feito segurando a caneta: o canto de baixo fica com o mesmo arredondamento do canto de cima (o que você fez primeiro). O comprimento das pontas continua como você desenhou.
+
 ## Novidades da v1.52.1
 
 - Corrigida a linha branca fina no pé da tela da nota no Traço Nativo (com o desenho nativo da nota ligado). Precisa do APK novo.
