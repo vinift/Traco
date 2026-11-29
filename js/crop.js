@@ -411,7 +411,7 @@ Object.assign(Editor, {
       v: [[[0, 0.42], [0.24, 1], [0.48, 0.42]]], w: [[[0, 0.42], [0.16, 1], [0.32, 0.5], [0.48, 1], [0.64, 0.42]]], x: [[[0, 0.42], [0.46, 1]], [[0.46, 0.42], [0, 1]]],
       y: [[[0, 0.42], [0.24, 0.98]], [[0.48, 0.42], [0.14, 1.32]]], z: [[[0, 0.42], [0.46, 0.42], [0, 1], [0.46, 1]]],
     };
-    const DG = 0.13, P0 = G[ch] || [[[0, 0.5], [0.4, 0.5]]], P = /[0-9]/.test(ch) ? P0.map((L) => L.map(([x, y]) => [x + (1 - y) * DG, y])) : P0; let x0 = Infinity, x1 = -Infinity; for (const L of P) for (const [x] of L) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+    const DG = 0, P0 = G[ch] || [[[0, 0.5], [0.4, 0.5]]], P = /[0-9]/.test(ch) ? P0.map((L) => L.map(([x, y]) => [x + (1 - y) * DG, y])) : P0; let x0 = Infinity, x1 = -Infinity; for (const L of P) for (const [x] of L) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
     return { P: P.map((L) => L.map(([x, y]) => [x - x0, y])), w: x1 - x0 };
   },
   /* v0.47: números e letras em sequência — mesmo posicionamento do romano (centralizado; largo → começa na borda e cresce p/ direita) */

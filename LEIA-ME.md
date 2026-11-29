@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.55.1
+
+- Números do atalho rápido de pé (sem inclinação), mantendo o jeito de escrita à mão.
+
 ## Novidades da v1.55.0
 
 - **Agrupar:** selecione vários itens (traços, formas, imagens, textos…) e toque em "Agrupar" na barra da seleção. Depois, tocar ou laçar um item seleciona o grupo inteiro. "Desagrupar" separa de novo. Cópias e duplicados viram um grupo próprio.
