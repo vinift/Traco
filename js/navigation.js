@@ -207,6 +207,7 @@ const Palm = {
   safeFrac() { const v = Store.settings && Store.settings.fingerSafe; return v == null ? 0.25 : +v || 0; },
   safe(x) { const S = Store.settings, f = this.safeFrac(), h = (S && S.hand) || 'right'; if (!f || h === 'none') return false; const W = innerWidth; return h === 'left' ? x > W * (1 - f) : x < W * f; },
   safeIds: new Set(),
+  sideIds: new Set(),
   /* v1.56.0: bloqueio do lado da mão (destro: direita) — S.sideBlock liga, S.sideBlockPct = % da largura (padrão 50). Com a nota aberta,
      todo toque de DEDO que começa ali é ignorado (a caneta continua). Janelas, menus e Configurações por cima ficam livres. */
   blockPct() { const v = Store.settings && Store.settings.sideBlockPct; return v == null ? 50 : +v || 0; },
@@ -227,7 +228,10 @@ const Palm = {
     for (const t of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(t, penSeen, { capture: true, passive: true });
     addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' || this.pass.has(e.pointerId)) return; this.ids.delete(e.pointerId); this.hold.delete(e.pointerId); /* v1.46.12: id reaproveitado = o toque antigo já acabou (se o fim dele se perdeu, o id ficava barrado e o toque novo travava no editor) */ this.last = Math.round(Math.max(e.width || 0, e.height || 0));
-      if (this.blocked(e)) { this.ids.add(e.pointerId); if (typeof BugRec !== 'undefined') BugRec.push('tch', { why: 'lado bloqueado' }); stop(e); return; }
+      this.sideIds.delete(e.pointerId);
+      if (this.blocked(e)) { /* v1.56.1: na folha o toque segue para o editor só para SELECIONAR (toque, segurar numa palavra); não rola nem dá zoom */
+        if (e.target && e.target.closest && e.target.closest('#stage')) { this.sideIds.add(e.pointerId); if (typeof BugRec !== 'undefined') BugRec.push('tch', { why: 'lado bloqueado: só seleção' }); return; }
+        this.ids.add(e.pointerId); if (typeof BugRec !== 'undefined') BugRec.push('tch', { why: 'lado bloqueado' }); stop(e); return; }
       const sf = this.safe(e.clientX); if (sf) this.safeIds.add(e.pointerId); else this.safeIds.delete(e.pointerId);
       let why = !this.on() || sf ? '' : this.big(e.width, e.height) ? 'tamanho' : this.penDown() ? 'caneta' : (this._zk = this.zoneHit(e)) ? 'zona' : '';
       const now = performance.now();
@@ -250,7 +254,7 @@ const Palm = {
       }
       if (this.on() && !this.safeIds.has(e.pointerId) && this.big(e.width, e.height)) { this.ids.add(e.pointerId); this.cancel(e); stop(e); }
     }, true);
-    for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { this.pass.delete(e.pointerId); this.okDown.delete(e.pointerId); if (this.hold.has(e.pointerId)) { this.hold.delete(e.pointerId); this.lastUp = performance.now(); return stop(e); } if (!this.ids.has(e.pointerId)) return; this.ids.delete(e.pointerId); this.lastUp = performance.now(); stop(e); }, true);
+    for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { this.pass.delete(e.pointerId); this.sideIds.delete(e.pointerId); this.okDown.delete(e.pointerId); if (this.hold.has(e.pointerId)) { this.hold.delete(e.pointerId); this.lastUp = performance.now(); return stop(e); } if (!this.ids.has(e.pointerId)) return; this.ids.delete(e.pointerId); this.lastUp = performance.now(); stop(e); }, true);
     /* o clique que o navegador gera no fim do toque da palma, e a rolagem nativa (listas da biblioteca, janelas) */
     addEventListener('click', (e) => { if (this.ids.size || performance.now() - this.lastUp < 500) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     /* v1.46.12: rede de segurança — com TODOS os dedos fora da tela, nenhum toque pode continuar "encostado" no app (um fim de toque perdido

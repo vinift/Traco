@@ -508,6 +508,11 @@ const Editor = {
         return;
       }
       if (Store.settings.palmGuard && (this.penDown || (performance.now() - this.lastPenSeen < (Store.settings.penGuardMs ?? 300) && !Palm.safe(e.clientX))) /* v1.54.0: faixa sempre dedo */ /* v1.46.14: como na v1.45.4 */) { rec.ignored = true; if (typeof BugRec !== 'undefined') BugRec.push('tch', { why: 'logo depois da caneta', ms: Math.round(performance.now() - this.lastPenSeen), pd: this.penDown ? 1 : 0 }); return; } /* v1.3.2: 500 → 300 ms; a palma grande já é barrada pelo tamanho (Palm) */
+      if (this.gesture && this.gesture.side && !this.gesture.wsel && !(typeof Palm !== 'undefined' && Palm.sideIds.has(e.pointerId))) { clearTimeout(this.gesture.holdT); this.gesture = null; for (const q of this.pointers.values()) if (q.side) q.ignored = true; } /* dedo de verdade chegou: a palma do lado bloqueado sai do gesto */
+      if (typeof Palm !== 'undefined' && Palm.sideIds.has(e.pointerId)) { /* v1.56.1: lado bloqueado — sozinho, só seleciona (toque/segurar); junto de outro dedo, ignorado */
+        if (this.gesture || this.action || this.touchIds().length > 1) { rec.ignored = true; return; }
+        rec.side = true; this.startGesture(); this.gesture.side = true; return;
+      }
       const drawingTouch = this.action && this.action.ptype === 'touch';
       if (!this.gesture && !drawingTouch && this.touchIds().length === 1 && this.sel && !this.readOnly) { // dedo também move, redimensiona e gira a seleção
         const k = this.tableFingerLock() && this.selElements().some((x) => x.type === 'table') ? null : this.selHit(p); /* v1.4.1: tabela travada para o dedo no zoom alto */
@@ -614,6 +619,7 @@ const Editor = {
     if (g.wsel) { const q = this.pointers.get(ids[0]); if (q) this.wordSelMove(g, q); return; } /* v0.49: faixa de seleção de palavras */
     if (ids.length !== g.n) this.rebaseGesture();
     const P = ids.map((id) => this.pointers.get(id));
+    if (g.side) { for (const p of P) if (Math.hypot(p.x - p.sx, p.y - p.sy) > 10) { g.moved = true; clearTimeout(g.holdT); } return; } /* v1.56.1: lado bloqueado não rola */
     for (const p of P) if (Math.hypot(p.x - p.sx, p.y - p.sy) > 10) { g.moved = true; clearTimeout(g.holdT); }
     if (P.length >= 2) {
       const mid = { x: (P[0].x + P[1].x) / 2, y: (P[0].y + P[1].y) / 2 }, dist = Math.hypot(P[0].x - P[1].x, P[0].y - P[1].y) || 1;
@@ -637,7 +643,7 @@ const Editor = {
   endGesture() {
     const g = this.gesture; this.gesture = null; if (!g) return; clearTimeout(g.holdT); if (g.wsel) return this.wordSelEnd(g); if (g.held) return;
     if (this.pull) this.releasePull();
-    else if (g.moved && g.max === 1 && g.vs && g.vs.length >= 2 && (this._upT || performance.now()) - g.vs[g.vs.length - 1][0] < 60) this.startInertia(g.vs, g.lock === 'v' || !this.hScrollable());
+    else if (!g.side && g.moved && g.max === 1 && g.vs && g.vs.length >= 2 && (this._upT || performance.now()) - g.vs[g.vs.length - 1][0] < 60) this.startInertia(g.vs, g.lock === 'v' || !this.hScrollable());
     if (typeof BugRec !== 'undefined' && g.vs && g.vs.length) { const v0 = g.vs[0], v1 = g.vs[g.vs.length - 1]; BugRec.push('gi', { inercia: this._inertia ? 1 : 0, gap: Math.round((this._upT || performance.now()) - v1[0]), atraso: Math.round(performance.now() - (this._upT || performance.now())), dx: Math.round((v1[1] - v0[1]) * this.cam.z), dy: Math.round((v1[2] - v0[2]) * this.cam.z) }); } /* v1.45.6: diagnóstico do arrasto */
     this._upT = 0;
     const dt = performance.now() - g.t0;

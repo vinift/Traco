@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.56.1
+
+- No lado bloqueado, o dedo continua **selecionando**: tocar numa imagem ou forma seleciona, e segurar o dedo numa palavra faz a seleção de palavras. Só a rolagem e o zoom ficam bloqueados desse lado.
+- Se a palma estiver apoiada no lado bloqueado e você rolar com um dedo do outro lado, a rolagem funciona normalmente (a palma não entra no gesto).
+
 ## Novidades da v1.56.0
 
 - Botão novo na barra da esquerda, logo acima da mãozinha: **bloquear o lado direito da tela**. Ligado, todo toque do dedo que começa nesse lado é ignorado na nota (a caneta continua escrevendo normalmente). Ao ligar, a área bloqueada aparece por um instante, listrada.
