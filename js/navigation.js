@@ -215,7 +215,7 @@ const Palm = {
     const S = Store.settings; if (!S || !S.sideBlock || this.paused) return false;
     if (typeof Editor === 'undefined' || !Editor.note) return false;
     const ed = document.getElementById('editor'); if (!ed || ed.classList.contains('hidden')) return false;
-    const tg = e.target; if (tg && tg.closest && tg.closest('#modalRoot, #popRoot, .settings-page, .modal-back, .pop')) return false;
+    const tg = e.target; if (!tg || !tg.closest || !tg.closest('#stage, #vscroll')) return false; /* v1.56.2: só a folha; botões, barras e o pausar do cronômetro funcionam */
     const f = this.blockPct() / 100; if (!f) return false; const W = innerWidth;
     return S.hand === 'left' ? e.clientX < W * f : e.clientX > W * (1 - f);
   },
@@ -230,8 +230,8 @@ const Palm = {
       if (e.pointerType !== 'touch' || this.pass.has(e.pointerId)) return; this.ids.delete(e.pointerId); this.hold.delete(e.pointerId); /* v1.46.12: id reaproveitado = o toque antigo já acabou (se o fim dele se perdeu, o id ficava barrado e o toque novo travava no editor) */ this.last = Math.round(Math.max(e.width || 0, e.height || 0));
       this.sideIds.delete(e.pointerId);
       if (this.blocked(e)) { /* v1.56.1: na folha o toque segue para o editor só para SELECIONAR (toque, segurar numa palavra); não rola nem dá zoom */
-        if (e.target && e.target.closest && e.target.closest('#stage')) { this.sideIds.add(e.pointerId); if (typeof BugRec !== 'undefined') BugRec.push('tch', { why: 'lado bloqueado: só seleção' }); return; }
-        this.ids.add(e.pointerId); if (typeof BugRec !== 'undefined') BugRec.push('tch', { why: 'lado bloqueado' }); stop(e); return; }
+        if (e.target.closest('#vscroll')) { this.ids.add(e.pointerId); stop(e); return; } /* a rolagem rápida também mexe a tela */
+        this.sideIds.add(e.pointerId); if (typeof BugRec !== 'undefined') BugRec.push('tch', { why: 'lado bloqueado: só seleção' }); return; }
       const sf = this.safe(e.clientX); if (sf) this.safeIds.add(e.pointerId); else this.safeIds.delete(e.pointerId);
       let why = !this.on() || sf ? '' : this.big(e.width, e.height) ? 'tamanho' : this.penDown() ? 'caneta' : (this._zk = this.zoneHit(e)) ? 'zona' : '';
       const now = performance.now();
