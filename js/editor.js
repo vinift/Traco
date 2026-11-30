@@ -498,7 +498,8 @@ const Editor = {
     if (this.crop && this.cropDown(e, p, rec)) return; // recorte na página: alças e moldura
     if (e.pointerType === 'touch') {
       const tr = this.action && ['move', 'scale', 'rotate', 'vnode'].includes(this.action.kind) && this.action.pid !== e.pointerId;
-      if (tr && this.action.ptype === 'touch' && performance.now() - (this.action.t0 || 0) < 320) { /* v0.34.5: dois dedos quase juntos em cima da seleção (ex.: caixa de texto) = pinça de zoom, não mover */
+      const sideT = typeof Palm !== 'undefined' && Palm.sideIds.has(e.pointerId);
+      if (tr && !sideT && this.action.ptype === 'touch' && performance.now() - (this.action.t0 || 0) < 320) { /* v0.34.5: dois dedos quase juntos em cima da seleção (ex.: caixa de texto) = pinça de zoom, não mover */
         const ap = this.pointers.get(this.action.pid);
         if (!ap || Math.hypot(ap.x - ap.sx, ap.y - ap.sy) < 12) { this.cancelAction(); if (ap) ap.drawing = false; const p = this.pt(e); this.pointers.set(e.pointerId, { ...p, sx: p.x, sy: p.y, type: 'touch', t0: performance.now() }); try { this.stage.setPointerCapture(e.pointerId); } catch (_) {} this.startGesture(); return; }
       }
@@ -511,7 +512,9 @@ const Editor = {
       if (this.gesture && this.gesture.side && !this.gesture.wsel && !(typeof Palm !== 'undefined' && Palm.sideIds.has(e.pointerId))) { clearTimeout(this.gesture.holdT); this.gesture = null; for (const q of this.pointers.values()) if (q.side) q.ignored = true; } /* dedo de verdade chegou: a palma do lado bloqueado sai do gesto */
       if (typeof Palm !== 'undefined' && Palm.sideIds.has(e.pointerId)) { /* v1.56.1: lado bloqueado — sozinho, só seleciona (toque/segurar); junto de outro dedo, ignorado */
         if (this.gesture || this.action || this.touchIds().length > 1) { rec.ignored = true; return; }
-        rec.side = true; this.startGesture(); this.gesture.side = true; return;
+        rec.side = true; /* v1.56.3: mover/redimensionar/girar a seleção (e escrever com o dedo, se ligado) vale; só rolar e zoom travam */
+        const k = this.sel && !this.readOnly ? (this.tableFingerLock() && this.selElements().some((x) => x.type === 'table') ? null : this.selHit(p)) : null;
+        if (!k && !(Store.settings.fingerDraws && !this.readOnly)) { this.startGesture(); this.gesture.side = true; return; }
       }
       const drawingTouch = this.action && this.action.ptype === 'touch';
       if (!this.gesture && !drawingTouch && this.touchIds().length === 1 && this.sel && !this.readOnly) { // dedo também move, redimensiona e gira a seleção
