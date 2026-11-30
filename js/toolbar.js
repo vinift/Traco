@@ -110,6 +110,10 @@ const UI = {
     const B = (ic, title, fn, cls = '', html) => { const b = el('button', { class: 'cbtn ' + cls, title, onclick: fn }); b.innerHTML = html || icon(ic); r.append(b); return b; };
     B('undo', 'Desfazer (toque com 2 dedos)', () => Editor.undo(), 'keep').id = 'btnUndo';
     B('redo', 'Refazer (toque com 3 dedos)', () => Editor.redo(), 'keep').id = 'btnRedo';
+    /* v1.56.0: bloquear o lado da mão (toque = liga/desliga; segurar = quanto da tela) */
+    const sb = B('sideBlock', 'Bloquear toques no lado direito (segure para ajustar)', () => { if (sb._held) { sb._held = false; return; } S.sideBlock = !S.sideBlock; this.save(); sb.classList.toggle('soft-on', !!S.sideBlock); this.flashSideBlock(); }, S.sideBlock ? 'soft-on' : '');
+    sb.id = 'btnSideBlock';
+    { let t = 0; sb.addEventListener('pointerdown', () => { clearTimeout(t); sb._held = false; t = setTimeout(() => { sb._held = true; this.sideBlockPop(sb); }, 450); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) sb.addEventListener(ev, () => clearTimeout(t)); }
     const fb = B('hand', 'Escrever com o dedo', () => { S.fingerDraws = !S.fingerDraws; this.save(); fb.classList.toggle('soft-on', S.fingerDraws); toast(S.fingerDraws ? 'Dedo escreve (2 dedos movem a página)' : 'Dedo só navega', 1600); }, S.fingerDraws ? 'soft-on' : '');
     fb.id = 'btnFinger';
     r.append(el('div', { class: 'sep' }));
@@ -862,6 +866,24 @@ const UI = {
   tableEqBtn(B) { const S = Store.settings, b = B('distribute', S.tableEqual ? 'Alças de baixo/direita: igualar células (ligado)' : 'Alças de baixo/direita: manter proporções (toque para igualar)', () => { S.tableEqual = !S.tableEqual; Store.saveSettings(); this.buildSelBar(); Editor.requestRender(); toast(S.tableEqual ? 'Alças de baixo e da direita: deixam todas as células iguais' : 'Alças de baixo e da direita: mantêm as proporções', 2000); }); if (S.tableEqual) b.classList.add('tcell-on'); },
 
   /* ---------- auxiliares usados nos diálogos ---------- */
+  sideBlockPop(anchor) {
+    const S = Store.settings;
+    const sw = el('label', { class: 'switch-row', style: { display: 'flex', alignItems: 'center', gap: '10px', margin: '4px 0 10px' } });
+    const cb = el('input', { type: 'checkbox' }); cb.checked = !!S.sideBlock;
+    cb.onchange = () => { S.sideBlock = cb.checked; this.save(); const b = $('#btnSideBlock'); if (b) b.classList.toggle('soft-on', cb.checked); this.flashSideBlock(); };
+    sw.append(cb, el('span', {}, 'Bloquear toques do dedo neste lado'));
+    openPop(anchor, el('div', { style: { width: '270px', padding: '4px' } }, el('b', {}, S.hand === 'left' ? 'Lado esquerdo bloqueado' : 'Lado direito bloqueado'), sw,
+      this.slider('Quanto da tela', 10, 90, 5, Palm.blockPct(), (v) => { S.sideBlockPct = v; Store.saveSettings(); this.flashSideBlock(); }, (v) => v + '%'),
+      el('div', { class: 'hint', style: { fontSize: '12px', opacity: '.7', marginTop: '8px' } }, 'A caneta continua funcionando. Janelas e menus por cima não são bloqueados.')));
+  },
+  /* mostra por um instante a área bloqueada */
+  flashSideBlock() {
+    const S = Store.settings; let d = $('#sideBlockFlash');
+    if (!d) { d = el('div', { id: 'sideBlockFlash' }); document.body.append(d); }
+    const f = Palm.blockPct(); clearTimeout(this._sbT);
+    d.style.cssText = `position:fixed;top:0;bottom:0;${S.hand === 'left' ? 'left' : 'right'}:0;width:${f}vw;pointer-events:none;z-index:40;background:repeating-linear-gradient(135deg,rgba(124,58,237,.10) 0 10px,rgba(124,58,237,.03) 10px 20px);border-${S.hand === 'left' ? 'right' : 'left'}:2px dashed rgba(124,58,237,.55);transition:opacity .4s;opacity:${S.sideBlock ? 1 : 0}`;
+    if (S.sideBlock) this._sbT = setTimeout(() => { d.style.opacity = 0; }, 1100);
+  },
   slider(label, min, max, step, val, onInput, fmt = (v) => v) {
     const out = el('span', { class: 'val' }, fmt(val));
     const r = el('input', { type: 'range', min, max, step, value: val });

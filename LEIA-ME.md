@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.56.0
+
+- Botão novo na barra da esquerda, logo acima da mãozinha: **bloquear o lado direito da tela**. Ligado, todo toque do dedo que começa nesse lado é ignorado na nota (a caneta continua escrevendo normalmente). Ao ligar, a área bloqueada aparece por um instante, listrada.
+- **Segure o botão** para ajustar quanto da tela fica bloqueado (padrão 50%). Também dá para ajustar em Configurações → Caneta e escrita, junto da palma.
+- Janelas, menus e Configurações abertos por cima não são bloqueados. Para canhoto, o lado bloqueado é o esquerdo.
+
 ## Novidades da v1.55.1
 
 - Números do atalho rápido de pé (sem inclinação), mantendo o jeito de escrita à mão.

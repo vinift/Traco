@@ -207,6 +207,17 @@ const Palm = {
   safeFrac() { const v = Store.settings && Store.settings.fingerSafe; return v == null ? 0.25 : +v || 0; },
   safe(x) { const S = Store.settings, f = this.safeFrac(), h = (S && S.hand) || 'right'; if (!f || h === 'none') return false; const W = innerWidth; return h === 'left' ? x > W * (1 - f) : x < W * f; },
   safeIds: new Set(),
+  /* v1.56.0: bloqueio do lado da mão (destro: direita) — S.sideBlock liga, S.sideBlockPct = % da largura (padrão 50). Com a nota aberta,
+     todo toque de DEDO que começa ali é ignorado (a caneta continua). Janelas, menus e Configurações por cima ficam livres. */
+  blockPct() { const v = Store.settings && Store.settings.sideBlockPct; return v == null ? 50 : +v || 0; },
+  blocked(e) {
+    const S = Store.settings; if (!S || !S.sideBlock || this.paused) return false;
+    if (typeof Editor === 'undefined' || !Editor.note) return false;
+    const ed = document.getElementById('editor'); if (!ed || ed.classList.contains('hidden')) return false;
+    const tg = e.target; if (tg && tg.closest && tg.closest('#modalRoot, #popRoot, .settings-page, .modal-back, .pop')) return false;
+    const f = this.blockPct() / 100; if (!f) return false; const W = innerWidth;
+    return S.hand === 'left' ? e.clientX < W * f : e.clientX > W * (1 - f);
+  },
   size() { return +Store.settings.palmSize || 40; },
   big(w, h) { return w >= this.size() || h >= this.size(); },
   penDown() { return typeof Editor !== 'undefined' && Editor.penDown; },
@@ -216,6 +227,7 @@ const Palm = {
     for (const t of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(t, penSeen, { capture: true, passive: true });
     addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' || this.pass.has(e.pointerId)) return; this.ids.delete(e.pointerId); this.hold.delete(e.pointerId); /* v1.46.12: id reaproveitado = o toque antigo já acabou (se o fim dele se perdeu, o id ficava barrado e o toque novo travava no editor) */ this.last = Math.round(Math.max(e.width || 0, e.height || 0));
+      if (this.blocked(e)) { this.ids.add(e.pointerId); if (typeof BugRec !== 'undefined') BugRec.push('tch', { why: 'lado bloqueado' }); stop(e); return; }
       const sf = this.safe(e.clientX); if (sf) this.safeIds.add(e.pointerId); else this.safeIds.delete(e.pointerId);
       let why = !this.on() || sf ? '' : this.big(e.width, e.height) ? 'tamanho' : this.penDown() ? 'caneta' : (this._zk = this.zoneHit(e)) ? 'zona' : '';
       const now = performance.now();
@@ -246,6 +258,7 @@ const Palm = {
     const sweep = (e) => { if (e.touches && e.touches.length) return; clearTimeout(this._swT); this._swT = setTimeout(() => this.sweep(), 120); };
     addEventListener('touchend', sweep, true); addEventListener('touchcancel', sweep, true);
     addEventListener('touchstart', () => clearTimeout(this._swT), true);
+    addEventListener('touchstart', (e) => { for (const t of e.changedTouches) if (this.blocked({ clientX: t.clientX, target: t.target })) { if (e.cancelable) e.preventDefault(); return; } }, { capture: true, passive: false });
     addEventListener('touchstart', (e) => { if (!this.on()) return; for (const t of e.changedTouches) if (!this.safe(t.clientX) && this.big((t.radiusX || 0) * 2, (t.radiusY || 0) * 2) || this.penDown()) { if (e.cancelable) e.preventDefault(); return; } }, { capture: true, passive: false });
     addEventListener('touchmove', (e) => { if (!this.on()) return; for (const t of e.touches) if (!this.safe(t.clientX) && this.big((t.radiusX || 0) * 2, (t.radiusY || 0) * 2)) { if (e.cancelable) e.preventDefault(); return; } }, { capture: true, passive: false });
   },
