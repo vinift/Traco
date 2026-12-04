@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.58.0
+
+- **Remover PDF adicionado** (⋯ do caderno de questões): escolha quais PDFs saem do caderno; o último que você adicionou já vem marcado. As outras questões continuam com as respostas e o que você escreveu, e a anotação "parou em" daquela adição também sai.
+- **Remover questões (anuladas)** (⋯ do caderno): digite os números (ex.: 12, 15, 30-32). Elas saem do caderno e não voltam quando você adicionar PDFs, reorganizar ou atualizar o caderno de erros. Se quiser, saem também do histórico (respostas, estatísticas e caderno de erros). Quando o gabarito do próprio PDF marca alguma como anulada, o app sugere.
+
 ## Novidades da v1.57.1
 
 - Na tela cheia (e escrevendo), a pílula do topo com o nome da nota, o relógio e a bateria fica igual à de fora: em vidro, sem o sombreado em volta das letras.
