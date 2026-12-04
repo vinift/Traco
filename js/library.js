@@ -717,9 +717,9 @@ const HomeTop = {
       const on = T.st.running && (o.k === 'r' ? T.st.q === 'r' : gv ? T.st.q === 'v' : (T.st.subj || null) === o.f && (o.k === 'q' ? T.st.q === true : o.k === 'v' ? T.st.q === 'v' : !T.st.q));
       return el('button', { class: 'hc-pi' + (hit ? ' hit' : '') + (on ? ' on' : ''), onclick: (e) => { e.stopPropagation(); this.go(o, e.currentTarget); } },
         el('span', { class: 'hc-pk' }, o.k === 'r' ? '🔁' : o.k === 'v' ? '🔄' : o.k === 'q' ? '✍️' : '📖'),
-        el('span', { class: 'hc-pn' }, el('b', {}, o.k === 'r' ? 'Caderno de erros' : gv ? 'Revisão geral' : o.k === 'v' ? 'Revisão · ' + sb.name : sb.name), el('small', {}, on ? '● agora' : o.end ? `${sd(done)} · acabaram` : `${sd(done)} de ${sd(goal)}`)),
+        el('span', { class: 'hc-pn' }, el('b', {}, o.k === 'r' ? 'Caderno de erros' : gv ? 'Revisão geral' : o.k === 'v' ? 'Revisão · ' + sb.name : sb.name), el('small', {}, on ? '● agora' : o.end ? `${sd(done)} · ${o.k === 'q' ? 'acabaram' : 'encerrado'}` : `${sd(done)} de ${sd(goal)}`)),
         el('i', { class: 'hc-pb' }, el('em', { style: { width: Math.min(100, (done / goal) * 100) + '%', background: o.k === 'q' ? StudyReport.qColor(sb.color) : o.k === 'v' ? RW_SUBJ.color : sb.color } })),
-        o.k === 'q' && o.f && (o.end || !hit) ? P.endBtn(now, o.f, !!o.end, () => this.refreshPlan()) : null, /* v1.59: acabaram as questões */
+        o.f && 'eqv'.includes(o.k) && (o.end || (!hit && (o.k === 'q' || done > 0))) ? P.endBtn(now, o.f, !!o.end, () => this.refreshPlan(), o.k) : null, /* v1.59: acabaram as questões; v1.60: encerrar estudo/revisão por hoje */
         el('span', { class: 'hc-pc' }, hit ? '✓' : '▶'));
     });
     const pend = P.pending().length, w = P.week(now);

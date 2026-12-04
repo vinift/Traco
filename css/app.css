@@ -1850,3 +1850,4 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .lib-scroll>.lib-hero,.lib-scroll>.lib-bar,.lib-scroll>.sel-actions{flex:none}
 .lib-scroll>.lib-body{flex:1 0 auto;overflow:visible}
 .lib-scroll>.lib-bar{position:sticky;top:0;z-index:4;background:color-mix(in srgb,var(--home) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.pl-ends{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
