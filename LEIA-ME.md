@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.58.1
+
+- Remover questão anulada agora é um botão: toque no número da questão (o mesmo toque da dúvida) e, na telinha do motivo, toque em **🗑 Remover questão (anulada)**. Ela sai do caderno, das estatísticas e do caderno de erros, e não volta ao adicionar PDFs. O item com números no ⋯ saiu.
+
 ## Novidades da v1.58.0
 
 - **Remover PDF adicionado** (⋯ do caderno de questões): escolha quais PDFs saem do caderno; o último que você adicionou já vem marcado. As outras questões continuam com as respostas e o que você escreveu, e a anotação "parou em" daquela adição também sai.

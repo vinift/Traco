@@ -1831,3 +1831,5 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .rm-pop .rm-q span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rm-pop .rm-sug{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:#fff7e6;color:#7c4a03;font-size:13px;margin:6px 0}
 .rm-pop .rm-sug span{flex:1}
+/* v1.58.1 — remover questão anulada na telinha da dúvida */
+.tq-why .tq-why-drop{display:block;width:100%;margin-top:10px;padding:9px 12px;border-radius:12px;border:1px solid color-mix(in srgb,#dc2626 35%,transparent);background:color-mix(in srgb,#dc2626 8%,transparent);color:#b91c1c;font-weight:600;font-size:13px;text-align:left}

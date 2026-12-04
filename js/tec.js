@@ -227,7 +227,8 @@ const Tec = {
       const cur = this.whyOf(note, num), pick = (w) => { this.setWhy(note, num, w); closePop(); };
       const chip = (w) => el('button', { class: 'tq-why-chip' + (w === cur ? ' on' : ''), onclick: () => pick(w === cur ? null : w) }, w);
       const other = el('button', { class: 'tq-why-chip add', onclick: async () => { closePop(); const t = await askText('Por que a dúvida?', cur && !this.whyList().includes(cur) ? cur : '', 'Só para esta questão'); if (!t) return; this.setWhy(note, num, t); /* v1.38.1: o texto livre não vira opção rápida */ } }, '+ Outro…');
-      const box = el('div', { class: 'tq-why' }, el('div', { class: 'tq-why-h' }, `🤔 Questão ${num} — por que a dúvida?`), el('div', { class: 'tq-why-list' }, ...this.whyList().map(chip), ...(cur && !this.whyList().includes(cur) ? [chip(cur)] : []), other));
+      const box = el('div', { class: 'tq-why' }, el('div', { class: 'tq-why-h' }, `🤔 Questão ${num} — por que a dúvida?`), el('div', { class: 'tq-why-list' }, ...this.whyList().map(chip), ...(cur && !this.whyList().includes(cur) ? [chip(cur)] : []), other),
+        note.tec.built ? el('button', { class: 'tq-why-drop', onclick: () => { closePop(); setTimeout(() => this.dropQ(note, num), 0); } }, '🗑 Remover questão (anulada)') : null); /* v1.58.1 */
       openPop(anc, box, { onClose: () => anc.remove() });
     } catch (e) { logError(e, 'motivo da dúvida'); }
   },
@@ -741,31 +742,19 @@ const Tec = {
       after: (T2) => { T2.topics = (T.topics || []).filter((x) => !goneAt.has(x.t)); if (dropTop) T2.topics.pop(); }, done: (R) => `🗑 ${gone.length > 1 ? gone.length + ' PDFs removidos' : 'PDF removido'} · ${R.n} questões no caderno` });
     if (note.tec && note.tec.srcs && note.tec.srcs.length === keepSrcs.length) for (const x of gone) { try { if (!(await this.blobUsed(x.blobId, note.id))) await DB.del('blobs', x.blobId); } catch (_) {} }
   },
-  /* v1.58: ⋯ → "Remover questões (anuladas)…": por número (ex.: 12, 15, 30-32). Ficam em note.tecDrop (ids do TEC) e não voltam
-     no "Adicionar questões", no "Reorganizar" nem no caderno de erros. Opção (marcada): tirar também do histórico (respostas e erros). */
-  async dropFlow(note) {
-    const T = note && note.tec; if (!T || !T.built || this._mounting) return;
-    const nums = Object.keys(T.q).map(Number), max = Math.max(0, ...nums), gx = nums.filter((n) => T.gab && T.gab[n] === 'X').sort((a, b) => a - b);
-    const inp = el('input', { type: 'text', placeholder: 'ex.: 12, 15, 30-32', inputmode: 'numeric' }), prev = el('div', { class: 'rm-prev' }), hist = el('input', { type: 'checkbox', checked: true });
-    let pick = [];
-    const upd = () => { pick = [...parsePageRange(inp.value, max)].map((i) => i + 1).filter((n) => T.q[n]).sort((a, b) => a - b); prev.innerHTML = '';
-      for (const n of pick.slice(0, 30)) { const q = T.q[n]; prev.append(el('div', { class: 'rm-q' }, el('b', {}, 'Q' + n), el('span', {}, [q.ass || q.mat, this.bancaShort(q.banca)].filter(Boolean).join(' · ')), T.ans[n] ? el('small', {}, 'respondida') : null)); }
-      if (pick.length > 30) prev.append(el('small', {}, `e mais ${pick.length - 30}`)); };
-    inp.addEventListener('input', upd);
-    const body = el('div', { class: 'rm-pop' }, el('div', { class: 'field' }, el('label', {}, 'Números das questões que saem'), inp),
-      gx.length ? el('div', { class: 'rm-sug' }, el('span', {}, `O gabarito do PDF marca como anulada/desatualizada: ${gx.join(', ')}`), el('button', { class: 'btn', onclick: () => { inp.value = [...new Set([...pick, ...gx])].sort((a, b) => a - b).join(', '); upd(); } }, 'Incluir')) : null,
-      prev, el('label', { class: 'check' }, hist, ' Tirar também do histórico (respostas, estatísticas e caderno de erros)'),
-      el('p', { class: 'lbl-sm' }, 'Elas não voltam quando você adicionar PDFs ou reorganizar. Os números das outras são refeitos em sequência.'));
-    const r = await openModal({ title: 'Remover questões (anuladas)', body, focus: true, buttons: [{ label: 'Cancelar' }, { label: 'Remover', cls: 'primary', action: () => (pick.length ? 'ok' : false) }] });
-    if (r !== 'ok' || !pick.length) return;
-    const ids = new Set(pick.map((n) => T.q[n].id)), order = Object.keys(T.q).sort((a, b) => +a - +b).filter((n) => !ids.has(T.q[n].id));
-    if (!order.length) return toast('Não dá para tirar todas — para isso, exclua a nota', 3500);
-    const only = new Set(order.map((n) => T.q[n].id)), keep = {}; order.forEach((n, i) => { keep[T.q[n].id] = i + 1; });
-    note.tecDrop = [...new Set([...(note.tecDrop || []), ...ids])];
-    if (hist.checked && typeof StudyTimer !== 'undefined' && StudyTimer.log) { const L = StudyTimer.log;
-      if (L.qa) L.qa = L.qa.filter((x) => !(x[6] === 'tec' && ids.has(x[8]))); if (L.errs) L.errs = L.errs.filter((x) => !(x.tec && ids.has(x.tec.id)));
-      for (const n of pick) delete T.ans[n]; this._seen = null; StudyTimer.saveLog(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); }
-    await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { only, keep, msg: 'Tirando as questões…', fail: 'Não deu para remover: ', after: () => {}, done: (R) => `🗑 ${ids.size} ${ids.size > 1 ? 'questões removidas' : 'questão removida'} · ${R.n} no caderno` });
+  /* v1.58.1: remover uma questão anulada — botão na telinha da dúvida (tocar no número). O id vai para note.tecDrop: não volta no
+     "Adicionar questões", no "Reorganizar" nem no caderno de erros; respostas/erros dela saem do histórico; os números são refeitos */
+  async dropQ(note, num) {
+    const T = note && note.tec, q = T && T.q[num]; if (!q || !T.built || this._mounting) return;
+    if (Object.keys(T.q).length < 2) return toast('É a única questão do caderno — para tirar, exclua a nota', 3500);
+    if (!(await confirmBox(`Remover a questão ${num}?`, 'Ela sai deste caderno e não volta quando você adicionar PDFs, reorganizar ou atualizar o caderno de erros. Se você já respondeu, a resposta sai das estatísticas e do caderno de erros. As outras questões são renumeradas.', 'Remover'))) return;
+    const id = q.id, order = Object.keys(T.q).sort((a, b) => +a - +b).filter((n) => T.q[n].id !== id), only = new Set(order.map((n) => T.q[n].id)), keep = {}; order.forEach((n, i) => { keep[T.q[n].id] = i + 1; });
+    note.tecDrop = [...new Set([...(note.tecDrop || []), id])];
+    await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { only, keep, msg: 'Tirando a questão…', fail: 'Não deu para remover: ', after: () => {}, done: (R) => `🗑 Questão removida · ${R.n} no caderno` });
+    /* depois da remontagem (o reconcile do _reorder devolveria a resposta a partir da marca): tira do histórico */
+    if (!Object.values((note.tec && note.tec.q) || {}).some((x) => x.id === id) && typeof StudyTimer !== 'undefined' && StudyTimer.log) { const L = StudyTimer.log;
+      if (L.qa) L.qa = L.qa.filter((x) => !(x[6] === 'tec' && x[8] === id)); if (L.errs) L.errs = L.errs.filter((x) => !(x.tec && x.tec.id === id));
+      this._seen = null; StudyTimer.saveLog(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); }
   },
   async addFlow(note) {
     const T = note && note.tec; if (!T || !T.built || this._mounting) return;
