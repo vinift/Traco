@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.59.2
+
+- **Tela inicial numa rolagem só:** os cartões (continuar, estudo de hoje, plano) e as pastas agora rolam juntos — arraste em qualquer lugar e a tela inteira desce até as pastas. A barra das pastas (Início, ordenar, lista/grade, selecionar) fica presa no topo enquanto você rola.
+
 ## Novidades da v1.59.1
 
 - **Plano abre a nota certa:** ao tocar num item de estudo/revisão do "Hoje no plano", abre a nota que tem **o mesmo nome da pasta da matéria** (ex.: pasta "Informática" → nota "Informática"), mesmo que você tenha aberto um PDF de aula depois. Maiúsculas e acentos não importam. Se a matéria não tiver uma nota com esse nome, aparece a lista para escolher.

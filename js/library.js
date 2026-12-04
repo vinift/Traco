@@ -143,7 +143,7 @@ const Library = {
     const ok = await openModal({ title: 'Capa — ' + h.title, body, buttons: [{ label: 'Cancelar', value: false }, { label: 'Salvar', cls: 'primary', value: true }] });
     if (!ok) return; note.cover = cur.page && !h.qb ? null : cur.page ? { page: true } : { color: cur.color || null, icon: cur.icon || null }; await Store.putNote(note); this.render();
   },
-  openFolder(id) { this.folder = id; this.view = 'home'; this.query = ''; $('#libSearch').value = ''; this.selected.clear(); this.render(); $('.lib-body').scrollTop = 0; },
+  openFolder(id) { this.folder = id; this.view = 'home'; this.query = ''; $('#libSearch').value = ''; this.selected.clear(); this.render(); $('.lib-scroll').scrollTop = 0; },
   /* ---- seleção múltipla ---- */
   toggleSel(k) { this.selected.has(k) ? this.selected.delete(k) : this.selected.add(k); this.render(); },
   renderSelBar() {
