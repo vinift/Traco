@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.57.1
+
+- Na tela cheia (e escrevendo), a pílula do topo com o nome da nota, o relógio e a bateria fica igual à de fora: em vidro, sem o sombreado em volta das letras.
+- O botão do Carimbo de data ganhou um ícone de calendário no mesmo traço dos outros (antes era um emoji colorido).
+
 ## Novidades da v1.57.0
 
 - As barras em vidro agora são o padrão em todo lugar, não só na tela cheia: barra lateral, barra das cores/espessuras, barra de baixo e as pílulas do topo (voltar, botões, título, ⋯). É o mesmo vidro leve da tela cheia.

@@ -771,7 +771,7 @@ input:not(:focus),textarea:not(:focus){-webkit-user-select:none;user-select:none
 .note-timer.paused,.timer-pill.paused{background:#b45309;color:#fff}
 .note-timer.paused b,.timer-pill.paused b{animation:none}
 /* v0.23: escrevendo ou em tela cheia, o topo some, mas o tempo de estudo continua à vista no mesmo lugar */
-#editor.writing .ch-title.has-timer,#editor.immersive .ch-title.has-timer{opacity:1;pointer-events:none;background:transparent;box-shadow:none}
+#editor.writing .ch-title.has-timer,#editor.immersive .ch-title.has-timer{opacity:1;pointer-events:none}
 #editor.writing .ch-title.has-timer>:not(.note-timer),#editor.immersive .ch-title.has-timer>:not(.note-timer){visibility:hidden}
 
 /* ===== v0.24: avisos do cronômetro pelo sistema ===== */
@@ -1034,9 +1034,7 @@ select{border-radius:14px!important}
    continua sem receber toques (pointer-events:none), e os botões dos cantos seguem escondidos */
 #editor.writing .ch-title,#editor.immersive .ch-title{opacity:1;pointer-events:none}
 /* v0.34.4: sem o fundo cinza da pílula — só as informações (com sombrinha para ler sobre a folha) e o fundo roxo do tempo de estudo */
-#editor.writing .ch-title,#editor.immersive .ch-title{background:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
-#editor.writing .ch-title>:not(.note-timer),#editor.immersive .ch-title>:not(.note-timer),#editor.writing .ch-title .title-input,#editor.immersive .ch-title .title-input{text-shadow:0 0 3px var(--ch),0 0 6px var(--ch),0 1px 2px rgba(0,0,0,.18)}
-#editor.writing .ch-title .note-bat svg,#editor.immersive .ch-title .note-bat svg{filter:drop-shadow(0 0 2px var(--ch)) drop-shadow(0 1px 1px rgba(0,0,0,.18))}
+/* v1.57.1: na tela cheia/escrevendo a pílula do título fica igual à de fora (sem fundo transparente nem halo nos textos) */
 #editor.writing .ch-title.has-timer>:not(.note-timer),#editor.immersive .ch-title.has-timer>:not(.note-timer){visibility:visible}
 #editor.writing .ch-title .title-input,#editor.immersive .ch-title .title-input{pointer-events:none}
 /* v0.35: pastas-matéria */
@@ -1820,5 +1818,4 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .apk-pill.new small{color:rgba(255,255,255,.85)}
 
 /* v1.57.0 — vidro leve também fora da tela cheia, nas barras de ferramentas e nas pílulas do topo (S.glassBars; regra acima sem o .immersive).
-   Escrevendo/tela cheia a pílula do título continua transparente (regra da v0.34.4) */
-#editor:not(.noglass).writing .ch-title,#editor:not(.noglass).immersive .ch-title{background:transparent!important;box-shadow:none!important;border-color:transparent!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+   (v1.57.1: na tela cheia o título também fica em vidro, sem halo) */

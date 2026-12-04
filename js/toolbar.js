@@ -898,7 +898,7 @@ const UI = {
     return s;
   },
 };
-function pluginIcon(ic) { return ic && ICONS[ic] ? icon(ic) : `<span class="emo" style="font-size:20px;line-height:1">${(ic || '★').replace(/[<>&]/g, '')}</span>`; }
+function pluginIcon(ic) { if (ic === '📅') ic = 'calDate'; /* v1.57.1: carimbo de data com ícone do padrão, mesmo em cópia editada */ return ic && ICONS[ic] ? icon(ic) : `<span class="emo" style="font-size:20px;line-height:1">${(ic || '★').replace(/[<>&]/g, '')}</span>`; }
 
 /* ===== Biblioteca: últimos itens copiados (guardados no aparelho) ===== */
 const Clips = {

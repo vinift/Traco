@@ -2,7 +2,7 @@
 /* ===== Ferramentas próprias (plugins em JavaScript) ===== */
 const EXAMPLE_PLUGINS = [
   {
-    id: 'ex-data', name: 'Carimbo de data', enabled: true, builtin: true, ver: 4,
+    id: 'ex-data', name: 'Carimbo de data', enabled: true, builtin: true, ver: 5,
     code: `// Toque na página para inserir a data. Personalize o texto no painel de ajustes da ferramenta.
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -17,7 +17,7 @@ function formatar(f, d = new Date()) {
   return f.replace(/\{(Dia|dia|dd|d|mm|m|Mes|mes|aaaa|aa|hh|min)\}/g, (_, k) => v[k]);
 }
 Traco.registerTool({
-  id: 'carimbo-data', name: 'Carimbo de data', icon: '📅',
+  id: 'carimbo-data', name: 'Carimbo de data', icon: 'calDate',
   onUp(p, api) {
     const c = cfg(api), txt = formatar(c.formato), w = Math.max(120, txt.length * c.size * 0.62), y = p.y - c.size * 0.6;
     const els = [{ type: 'text', x: p.x, y, w, text: txt, size: c.size, color: c.color, bold: !!c.bold }];
