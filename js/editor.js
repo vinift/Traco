@@ -341,9 +341,10 @@ const Editor = {
   drawSelGlow() {
     if (!this._wordSelRef || this.sel !== this._wordSelRef || (this.gesture && !this.gesture.wsel)) return;
     const page = this.pageById(this.sel.pageId); if (!page) return; const pi = this.pageIdx(page); if (pi < 0 || !this.layout[pi]) return;
-    const els = page.elements.filter((e) => this.sel.ids.has(e.id) && e.pts && !e.rot); if (!els.length || els.length > 400) return;
+    const els = page.elements.filter((e) => this.sel.ids.has(e.id) && e.type === 'stroke' && e.pts && !e.rot), shs = typeof Fades !== 'undefined' ? page.elements.filter((e) => this.sel.ids.has(e.id) && e.type === 'shape' && !e.rot) : []; if ((!els.length && !shs.length) || els.length > 400) return;
     const ctx = this.ctx, z = this.cam.z, path = new Path2D(); let w = 0, tot = 0; for (const e of els) tot += e.pts.length / 3; const st = Math.max(1, Math.ceil(tot / 5000));
     for (const e of els) { const P = e.pts, n = P.length / 3; w = Math.max(w, e.width || 2); path.moveTo(P[0], P[1]); for (let k = st; k < n; k += st) path.lineTo(P[k * 3], P[k * 3 + 1]); if (n > 1) path.lineTo(P[(n - 1) * 3], P[(n - 1) * 3 + 1]); else path.lineTo(P[0] + 0.01, P[1]); }
+    for (const e of shs.slice(0, 60)) { const q = Fades.shapeOutline(e); if (!q || !q.length) continue; w = Math.max(w, e.width || 2); path.moveTo(q[0][0], q[0][1]); for (let k = 1; k < q.length; k++) path.lineTo(q[k][0], q[k][1]); }
     ctx.save(); this.pageTf(ctx, pi); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(124,58,237,.2)'; ctx.lineWidth = w + 7 / z; ctx.stroke(path); ctx.restore();
   },
   drawSelection() {

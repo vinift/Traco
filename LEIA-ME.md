@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.61.0
+
+- **Segurar o dedo também seleciona formas:** além das palavras escritas, segurar o dedo (0,4 s) em cima de um colchete, reta ou linha com cantos feitos com o "segurar para forma" (e dos atalhos rápidos) seleciona a forma. Arrastando depois, junta palavras e formas por onde o dedo passa. Atalhos rápidos (ex.: número romano) entram inteiros. As formas selecionadas ganham o mesmo brilho roxo das palavras.
+
 ## Novidades da v1.60.0
 
 - **"Encerrar" no estudo e na revisão:** igual ao "Acabaram" das questões. Quando falta pouco (ex.: 54 de 60 min de Informática) e não dá para começar o próximo tema, toque em **Encerrar** no item do "Hoje no plano" (ou no painel do cronômetro). A meta de hoje daquela matéria fica no tempo que você fez (54 de 54 ✓), sem inventar tempo — o resto fica para a próxima aula. "encerrado ✕" desfaz. O botão aparece quando você já estudou algo da matéria e ainda não bateu a meta.

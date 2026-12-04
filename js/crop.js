@@ -635,17 +635,21 @@ Object.assign(Editor, {
     this._wc.set(page, { sig, words }); return words;
   },
   wordAt(words, l, pad) { let best = null, bd = Infinity; for (const w of words) { const p = Math.max(pad, w.hm * 0.2); if (l.x < w.x1 - p || l.x > w.x2 + p || l.y < w.y1 - p || l.y > w.y2 + p) continue; const d = Math.hypot(l.x - (w.x1 + w.x2) / 2, l.y - (w.y1 + w.y2) / 2); if (d < bd) { bd = d; best = w; } } return best; },
+  /* v1.61: o segurar com o dedo também pega formas (colchete/reta/linha com cantos do segurar para forma, atalhos rápidos) */
+  holdShapes(page) { return page.elements.filter((e) => e.type === 'shape' && !e.lock); },
+  shapeAt(shapes, l, tol, skip) { let best = null, bd = Infinity; for (const e of shapes) { if (skip && skip.has(e.id)) continue; if (!hitElement(e, l.x, l.y, tol)) continue; const b = elBBox(e), d = b.w * b.h; if (d < bd) { bd = d; best = e; } } return best; },
+  addShapeSel(s, e) { s.ids.add(e.id); if (e.qg) for (const o of s.page.elements) if (o.qg === e.qg && !o.lock) s.ids.add(o.id); },
   wordSelStart(g) {
     const W = this.toWorld(g.p0.x, g.p0.y), pi = this.pageIndexAt(W.x, W.y, true), page = this.note && this.note.pages[pi]; if (!page) return;
-    const l = this.local(pi, W.x, W.y), words = this.wordsOf(page), w = this.wordAt(words, l, 6 / this.cam.z); if (!w) return; /* sem palavra embaixo: continua rolando como sempre */
-    g.held = true; g.wsel = { pi, page, words, ids: new Set(w.ids), last: l };
+    const l = this.local(pi, W.x, W.y), words = this.wordsOf(page), w = this.wordAt(words, l, 6 / this.cam.z), shapes = this.holdShapes(page), sh = w ? null : this.shapeAt(shapes, l, 8 / this.cam.z); if (!w && !sh) return; /* sem palavra nem forma embaixo: continua rolando como sempre */
+    g.held = true; g.wsel = { pi, page, words, shapes, ids: new Set(w ? w.ids : []), last: l }; if (sh) this.addShapeSel(g.wsel, sh);
     this.sel = { pageId: page.id, ids: g.wsel.ids }; this._wordSel = true; this._wordSelRef = this.sel; /* v1.42.11: só esta seleção tem o halo */
     if (navigator.vibrate) navigator.vibrate(15); this.requestRender();
   },
   wordSelMove(g, q) {
     const s = g.wsel, W = this.toWorld(q.x, q.y), l = this.local(s.pi, W.x, W.y), a = s.last, d = Math.hypot(l.x - a.x, l.y - a.y), step = 4 / this.cam.z, n = Math.max(1, Math.ceil(d / step)), pad = 3 / this.cam.z;
     let added = false;
-    for (let i = 1; i <= n; i++) { const pt = { x: a.x + ((l.x - a.x) * i) / n, y: a.y + ((l.y - a.y) * i) / n }, w = this.wordAt(s.words, pt, pad); if (w && w.ids.some((id) => !s.ids.has(id))) { for (const id of w.ids) s.ids.add(id); added = true; } }
+    for (let i = 1; i <= n; i++) { const pt = { x: a.x + ((l.x - a.x) * i) / n, y: a.y + ((l.y - a.y) * i) / n }, w = this.wordAt(s.words, pt, pad); if (w && w.ids.some((id) => !s.ids.has(id))) { for (const id of w.ids) s.ids.add(id); added = true; } const sh = this.shapeAt(s.shapes, pt, 5 / this.cam.z, s.ids); if (sh) { this.addShapeSel(s, sh); added = true; } }
     s.last = l; if (added) { if (navigator.vibrate) navigator.vibrate(6); this.requestRender(); }
   },
   wordSelEnd(g) { if (!g.wsel.ids.size) { this.sel = null; return this.requestRender(); } this.sel = { pageId: g.wsel.page.id, ids: g.wsel.ids }; this._wordSelRef = this.sel; UI.buildSelBar(); this.requestRender(); },
