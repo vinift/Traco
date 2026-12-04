@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.57.0
+
+- As barras em vidro agora são o padrão em todo lugar, não só na tela cheia: barra lateral, barra das cores/espessuras, barra de baixo e as pílulas do topo (voltar, botões, título, ⋯). É o mesmo vidro leve da tela cheia.
+- Se notar travadas na pinça ou na rolagem, dá para desligar em Configurações → "Barras em vidro (transparentes)".
+
 ## Novidades da v1.56.4
 
 - Com o lado direito bloqueado, os botões da barra do objeto selecionado (cor, copiar, excluir…) voltam a funcionar com o dedo.
