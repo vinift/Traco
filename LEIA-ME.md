@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.59.1
+
+- **Plano abre a nota certa:** ao tocar num item de estudo/revisão do "Hoje no plano", abre a nota que tem **o mesmo nome da pasta da matéria** (ex.: pasta "Informática" → nota "Informática"), mesmo que você tenha aberto um PDF de aula depois. Maiúsculas e acentos não importam. Se a matéria não tiver uma nota com esse nome, aparece a lista para escolher.
+
 ## Novidades da v1.59.0
 
 - **"Acabaram" nas questões do plano:** quando as questões de uma matéria acabam antes da meta (ex.: 18 de 30 min), toque em **Acabaram** no cartão "Hoje no plano" ou no painel do cronômetro. A meta de questões daquela matéria vale como cumprida hoje com o tempo que você fez (nada de tempo inventado) — o dia, a sequência e o relatório acompanham. Tocar em "acabaram ✕" desfaz.

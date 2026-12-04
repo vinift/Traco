@@ -740,8 +740,9 @@ const HomeTop = {
   notesOf(f) {
     const S = Store.settings, rec = S.recent || [], qb = (Store.folders.find((x) => x.id === f) || {}).qNote, out = [];
     for (const id of Object.keys(Store.heads)) { if (id === qb || id === S.tecErrNote) continue; if (subjectOfNote(id).key === f) out.push(Store.heads[id]); }
-    const ri = (id) => { const i = rec.indexOf(id); return i < 0 ? 1e9 : i; };
-    return out.sort((a, b) => ri(a.id) - ri(b.id) || (b.updated || 0) - (a.updated || 0));
+    const nm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(), fn = nm((Store.folders.find((x) => x.id === f) || {}).name);
+    for (const h of out) h._same = !!fn && nm(h.title) === fn; /* v1.59.1: a nota de estudo tem o mesmo nome da pasta */
+    return out.sort((a, b) => (b._same - a._same) || (b.updated || 0) - (a.updated || 0));
   },
   openFor(o, btn) {
     const S = Store.settings, open = (id) => App.openNote(id);
@@ -750,11 +751,11 @@ const HomeTop = {
     const F = Store.folders.find((x) => x.id === o.f);
     if (o.k === 'q') { const id = typeof Tec !== 'undefined' ? Tec.qbookOf(F) : null; if (id) return open(id); }
     const list = this.notesOf(o.f), rec = S.recent || [];
-    if (o.k !== 'q' && list.length && rec.includes(list[0].id)) return open(list[0].id); /* última aberta da matéria */
+    if (list.length && list[0]._same) return open(list[0].id); /* v1.59.1: nota com o nome da matéria (não a última aberta: o PDF da aula também é aberto só para consultar) */
     if (list.length === 1) return open(list[0].id);
     if (!list.length) { toast('Nenhuma nota nesta matéria — o cronômetro já está contando.', 2600); return; }
     const box = el('div', { class: 'hc-npick' }, el('small', {}, 'Qual nota abrir?'),
-      ...list.slice(0, 8).map((h) => el('button', { class: 'hc-nopt', onclick: () => { closePop(); open(h.id); } }, el('b', {}, h.title || 'Sem título'), el('small', {}, rec.includes(h.id) ? 'aberta recentemente' : new Date(h.updated || h.created || Date.now()).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })))),
+      ...list.slice(0, 8).map((h) => el('button', { class: 'hc-nopt', onclick: () => { closePop(); open(h.id); } }, el('b', {}, h.title || 'Sem título'), el('small', {}, 'editada em ' + new Date(h.updated || h.created || Date.now()).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })))),
       list.length > 8 ? el('button', { class: 'hc-nopt more', onclick: () => { closePop(); Library.openFolder(o.f); } }, `Ver as ${list.length} notas da pasta`) : null,
       el('button', { class: 'hc-nopt skip', onclick: () => closePop() }, 'Só o cronômetro'));
     openPop(btn || $('#homeCards'), box);
