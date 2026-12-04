@@ -1833,3 +1833,15 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .rm-pop .rm-sug span{flex:1}
 /* v1.58.1 — remover questão anulada na telinha da dúvida */
 .tq-why .tq-why-drop{display:block;width:100%;margin-top:10px;padding:9px 12px;border-radius:12px;border:1px solid color-mix(in srgb,#dc2626 35%,transparent);background:color-mix(in srgb,#dc2626 8%,transparent);color:#b91c1c;font-weight:600;font-size:13px;text-align:left}
+/* v1.59.0 — "acabaram as questões" */
+.pl-end{flex:none;padding:3px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);background:transparent;color:var(--accent);font-size:11.5px;font-weight:600;white-space:nowrap}
+.pl-end.on{background:color-mix(in srgb,#16a34a 12%,transparent);border-color:color-mix(in srgb,#16a34a 40%,transparent);color:#15803d}
+.hc-pi .pl-end{margin-left:6px}
+/* v1.59.0: escolher a nota do item do plano */
+.hc-npick{display:flex;flex-direction:column;gap:4px;padding:8px;min-width:230px;max-width:320px}
+.hc-npick>small{color:var(--muted);padding:2px 6px 4px;font-weight:600}
+.hc-nopt{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:8px 10px;border-radius:12px;background:var(--panel2,rgba(127,127,127,.08));border:0;color:var(--text)}
+.hc-nopt b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:280px}
+.hc-nopt small{color:var(--muted);font-size:11.5px}
+.hc-nopt.more{color:var(--accent);font-size:13px}
+.hc-nopt.skip{background:transparent;color:var(--muted);font-size:13px;align-items:center}

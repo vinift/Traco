@@ -709,16 +709,17 @@ const HomeTop = {
     const P = StudyPlan, T = StudyTimer, now = Date.now(), items = P.dayItems(now); if (!items) return null;
     const d = new Date(); d.setHours(0, 0, 0, 0); const a = d.getTime(), st = new Map((P.stats(a, a + 864e5) || []).map((c) => [c.key, c]));
     const sd = (v) => StudyReport.shortDur(v) || '0m', g = new Map();
-    for (const x of items) { const k = x.k + ':' + (x.k === 'r' ? '*' : x.f), o = g.get(k) || { k: x.k, f: x.k === 'r' || x.f === '*' ? null : x.f, min: 0 }; o.min += x.min; g.set(k, o); }
+    for (const x of items) { const k = x.k + ':' + (x.k === 'r' ? '*' : x.f), o = g.get(k) || { k: x.k, f: x.k === 'r' || x.f === '*' ? null : x.f, min: 0 }; o.min += x.min; if (x.end) o.end = 1; g.set(k, o); }
     let tg = 0, td = 0;
     const rows = [...g.values()].map((o) => {
       const gv = o.k === 'v' && !o.f, sb = o.k === 'r' ? RV_SUBJ : gv ? RW_SUBJ : subjectOfNote('f:' + o.f), c = st.get(sb.key) || {}, done = o.k === 'q' ? c.q || 0 : o.k === 'v' && !gv ? c.v || 0 : c.e || 0, goal = o.min * 60000, hit = reached(done, goal);
       tg += goal; td += Math.min(done, goal);
       const on = T.st.running && (o.k === 'r' ? T.st.q === 'r' : gv ? T.st.q === 'v' : (T.st.subj || null) === o.f && (o.k === 'q' ? T.st.q === true : o.k === 'v' ? T.st.q === 'v' : !T.st.q));
-      return el('button', { class: 'hc-pi' + (hit ? ' hit' : '') + (on ? ' on' : ''), onclick: (e) => { e.stopPropagation(); this.go(o); } },
+      return el('button', { class: 'hc-pi' + (hit ? ' hit' : '') + (on ? ' on' : ''), onclick: (e) => { e.stopPropagation(); this.go(o, e.currentTarget); } },
         el('span', { class: 'hc-pk' }, o.k === 'r' ? '🔁' : o.k === 'v' ? '🔄' : o.k === 'q' ? '✍️' : '📖'),
-        el('span', { class: 'hc-pn' }, el('b', {}, o.k === 'r' ? 'Caderno de erros' : gv ? 'Revisão geral' : o.k === 'v' ? 'Revisão · ' + sb.name : sb.name), el('small', {}, on ? '● agora' : `${sd(done)} de ${sd(goal)}`)),
+        el('span', { class: 'hc-pn' }, el('b', {}, o.k === 'r' ? 'Caderno de erros' : gv ? 'Revisão geral' : o.k === 'v' ? 'Revisão · ' + sb.name : sb.name), el('small', {}, on ? '● agora' : o.end ? `${sd(done)} · acabaram` : `${sd(done)} de ${sd(goal)}`)),
         el('i', { class: 'hc-pb' }, el('em', { style: { width: Math.min(100, (done / goal) * 100) + '%', background: o.k === 'q' ? StudyReport.qColor(sb.color) : o.k === 'v' ? RW_SUBJ.color : sb.color } })),
+        o.k === 'q' && o.f && (o.end || !hit) ? P.endBtn(now, o.f, !!o.end, () => this.refreshPlan()) : null, /* v1.59: acabaram as questões */
         el('span', { class: 'hc-pc' }, hit ? '✓' : '▶'));
     });
     const pend = P.pending().length, w = P.week(now);
@@ -728,11 +729,35 @@ const HomeTop = {
       rows.length ? el('div', { class: 'hc-plist' }, ...rows) : el('p', { class: 'hc-meta' }, w && w.name === 'Descanso' ? 'Semana de descanso 😌' : 'Nada planejado para hoje.'),
       pend ? el('button', { class: 'hc-prv', onclick: () => P.redoPop() }, `🔁 ${pend} ${pend === 1 ? 'erro' : 'erros'} para refazer`) : null);
   },
-  go(o) {
+  go(o, btn) {
     const T = StudyTimer; T.setSubj(o.f || T.st.subj); T.setQ(o.k === 'r' ? 'r' : o.k === 'v' ? 'v' : o.k === 'q');
     if (!T.st.running) T.start();
     toast(`Cronômetro: ${o.k === 'r' ? 'caderno de erros' : !o.f ? 'revisão geral' : subjectOfNote('f:' + o.f).name + (o.k === 'q' ? ' · questões' : o.k === 'v' ? ' · revisão' : ' · estudo')}`, 1600);
-    if (o.k === 'r') StudyPlan.redoPop(); this.refreshPlan();
+    this.openFor(o, btn); this.refreshPlan();
+  },
+  /* v1.59: abre a nota do item do plano — questões → caderno da matéria; caderno de erros → o do TEC (senão a lista);
+     estudo/revisão → a última nota aberta da matéria; sem certeza → lista as notas da matéria para escolher */
+  notesOf(f) {
+    const S = Store.settings, rec = S.recent || [], qb = (Store.folders.find((x) => x.id === f) || {}).qNote, out = [];
+    for (const id of Object.keys(Store.heads)) { if (id === qb || id === S.tecErrNote) continue; if (subjectOfNote(id).key === f) out.push(Store.heads[id]); }
+    const ri = (id) => { const i = rec.indexOf(id); return i < 0 ? 1e9 : i; };
+    return out.sort((a, b) => ri(a.id) - ri(b.id) || (b.updated || 0) - (a.updated || 0));
+  },
+  openFor(o, btn) {
+    const S = Store.settings, open = (id) => App.openNote(id);
+    if (o.k === 'r') { if (S.tecErrNote && Store.heads[S.tecErrNote]) open(S.tecErrNote); else StudyPlan.redoPop(); return; }
+    if (!o.f) return; /* revisão geral: qualquer nota */
+    const F = Store.folders.find((x) => x.id === o.f);
+    if (o.k === 'q') { const id = typeof Tec !== 'undefined' ? Tec.qbookOf(F) : null; if (id) return open(id); }
+    const list = this.notesOf(o.f), rec = S.recent || [];
+    if (o.k !== 'q' && list.length && rec.includes(list[0].id)) return open(list[0].id); /* última aberta da matéria */
+    if (list.length === 1) return open(list[0].id);
+    if (!list.length) { toast('Nenhuma nota nesta matéria — o cronômetro já está contando.', 2600); return; }
+    const box = el('div', { class: 'hc-npick' }, el('small', {}, 'Qual nota abrir?'),
+      ...list.slice(0, 8).map((h) => el('button', { class: 'hc-nopt', onclick: () => { closePop(); open(h.id); } }, el('b', {}, h.title || 'Sem título'), el('small', {}, rec.includes(h.id) ? 'aberta recentemente' : new Date(h.updated || h.created || Date.now()).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })))),
+      list.length > 8 ? el('button', { class: 'hc-nopt more', onclick: () => { closePop(); Library.openFolder(o.f); } }, `Ver as ${list.length} notas da pasta`) : null,
+      el('button', { class: 'hc-nopt skip', onclick: () => closePop() }, 'Só o cronômetro'));
+    openPop(btn || $('#homeCards'), box);
   },
   cont() {
     const id = (Store.settings.recent || []).find((x) => Store.heads[x]); if (!id) return null;

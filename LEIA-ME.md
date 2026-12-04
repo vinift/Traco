@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.59.0
+
+- **"Acabaram" nas questões do plano:** quando as questões de uma matéria acabam antes da meta (ex.: 18 de 30 min), toque em **Acabaram** no cartão "Hoje no plano" ou no painel do cronômetro. A meta de questões daquela matéria vale como cumprida hoje com o tempo que você fez (nada de tempo inventado) — o dia, a sequência e o relatório acompanham. Tocar em "acabaram ✕" desfaz.
+- **Abrir a nota pelo plano:** tocar num item do "Hoje no plano" inicia o cronômetro e abre a nota certa: questões → o caderno de questões da matéria; caderno de erros → o caderno de erros; estudo/revisão → a última nota que você abriu daquela matéria. Se não der para saber qual, aparece a lista das notas da matéria para escolher (ou "Só o cronômetro").
+
 ## Novidades da v1.58.1
 
 - Remover questão anulada agora é um botão: toque no número da questão (o mesmo toque da dúvida) e, na telinha do motivo, toque em **🗑 Remover questão (anulada)**. Ela sai do caderno, das estatísticas e do caderno de erros, e não volta ao adicionar PDFs. O item com números no ⋯ saiu.
