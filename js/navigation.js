@@ -215,7 +215,7 @@ const Palm = {
     const S = Store.settings; if (!S || !S.sideBlock || this.paused) return false;
     if (typeof Editor === 'undefined' || !Editor.note) return false;
     const ed = document.getElementById('editor'); if (!ed || ed.classList.contains('hidden')) return false;
-    const tg = e.target; if (!tg || !tg.closest || !tg.closest('#stage, #vscroll')) return false; /* v1.56.2: só a folha; botões, barras e o pausar do cronômetro funcionam */
+    const tg = e.target; if (!tg || !tg.closest || !tg.closest('#stage, #vscroll') || tg.closest('#selBar, #cropBar, #textBar, .sel-bar, button, input, textarea, select, [contenteditable]')) return false; /* v1.56.4: barra da seleção e controles por cima da folha funcionam */ /* v1.56.2: só a folha; botões, barras e o pausar do cronômetro funcionam */
     const f = this.blockPct() / 100; if (!f) return false; const W = innerWidth;
     return S.hand === 'left' ? e.clientX < W * f : e.clientX > W * (1 - f);
   },
@@ -262,7 +262,7 @@ const Palm = {
     const sweep = (e) => { if (e.touches && e.touches.length) return; clearTimeout(this._swT); this._swT = setTimeout(() => this.sweep(), 120); };
     addEventListener('touchend', sweep, true); addEventListener('touchcancel', sweep, true);
     addEventListener('touchstart', () => clearTimeout(this._swT), true);
-    addEventListener('touchstart', (e) => { for (const t of e.changedTouches) if (this.blocked({ clientX: t.clientX, target: t.target })) { if (e.cancelable) e.preventDefault(); return; } }, { capture: true, passive: false });
+    addEventListener('touchstart', (e) => { for (const t of e.changedTouches) if (t.target && t.target.closest && t.target.closest('#vscroll') && this.blocked({ clientX: t.clientX, target: t.target })) { if (e.cancelable) e.preventDefault(); return; } /* v1.56.4: na folha não cancela o touchstart (cancelava o clique da barra da seleção) */ }, { capture: true, passive: false });
     addEventListener('touchstart', (e) => { if (!this.on()) return; for (const t of e.changedTouches) if (!this.safe(t.clientX) && this.big((t.radiusX || 0) * 2, (t.radiusY || 0) * 2) || this.penDown()) { if (e.cancelable) e.preventDefault(); return; } }, { capture: true, passive: false });
     addEventListener('touchmove', (e) => { if (!this.on()) return; for (const t of e.touches) if (!this.safe(t.clientX) && this.big((t.radiusX || 0) * 2, (t.radiusY || 0) * 2)) { if (e.cancelable) e.preventDefault(); return; } }, { capture: true, passive: false });
   },

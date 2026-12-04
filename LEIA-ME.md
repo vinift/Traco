@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.56.4
+
+- Com o lado direito bloqueado, os botões da barra do objeto selecionado (cor, copiar, excluir…) voltam a funcionar com o dedo.
+
 ## Novidades da v1.56.3
 
 - No lado bloqueado, o dedo agora também **move, redimensiona e gira** o que está selecionado (palavras, imagens, formas). Só a rolagem e o zoom continuam travados ali.
