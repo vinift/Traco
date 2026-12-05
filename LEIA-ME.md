@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.67.1
+
+- **Cores em retângulos:** na barra da esquerda, as cores e os degradês da caneta, do marca-texto e do texto agora são retângulos com cantos arredondados, da largura da barra, em vez de bolinhas. Fica mais fácil acertar o toque. Segurar e arrastar para reordenar e o × para remover continuam iguais.
+
 ## Novidades da v1.67.0
 
 - **Remover questões por assunto:** no ⋯ de um caderno de questões, "Remover questões por assunto…" mostra os assuntos do caderno (agrupados por matéria), com quantas questões cada um tem, quantas você já respondeu e os números. Marque os que vieram errados e toque em Remover: elas saem, as outras são renumeradas e mantêm as respostas e o que você escreveu. As removidas não voltam ao adicionar PDFs, reorganizar ou atualizar o caderno de erros. Se alguma já foi respondida, dá para marcar também "tirar as respostas delas das estatísticas e do caderno de erros" (vem desmarcado).

@@ -1867,3 +1867,8 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .rm-pop .rm-mat{font-weight:700;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:6px 2px 0}
 .rm-pop .rm-src b.rm-wrap{white-space:normal}
 .rm-pop .rp-list{max-height:52vh;overflow:auto}
+
+/* v1.67.1: cores e degradês da barra da esquerda em retângulos arredondados, da largura da barra (mais fáceis de tocar) */
+#editor .subrail .scol>.cdot{width:var(--wcw);height:calc(var(--cd) - 4px);border-radius:calc(var(--cd) / 3.2)}
+#editor .subrail .scol>.cdot.sel{box-shadow:0 0 0 2px var(--ch),0 0 0 4px var(--chacc)}
+#editor .subrail .scol>.cdot .xbadge{top:-6px;right:-6px}
