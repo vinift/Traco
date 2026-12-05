@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.62.0
+
+- **Adiar o resto de uma matéria para amanhã:** no "Hoje no plano" (tela inicial) e no painel do cronômetro, uma matéria que não vai fechar hoje tem o botão **Adiar ⇢**. Hoje passa a contar como cumprido (a sequência não quebra), e amanhã aparece um item extra "Matéria · adiado de ontem" com o tempo que faltou. O tempo que você estudar da matéria amanhã cobre primeiro a meta normal e depois o adiado.
+- Se amanhã terminar sem cumprir a meta normal + o adiado, o dia de hoje volta a ficar como não batido (aparece "adiado, não cumprido"). Tocar em "adiado ✕" no mesmo dia desfaz.
+- O cartão "Estudo de hoje" agora atualiza na hora ao tocar em Encerrar/Acabaram/Adiar.
+
 ## Novidades da v1.61.0
 
 - **Segurar o dedo também seleciona formas:** além das palavras escritas, segurar o dedo (0,4 s) em cima de um colchete, reta ou linha com cantos feitos com o "segurar para forma" (e dos atalhos rápidos) seleciona a forma. Arrastando depois, junta palavras e formas por onde o dedo passa. Atalhos rápidos (ex.: número romano) entram inteiros. As formas selecionadas ganham o mesmo brilho roxo das palavras.

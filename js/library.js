@@ -703,23 +703,24 @@ const HomeTop = {
     clearInterval(this._t); this._t = setInterval(() => { if ($('#library') && !$('#library').classList.contains('hidden') && document.visibilityState === 'visible' && !$('#homeCards').classList.contains('hidden')) { const s2 = this.study(), old = $('#homeCards .hc-study'); if (s2 && old) old.replaceWith(s2); this.refreshPlan(); } }, 60000);
   },
   /* v1.15: "Hoje no plano" — o que fazer hoje pelo plano de estudos; tocar num item escolhe a matéria e o modo no cronômetro e começa */
-  refreshPlan() { const box = $('#homeCards'); if (!box || box.classList.contains('hidden')) return; const p2 = this.plan(), old = $('#homeCards .hc-plan'); if (old && p2) old.replaceWith(p2); else if (old) old.remove(); else if (p2) box.append(p2); },
+  refreshPlan() { const box = $('#homeCards'); if (!box || box.classList.contains('hidden')) return; try { const s2 = StudyTimer.st && this.study(), os = $('#homeCards .hc-study'); if (s2 && os) os.replaceWith(s2); } catch (e) {} /* v1.62: a meta do dia muda com Encerrar/Adiar */ const p2 = this.plan(), old = $('#homeCards .hc-plan'); if (old && p2) old.replaceWith(p2); else if (old) old.remove(); else if (p2) box.append(p2); },
   plan() {
     if (typeof StudyPlan === 'undefined' || typeof StudyTimer === 'undefined' || !StudyTimer.st || !StudyTimer.log) return null;
     const P = StudyPlan, T = StudyTimer, now = Date.now(), items = P.dayItems(now); if (!items) return null;
     const d = new Date(); d.setHours(0, 0, 0, 0); const a = d.getTime(), st = new Map((P.stats(a, a + 864e5) || []).map((c) => [c.key, c]));
     const sd = (v) => StudyReport.shortDur(v) || '0m', g = new Map();
-    for (const x of items) { const k = x.k + ':' + (x.k === 'r' ? '*' : x.f), o = g.get(k) || { k: x.k, f: x.k === 'r' || x.f === '*' ? null : x.f, min: 0 }; o.min += x.min; if (x.end) o.end = 1; g.set(k, o); }
+    for (const x of items) { const k = x.k + ':' + (x.k === 'r' ? '*' : x.f) + (x.dfr ? ':d' : ''), o = g.get(k) || { k: x.k, f: x.k === 'r' || x.f === '*' ? null : x.f, min: 0 }; o.min += x.min; if (x.end) o.end = 1; if (x.def) o.def = x.def; if (x.dfr) o.dfr = x.dfr; g.set(k, o); }
+    const base = (o) => { const n = g.get(o.k + ':' + o.f); return n ? n.min * 60000 : 0; }; /* v1.62: o item adiado de ontem conta o que passar da meta normal */
     let tg = 0, td = 0;
     const rows = [...g.values()].map((o) => {
-      const gv = o.k === 'v' && !o.f, sb = o.k === 'r' ? RV_SUBJ : gv ? RW_SUBJ : subjectOfNote('f:' + o.f), c = st.get(sb.key) || {}, done = o.k === 'q' ? c.q || 0 : o.k === 'v' && !gv ? c.v || 0 : c.e || 0, goal = o.min * 60000, hit = reached(done, goal);
+      const gv = o.k === 'v' && !o.f, sb = o.k === 'r' ? RV_SUBJ : gv ? RW_SUBJ : subjectOfNote('f:' + o.f), c = st.get(sb.key) || {}, done0 = o.k === 'q' ? c.q || 0 : o.k === 'v' && !gv ? c.v || 0 : c.e || 0, done = o.dfr ? Math.max(0, done0 - base(o)) : done0, goal = o.min * 60000, hit = reached(done, goal);
       tg += goal; td += Math.min(done, goal);
       const on = T.st.running && (o.k === 'r' ? T.st.q === 'r' : gv ? T.st.q === 'v' : (T.st.subj || null) === o.f && (o.k === 'q' ? T.st.q === true : o.k === 'v' ? T.st.q === 'v' : !T.st.q));
       return el('button', { class: 'hc-pi' + (hit ? ' hit' : '') + (on ? ' on' : ''), onclick: (e) => { e.stopPropagation(); this.go(o, e.currentTarget); } },
         el('span', { class: 'hc-pk' }, o.k === 'r' ? '🔁' : o.k === 'v' ? '🔄' : o.k === 'q' ? '✍️' : '📖'),
-        el('span', { class: 'hc-pn' }, el('b', {}, o.k === 'r' ? 'Caderno de erros' : gv ? 'Revisão geral' : o.k === 'v' ? 'Revisão · ' + sb.name : sb.name), el('small', {}, on ? '● agora' : o.end ? `${sd(done)} · ${o.k === 'q' ? 'acabaram' : 'encerrado'}` : `${sd(done)} de ${sd(goal)}`)),
+        el('span', { class: 'hc-pn' }, el('b', {}, o.k === 'r' ? 'Caderno de erros' : gv ? 'Revisão geral' : o.k === 'v' ? 'Revisão · ' + sb.name : sb.name, o.dfr ? el('em', { class: 'hc-dfr' }, ' · adiado de ' + (StudyPlan.dk(now - 864e5) === o.dfr ? 'ontem' : StudyPlan.dateOf(o.dfr).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))) : null), el('small', {}, on ? '● agora' : o.def ? `${sd(done)} · resto adiado para amanhã` : o.end ? `${sd(done)} · ${o.k === 'q' ? 'acabaram' : 'encerrado'}` : `${sd(done)} de ${sd(goal)}`)),
         el('i', { class: 'hc-pb' }, el('em', { style: { width: Math.min(100, (done / goal) * 100) + '%', background: o.k === 'q' ? StudyReport.qColor(sb.color) : o.k === 'v' ? RW_SUBJ.color : sb.color } })),
-        o.f && 'eqv'.includes(o.k) && (o.end || (!hit && (o.k === 'q' || done > 0))) ? P.endBtn(now, o.f, !!o.end, () => this.refreshPlan(), o.k) : null, /* v1.59: acabaram as questões; v1.60: encerrar estudo/revisão por hoje */
+        ...(o.f && 'eqv'.includes(o.k) && !o.dfr ? P.endBtns(now, o.f, o.k, done, goal, o.end, o.def, () => this.refreshPlan()) : []), /* v1.59: acabaram as questões; v1.60: encerrar estudo/revisão por hoje; v1.62: adiar */
         el('span', { class: 'hc-pc' }, hit ? '✓' : '▶'));
     });
     const pend = P.pending().length, w = P.week(now);

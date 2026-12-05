@@ -1851,3 +1851,9 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .lib-scroll>.lib-body{flex:1 0 auto;overflow:visible}
 .lib-scroll>.lib-bar{position:sticky;top:0;z-index:4;background:color-mix(in srgb,var(--home) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .pl-ends{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+
+/* v1.62: adiar o resto para amanhã */
+.pl-def{border-style:dashed}
+.pl-def.on{background:color-mix(in srgb,#2563eb 10%,transparent);border-color:color-mix(in srgb,#2563eb 40%,transparent);color:#1d4ed8;border-style:solid}
+.pl-def.fail{background:color-mix(in srgb,#dc2626 10%,transparent);border-color:color-mix(in srgb,#dc2626 40%,transparent);color:#b91c1c}
+.hc-dfr{font-style:normal;font-weight:500;opacity:.7;font-size:.9em}

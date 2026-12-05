@@ -50,13 +50,29 @@ const StudyPlan = {
   /* v1.60: também estudo ('e:' + pasta) e revisão ('v:' + pasta) — "encerrar por hoje": a meta do dia vira o tempo feito */
   endKey(f, kind = 'q') { return kind === 'q' ? f : kind + ':' + f; },
   qEnded(t, f, kind = 'q') { const L = StudyTimer.log, k = this.dk(t); return !!(L && L.qEnd && (L.qEnd[k] || []).includes(this.endKey(f, kind))); },
-  setQEnd(t, f, on, kind = 'q') { f = this.endKey(f, kind); const L = StudyTimer.log, k = this.dk(t), Q = (L.qEnd = L.qEnd || {}), a = new Set(Q[k] || []); on ? a.add(f) : a.delete(f); if (a.size) Q[k] = [...a]; else delete Q[k];
+  setQEnd(t, f, on, kind = 'q') { f = this.endKey(f, kind); const L = StudyTimer.log, k = this.dk(t), Q = (L.qEnd = L.qEnd || {}), a = new Set(Q[k] || []); on ? a.add(f) : a.delete(f); if (a.size) Q[k] = [...a]; else delete Q[k]; if (on) { const kd = kind, fd = f.includes(':') ? f.split(':')[1] : f; L.defer = (L.defer || []).filter((d) => !(d.from === k && d.f === fd && d.k === kd)); }
     const ks = Object.keys(Q).sort(); while (ks.length > 120) delete Q[ks.shift()]; this.save(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); },
   qDone(t, f, kind = 'q') { const d = this.dateOf(t); d.setHours(0, 0, 0, 0); const a = d.getTime(), key = subjectOfNote('f:' + f).key; let v = 0;
     const ok = (x) => kind === 'q' ? x.q && !x.r : kind === 'v' ? x.v : !x.q && !x.r && !x.v;
     for (const [x, ms] of StudyReport.within(a, StudyReport.addDays(a, 1))) if (ok(x) && StudyReport.subj(x).key === key) v += ms; return v; },
-  dayItems(t) { const w = this.week(t); if (!w) return null; const it = w.days[this.dateOf(t).getDay()] || [];
-    return it.map((x) => ('eqv'.includes(x.k) && x.f && x.f !== '*' && this.qEnded(t, x.f, x.k) ? { ...x, min: Math.min(x.min, this.qDone(t, x.f, x.k) / 60000), end: 1 } : x)); },
+  /* v1.62: adiar o resto para amanhã — StudyTimer.log.defer = [{id, from, to, f, k}]. No dia de origem a meta da matéria vira o
+     feito (cumprido provisório); amanhã entra um item extra com o resto (meta do dia de origem − feito nele). Se amanhã terminar sem
+     cumprir meta normal + resto, o dia de origem volta à meta inteira (def 'fail'). */
+  rawItems(t) { const w = this.week(t); return w ? w.days[this.dateOf(t).getDay()] || [] : null; },
+  baseMin(t, f, k) { return (this.rawItems(t) || []).filter((x) => x.f === f && x.k === k).reduce((s, x) => s + x.min, 0); },
+  defs() { const L = StudyTimer.log; return (L && L.defer) || []; },
+  defRest(d) { return Math.max(0, this.baseMin(d.from, d.f, d.k) - this.qDone(d.from, d.f, d.k) / 60000); },
+  defState(d) { const need = this.baseMin(d.to, d.f, d.k) + this.defRest(d); if (this.qDone(d.to, d.f, d.k) / 60000 >= need - 0.5) return 'ok'; const e = this.dateOf(d.to); e.setHours(24, 0, 0, 0); return Date.now() >= e.getTime() ? 'fail' : 'wait'; },
+  defOf(t, f, k) { const dk = this.dk(t); return this.defs().find((d) => d.from === dk && d.f === f && d.k === k) || null; },
+  hasDfr(t, f, k) { const dk = this.dk(t); return this.defs().some((d) => d.to === dk && d.f === f && d.k === k); },
+  setDefer(t, f, on, kind) { const L = StudyTimer.log, from = this.dk(t), to = this.dk(this.dateOf(t).getTime() + 864e5); let D = (L.defer || []).filter((d) => !(d.from === from && d.f === f && d.k === kind));
+    if (on) { D.push({ id: uid(), from, to, f, k: kind }); if (this.qEnded(t, f, kind)) this.setQEnd(t, f, false, kind); } D.sort((a, b) => (a.from < b.from ? -1 : 1)); while (D.length > 120) D.shift(); L.defer = D; this.save(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); },
+  dayItems(t) { const k = this.dk(t), raw = this.rawItems(t), D = this.defs();
+    const ex = D.filter((d) => d.to === k).map((d) => { const r = this.defRest(d); return r > 0.5 ? { id: 'dfr-' + d.id, f: d.f, k: d.k, min: r, dfr: d.from } : null; }).filter(Boolean);
+    if (!raw && !ex.length) return null;
+    return (raw || []).map((x) => { if (!('eqv'.includes(x.k) && x.f && x.f !== '*')) return x;
+      const d = D.find((d) => d.from === k && d.f === x.f && d.k === x.k); if (d) { const st = this.defState(d); return st === 'fail' ? { ...x, def: st } : { ...x, min: Math.min(x.min, this.qDone(t, x.f, x.k) / 60000), def: st }; }
+      return this.qEnded(t, x.f, x.k) ? { ...x, min: Math.min(x.min, this.qDone(t, x.f, x.k) / 60000), end: 1 } : x; }).concat(ex); },
   goalFor(key, t, k) { const it = this.dayItems(t); return it ? it.filter((x) => x.f === key && x.k === k).reduce((s, x) => s + x.min, 0) * 60000 : null; },
   /* antes de mudar um plano: guarda como ele era até o domingo passado (as semanas que já passaram não mudam) */
   keepHist(p) {
@@ -68,7 +84,7 @@ const StudyPlan = {
   stats(a, b) {
     const R = StudyReport, m = new Map(); let any = false;
     const get = (sb) => { let c = m.get(sb.key); if (!c) m.set(sb.key, (c = { ...sb, e: 0, q: 0, v: 0, ge: 0, gq: 0, gv: 0, ok: 0, no: 0 })); return c; };
-    for (let t = a; t < b; t = R.addDays(t, 1)) { const it = this.dayItems(t + 43200000); if (!it) continue; any = true; for (const x of it) { if (x.k === 'r') { get(RV_SUBJ).ge += x.min * 60000; continue; } if (x.k === 'v' && x.f === '*') { get(RW_SUBJ).ge += x.min * 60000; continue; } if (x.k === 'v') { const cv = get(subjectOfNote('f:' + x.f)); cv.gv += x.min * 60000; if (x.end) cv.vend = 1; continue; } const c = get(subjectOfNote('f:' + x.f)); if (x.k === 'q') { c.gq += x.min * 60000; if (x.end) c.qend = 1; } else { c.ge += x.min * 60000; if (x.end) c.eend = 1; } } }
+    for (let t = a; t < b; t = R.addDays(t, 1)) { const it = this.dayItems(t + 43200000); if (!it) continue; any = true; for (const x of it) { if (x.k === 'r') { get(RV_SUBJ).ge += x.min * 60000; continue; } if (x.k === 'v' && x.f === '*') { get(RW_SUBJ).ge += x.min * 60000; continue; } if (x.k === 'v') { const cv = get(subjectOfNote('f:' + x.f)); cv.gv += x.min * 60000; if (x.end) cv.vend = 1; if (x.def) cv.vdef = x.def; continue; } const c = get(subjectOfNote('f:' + x.f)); if (x.k === 'q') { c.gq += x.min * 60000; if (x.end) c.qend = 1; if (x.def) c.qdef = x.def; } else { c.ge += x.min * 60000; if (x.end) c.eend = 1; if (x.def) c.edef = x.def; } } }
     if (!any) return null;
     let allV = 0; for (const [x, v] of R.within(a, b)) { if (x.r) { get(RV_SUBJ).e += v; continue; } if (x.v) { allV += v; const sb = R.subj(x); if (sb.key !== '_v') get(sb).v += v; continue; } /* v1.16: revisão */ /* v1.15: o tempo do caderno de erros vai para a linha própria */ const c = get(R.subj(x)); if (x.q) c.q += v; else c.e += v; }
     /* revisão geral = toda a revisão do período menos o que já cumpriu a revisão de matérias específicas */
@@ -80,18 +96,28 @@ const StudyPlan = {
   has(c) { return !!(c.ge || c.gq || c.gv || c.e || c.q || c.v); },
   rows(list, endT) {
     const T = StudyTimer, sd = (v) => StudyReport.shortDur(v) || '0m';
-    const cell = (ic, v, g, col, end) => el('span', { class: 'pl-cell' + (reached(v, g) ? ' hit' : '') + (!g && !v ? ' nil' : '') }, el('small', {}, end ? `${ic} ${sd(v)} · ${ic === '✍️' ? 'acabaram' : 'encerrado'} ✓` : `${ic} ${sd(v)}${g ? ' / ' + sd(g) : ''}${reached(v, g) ? ' ✓' : ''}`), g ? el('i', { class: 'pl-bar' }, el('b', { style: { width: Math.min(100, (v / g) * 100) + '%', background: col } })) : null);
+    const cell = (ic, v, g, col, end, def) => el('span', { class: 'pl-cell' + (reached(v, g) ? ' hit' : '') + (!g && !v ? ' nil' : '') }, el('small', {}, def ? `${ic} ${sd(v)} · ${def === 'fail' ? 'adiado, não cumprido' : def === 'ok' ? 'adiado e cumprido ✓' : 'adiado p/ amanhã ✓'}` : end ? `${ic} ${sd(v)} · ${ic === '✍️' ? 'acabaram' : 'encerrado'} ✓` : `${ic} ${sd(v)}${g ? ' / ' + sd(g) : ''}${reached(v, g) ? ' ✓' : ''}`), g ? el('i', { class: 'pl-bar' }, el('b', { style: { width: Math.min(100, (v / g) * 100) + '%', background: col } })) : null);
     const hv = list.some((c) => c.key[0] !== '_' && (c.v || c.gv)), blank = () => el('span', { class: 'pl-cell' });
     return el('div', { class: 'pl-rows' + (hv ? ' hv' : '') }, ...list.map((c) => el('div', { class: 'pl-row' }, el('span', { class: 'rp-name' }, el('i', { class: 'sr-dot', style: { background: c.color } }), c.name),
-      c.key === '_r' ? cell('🔁', c.e, c.ge, c.color) : c.key === '_v' ? cell('🔄', c.e, c.ge, c.color) : cell('📖', c.e, c.ge, c.color, c.eend), c.key === '_r' ? el('span', { class: 'pl-cell' }, el('small', { class: 'pl-pend' }, `${this.pending().length} para refazer`)) : c.key === '_v' ? blank() : cell('✍️', c.q, c.gq, StudyReport.qColor(c.color), c.qend),
-      hv ? (c.key[0] === '_' || !(c.v || c.gv) ? blank() : cell('🔄', c.v, c.gv, RW_SUBJ.color, c.vend)) : null,
-      (() => { const bs = endT == null || c.key[0] === '_' ? [] : [['e', c.e, c.ge, c.eend], ['q', c.q, c.gq, c.qend], ['v', c.v, c.gv, c.vend]].filter(([k, v, g, en]) => en || (g && !reached(v, g) && (k === 'q' || v > 0))).map(([k, , , en]) => this.endBtn(endT, c.key, !!en, null, k, true));
+      c.key === '_r' ? cell('🔁', c.e, c.ge, c.color) : c.key === '_v' ? cell('🔄', c.e, c.ge, c.color) : cell('📖', c.e, c.ge, c.color, c.eend, c.edef), c.key === '_r' ? el('span', { class: 'pl-cell' }, el('small', { class: 'pl-pend' }, `${this.pending().length} para refazer`)) : c.key === '_v' ? blank() : cell('✍️', c.q, c.gq, StudyReport.qColor(c.color), c.qend, c.qdef),
+      hv ? (c.key[0] === '_' || !(c.v || c.gv) ? blank() : cell('🔄', c.v, c.gv, RW_SUBJ.color, c.vend, c.vdef)) : null,
+      (() => { const bs = endT == null || c.key[0] === '_' ? [] : [['e', c.e, c.ge, c.eend, c.edef], ['q', c.q, c.gq, c.qend, c.qdef], ['v', c.v, c.gv, c.vend, c.vdef]].flatMap(([k, v, g, en, df]) => this.endBtns(endT, c.key, k, v, g, en, df, null, true));
         return bs.length ? el('span', { class: 'pl-ends' }, ...bs) : el('small', { class: 'pl-ans' }, c.ok + c.no ? `✓${c.ok} ✗${c.no}` : ''); })())));
   },
   /* botão "acabaram" (as questões da matéria acabaram hoje); de novo = desfaz */
   endBtn(t, f, on, after, kind = 'q', ic) {
     const q = kind === 'q', pre = ic ? (q ? '✍️ ' : kind === 'v' ? '🔄 ' : '📖 ') : '';
     return el('button', { class: 'pl-end' + (on ? ' on' : ''), title: on ? 'Desfazer: volta a meta inteira de hoje' : q ? 'Acabaram as questões desta matéria: a meta de hoje fica no tempo que você fez' : 'Encerrar por hoje: a meta de hoje fica no tempo que você fez (o resto fica para a próxima)', onclick: (e) => { e.stopPropagation(); this.setQEnd(t, f, !on, kind); if (after) after(); else { const box = e.target.closest('.tm-qday'); if (box) box.replaceWith(this.todayEl()); } if (typeof HomeTop !== 'undefined') HomeTop.refreshPlan(); } }, pre + (on ? (q ? 'acabaram ✕' : 'encerrado ✕') : (q ? 'Acabaram' : 'Encerrar')));
+  },
+  /* v1.62: botões de um item do dia — Encerrar/Acabaram e Adiar (só hoje, e não num item que já é o adiado de ontem) */
+  endBtns(t, f, k, v, g, en, df, after, ic) {
+    if (df) return [this.deferBtn(t, f, true, after, k, ic, df)];
+    const out = [], dfr = this.hasDfr(t, f, k); if (en || (!dfr && g && !reached(v, g) && (k === 'q' || v > 0))) out.push(this.endBtn(t, f, !!en, after, k, ic));
+    if (!en && g && !reached(v, g) && this.dk(t) === this.dk(Date.now()) && !dfr) out.push(this.deferBtn(t, f, false, after, k, ic)); return out;
+  },
+  deferBtn(t, f, on, after, kind, ic, df) {
+    const pre = ic ? (kind === 'q' ? '✍️ ' : kind === 'v' ? '🔄 ' : '📖 ') : '', today = this.dk(t) === this.dk(Date.now());
+    return el('button', { class: 'pl-end pl-def' + (on ? ' on' : '') + (df === 'fail' ? ' fail' : ''), disabled: on && !today ? true : null, title: on ? 'Desfazer o adiamento: volta a meta inteira de hoje e tira o item de amanhã' : 'Adiar o resto para amanhã: hoje conta como cumprido se amanhã você fizer o resto além da meta normal', onclick: (e) => { e.stopPropagation(); this.setDefer(t, f, !on, kind); if (after) after(); else { const box = e.target.closest('.tm-qday'); if (box) box.replaceWith(this.todayEl()); } if (typeof HomeTop !== 'undefined') HomeTop.refreshPlan(); } }, pre + (on ? (today ? 'adiado ✕' : df === 'fail' ? 'adiado ✗' : 'adiado') : 'Adiar ⇢'));
   },
   /* "Semana 2/4 · Foco" */
   label(w) { if (w && w.per) return `${w.name} · até ${this.dateOf(w.per.to).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`; return w ? (w.pos != null && !w.custom && !(this.data().weeks[w.mon] || {}).plan ? `Semana ${w.pos + 1}/${w.n} · ${w.name}` : w.name + (w.custom ? ' (só esta semana)' : '')) : ''; },
