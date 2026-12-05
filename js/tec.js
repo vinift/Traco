@@ -84,6 +84,8 @@ const Tec = {
     const cx = page.elements.find((e) => e.tqx != null && (() => { const b = elBBox(e); return b && x >= b.x - 8 && x <= b.x + b.w + 8 && y >= b.y - 8 && y <= b.y + b.h + 8; })()); /* v1.24: "↺ limpar" (v1.25: área maior) */
     const tn = page.elements.find((e) => e.tqn != null && (() => { const b = elBBox(e); return b && x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6; })()); /* v1.40.1: nota da dúvida */
     if (tn) { this.toggleNote(note, page, tn); return true; }
+    if (T.gbx) for (const [gid, B] of Object.entries(T.gbx)) { if (!B.nav || B.box[0] !== idx) continue; const i = B.items.indexOf(this.gCur(T, gid)), hit = (r) => r && x >= r[0] - 5 && x <= r[0] + r[2] + 5 && y >= r[1] - 5 && y <= r[1] + r[3] + 5; /* v1.70.1: setas e "TEC nº" desenhados no PDF */
+      if (hit(B.nav.prev)) { if (i > 0) this.gSwitch(note, gid, B.items[i - 1]); return true; } if (hit(B.nav.next)) { if (i < B.items.length - 1) this.gSwitch(note, gid, B.items[i + 1]); return true; } if (hit(B.nav.tec)) { window.open(this.url(T.q[B.items[i]].id), '_blank'); return true; } }
     const gbt = T.gbx && page.elements.find((e) => e.tqb != null && e.act && (() => { const b = elBBox(e); return b && x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4; })()); /* v1.69.2: setas, etiquetas e "TEC nº" do quadro do grupo */
     if (gbt) { if (gbt.act.tec) window.open(this.url(gbt.act.tec), '_blank'); else if (gbt.act.go != null) this.gSwitch(note, String(gbt.tqb), String(gbt.act.go)); return true; }
     if (cx) { const num = String(cx.tqx); this.clear(note, page, num, true); toast(`Questão ${num} limpa — como se nunca tivesse sido feita`, 2200); return true; }
@@ -145,23 +147,20 @@ const Tec = {
      ficam nos dados (T.ans/T.d) e voltam ao trocar. T.gq/T.gw guardam o tqa e o motivo da dúvida de quem saiu da tela. */
   gCur(T, gid) { const B = T.gbx && T.gbx[gid]; return B ? String((T.gcur && T.gcur[gid] && B.items.includes(String(T.gcur[gid])) ? T.gcur[gid] : B.items[0])) : null; },
   gHidden(T) { const H = new Set(); if (!T || !T.gbx) return H; for (const [gid, B] of Object.entries(T.gbx)) { const c = this.gCur(T, gid); for (const n of B.items) if (n !== c) H.add(n); } return H; },
-  gboxEls(note, gid) {
-    const T = note.tec, B = T.gbx[gid], cur = this.gCur(T, gid), q = T.q[cur], i = B.items.indexOf(cur), m = B.items.length, [, x, y, w, h] = B.box, ACC = '#7c3aed', tg = { tqb: gid };
-    const btn = (t, bx, bw, act, on) => { const base = { type: 'text', text: t, size: 14, bold: true, auto: true, w: 200, x: 0, y: 0 }, L = layoutText(base); return { ...base, id: uid(), x: bx + (bw - L.w) / 2, y: y + 7 + (20 - L.h) / 2, color: on ? ACC : '#c4c8d2', bg: on ? '#ede9fe' : '#f3f4f6', pbox: [bx, y + 7, bw, 20], ...tg, ...(on ? { act } : {}) }; };
-    const badge = (() => { const base = { type: 'text', text: cur, size: 12, bold: true, auto: true, w: 200, x: 0, y: 0 }, L = layoutText(base); return { ...base, id: uid(), x: x + 10 + (40 - L.w) / 2, y: y + 7 + (20 - L.h) / 2, color: '#ffffff', bg: ACC, pbox: [x + 10, y + 7, 40, 20], ...tg }; })();
-    const tecT = { id: uid(), type: 'text', text: `TEC nº ${q.on || cur}  ›`, size: 10.5, bold: true, auto: true, w: 200, x: 0, y: y + 10, color: ACC, ...tg, act: { tec: q.id } }; tecT.x = x + w - 14 - layoutText(tecT).w;
-    const els = [badge, btn('‹', x + 58, 30, { go: B.items[i - 1] }, i > 0), btn('›', x + 92, 30, { go: B.items[i + 1] }, i < m - 1),
-      { id: uid(), type: 'text', text: `item ${i + 1} de ${m}`, size: 11, auto: true, w: 200, x: x + 132, y: y + 10, color: '#6b7280', ...tg }, tecT,
-      { id: uid(), type: 'text', text: q.it || '', size: 12.5, w: w - 28, x: x + 14, y: y + 38, color: '#1f2937', ...tg }];
-    let xr = x + w - 12; const cy = y + h - 10 - 20;
-    for (const n of [...B.items].reverse()) { const A = T.ans[n], lab = n + (A ? (A.ok === false ? ' ✗' : A.ok ? ' ✓' : ' •') : ''), kind = A ? (A.ok === false ? 'no' : A.ok ? 'ok' : 'gray') : 'gray', pw = this.pillW(lab);
-      xr -= pw; els.push(this.pill(xr, cy + 3, lab, kind, { ...tg, act: { go: n }, ...(n === cur ? { frame: { color: ACC, w: 1.4, r: 7, pad: 3 } } : {}) })); xr -= 6; }
+  gboxEls(note, gid) { /* v1.70.1: o resto do quadro (número, setas, texto do item) é o PDF; aqui só as etiquetas dos itens */
+    const T = note.tec, B = T.gbx[gid], cur = this.gCur(T, gid), [, x, y, w, h] = B.box, ACC = '#7c3aed', els = []; let xr = x + w - 12; const cy = y + h - 12 - 20;
+    const M = this.seen();
+    for (const n of [...B.items].reverse()) { const A = T.ans[n], sw = !A && M.get(T.q[n].id), was = sw && sw.n !== note.id, lab = n + (A ? (A.ok === false ? ' ✗' : A.ok ? ' ✓' : ' •') : was ? ' ↺' : ''), kind = A ? (A.ok === false ? 'no' : A.ok ? 'ok' : 'gray') : was ? 'warn' : 'gray', pw = this.pillW(lab); /* ↺ = já feita em outro caderno */
+      xr -= pw; els.push(this.pill(xr, cy + 3, lab, kind, { tqb: gid, act: { go: n }, lock: true, ...(n === cur ? { frame: { color: ACC, w: 1.4, r: 7, pad: 3 } } : {}) })); xr -= 6; }
     return els;
   },
+  /* tira do fim as páginas dos outros itens dos grupos (ficam só no PDF, mostradas por page.pdf.alt) */
+  trimVar(pages, T2) { const vs = Object.values((T2 && T2.gbx) || {}).flatMap((B) => (B.var || []).slice(1)); if (vs.length) pages.length = Math.min(pages.length, Math.min(...vs)); return pages; },
   /* põe na página o quadro do item da vez e só as marcas dele (direct = nota fora do editor, sem desfazer) */
   gSync(note, gid, direct, force) {
     const T = note.tec, B = T.gbx && T.gbx[gid]; if (!B) return 0; const pg = note.pages.find((p) => p.pdf && p.pdf.blobId === T.blob && p.pdf.index === B.box[0]); if (!pg) return 0;
     const cur = this.gCur(T, gid), want = this.gboxEls(note, gid), have = pg.elements.filter((e) => e.tqb != null && String(e.tqb) === gid);
+    if (B.var) { const alt = B.var[B.items.indexOf(cur)], a0 = alt != null && alt !== pg.pdf.index ? alt : null; if ((pg.pdf.alt ?? null) !== a0) { const { alt: _x, ...rest } = pg.pdf; pg.pdf = a0 != null ? { ...rest, alt: a0 } : rest; force = true; if (!direct) { Editor.markChanged(); Editor.requestRender(); } } } /* v1.70.1: a página mostra o PDF do item da vez */
     const sig = (L) => L.map((e) => `${e.text}:${Math.round(e.x)}:${Math.round(e.y)}:${e.color}:${e.frame ? 1 : 0}`).sort().join('|');
     if (!force && sig(have) === sig(want)) return 0;
     const ops = [], gq = (T.gq = T.gq || {}), gw = (T.gw = T.gw || {});
@@ -385,49 +384,56 @@ const Tec = {
     const U = (v) => Math.round((v / K) * 10) / 10;
     /* v1.69.2: página do grupo — enunciado (recorte do PDF) no topo, um quadro com o item da vez (texto do app, setas ‹ ›, Certo/Errado
        no PDF, iguais para todos os itens) e o rascunho no resto da página. Devolve o índice depois do grupo. */
+    const grpJobs = [];
     const grpPage = async (k) => {
       const gr = gOf(k), mem = []; let j = k; while (j < list.length && gOf(j) === gr) mem.push(list[j++]);
       const nums = mem.map((it, i) => (keep ? String(keep[it.q.id] || k + i + 1) : String(k + i + 1)));
-      const f0 = mem[0], q0 = f0.q, R0 = f0.R, pdl0 = f0.pdl; onStep(`Montando a questão ${k + 1} de ${list.length}`);
-      const PH = (pg) => pdl0.getPage(pg).getSize().height / K, pmq = (pg) => R0.pm[pg] || { hb: 0, ft: PH(pg) }, ftOf = (pg) => Math.min(PH(pg), pmq(pg).ft) - 4, hbOf = (pg) => pmq(pg).hb + 4;
-      const cutL = q0.ln[gr.p], a = q0.nr, y0 = a[2] - 6, y1 = cutL[1] - 1, zp = cutL[0], parts = [];
-      if (a[0] === zp) parts.push([a[0], y0, y1]); else { parts.push([a[0], y0, ftOf(a[0])]); for (let pg = a[0] + 1; pg < zp; pg++) parts.push([pg, hbOf(pg), ftOf(pg)]); parts.push([zp, hbOf(zp), y1]); }
-      const left = Math.max(8, a[1] - 8), cx = M - 8, cw = cwPt + 16, ACC = PL.rgb(0.486, 0.227, 0.929), pf = this.isPF(q0.banca), GOLD = PL.rgb(0.79, 0.6, 0.11), NAVY = PL.rgb(0.07, 0.19, 0.42);
-      const txt = mem.map((it) => { const L = it.q.ln.slice(gr.p), mx = Math.max(...L.map((l) => l[3].length)); let t = ''; L.forEach((l, i) => { t += (i ? (L[i - 1][3].length < mx * 0.6 ? '\n' : ' ') : '') + l[3].trim(); }); const nt = notes && notes[it.q.id]; return nt ? t + '\n\n🤔 Sua dúvida: ' + nt : t; });
-      const bwU = U(cw), TS = 12.5, tH = Math.max(...txt.map((t) => { try { return layoutText({ type: 'text', text: t, size: TS, w: bwU - 28, x: 0, y: 0 }).h; } catch (_) { return 60; } }));
-      const boxH = (34 + tH + 14 + 30) * K, stemH = parts.reduce((s0, [, u, v]) => s0 + (v - u) * K, 0), HBq = 44, cardH = HBq + 8 + stemH + 8;
+      const f0 = mem[0], q0 = f0.q; onStep(`Montando a questão ${k + 1} de ${list.length}`);
+      const helpers = (it) => { const PH = (pg) => it.pdl.getPage(pg).getSize().height / K, pmq = (pg) => it.R.pm[pg] || { hb: 0, ft: PH(pg) }; return { ft: (pg) => Math.min(PH(pg), pmq(pg).ft) - 4, hb: (pg) => pmq(pg).hb + 4 }; };
+      const span = (it, a0, ay, z0, zy) => { const { ft, hb } = helpers(it), P = []; if (a0 === z0) P.push([a0, ay, zy]); else { P.push([a0, ay, ft(a0)]); for (let pg = a0 + 1; pg < z0; pg++) P.push([pg, hb(pg), ft(pg)]); P.push([z0, hb(z0), zy]); } return P; };
+      const cutL = q0.ln[gr.p], a = q0.nr, y0 = a[2] - 6, stemP = span(f0, a[0], y0, cutL[0], cutL[1] - 1);
+      const itP = mem.map((it) => { const q = it.q, cl = q.ln[gr.p], z = q.c || q.e; return span(it, cl[0], cl[1] - 3, z ? z[0] : q.end[0], z ? z[2] - 2 : q.end[1]); });
+      const hOf = (P) => P.reduce((s0, [, u, v]) => s0 + (v - u) * K, 0), stemH = hOf(stemP), itH = Math.max(...itP.map(hOf));
+      const HBq = 44, cardH = HBq + 8 + stemH + 8, HDR = 26, bh = 15, boxH = HDR + 6 + itH + 8 + bh + 12;
+      if (cardH + 6 + boxH + 110 > H - 24 - TOP) return null; /* não cabe numa página: fica com os cartões da v1.68 */
       if (!page || y > TOP) newPage();
-      const yTop = y, pgT = pgN, hdY = yTop + 5;
-      page.drawSvgPath(RR(0, 0, cw, cardH, 10), { x: cx, y: H - yTop, color: PL.rgb(1, 1, 1), borderColor: pf ? GOLD : PL.rgb(0.88, 0.89, 0.92), borderWidth: pf ? 1.6 : 0.8 });
-      page.drawSvgPath(RR(0, 0, cw - 10, HBq - 2, 7), { x: cx + 5, y: H - hdY, color: pf ? PL.rgb(0.996, 0.957, 0.85) : PL.rgb(0.953, 0.937, 0.992) });
-      const hd = `${mem.length} itens com o mesmo enunciado  ·  questões ${nums[0]} a ${nums[nums.length - 1]}`;
-      page.drawText(fit(hd, bold, 9, cw - 30), { x: cx + 14, y: H - hdY - 13, size: 9, font: bold, color: pf ? NAVY : ACC });
-      page.drawText(fit(q0.ass || q0.mat || '', font, 8.5, cw - 30), { x: cx + 14, y: H - hdY - 25, size: 8.5, font, color: PL.rgb(0.22, 0.25, 0.31) });
-      page.drawText(fit((pf ? pf + '  ·  ' : '') + this.bancaShort(q0.banca), pf ? bold : font, 8, cw - 30), { x: cx + 14, y: H - hdY - 36, size: 8, font: pf ? bold : font, color: pf ? NAVY : PL.rgb(0.42, 0.45, 0.5) });
-      y = yTop + HBq + 8;
-      for (const [pg, u, v] of parts) {
-        const sp0 = pdl0.getPage(pg), Hs = sp0.getSize().height, emb = (embC.get(pdl0) || (embC.set(pdl0, await out.embedPages(pdl0.getPages())), embC.get(pdl0)))[pg], hp = (v - u) * K, by = H - y - hp;
+      const cx = M - 8, cw = cwPt + 16, ACC = PL.rgb(0.486, 0.227, 0.929), GR = PL.rgb(0.78, 0.8, 0.85), pf = this.isPF(q0.banca), GOLD = PL.rgb(0.79, 0.6, 0.11), NAVY = PL.rgb(0.07, 0.19, 0.42), gid = nums[0];
+      const clip = async (it, P, yy, cover) => { const left = Math.max(8, it.q.nr[1] - 8); for (const [pg, u, v] of P) { const sp0 = it.pdl.getPage(pg), Hs = sp0.getSize().height, emb = (embC.get(it.pdl) || (embC.set(it.pdl, await out.embedPages(it.pdl.getPages())), embC.get(it.pdl)))[pg], hp = (v - u) * K, by = H - yy - hp;
         page.pushOperators(PL.pushGraphicsState(), PL.rectangle(M, by, cwPt, hp), PL.clip(), PL.endPath()); page.drawPage(emb, { x: M - left * K, y: by - (Hs - v * K) }); page.pushOperators(PL.popGraphicsState());
-        if (pg === a[0] && u === y0) page.drawRectangle({ x: (M / K + a[1] - left) * K - 1, y: H - (y / K + a[2] - u + a[4]) * K, width: a[3] * K + 3, height: a[4] * K, color: PL.rgb(1, 1, 1) }); /* o "N)" antigo some */
-        (vis[pgN] = vis[pgN] || []).push([f0.si, pg, u, v, left, U(y)]); y += hp;
-      }
-      y = yTop + cardH + 6;
-      if (y + boxH > H - 24) newPage();
-      const bx = cx, by0 = y, pgB = pgN;
-      page.drawSvgPath(RR(0, 0, cw, boxH, 12), { x: bx, y: H - by0, color: PL.rgb(1, 1, 1), borderColor: PL.rgb(0.76, 0.69, 0.98), borderWidth: 1.1 });
-      page.drawSvgPath(RR(0, 0, cw - 8, 28 * K, 9), { x: bx + 4, y: H - by0 - 4, color: PL.rgb(0.965, 0.953, 0.996) });
-      const bh = 15, rowY = by0 + boxH - 10 - bh, mk = (lab, x0) => { const tw = bold.widthOfTextAtSize(lab, 9), bw = tw + 22; page.drawSvgPath(RR(0, 0, bw, bh, 7.5), { x: x0, y: H - rowY, color: PL.rgb(1, 1, 1), borderColor: PL.rgb(0.78, 0.8, 0.85), borderWidth: 0.9 }); page.drawText(lab, { x: x0 + 11, y: H - rowY - bh + 4.4, size: 9, font: bold, color: PL.rgb(0.2, 0.24, 0.3) }); return [pgN, U(x0), U(rowY), U(bw), U(bh), 1]; };
-      const cB = mk('Certo', bx + 12), eB = mk('Errado', cB[1] * K + cB[3] * K + 8);
-      const box = [pgB, U(bx), U(by0), U(cw), U(boxH)], gid = nums[0];
-      let s0 = by0 + boxH + 8, gh = H - 24 - s0; if (gh < 110) { newPage(); s0 = TOP; gh = H - 24 - TOP; }
-      this.drawSpace(page, PL, RR, cx, s0, cw, gh, H, font);
-      mem.forEach((it, i) => { const n = nums[i]; tq[n] = { bot: U(by0 + boxH), id: it.q.id, banca: it.q.banca, mat: it.q.mat, ass: it.q.ass, c: cB, e: eB, btn: 1, nr: [pgB, box[1] + 10, box[2] + 7, 40, 20], top: [pgT, U(yTop)], hd: null, on: it.num, gid, it: txt[i] }; gab[n] = it.g; });
-      tq[gid].sp = [pgN, U(s0), U(gh)]; GB[gid] = { items: nums, box };
-      y = s0 + gh + GAP; return j;
+        if (cover && pg === cover[0] && cover[2] >= u && cover[2] <= v) page.drawRectangle({ x: (M / K + cover[1] - left) * K - 1, y: H - (yy / K + cover[2] - u + cover[4]) * K, width: cover[3] * K + 3, height: cover[4] * K, color: PL.rgb(1, 1, 1) });
+        (vis[pgN] = vis[pgN] || []).push([it.si, pg, u, v, left, U(yy)]); yy += hp; } };
+      /* uma página por item (o 1º no lugar; os outros no fim do PDF, trocados pelas setas): enunciado igual, quadro com o recorte do item */
+      const draw = async (i) => {
+        const yTop = TOP, hdY = yTop + 5, it = mem[i];
+        page.drawSvgPath(RR(0, 0, cw, cardH, 10), { x: cx, y: H - yTop, color: PL.rgb(1, 1, 1), borderColor: pf ? GOLD : PL.rgb(0.88, 0.89, 0.92), borderWidth: pf ? 1.6 : 0.8 });
+        page.drawSvgPath(RR(0, 0, cw - 10, HBq - 2, 7), { x: cx + 5, y: H - hdY, color: pf ? PL.rgb(0.996, 0.957, 0.85) : PL.rgb(0.953, 0.937, 0.992) });
+        page.drawText(fit(`${mem.length} itens com o mesmo enunciado  ·  questões ${nums[0]} a ${nums[nums.length - 1]}`, bold, 9, cw - 30), { x: cx + 14, y: H - hdY - 13, size: 9, font: bold, color: pf ? NAVY : ACC });
+        page.drawText(fit(q0.ass || q0.mat || '', font, 8.5, cw - 30), { x: cx + 14, y: H - hdY - 25, size: 8.5, font, color: PL.rgb(0.22, 0.25, 0.31) });
+        page.drawText(fit((pf ? pf + '  ·  ' : '') + this.bancaShort(q0.banca), pf ? bold : font, 8, cw - 30), { x: cx + 14, y: H - hdY - 36, size: 8, font: pf ? bold : font, color: pf ? NAVY : PL.rgb(0.42, 0.45, 0.5) });
+        await clip(f0, stemP, yTop + HBq + 8, q0.nr);
+        const by0 = yTop + cardH + 6, rowY = by0 + boxH - 12 - bh;
+        page.drawSvgPath(RR(0, 0, cw, boxH, 12), { x: cx, y: H - by0, color: PL.rgb(1, 1, 1), borderColor: PL.rgb(0.76, 0.69, 0.98), borderWidth: 1.1 });
+        page.drawSvgPath(RR(0, 0, cw - 8, HDR - 4, 9), { x: cx + 4, y: H - by0 - 4, color: PL.rgb(0.965, 0.953, 0.996) });
+        const n = nums[i], nW = bold.widthOfTextAtSize(n, 9) + 14, bxN = cx + 10, byN = by0 + 7.5; page.drawSvgPath(RR(0, 0, Math.max(26, nW), 15, 7.5), { x: bxN, y: H - byN, color: pf ? NAVY : ACC }); page.drawText(n, { x: bxN + (Math.max(26, nW) - nW) / 2 + 7, y: H - byN - 11.4, size: 9, font: bold, color: PL.rgb(1, 1, 1) });
+        const arw = (x0, dir, on) => { page.drawSvgPath(RR(0, 0, 24, 15, 7.5), { x: x0, y: H - byN, color: on ? PL.rgb(0.93, 0.91, 0.996) : PL.rgb(0.96, 0.96, 0.97) }); page.drawSvgPath(dir < 0 ? 'M 14 3.5 L 9 7.5 L 14 11.5' : 'M 10 3.5 L 15 7.5 L 10 11.5', { x: x0, y: H - byN, borderColor: on ? ACC : GR, borderWidth: 1.6 }); return [U(x0), U(byN), U(24), U(15)]; };
+        const xA = bxN + Math.max(26, nW) + 10, prev = arw(xA, -1, i > 0), next = arw(xA + 30, 1, i < mem.length - 1);
+        page.drawText(`item ${i + 1} de ${mem.length}`, { x: xA + 64, y: H - byN - 11, size: 8.5, font, color: PL.rgb(0.42, 0.45, 0.5) });
+        const tecT = `TEC nº ${it.num}  >`, tw = bold.widthOfTextAtSize(tecT, 8), tx = cx + cw - 14 - tw; page.drawText(tecT, { x: tx, y: H - byN - 10.8, size: 8, font: bold, color: ACC });
+        await clip(it, itP[i], by0 + HDR + 6, null);
+        const mk = (lab, x0) => { const w0 = bold.widthOfTextAtSize(lab, 9) + 22; page.drawSvgPath(RR(0, 0, w0, bh, 7.5), { x: x0, y: H - rowY, color: PL.rgb(1, 1, 1), borderColor: GR, borderWidth: 0.9 }); page.drawText(lab, { x: x0 + 11, y: H - rowY - bh + 4.4, size: 9, font: bold, color: PL.rgb(0.2, 0.24, 0.3) }); return [pgN, U(x0), U(rowY), U(w0), U(bh), 1]; };
+        const cB = mk('Certo', cx + 12), eB = mk('Errado', cB[1] * K + cB[3] * K + 8), s0 = by0 + boxH + 8, gh = H - 24 - s0;
+        this.drawSpace(page, PL, RR, cx, s0, cw, gh, H, font);
+        return { cB, eB, nr: [pgN, U(bxN), U(byN), U(Math.max(26, nW)), U(15)], prev, next, tec: [U(tx - 4), U(byN), U(tw + 8), U(15)], box: [pgN, U(cx), U(by0), U(cw), U(boxH)], sp: [pgN, U(s0), U(gh)], top: [pgN, U(yTop)] };
+      };
+      const G = await draw(0);
+      mem.forEach((it, i) => { const n = nums[i]; tq[n] = { bot: G.box[2] + G.box[4], id: it.q.id, banca: it.q.banca, mat: it.q.mat, ass: it.q.ass, c: G.cB, e: G.eB, btn: 1, nr: G.nr, top: G.top, hd: null, on: it.num, gid }; gab[n] = it.g; });
+      tq[gid].sp = G.sp; GB[gid] = { items: nums, box: G.box, nav: { prev: G.prev, next: G.next, tec: G.tec }, var: [G.box[0]] };
+      grpJobs.push({ gid, draw, m: mem.length });
+      y = H; return j;
     };
     const GB = {};
     for (let k = 0; k < list.length; k++) {
-      if (gOf(k)) { k = await grpPage(k) - 1; continue; } /* v1.69.2: página do grupo */
+      if (gOf(k)) { const r = await grpPage(k); if (r) { k = r - 1; continue; } } /* v1.69.2: página do grupo (v1.70.1: PDF, uma página por item) */
       const { q, num, g, R, pdl } = list[k], n = keep ? String(keep[q.id] || k + 1) : String(k + 1); if (k % 10 === 0) onStep(`Montando a questão ${k + 1} de ${list.length}`);
       const PH = (pg) => pdl.getPage(pg).getSize().height / K, pm = (pg) => R.pm[pg] || { hb: 0, ft: PH(pg) }, ftOf = (pg) => Math.min(PH(pg), pm(pg).ft) - 4, hbOf = (pg) => pm(pg).hb + 4;
       const gr = gOf(k), gIn = !!gr && gOf(k - 1) === gr, gLast = !!gr && gOf(k + 1) !== gr, cutL = gIn && q.ln ? q.ln[gr.p] : null; /* v1.68: no meio do grupo, o recorte começa no item */
@@ -482,7 +488,8 @@ const Tec = {
       gab[n] = g; y = yTop + cardH + (gr && !gLast ? 4 : GAP); /* v1.68: itens do mesmo enunciado colados */
       if (gSp) { let s0 = yTop + cardH + 6; if (gr && H - 24 - s0 < Math.min(gSp, H - 48 - TOP) * 0.6) { newPage(); s0 = TOP; } const gh = Math.min(gSp, H - 24 - s0); if (gh >= 40) { this.drawSpace(page, PL, rr, cx, s0, cw, gh, H, font); tq[n].sp = [pgN, Math.round(s0 / K * 10) / 10, Math.round(gh / K * 10) / 10]; y = s0 + gh + GAP; } }
     }
-    return { matCount, bytes: await out.save(), groups: Object.keys(GB).length, tec: { v: 3, hv: this.HV, sp, grp: !!group, gbx: GB, built: 1, gab, q: tq, ans: {}, d: {}, gb: null, vis, mx: M / K, srcs: srcs.map((x) => (x.at ? { name: x.name, blobId: x.blobId, at: x.at } : { name: x.name, blobId: x.blobId })) }, total: items.length, n: list.length };
+    for (const J of grpJobs) for (let i = 1; i < J.m; i++) { newPage(); const g2 = await J.draw(i); GB[J.gid].var[i] = g2.box[0]; } /* v1.70.1: páginas dos outros itens no fim (a nota não as mostra) */
+    return { matCount, bytes: await out.save(), groups: Object.keys(GB).length, tec: { v: 3, hv: this.HV, sp, grp: !!group, gbx: GB, gv: 2, built: 1, gab, q: tq, ans: {}, d: {}, gb: null, vis, mx: M / K, srcs: srcs.map((x) => (x.at ? { name: x.name, blobId: x.blobId, at: x.at } : { name: x.name, blobId: x.blobId })) }, total: items.length, n: list.length };
   },
   /* v1.40: nota da dúvida no caderno de erros. Texto = o motivo escolhido ou escrito no "Outro…" (StudyTimer.log.errs[].why, o mais recente por questão) */
   /* v1.40: texto da dúvida por questão = o motivo escolhido ou escrito no "Outro…" (StudyTimer.log.errs[].why, o mais recente por id do TEC) */
@@ -527,7 +534,7 @@ const Tec = {
   },
   /* cria a nota com o PDF montado (pasta: a pasta-matéria com o nome da matéria, senão a pasta aberta) */
   async makeNote(R, title, folderId) {
-    const file = new File([R.bytes], (title || 'caderno') + '.pdf', { type: 'application/pdf' }), pages = await importPdfFile(file);
+    const file = new File([R.bytes], (title || 'caderno') + '.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file), R.tec);
     const note = newNote({ title, folderId, mode: 'pages', template: { ...Store.settings.template, type: 'blank' } });
     note.pages = pages; note.tec = { ...R.tec, blob: pages[0].pdf.blobId }; this.reg(note); await Store.putNote(note); return note;
   },
@@ -605,7 +612,7 @@ const Tec = {
       const srcs = await this.bankSources(); toast('Montando o caderno…', 60000);
       const R = await this.build(srcs, { filter: st, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap() }, (m) => toast(m, 60000));
       if (R.empty) { B.all = R.matCount; await Store.putNote(note); toast('Nenhuma questão nesse filtro 🎉', 3500); return; }
-      const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = await importPdfFile(file);
+      const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file), R.tec);
       const T2 = { ...R.tec, blob: pages[0].pdf.blobId };
       try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
       this.inkPlace(pages, T2, ink); this.keepScratch(note.pages, pages); this.fitScratch(pages); this.noteEls(T2, pages);
@@ -740,7 +747,7 @@ const Tec = {
     const R = await this.build(srcs, { sp: this.spOf(T), group: this.grpOf(T), ...bopts }, (m) => toast(m, 60000));
     if (!R || R.empty) return { empty: true };
     const novas = Object.values(R.tec.q).filter((q) => !oldIds.has(q.id)).length;
-    const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = await importPdfFile(file);
+    const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file), R.tec);
     const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord: bopts.order || T.ord }; if (after) after(T2, novas);
     try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
     this.inkPlace(pages, T2, ink); this.keepScratch(note.pages, pages); this.fitScratch(pages);
@@ -822,7 +829,7 @@ const Tec = {
   },
   /* cadernos montados antes da v1.38.2: refaz o PDF uma vez com o cabeçalho novo, mesmos números, respostas e escrita */
   /* v1.69.2: cadernos agrupados na v1.68 (cartões) viram páginas de grupo */
-  needsRebuild(T) { return !!(T && T.built && ((T.hv || 1) < this.HV || (T.grp && !T.gbx && Object.keys(T.q || {}).length))); },
+  needsRebuild(T) { return !!(T && T.built && ((T.hv || 1) < this.HV || (T.grp && (!T.gbx || T.gv !== 2) && Object.keys(T.q || {}).length))); },
   async rebuild(note) {
     const T = note && note.tec; if (!T || this._mounting || !this.needsRebuild(T)) return;
     if (!Object.keys(T.q).length) { T.hv = this.HV; T.sp = this.spOf(T); Editor.markChanged(); return; }
@@ -843,7 +850,7 @@ const Tec = {
       const numOf = {}; for (const [n, q] of Object.entries(R.tec.q)) numOf[q.id] = n;
       const map = (k) => (idOf[k] != null && numOf[idOf[k]] != null ? numOf[idOf[k]] : null), remap = (o) => { const r = {}; for (const [k, v] of Object.entries(o || {})) { const n = map(k); if (n != null) r[n] = v; } return r; };
       for (const els of Object.values(ink)) for (const e of els) for (const k of this.TAGS) if (k !== 'tqg' && e[k] != null) { const n = map(String(e[k])); if (n != null) e[k] = typeof e[k] === 'number' ? +n : n; }
-      const oldBlob = T.blob, pages = await importPdfFile(new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }));
+      const oldBlob = T.blob, pages = this.trimVar(await importPdfFile(new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' })), R.tec);
       const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord, ans: remap(T.ans), d: remap(T.d), rep: remap(T.rep), shown: remap(T.shown), gq: remap(T.gq), gw: remap(T.gw) }; { const oc = Object.values(T.gcur || {}).map((v) => map(String(v))).filter((v) => v != null).map(String), gc = {}; for (const [g, B] of Object.entries(T2.gbx || {})) { const c = B.items.find((n) => oc.includes(n)); if (c) gc[g] = c; } T2.gcur = gc; } if (opt.after) opt.after(T2);
       const side = note.pages.some((p) => p.pdfW && p.elements.some((e) => { if (this.isTag(e)) return false; const b = elBBox(e); return b && b.x + b.w > p.pdfW + 2; }));
       try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }

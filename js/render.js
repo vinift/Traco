@@ -1,3 +1,5 @@
+/* v1.70.1: página do PDF que aparece — page.pdf.alt troca a página mostrada sem mudar o índice (itens do grupo no caderno do TEC) */
+function pdfRef(page) { const p = page && page.pdf; return p && p.alt != null ? { blobId: p.blobId, index: p.alt } : p; }
 'use strict';
 const STICKY_FOLD = 40; /* v1.8: tamanho do post-it recolhido (unidades da página) */
 /* ===== Desenho de modelos e elementos ===== */
@@ -172,7 +174,7 @@ function drawPageContent(ctx, note, page, vis, z, opts = {}) {
   else { ctx.fillStyle = tpl.paper || '#fff'; ctx.fillRect(vis.x, vis.y, vis.w, vis.h); }
   if (opts.annot || opts.noBg) { /* fundo já tratado */ }
   else if (page.pdf) {
-    const bmp = opts.pdfBitmap || PdfCache.bitmap(page.pdf, z * (opts.dpr || 1));
+    const bmp = opts.pdfBitmap || PdfCache.bitmap(pdfRef(page), z * (opts.dpr || 1));
     const pw = page.pdfW && page.pdfW < page.w ? page.pdfW : page.w; /* v1.21: margem de rascunho à direita (page.pdfW = largura do PDF) */
     if (bmp) ctx.drawImage(bmp, 0, 0, pw, page.h);
     if (page.template && page.template.type !== 'blank') drawTemplate(ctx, page.template, vis, z, bounded, page.w, page.h, opts.dpr || 1);
@@ -210,7 +212,7 @@ async function renderPageCanvas(note, page, scale, { maxW, area, annot = false }
   const ctx = cv.getContext('2d');
   for (const e of page.elements) if (e.type === 'image') await ImgCache.load(e.blobId);
   await Fonts.ensure(page.elements);
-  let pdfBitmap = null; if (page.pdf && !annot) pdfBitmap = await PdfCache.render(page.pdf, Math.min(4, Math.max(scale, 0.5)));
+  let pdfBitmap = null; if (page.pdf && !annot) pdfBitmap = await PdfCache.render(pdfRef(page), Math.min(4, Math.max(scale, 0.5)));
   ctx.setTransform(scale, 0, 0, scale, -region.x * scale, -region.y * scale);
   drawPageContent(ctx, note, page, region, scale, { pdfBitmap, annot });
   return cv;

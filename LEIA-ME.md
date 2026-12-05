@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.70.1
+
+- **Página do grupo volta ao texto do PDF:** o item da vez aparece como recorte do PDF original, nítido e sem virar texto selecionável. As setas ‹ › trocam a página para a do próximo item: o enunciado, o rascunho e o que você escreveu continuam no lugar.
+- As etiquetas dos itens (embaixo à direita do quadro) não se selecionam mais. Elas mostram ✓/✗ quando respondido e ↺ quando o item já foi feito em outro caderno.
+- Cadernos montados na v1.70.0 são refeitos sozinhos ao abrir, com os mesmos números e respostas.
+
 ## Novidades da v1.70.0
 
 - **Página do grupo (enunciado igual):** cada grupo de itens da mesma prova agora ocupa uma página própria:

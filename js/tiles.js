@@ -94,7 +94,7 @@ Object.assign(Editor, {
     const vis = { x: (tx * TILE) / s, y: (ty * TILE) / s, w: TILE / s, h: TILE / s };
     if (!inf) { c.beginPath(); c.rect(0, 0, page.w, page.h); c.clip(); }
     drawPageContent(c, this.note, page, vis, s / this.dpr, { dpr: this.dpr });
-    return { cv, pdfB: page.pdf ? PdfCache.bitmap(page.pdf, s) : null, used: 0 };
+    return { cv, pdfB: page.pdf ? PdfCache.bitmap(pdfRef(page), s) : null, used: 0 };
   },
   /* miniatura em pedaços: fundo e modelo primeiro, depois os traços aos poucos (no máx. ~budget ms por vez).
      Antes a página inteira era desenhada de uma vez (0,3–1 s parado em notas cheias). Devolve true quando terminou. */
@@ -134,7 +134,7 @@ Object.assign(Editor, {
     let complete = true;
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const key = tx + ',' + ty, t = lv && lv.get(key);
-      const fresh = t && !t.stale && (!page.pdf || t.pdfB === PdfCache.bitmap(page.pdf, s));
+      const fresh = t && !t.stale && (!page.pdf || t.pdfB === PdfCache.bitmap(pdfRef(page), s));
       if (!fresh) want.push([tx, ty, key]);
     }
     if (want.length > 1) { const cx = this._pw / 2 - ox, cy = this._ph / 2 - oy, d = (w) => Math.hypot((w[0] + 0.5) * TILE - cx, (w[1] + 0.5) * TILE - cy); want.sort((a, b) => d(a) - d(b)); } // do centro da tela para fora
@@ -260,7 +260,7 @@ Object.assign(Editor, {
       const want = [];
       for (let ty = Math.floor((y0 * s) / TILE); ty <= Math.floor((y1 * s - 0.001) / TILE); ty++) for (let tx = Math.floor((x0 * s) / TILE); tx <= Math.floor((x1 * s - 0.001) / TILE); tx++) {
         const key = tx + ',' + ty, t = lv.get(key);
-        if (t && !t.stale && (!page.pdf || t.pdfB === PdfCache.bitmap(page.pdf, s))) { t.used = this.frameNo; if (this._natMode || !t.cv.parentNode) this.placeTile(t, i); } else want.push([tx, ty, key]);
+        if (t && !t.stale && (!page.pdf || t.pdfB === PdfCache.bitmap(pdfRef(page), s))) { t.used = this.frameNo; if (this._natMode || !t.cv.parentNode) this.placeTile(t, i); } else want.push([tx, ty, key]);
       }
       if (want.length > 1) { const cx = (vis.x + vis.w / 2 - o.x) * s, cy = (vis.y + vis.h / 2 - o.y) * s, dd = (w) => Math.hypot((w[0] + 0.5) * TILE - cx, (w[1] + 0.5) * TILE - cy); want.sort((a, b) => dd(a) - dd(b)); }
       const mustSync = pc.changed, moving = !!(this.gesture || this._inertia);

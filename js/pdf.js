@@ -153,14 +153,14 @@ async function exportNotePdf(note, onProgress, { shouldStop, dpi = PDF_DPI, jpeg
           const blob = await Store.getBlob(page.pdf.blobId), doc = blob ? await L.PDFDocument.load(new Uint8Array(await blob.arrayBuffer()), { ignoreEncryption: true }) : null;
           src = null;
           if (doc) {
-            const idx = note.pages.filter((p) => p.pdf && p.pdf.blobId === page.pdf.blobId).map((p) => p.pdf.index).filter((x) => x < doc.getPageCount());
+            const idx = note.pages.filter((p) => p.pdf && p.pdf.blobId === page.pdf.blobId).map((p) => p.pdf.alt ?? p.pdf.index).filter((x) => x < doc.getPageCount());
             const copies = await out.copyPages(doc, idx), q = new Map();
             idx.forEach((x, j) => { if (!q.has(x)) q.set(x, []); q.get(x).push(copies[j]); });
             src = q;
           }
           srcs.set(page.pdf.blobId, src);
         }
-        const list = src && src.get(page.pdf.index), cp = list && list.shift();
+        const list = src && src.get(page.pdf.alt ?? page.pdf.index), cp = list && list.shift();
         if (cp && !(cp.getRotation().angle % 360)) {
           const pg = out.addPage(cp); let box = pg.getCropBox ? pg.getCropBox() : { x: 0, y: 0, ...pg.getSize() };
           const pw = page.pdfW && page.pdfW < page.w ? page.pdfW : 0; /* v1.21: margem de rascunho — a página do PDF fica mais larga e a margem vira imagem */
