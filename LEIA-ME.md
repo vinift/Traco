@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.66.0
+
+- **Meio da página em destaque:** ao mover uma forma (ou qualquer seleção), quando o MEIO dela se alinha com o meio da página — na vertical, na horizontal ou nos dois — a linha guia deixa de ser rosa tracejada e vira uma linha verde cheia e mais grossa, com a etiqueta "meio da página" (ou "centro da página" nos dois eixos, com uma marca no centro). O tablet vibra de leve ao encaixar. As outras guias continuam como antes.
+
 ## Novidades da v1.65.1
 
 - **Colar o print com o laço:** depois de tirar um print (laço → print), o botão **Colar** do laço já cola esse print, também em outra nota. Se você descartar o print, o Colar volta para o que estava copiado antes.

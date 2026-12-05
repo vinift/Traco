@@ -256,7 +256,7 @@ Object.assign(Editor, {
     if (this.action && (this.action.noSnap || this.action.penFree)) return null; // segundo dedo na tela: movimento livre
     let best = null;
     for (const v of vals) {
-      for (const [t] of targets) { const d = t - v; if (Math.abs(d) < tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: t }; }
+      for (const [t, tg] of targets) { const d = t - v; if (Math.abs(d) < tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: t, vi: vals.indexOf(v), tg }; }
       if (grid) { const k = Math.round((v - grid.o) / grid.s), t = grid.o + k * grid.s, d = t - v; if (Math.abs(d) < tol * 0.75 && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: t }; }
     }
     return best;
@@ -264,13 +264,32 @@ Object.assign(Editor, {
   setGuides(a, gx, gy) {
     const page = a.page, L = [];
     const H = this.note.mode === 'infinite' ? 4000 : page.h, W = this.note.mode === 'infinite' ? 4000 : page.w;
-    if (gx) L.push([gx.at, 0, gx.at, H]); if (gy) L.push([0, gy.at, W, gy.at]);
-    this.guides = L.length ? { pi: a.pi, lines: L } : null;
+    /* v1.66: meio da forma no meio da página → linha marcada (c) e desenhada em destaque */
+    const mid = (s, half) => !!(s && a.kind === 'move' && this.note.mode !== 'infinite' && s.tg === 'p' && s.vi === 1 && Math.abs(s.at - half) < 1e-6);
+    const cx = mid(gx, page.w / 2), cy = mid(gy, page.h / 2);
+    if (gx) L.push([gx.at, 0, gx.at, H, cx]); if (gy) L.push([0, gy.at, W, gy.at, cy]);
+    const on = (cx ? 1 : 0) + (cy ? 2 : 0);
+    if (on && on !== a._midOn && navigator.vibrate) try { navigator.vibrate(on === 3 ? 14 : 8); } catch (_) {}
+    a._midOn = on;
+    this.guides = L.length ? { pi: a.pi, lines: L, mid: on ? { x: cx ? page.w / 2 : null, y: cy ? page.h / 2 : null } : null } : null;
   },
   drawGuides() {
     const g = this.guides; if (!g || !this.note) return;
     const ctx = this.ctx; this.pageTf(ctx, g.pi); ctx.save(); ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 1.2 / this.cam.z; ctx.setLineDash([6 / this.cam.z, 4 / this.cam.z]);
-    ctx.beginPath(); for (const [x1, y1, x2, y2] of g.lines) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); } ctx.stroke(); ctx.restore();
+    ctx.beginPath(); for (const [x1, y1, x2, y2, c] of g.lines) if (!c) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); } ctx.stroke();
+    if (g.mid) { /* v1.66: alinhado ao meio da página — linha cheia verde, mais grossa, com halo e marca no centro */
+      const z = this.cam.z, cl = g.lines.filter(l => l[4]); ctx.setLineDash([]); ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(16,185,129,.25)'; ctx.lineWidth = 7 / z; ctx.beginPath(); for (const [x1, y1, x2, y2] of cl) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); } ctx.stroke();
+      ctx.strokeStyle = '#059669'; ctx.lineWidth = 2.2 / z; ctx.stroke();
+      const mx = g.mid.x, my = g.mid.y;
+      if (mx != null && my != null) { ctx.fillStyle = '#059669'; ctx.beginPath(); ctx.arc(mx, my, 6 / z, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx, my, 2.5 / z, 0, Math.PI * 2); ctx.fill(); }
+      const lab = mx != null && my != null ? 'centro da página' : 'meio da página';
+      ctx.font = `600 ${12 / z}px system-ui, sans-serif`; const tw = ctx.measureText(lab).width, pd = 5 / z, hh = 18 / z;
+      const lx = (mx != null ? mx + 10 / z : 14 / z), ly = (my != null ? my - 10 / z - hh : 14 / z);
+      ctx.fillStyle = '#059669'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx, ly, tw + 2 * pd, hh, 9 / z); else ctx.rect(lx, ly, tw + 2 * pd, hh); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(lab, lx + pd, ly + hh / 2);
+    }
+    ctx.restore();
   },
   /* mover / redimensionar / girar a seleção, com ajustes */
   moveSel(p) {
