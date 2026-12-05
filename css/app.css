@@ -1872,3 +1872,11 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 #editor .subrail .scol>.cdot{width:var(--wcw);height:calc(var(--cd) - 4px);border-radius:calc(var(--cd) / 3.2)}
 #editor .subrail .scol>.cdot.sel{box-shadow:0 0 0 2px var(--ch),0 0 0 4px var(--chacc)}
 #editor .subrail .scol>.cdot .xbadge{top:-6px;right:-6px}
+/* v1.69: "Acabaram" — o que fazer com o resto da meta de questões */
+.pl-epop{width:min(330px,88vw);display:flex;flex-direction:column;gap:6px;padding:4px}
+.pl-epop .nm-head{margin-bottom:2px}
+.pl-eopt{display:flex;align-items:center;gap:10px;text-align:left;padding:9px 11px;border-radius:14px;border:1px solid var(--border);background:var(--panel);color:var(--text)}
+.pl-eopt>span:last-child{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pl-eopt b{font-size:13.5px}.pl-eopt small{font-size:11.5px;color:var(--muted)}
+.pl-eopt:disabled{opacity:.45}
+.pl-eic{font-size:18px;flex:none;width:24px;text-align:center}

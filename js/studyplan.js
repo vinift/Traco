@@ -50,8 +50,14 @@ const StudyPlan = {
   /* v1.60: também estudo ('e:' + pasta) e revisão ('v:' + pasta) — "encerrar por hoje": a meta do dia vira o tempo feito */
   endKey(f, kind = 'q') { return kind === 'q' ? f : kind + ':' + f; },
   qEnded(t, f, kind = 'q') { const L = StudyTimer.log, k = this.dk(t); return !!(L && L.qEnd && (L.qEnd[k] || []).includes(this.endKey(f, kind))); },
-  setQEnd(t, f, on, kind = 'q') { f = this.endKey(f, kind); const L = StudyTimer.log, k = this.dk(t), Q = (L.qEnd = L.qEnd || {}), a = new Set(Q[k] || []); on ? a.add(f) : a.delete(f); if (a.size) Q[k] = [...a]; else delete Q[k]; if (on) { const kd = kind, fd = f.includes(':') ? f.split(':')[1] : f; L.defer = (L.defer || []).filter((d) => !(d.from === k && d.f === fd && d.k === kd)); }
+  setQEnd(t, f, on, kind = 'q') { f = this.endKey(f, kind); const L = StudyTimer.log, k = this.dk(t), Q = (L.qEnd = L.qEnd || {}), a = new Set(Q[k] || []); on ? a.add(f) : a.delete(f); if (a.size) Q[k] = [...a]; else delete Q[k]; if (!on && kind === 'q') this.setComp(t, f, null, true); if (on) { const kd = kind, fd = f.includes(':') ? f.split(':')[1] : f; L.defer = (L.defer || []).filter((d) => !(d.from === k && d.f === fd && d.k === kd)); }
     const ks = Object.keys(Q).sort(); while (ks.length > 120) delete Q[ks.shift()]; this.save(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); },
+  /* v1.69: o que fazer com o resto quando as questões acabam — StudyTimer.log.qComp = {'AAAA-MM-DD': {idPasta: 'e'|'r'}}:
+     'e' = vira tempo de estudo da mesma matéria, 'r' = vira tempo de caderno de erros; sem entrada = só considera cumprida (v1.59) */
+  compOf(t, f) { const L = StudyTimer.log; return (L && L.qComp && (L.qComp[this.dk(t)] || {})[f]) || null; },
+  setComp(t, f, c, quiet) { const L = StudyTimer.log, k = this.dk(t), C = (L.qComp = L.qComp || {}), o = { ...(C[k] || {}) }; if (c) o[f] = c; else delete o[f];
+    if (Object.keys(o).length) C[k] = o; else delete C[k]; const ks = Object.keys(C).sort(); while (ks.length > 120) delete C[ks.shift()]; if (!quiet) this.save(); },
+  compRest(t, f) { return Math.max(0, this.baseMin(t, f, 'q') - this.qDone(t, f, 'q') / 60000); },
   qDone(t, f, kind = 'q') { const d = this.dateOf(t); d.setHours(0, 0, 0, 0); const a = d.getTime(), key = subjectOfNote('f:' + f).key; let v = 0;
     const ok = (x) => kind === 'q' ? x.q && !x.r : kind === 'v' ? x.v : !x.q && !x.r && !x.v;
     for (const [x, ms] of StudyReport.within(a, StudyReport.addDays(a, 1))) if (ok(x) && StudyReport.subj(x).key === key) v += ms; return v; },
@@ -69,6 +75,7 @@ const StudyPlan = {
     if (on) { D.push({ id: uid(), from, to, f, k: kind }); if (this.qEnded(t, f, kind)) this.setQEnd(t, f, false, kind); } D.sort((a, b) => (a.from < b.from ? -1 : 1)); while (D.length > 120) D.shift(); L.defer = D; this.save(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); },
   dayItems(t) { const k = this.dk(t), raw = this.rawItems(t), D = this.defs();
     const ex = D.filter((d) => d.to === k).map((d) => { const r = this.defRest(d); return r > 0.5 ? { id: 'dfr-' + d.id, f: d.f, k: d.k, min: r, dfr: d.from } : null; }).filter(Boolean);
+    const L0 = StudyTimer.log; for (const [f, c] of Object.entries((L0 && L0.qComp && L0.qComp[k]) || {})) { if (!this.qEnded(t, f)) continue; const r = this.compRest(t, f); if (r > 0.5) ex.push({ id: 'cmp-' + f, f: c === 'r' ? '*' : f, k: c, min: r, cmp: f }); } /* v1.69 */
     if (!raw && !ex.length) return null;
     return (raw || []).map((x) => { if (!('eqv'.includes(x.k) && x.f && x.f !== '*')) return x;
       const d = D.find((d) => d.from === k && d.f === x.f && d.k === x.k); if (d) { const st = this.defState(d); return st === 'fail' ? { ...x, def: st } : { ...x, min: Math.min(x.min, this.qDone(t, x.f, x.k) / 60000), def: st }; }
@@ -107,7 +114,18 @@ const StudyPlan = {
   /* botão "acabaram" (as questões da matéria acabaram hoje); de novo = desfaz */
   endBtn(t, f, on, after, kind = 'q', ic) {
     const q = kind === 'q', pre = ic ? (q ? '✍️ ' : kind === 'v' ? '🔄 ' : '📖 ') : '';
-    return el('button', { class: 'pl-end' + (on ? ' on' : ''), title: on ? 'Desfazer: volta a meta inteira de hoje' : q ? 'Acabaram as questões desta matéria: a meta de hoje fica no tempo que você fez' : 'Encerrar por hoje: a meta de hoje fica no tempo que você fez (o resto fica para a próxima)', onclick: (e) => { e.stopPropagation(); this.setQEnd(t, f, !on, kind); if (after) after(); else { const box = e.target.closest('.tm-qday'); if (box) box.replaceWith(this.todayEl()); } if (typeof HomeTop !== 'undefined') HomeTop.refreshPlan(); } }, pre + (on ? (q ? 'acabaram ✕' : 'encerrado ✕') : (q ? 'Acabaram' : 'Encerrar')));
+    return el('button', { class: 'pl-end' + (on ? ' on' : ''), title: on ? 'Desfazer: volta a meta inteira de hoje' : q ? 'Acabaram as questões desta matéria: a meta de hoje fica no tempo que você fez' : 'Encerrar por hoje: a meta de hoje fica no tempo que você fez (o resto fica para a próxima)', onclick: (e) => { e.stopPropagation(); const tg = e.target, fin = () => { if (after) after(); else { const box = tg.closest('.tm-qday'); if (box) box.replaceWith(this.todayEl()); } if (typeof HomeTop !== 'undefined') HomeTop.refreshPlan(); };
+      if (q && !on && this.compRest(t, f) > 0.5) return this.endPop(tg, t, f, fin); this.setQEnd(t, f, !on, kind); fin(); } }, pre + (on ? (q ? 'acabaram' + ({ e: ' → estudo', r: ' → erros' }[this.compOf(t, f)] || '') + ' ✕' : 'encerrado ✕') : (q ? 'Acabaram' : 'Encerrar')));
+  },
+  /* v1.69: "Acabaram" pergunta o que fazer com o resto da meta de questões: refazer erros, compensar com estudo ou só considerar cumprida */
+  endPop(anchor, t, f, fin) {
+    const rest = Math.round(this.compRest(t, f)), pend = this.pending().length, eb = !!Store.settings.tecErrNote && !!Store.heads[Store.settings.tecErrNote], name = subjectOfNote('f:' + f).name, today = this.dk(t) === this.dk(Date.now());
+    const pick = (c, go) => { closePop(); this.setQEnd(t, f, true, 'q'); this.setComp(t, f, c); fin(); if (go && today && typeof HomeTop !== 'undefined') HomeTop.go(go, anchor.isConnected ? anchor : $('#homeCards .hc-plan')); };
+    const opt = (ic, b, s, fn, dis) => el('button', { class: 'pl-eopt', disabled: dis ? true : null, onclick: fn }, el('span', { class: 'pl-eic' }, ic), el('span', {}, el('b', {}, b), el('small', {}, s)));
+    openPop(anchor, el('div', { class: 'pl-epop' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, `Acabaram as questões de ${name}`), el('small', {}, `faltavam ${rest} min da meta de questões`))),
+      opt('🔁', 'Refazer erros', pend || eb ? `os ${rest} min viram caderno de erros${pend ? ` · ${pend} para refazer` : ''}` : 'nenhum erro para refazer agora', () => pick('r', { k: 'r', f: null }), !pend && !eb),
+      opt('📖', 'Compensar com estudo', `os ${rest} min viram estudo de ${name}`, () => pick('e', { k: 'e', f })),
+      opt('✓', 'Só considerar cumprida', 'a meta de questões fica no tempo que você fez', () => pick(null))));
   },
   /* v1.62: botões de um item do dia — Encerrar/Acabaram e Adiar (só hoje, e não num item que já é o adiado de ontem) */
   endBtns(t, f, k, v, g, en, df, after, ic) {

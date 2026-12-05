@@ -153,6 +153,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.69.0
+
+- **"Acabaram" com opções:** ao tocar em "Acabaram" nas questões do plano, o Traço pergunta o que fazer com o resto da meta:
+  - **Refazer erros:** o tempo que faltava vira caderno de erros, que já abre com o cronômetro contando.
+  - **Compensar com estudo:** o tempo que faltava vira estudo da mesma matéria, com a nota da matéria aberta.
+  - **Só considerar cumprida:** como era antes.
+- O botão mostra a escolha ("acabaram → estudo ✕"); tocar nele desfaz tudo.
+
 ## Novidades da v1.68.0
 
 - **Enunciados iguais juntos:** questões com o mesmo enunciado (mesma prova, só muda o item final) ficam em sequência. O texto aparece só na primeira; nas seguintes vem só o item, com "^ Mesmo enunciado da N" no cabeçalho e o próprio Certo/Errado.
