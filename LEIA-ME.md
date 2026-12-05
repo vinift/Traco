@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.69.1
+
+- **Enunciados iguais só da mesma prova:** o agrupamento agora exige a mesma prova E o mesmo cargo (banca, órgão, cargo, área e ano iguais), além do mesmo texto no começo. Questões de provas ou cargos diferentes com o enunciado igual não se juntam mais.
+
 ## Novidades da v1.69.0
 
 - **"Acabaram" com opções:** ao tocar em "Acabaram" nas questões do plano, o Traço pergunta o que fazer com o resto da meta:

@@ -662,9 +662,11 @@ const Tec = {
     let h = 0, l = 0; for (let k = 0; k < N; k++) list[k] = h < m && (pos[h] <= k || l >= lo.length) ? hi[h++] : lo[l++];
     return list;
   },
-  /* v1.68: enunciados iguais — mesmas linhas do começo (sem acento/maiúsculas): da mesma prova (banca) ≥ 40 letras em comum; de provas
-     diferentes ≥ 2 linhas e ≥ 80 letras ("Julgue o próximo item" sozinho não junta provas diferentes). Cada uma
+  /* v1.68: enunciados iguais — mesmas linhas do começo (sem acento/maiúsculas), ≥ 40 letras em comum; v1.69.1: SÓ da mesma prova e cargo
+     (examKey; antes provas diferentes com ≥ 2 linhas iguais também juntavam). Cada uma
      com pelo menos 1 linha própria (o item). Devolve Map item → grupo {m: [itens], p: nº de linhas em comum}; só grupos com 2+ */
+  /* v1.69.1: só junta itens da MESMA prova e do MESMO cargo — a banca do TEC ("CEBRASPE (CESPE) - Cargo/Órgão/Área/Ano") inteira, sem espaços extras/maiúsculas */
+  examKey(q) { return String((q && q.banca) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim() || null; },
   stemGroups(list) {
     const nz = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
     const L = new Map(); for (const it of list) { const ln = (it.q.ln || []).map((l) => nz(l[3])); if (ln.length >= 2) L.set(it, ln); }
@@ -674,7 +676,7 @@ const Tec = {
     for (const its of by.values()) {
       if (its.length < 2) continue; const G = [];
       for (const it of its) { const a = L.get(it); let hit = null;
-        for (const g of G) { const p = pre(L.get(g.m[0]), a); const same = g.m[0].q.banca === it.q.banca; if (p < a.length && p < L.get(g.m[0]).length && (same ? chars(a, p) >= 40 : p >= 2 && chars(a, p) >= 80)) { hit = g; g.p = Math.min(g.p, p); break; } }
+        for (const g of G) { const p = pre(L.get(g.m[0]), a); if (this.examKey(g.m[0].q) === this.examKey(it.q) && p < a.length && p < L.get(g.m[0]).length && chars(a, p) >= 40) { hit = g; g.p = Math.min(g.p, p); break; } }
         if (hit) hit.m.push(it); else G.push({ m: [it], p: Infinity }); }
       for (const g of G) if (g.m.length > 1) for (const it of g.m) out.set(it, g);
     }
