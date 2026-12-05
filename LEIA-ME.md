@@ -153,6 +153,16 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.70.0
+
+- **Página do grupo (enunciado igual):** cada grupo de itens da mesma prova agora ocupa uma página própria:
+  - o enunciado fica no topo, uma vez só;
+  - logo abaixo, um quadro com o item da vez, com Certo/Errado, as setas ‹ › para passar ao próximo e etiquetas com o número de cada item (✓/✗ quando respondido; tocar leva ao item);
+  - o resto da página é rascunho.
+- Começa no primeiro item. O número no quadro continua marcando dúvida, e o "TEC nº" abre a questão no TEC.
+- Só junta quando o enunciado tem pelo menos 2 linhas iguais: os grupos de "Julgue o item a seguir…" voltam a ser questões normais.
+- Cadernos que já estavam agrupados são refeitos sozinhos ao abrir. O que você escreveu em cima do enunciado vai junto, no mesmo trecho do texto.
+
 ## Novidades da v1.69.1
 
 - **Enunciados iguais só da mesma prova:** o agrupamento agora exige a mesma prova E o mesmo cargo (banca, órgão, cargo, área e ano iguais), além do mesmo texto no começo. Questões de provas ou cargos diferentes com o enunciado igual não se juntam mais.
