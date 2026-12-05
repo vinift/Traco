@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.63.0
+
+- **Padrão desta nota (hífen e bolinha do tópico): "Escrita depois".** Além da espessura do próprio atalho e da do colchete, agora há uma terceira linha, "Escrita depois": o atalho é desenhado na espessura dele (ex.: bolinha 1,1) e, logo depois de colocá-lo, a caneta passa para a espessura de escrita que você escolheu (ex.: 1,4). Depois do colchete do toque duplo, a caneta continua indo para a espessura do colchete. Fica em Atalho rápido → aba Cor → Padrão desta nota (com "A caneta acompanha" ligado).
+
 ## Novidades da v1.62.0
 
 - **Adiar o resto de uma matéria para amanhã:** no "Hoje no plano" (tela inicial) e no painel do cronômetro, uma matéria que não vai fechar hoje tem o botão **Adiar ⇢**. Hoje passa a contar como cumprido (a sequência não quebra), e amanhã aparece um item extra "Matéria · adiado de ontem" com o tempo que faltou. O tempo que você estudar da matéria amanhã cobre primeiro a meta normal e depois o adiado.
