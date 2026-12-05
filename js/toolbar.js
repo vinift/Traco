@@ -117,17 +117,24 @@ const UI = {
     const fb = B('hand', 'Escrever com o dedo', () => { S.fingerDraws = !S.fingerDraws; this.save(); fb.classList.toggle('soft-on', S.fingerDraws); toast(S.fingerDraws ? 'Dedo escreve (2 dedos movem a página)' : 'Dedo só navega', 1600); }, S.fingerDraws ? 'soft-on' : '');
     fb.id = 'btnFinger';
     r.append(el('div', { class: 'sep' }));
+    /* v1.65.0: ferramentas, plugins, imagem, biblioteca, régua e transferidor numa lista que se reordena (segurar e arrastar); ordem em S.railOrder */
+    const mid = el('div', { class: 'rail-mid' }), items = [], dragAt = () => mid._dragT && Date.now() - mid._dragT < 500;
+    const M = (k, ic, title, fn, cls = '', html) => { const b = el('button', { class: 'cbtn ' + cls, title: title + ' · segure e arraste para mudar a ordem', onclick: (e) => { if (!dragAt()) fn(e); } }); b.innerHTML = html || icon(ic); items.push({ k, b }); return b; };
     for (const t of TOOLS) {
-      const b = B(t.icon, t.name, () => this.setTool(t.id), Editor.tool === t.id ? 'on' : '');
+      const b = M(t.id, t.icon, t.name, () => this.setTool(t.id), Editor.tool === t.id ? 'on' : '');
       if ((t.id === 'pen' || t.id === 'highlighter') && Editor.tool !== t.id) b.append(el('span', { style: { position: 'absolute', right: '7px', bottom: '7px', width: '9px', height: '9px', borderRadius: '50%', background: S.tools[t.id].color, boxShadow: '0 0 0 1.5px var(--ch)' } }));
     }
     /* v0.24.8: ferramentas próprias (carimbo de data etc.) junto com as outras, sem divisória */
-    for (const t of Plugins.tools) B(null, t.name, () => this.setTool(t.id), Editor.tool === t.id ? 'on' : '', pluginIcon(t.icon));
-    B('image', 'Inserir imagem', async () => Editor.insertImage(await pickFile('image/*')));
-    B('library', 'Biblioteca (itens copiados)', () => this.openClips(), this.clipsOpen ? 'soft-on' : '').id = 'btnClips';
-    r.append(el('div', { class: 'sep' }));
-    B('ruler', 'Régua', () => Instruments.toggle('ruler'), Instruments.ruler.on ? 'soft-on' : '');
-    B('protractor', 'Transferidor', () => Instruments.toggle('prot'), Instruments.prot.on ? 'soft-on' : '');
+    for (const t of Plugins.tools) M(t.id, null, t.name, () => this.setTool(t.id), Editor.tool === t.id ? 'on' : '', pluginIcon(t.icon));
+    M('image', 'image', 'Inserir imagem', async () => Editor.insertImage(await pickFile('image/*')));
+    M('clips', 'library', 'Biblioteca (itens copiados)', () => this.openClips(), this.clipsOpen ? 'soft-on' : '').id = 'btnClips';
+    M('ruler', 'ruler', 'Régua', () => Instruments.toggle('ruler'), Instruments.ruler.on ? 'soft-on' : '');
+    M('prot', 'protractor', 'Transferidor', () => Instruments.toggle('prot'), Instruments.prot.on ? 'soft-on' : '');
+    { const ord = Array.isArray(S.railOrder) ? S.railOrder : [], pos = (k) => { const i = ord.indexOf(k); return i < 0 ? 1e3 : i; };
+      items.forEach((x, i) => { x.i = i; }); items.sort((a, b) => (pos(a.k) - pos(b.k)) || (a.i - b.i));
+      const keys = items.map((x) => x.k); items.forEach((x, i) => { x.b.dataset.i = i; mid.append(x.b); });
+      r.append(mid);
+      makeSortable(mid, '.cbtn', keys, () => { mid._dragT = Date.now(); S.railOrder = keys.slice(); this.save(); setTimeout(() => this.buildToolbar(), 0); }, {}); }
     if (Plugins.actions.length) {
       r.append(el('div', { class: 'sep' }));
       for (const a of Plugins.actions) B(null, a.name, () => Plugins.runAction(a), '', pluginIcon(a.icon));

@@ -226,7 +226,7 @@ Object.assign(Editor, {
       const rg = this.ruledFor(page), step = rg && rg.s > 0 ? 2 * rg.s : Math.max(20, k.len), y2 = k.y + step;
       const n = { id: uid(), type: 'shape', kind: 'path', pts: [k.x, k.y - k.r, k.x, y2, k.x + k.tip, y2].map(r2), rr: [0, r2(k.r), 0], color: (Store.settings.tools.pen || {}).color || e.color, width: e.width, fill: null }; /* v0.47.3: cor da caneta selecionada */
       if (e.dash) n.dash = e.dash; if (e.opacity != null) n.opacity = e.opacity;
-      this.recAdd(page, n); this.opCommit(); { for (const kd of ['hyphen', 'bullet']) { const np = this.qkPen(kd); if (np && np.pen && np.br > 0 && Math.abs(n.width - np.br) < 0.01) { this.penTo(np.br); break; } } } return true;
+      this.recAdd(page, n); this.opCommit(); { for (const kd of Object.keys(this.QKP)) { const np = this.qkPen(kd); if (np && np.pen && np.br > 0 && Math.abs(n.width - np.br) < 0.01) { this.penTo(np.br); break; } } } return true;
     }
     /* v0.41.4: toque duplo num HÍFEN → colchete embaixo dele (como na foto do usuário): reta no meio do hífen, começando logo abaixo da
        linha do hífen (topo do quadrado seguinte + 22%), descendo até o CENTRO do quadrado duas linhas abaixo; ponta até o fim do hífen,
@@ -309,7 +309,8 @@ Object.assign(Editor, {
      passa a escrever com essa espessura depois de pôr o hífen / o colchete)} */
   /* v1.52: também a bolinha do tópico — note.qkPen.bon/bu/bbr (ligado, espessura da bolinha, do colchete); `pen` vale para os dois.
      Devolve {on, w, br, pen} normalizado (hífen: hy/br; tópico: bu/bbr) ou null */
-  QKP: { hyphen: ['on', 'hy', 'br', 'hyA'], bullet: ['bon', 'bu', 'bbr', 'buA'] }, /* v1.63: 4ª = espessura da escrita depois do atalho */
+  QKP: { hyphen: ['on', 'hy', 'br', 'hyA'], bullet: ['bon', 'bu', 'bbr', 'buA'], roman: ['ron', 'ro', 'rbr', 'roA'], num: ['non', 'nu', 'nbr', 'nuA'], alpha: ['aon', 'al', 'abr', 'alA'], arrow: ['won', 'ar', 'wbr', 'arA'], box: ['xon', 'bx', 'xbr', 'bxA'] }, /* v1.65: todos os atalhos */
+  QKN: { hyphen: ['Hífen', 'do hífen', 'no hífen'], bullet: ['Bolinha', 'da bolinha', 'na bolinha'], roman: ['Romano', 'do romano', 'no romano'], num: ['Número', 'do número', 'no número'], alpha: ['Letra', 'da letra', 'na letra'], arrow: ['Seta', 'da seta', 'na seta'], box: ['Caixa', 'da caixa', 'na caixa'] }, /* v1.63: 4ª = espessura da escrita depois do atalho */
   qkPen(kind = 'hyphen') { const n = this.note, q = n && n.qkPen, K = this.QKP[kind]; return K && q && q[K[0]] ? { on: true, w: q[K[1]], br: q[K[2]], after: q[K[3]], pen: q.pen } : null; },
   setQkPen(patch) { if (!this.note) return; this.note.qkPen = { on: false, hy: null, br: null, pen: true, ...(this.note.qkPen || {}), ...patch }; this.markChanged(); },
   penTo(w) { const t = Store.settings.tools.pen; if (!t || !(w > 0) || Math.abs((t.width || 0) - w) < 0.001) return; t.width = w; if (typeof UI !== 'undefined') { UI.save && UI.save(); UI.refresh && UI.refresh(); } },
@@ -552,15 +553,15 @@ Object.assign(Editor, {
         body.append(el('div', { class: 'qk-row qk-ws' }, el('span', {}, 'Espessura'), chip('caneta', !qw, () => { this.setQkWidth(k, null); draw(); }, 'Usar a espessura da caneta'),
           ...ws.map((w) => { const b = chip('', !!qw && Math.abs(qw - w) < 0.01, () => { this.setQkWidth(k, w); draw(); }, String(w).replace('.', ',') + ' px'); b.classList.add('qk-w'); b.append(el('i', { style: { height: Math.max(1, Math.min(8, w)) + 'px' } }), el('small', {}, String(Math.round(w * 10) / 10).replace('.', ','))); return b; })));
         if (seq) body.append(colorRow('Cor do sinal', this.qkColor(k, true), (c) => this.setQkColor(k, c, true), 'igual', 'Igual ao número'));
-        if ((k === 'hyphen' || k === 'bullet') && this.note) { /* v1.41: padrão só desta nota (hífen = título, colchete = o que vem embaixo); v1.52: também no tópico */
-          const K = this.QKP[k], nm = k === 'hyphen' ? 'Hífen' : 'Bolinha', np = this.note.qkPen || {}, on = !!np[K[0]], wl = [...ws], pw = (S.tools.pen || {}).width, hyW = np[K[1]] || qw || pw || 1.7, brW = np[K[2]] || pw || 1.1, afW = np[K[3]] || hyW;
+        if (this.QKP[k] && this.note) { /* v1.41: padrão só desta nota (hífen = título, colchete = o que vem embaixo); v1.52: também no tópico */
+          const K = this.QKP[k], nm = this.QKN[k][0], np = this.note.qkPen || {}, on = !!np[K[0]], wl = [...ws], pw = (S.tools.pen || {}).width, hyW = np[K[1]] || qw || pw || 1.7, brW = np[K[2]] || pw || 1.1, afW = np[K[3]] || hyW;
           for (const x of [hyW, brW, afW]) if (!wl.some((y) => Math.abs(y - x) < 0.01)) wl.push(x); wl.sort((a, b) => a - b);
           const wrow = (label, cur, key) => el('div', { class: 'qk-row qk-ws' }, el('span', {}, label), ...wl.map((w) => { const b = chip('', Math.abs(cur - w) < 0.01, () => { this.setQkPen({ [key]: w }); draw(); }, String(w).replace('.', ',')); b.classList.add('qk-w'); b.append(el('i', { style: { height: Math.max(1, Math.min(8, w)) + 'px' } }), el('small', {}, String(Math.round(w * 10) / 10).replace('.', ','))); return b; }));
           const sw = (label, val, fn, title) => el('label', { class: 'qk-note-sw', title }, el('input', { type: 'checkbox', checked: val, onchange: (ev) => { fn(ev.target.checked); draw(); } }), el('span', {}, label));
           const nb = el('div', { class: 'qk-note' + (on ? ' on' : '') }, el('div', { class: 'qk-note-h' }, el('b', {}, '📒 Padrão desta nota'), sw('ligado', on, (v) => this.setQkPen({ [K[0]]: v, [K[1]]: np[K[1]] || hyW, [K[2]]: np[K[2]] || brW, [K[3]]: np[K[3]] || afW }), 'Só vale nesta nota')));
-          if (on) nb.append(el('p', { class: 'qk-info' }, k === 'hyphen' ? 'Hífen para o título e colchete (toque duplo no hífen) para o que vem embaixo, cada um com a sua espessura.' : 'Bolinha do tópico e colchete (toque duplo na bolinha) para o que vem embaixo, cada um com a sua espessura.'),
+          if (on) nb.append(el('p', { class: 'qk-info' }, k === 'hyphen' ? 'Hífen para o título e colchete (toque no hífen) para o que vem embaixo, cada um com a sua espessura.' : `${nm}, a escrita que vem depois e o colchete (toque ${this.QKN[k][2]}), cada um com a sua espessura.`),
             wrow(nm, hyW, K[1]), wrow('Escrita depois', afW, K[3]), wrow('Colchete', brW, K[2]),
-            sw(`A caneta acompanha (depois ${k === 'hyphen' ? 'do hífen' : 'da bolinha'} fica na "Escrita depois" e, depois do colchete, na dele)`, np.pen !== false, (v) => this.setQkPen({ pen: v })));
+            sw(`A caneta acompanha (depois ${this.QKN[k][1]} fica na "Escrita depois" e, depois do colchete, na dele)`, np.pen !== false, (v) => this.setQkPen({ pen: v })));
           body.append(nb);
         }
       } else if (tab === 'sign') {

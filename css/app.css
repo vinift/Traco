@@ -1857,3 +1857,8 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .pl-def.on{background:color-mix(in srgb,#2563eb 10%,transparent);border-color:color-mix(in srgb,#2563eb 40%,transparent);color:#1d4ed8;border-style:solid}
 .pl-def.fail{background:color-mix(in srgb,#dc2626 10%,transparent);border-color:color-mix(in srgb,#dc2626 40%,transparent);color:#b91c1c}
 .hc-dfr{font-style:normal;font-weight:500;opacity:.7;font-size:.9em}
+/* v1.65.0: parte da barra de ferramentas que se reordena (segurar e arrastar) */
+.rail-mid{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none}
+.rail-mid .cbtn{touch-action:pan-y}
+.rail-mid .cbtn.lifted{transform:scale(1.12);box-shadow:0 4px 12px rgba(0,0,0,.25);transition:transform .12s}
+.rail-mid .cbtn.dragging{opacity:.6;transform:scale(1.12);z-index:2}
