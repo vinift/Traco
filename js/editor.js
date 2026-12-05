@@ -964,6 +964,7 @@ const Editor = {
       const img = { id: uid(), type: 'image', x: area.x, y: area.y, w: area.w, h: area.h, blobId: id };
       const cid = await Clips.add([img], 'print');
       this.lastShot = { img, blob };
+      this._shotPrev = this.clip; this.clip = [clone(img)]; this._shotClip = this.clip; UI.renderOptions(); /* v1.65.1: o print vira o "copiado": o Colar do laço (e Ctrl+V) cola ele, também em outra nota */
       return { img, blob, cid, blobId: id };
     })();
     UI.shotPop(pv, job);

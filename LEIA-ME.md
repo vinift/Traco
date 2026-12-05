@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.65.1
+
+- **Colar o print com o laço:** depois de tirar um print (laço → print), o botão **Colar** do laço já cola esse print, também em outra nota. Se você descartar o print, o Colar volta para o que estava copiado antes.
+
 ## Novidades da v1.65.0
 
 - **Padrão desta nota em todos os atalhos:** além do hífen e da bolinha, agora o número romano, o número, a letra, a seta e a caixa também têm o "📒 Padrão desta nota" (telinha do atalho → aba Cor). Cada um tem a espessura dele, a espessura da escrita depois e a do colchete.

@@ -830,7 +830,7 @@ const UI = {
     const paste = btn('paste', 'Colar aqui', async () => { closePop(); const r = await got(); if (!r) return; Store.settings.tools.lasso.mode = 'free'; UI.setTool('lasso', true); Editor.pasteElements([r.img]); });
     const discard = btn('trash', 'Descartar', async () => {
       closePop(); job.cancel = true; const r = await job.p.catch(() => null);
-      if (r) { await Clips.remove(r.cid); await DB.del('blobs', r.blobId); delete Store.dirty.blobs[r.blobId]; await Store.saveDirty(); if (Editor.lastShot && Editor.lastShot.img === r.img) Editor.lastShot = null; if (UI.clipsOpen) UI.buildPanel(); }
+      if (r) { await Clips.remove(r.cid); await DB.del('blobs', r.blobId); delete Store.dirty.blobs[r.blobId]; await Store.saveDirty(); if (Editor.lastShot && Editor.lastShot.img === r.img) Editor.lastShot = null; if (Editor._shotClip && Editor.clip === Editor._shotClip) { Editor.clip = Editor._shotPrev || null; Editor._shotClip = null; UI.renderOptions(); } if (UI.clipsOpen) UI.buildPanel(); }
       
     }, 'ghost danger');
     const box = el('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'stretch' } }, title, hint, prev,
