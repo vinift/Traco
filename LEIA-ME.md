@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.67.0
+
+- **Remover questões por assunto:** no ⋯ de um caderno de questões, "Remover questões por assunto…" mostra os assuntos do caderno (agrupados por matéria), com quantas questões cada um tem, quantas você já respondeu e os números. Marque os que vieram errados e toque em Remover: elas saem, as outras são renumeradas e mantêm as respostas e o que você escreveu. As removidas não voltam ao adicionar PDFs, reorganizar ou atualizar o caderno de erros. Se alguma já foi respondida, dá para marcar também "tirar as respostas delas das estatísticas e do caderno de erros" (vem desmarcado).
+
 ## Novidades da v1.66.0
 
 - **Meio da página em destaque:** ao mover uma forma (ou qualquer seleção), quando o MEIO dela se alinha com o meio da página — na vertical, na horizontal ou nos dois — a linha guia deixa de ser rosa tracejada e vira uma linha verde cheia e mais grossa, com a etiqueta "meio da página" (ou "centro da página" nos dois eixos, com uma marca no centro). O tablet vibra de leve ao encaixar. As outras guias continuam como antes.

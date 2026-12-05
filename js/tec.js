@@ -742,6 +742,38 @@ const Tec = {
       after: (T2) => { T2.topics = (T.topics || []).filter((x) => !goneAt.has(x.t)); if (dropTop) T2.topics.pop(); }, done: (R) => `🗑 ${gone.length > 1 ? gone.length + ' PDFs removidos' : 'PDF removido'} · ${R.n} questões no caderno` });
     if (note.tec && note.tec.srcs && note.tec.srcs.length === keepSrcs.length) for (const x of gone) { try { if (!(await this.blobUsed(x.blobId, note.id))) await DB.del('blobs', x.blobId); } catch (_) {} }
   },
+  /* v1.67: ⋯ → "Remover questões por assunto…": lista matéria · assunto do caderno com a contagem; os marcados saem (ids em
+     note.tecDrop — não voltam no "Adicionar questões", no "Reorganizar" nem no caderno de erros), números refeitos em sequência.
+     O histórico (log.qa/errs) só é limpo se a caixa for marcada. */
+  async removeAssFlow(note) {
+    const T = note && note.tec; if (!T || !T.built || note.bank || this._mounting) return;
+    this.reconcile(note); const G = new Map();
+    for (const [n, q] of Object.entries(T.q || {})) { const mat = (q.mat || '').trim() || 'Sem matéria', ass = (q.ass || '').trim() || 'Sem assunto', k = mat + '\u0001' + ass;
+      if (!G.has(k)) G.set(k, { mat, ass, ns: [], ans: 0 }); const g = G.get(k); g.ns.push(n); if (T.ans[n]) g.ans++; }
+    const total = Object.keys(T.q || {}).length; if (!total) return toast('Este caderno ainda não tem questões', 2500);
+    if (G.size < 2) return toast('Todas as questões deste caderno são do mesmo assunto — para tirar tudo, exclua a nota', 3500);
+    const groups = [...G.values()].sort((a, b) => a.mat.localeCompare(b.mat, 'pt') || a.ass.localeCompare(b.ass, 'pt')), sel = new Set();
+    const list = el('div', { class: 'rp-list' }), info = el('p', { class: 'lbl-sm' }), hCb = el('input', { type: 'checkbox' }), hRow = el('label', { class: 'check' }, hCb, ' Tirar também as respostas delas das estatísticas e do caderno de erros');
+    let ok = null;
+    const paint = () => { list.innerHTML = ''; let lastMat = null;
+      for (const g of groups) { if (g.mat !== lastMat) { lastMat = g.mat; list.append(el('div', { class: 'rm-mat' }, g.mat)); }
+        const cb = el('input', { type: 'checkbox', checked: sel.has(g), onchange: () => { cb.checked ? sel.add(g) : sel.delete(g); paint(); } });
+        list.append(el('label', { class: 'check rm-src' }, cb, el('span', {}, el('b', { class: 'rm-wrap' }, g.ass), el('small', {}, `${g.ns.length} ${g.ns.length === 1 ? 'questão' : 'questões'}${g.ans ? ` · ${g.ans} respondida${g.ans > 1 ? 's' : ''}` : ''} · nº ${g.ns.slice(0, 6).join(', ')}${g.ns.length > 6 ? '…' : ''}`)))); }
+      const n = [...sel].reduce((a, g) => a + g.ns.length, 0), a = [...sel].reduce((s2, g) => s2 + g.ans, 0), all = n >= total;
+      info.textContent = all ? 'Deixe pelo menos uma questão (para tirar tudo, exclua a nota).' : !sel.size ? 'Marque os assuntos que vão sair.' : `Saem ${n} questões; ficam ${total - n}, renumeradas, com as respostas e o que você escreveu.`;
+      hRow.style.display = a && !all ? '' : 'none'; if (ok) ok.disabled = all || !sel.size; };
+    const body = el('div', { class: 'rm-pop' }, el('p', { class: 'lbl-sm' }, 'Marque os assuntos que não são deste caderno. Eles saem e não voltam ao adicionar PDFs.'), list, info, hRow); paint();
+    setTimeout(() => { const m = body.closest('.modal'); ok = m && m.querySelector('.btn.primary'); paint(); }, 0);
+    const r = await openModal({ title: 'Remover questões por assunto', body, buttons: [{ label: 'Cancelar' }, { label: 'Remover', cls: 'primary', action: () => { const n = [...sel].reduce((a, g) => a + g.ns.length, 0); return n && n < total ? 'ok' : false; } }] });
+    if (r !== 'ok') return;
+    const gone = new Set(); for (const g of sel) for (const n of g.ns) gone.add(T.q[n].id);
+    const order = Object.keys(T.q).sort((a, b) => +a - +b).filter((n) => !gone.has(T.q[n].id)), only = new Set(order.map((n) => T.q[n].id)), keep = {}; order.forEach((n, i) => { keep[T.q[n].id] = i + 1; });
+    note.tecDrop = [...new Set([...(note.tecDrop || []), ...gone])]; const hist = hCb.checked;
+    await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { only, keep, msg: 'Tirando as questões…', fail: 'Não deu para remover: ', after: () => {}, done: (R) => `🗑 ${gone.size} questões removidas · ${R.n} no caderno` });
+    if (hist && typeof StudyTimer !== 'undefined' && StudyTimer.log) { const left = new Set(Object.values((note.tec && note.tec.q) || {}).map((x) => x.id)), out = new Set([...gone].filter((id) => !left.has(id))), L = StudyTimer.log;
+      if (out.size) { if (L.qa) L.qa = L.qa.filter((x) => !(x[6] === 'tec' && out.has(x[8]))); if (L.errs) L.errs = L.errs.filter((x) => !(x.tec && out.has(x.tec.id)));
+        this._seen = null; StudyTimer.saveLog(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); } }
+  },
   /* v1.58.1: remover uma questão anulada — botão na telinha da dúvida (tocar no número). O id vai para note.tecDrop: não volta no
      "Adicionar questões", no "Reorganizar" nem no caderno de erros; respostas/erros dela saem do histórico; os números são refeitos */
   async dropQ(note, num) {
