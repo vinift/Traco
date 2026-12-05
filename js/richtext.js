@@ -496,6 +496,7 @@ Object.assign(Editor, {
     const x = a.pts[0], y = a.pts[1];
     if (this.tapFolded(page, x, y)) return true; /* v1.8: toque da caneta abre o post-it recolhido (sem deixar ponto) */
     if (this.note && this.note.tec && typeof Tec !== 'undefined' && Tec.tap(this.note, page, x, y)) return true; /* v1.21: Certo/Errado do caderno do TEC */
+    if (this.bracketChain(null, { page, l: { x, y } })) { if (navigator.vibrate) navigator.vibrate(12); this.requestRender(); return true; } /* v1.64: um toque da caneta no colchete ou no atalho rápido → colchete embaixo (antes só toque duplo) */
     const ck = this.checkAt(page, { x, y }); if (ck) { this.toggleCheck(page, ck.e, ck.ci); return true; }
     const hit = [...page.elements].reverse().find((e) => e.type === 'text' && !e.lock && hitElement(e, x, y, 2)); if (!hit) return false;
     const now = performance.now(), last = this._penDot;

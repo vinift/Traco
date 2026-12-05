@@ -214,14 +214,15 @@ Object.assign(Editor, {
   /* v0.40: toque duplo da caneta em cima (na área) de um colchete → cria outro colchete que continua a mesma reta e termina
      DUAS linhas da pauta/grade abaixo do fim deste (pula uma linha), com a mesma ponta, curva, cor e espessura. A reta nova começa
      em (canto − raio), como no encadear da v0.34.1, então passa direto pela junção. Sem pauta: o mesmo comprimento do colchete tocado */
-  bracketChain(pos) {
+  bracketChain(pos, at) {
+    /* v1.64: `at` = {page, l} (toque SIMPLES da caneta, penTap): só vale encostando no próprio colchete/atalho (8 px de tela), sem o hífen à mão */
+    let page, l, m = 18 / this.cam.z; const one = !!at, tol = 8 / this.cam.z, onIt = (e) => !one || hitElement(e, l.x, l.y, tol);
+    if (one) { page = at.page; l = at.l; m = tol; } else { const r = this.stage.getBoundingClientRect(), w = this.toWorld(pos.x - r.left, pos.y - r.top), pi = this.pageIndexAt(w.x, w.y, true); page = this.note.pages[pi]; if (!page) return false; l = this.local(pi, w.x, w.y); }
     this.qkSync();
-    const r = this.stage.getBoundingClientRect(), w = this.toWorld(pos.x - r.left, pos.y - r.top), pi = this.pageIndexAt(w.x, w.y, true), page = this.note.pages[pi]; if (!page) return false;
-    const l = this.local(pi, w.x, w.y), m = 18 / this.cam.z;
     for (let i = page.elements.length - 1; i >= 0; i--) {
       const e = page.elements[i]; if (e.type !== 'shape' || e.kind !== 'path' || e.lock) continue;
       const b = elBBox(e); if (l.x < b.x - m || l.x > b.x + b.w + m || l.y < b.y - m || l.y > b.y + b.h + m) continue;
-      const k = bracketBottom(e); if (!k) continue;
+      const k = bracketBottom(e); if (!k || !onIt(e)) continue;
       const rg = this.ruledFor(page), step = rg && rg.s > 0 ? 2 * rg.s : Math.max(20, k.len), y2 = k.y + step;
       const n = { id: uid(), type: 'shape', kind: 'path', pts: [k.x, k.y - k.r, k.x, y2, k.x + k.tip, y2].map(r2), rr: [0, r2(k.r), 0], color: (Store.settings.tools.pen || {}).color || e.color, width: e.width, fill: null }; /* v0.47.3: cor da caneta selecionada */
       if (e.dash) n.dash = e.dash; if (e.opacity != null) n.opacity = e.opacity;
@@ -244,6 +245,7 @@ Object.assign(Editor, {
     for (let i = page.elements.length - 1; i >= 0; i--) {
       const e = page.elements[i]; if (!e.qg || e.lock) continue;
       const b = elBBox(e); if (l.x < b.x - m || l.x > b.x + b.w + m || l.y < b.y - m || l.y > b.y + b.h + m) continue;
+      if (!onIt(e)) continue;
       let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity, first = null;
       const near = (rg && rg.s > 0 ? rg.s : 40) * 3; /* cópias coladas longe têm o mesmo qg: só as peças perto da tocada */
       for (const q of page.elements) if (q.qg === e.qg) { const bb = elBBox(q); if (Math.abs(bb.x + bb.w / 2 - (b.x + b.w / 2)) > near || Math.abs(bb.y + bb.h / 2 - (b.y + b.h / 2)) > near) continue; x1 = Math.min(x1, bb.x); y1 = Math.min(y1, bb.y); x2 = Math.max(x2, bb.x + bb.w); y2 = Math.max(y2, bb.y + bb.h); first = first || q; }
@@ -253,6 +255,7 @@ Object.assign(Editor, {
         const s = cols && cols.s > 0 ? cols.s : rg && rg.s > 0 ? rg.s : 40, cx = cols && cols.s > 0 ? cols.o + (Math.floor((x1 + Math.min(s * 0.1, (x2 - x1) / 2) - cols.o) / s) + 0.5) * s : (x1 + x2) / 2, h = (s * o.hL) / 2;
         return under(cx - h, cx + h, y1, y2, first, first.qk || 'hyphen'); }
     }
+    if (one) return false; /* hífen desenhado à mão: só no toque duplo (um toque simples perto do corte do "t" ou de um "=" viraria colchete) */
     for (let i = page.elements.length - 1; i >= 0; i--) {
       const e = page.elements[i]; if (e.lock || !(e.type === 'stroke' && e.tool === 'pen') && !(e.type === 'shape' && e.kind === 'line')) continue;
       let x1, x2, y1, y2; if (e.type === 'shape') { x1 = Math.min(e.x1, e.x2); x2 = Math.max(e.x1, e.x2); y1 = Math.min(e.y1, e.y2); y2 = Math.max(e.y1, e.y2); }

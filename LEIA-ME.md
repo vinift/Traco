@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.64.0
+
+- **Colchete com um toque só.** Um toque com a caneta em cima de um colchete continua o colchete, e um toque num atalho rápido (hífen, bolinha, número, letra, romano, seta, caixa) cria o colchete embaixo dele — não precisa mais de toque duplo. Só vale encostando no próprio colchete/atalho: um ponto escrito ao lado continua sendo ponto. O toque com o dedo continua só selecionando. O hífen desenhado à mão ainda pede toque duplo (com um toque só, o corte do "t" ou um "=" virariam colchete). O toque duplo continua funcionando e faz um colchete só.
+
 ## Novidades da v1.63.0
 
 - **Padrão desta nota (hífen e bolinha do tópico): "Escrita depois".** Além da espessura do próprio atalho e da do colchete, agora há uma terceira linha, "Escrita depois": o atalho é desenhado na espessura dele (ex.: bolinha 1,1) e, logo depois de colocá-lo, a caneta passa para a espessura de escrita que você escolheu (ex.: 1,4). Depois do colchete do toque duplo, a caneta continua indo para a espessura do colchete. Fica em Atalho rápido → aba Cor → Padrão desta nota (com "A caneta acompanha" ligado).
