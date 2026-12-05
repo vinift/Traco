@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.68.0
+
+- **Enunciados iguais juntos:** questões com o mesmo enunciado (mesma prova, só muda o item final) ficam em sequência. O texto aparece só na primeira; nas seguintes vem só o item, com "^ Mesmo enunciado da N" no cabeçalho e o próprio Certo/Errado.
+- Cada grupo tem **um rascunho só, maior**, depois do último item (cresce com o número de itens; aparece mesmo nos cadernos sem rascunho embaixo).
+- Vale para cadernos novos e o que for adicionado neles. Nos cadernos que já existem, ligue no ⋯ → **Enunciados iguais: Juntos** (as respostas e a escrita vão junto; os números mudam).
+
 ## Novidades da v1.67.1
 
 - **Cores em retângulos:** na barra da esquerda, as cores e os degradês da caneta, do marca-texto e do texto agora são retângulos com cantos arredondados, da largura da barra, em vez de bolinhas. Fica mais fácil acertar o toque. Segurar e arrastar para reordenar e o × para remover continuam iguais.
