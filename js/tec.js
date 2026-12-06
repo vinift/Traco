@@ -810,7 +810,7 @@ const Tec = {
   },
   /* v1.37: ordem do caderno (interruptor no ⋯): 'seq' = como o TEC imprimiu (PDFs na ordem em que entraram), 'mix' = embaralhado.
      Sem T.ord: caderno com questões = 'mix' (era assim até a v1.36), vazio = 'seq'. Vale para o "Adicionar questões" também. */
-  ordOf(T) { return T.ord || (Object.keys((T && T.q) || {}).length ? 'mix' : 'seq'); },
+  ordOf(T) { return (T && T.ord) || 'mix'; }, /* v1.81: caderno novo já vem embaralhado */
   /* troca a ordem SEM perder nada: mesmas questões (only), respostas, dúvidas, marcas e escrita vão junto (números trocados) */
   async setOrder(note, ord) {
     const T = note && note.tec; if (!T || !T.built || this._mounting || this.ordOf(T) === ord) return;

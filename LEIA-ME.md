@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.81.0
+
+- Dentro da pasta da matéria, o botão "Adicionar questões" virou dois: **Questões TEC** (PDF do TEC) e **Questões da aula** (aulas do Estratégia da pasta).
+- Caderno novo já vem **embaralhado** e com os **enunciados iguais juntos**.
+- Ao trazer questões das aulas, só vêm as que você ainda não fez: ficam de fora as já respondidas em qualquer caderno e as que você já fez no PDF da aula. O aviso diz quantas ficaram de fora. Para trazer todas mesmo assim, marque "Trazer também as que já fiz".
+
 ## Novidades da v1.80.2
 
 - Questões das aulas do Estratégia sem cortes: o começo da banca (o "(" logo depois do número) e o fim das linhas aparecem inteiros.

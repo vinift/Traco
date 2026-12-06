@@ -69,7 +69,7 @@ const Library = {
     else for (const f of Store.folderChain(this.folder)) { crumbs.append(iconEl('chevRight')); crumbs.append(el('button', { class: 'crumb' + (f.id === this.folder ? ' cur' : ''), onclick: () => this.openFolder(f.id) }, f.name)); }
     const so = S.libSort || { by: 'name', dir: 1 };
     { const cf = this.folder && !q && this.view === 'home' ? Store.folders.find((x) => x.id === this.folder) : null, ab = $('#btnAddQ'); /* v1.32: dentro da pasta-matéria */
-      if (ab) { ab.classList.toggle('hidden', !(cf && cf.subject)); ab.onclick = () => cf && Tec.addToSubject(cf); } }
+      if (ab) { ab.classList.toggle('hidden', !(cf && cf.subject)); $('#btnAddQTec').onclick = () => cf && Tec.addToSubject(cf); $('#btnAddQAula').onclick = async () => { if (!cf || typeof Estr === 'undefined') return; try { const id = await Tec.qbook(cf); Library.render(); const n = await Store.getNote(id); if (n) await Estr.pick(n, cf); } catch (e) { logError(e, 'questões das aulas'); } }; } } /* v1.81: botão dividido TEC | aula */
     $('#btnSort').innerHTML = icon(so.dir > 0 ? 'sortUp' : 'sortDown') + `<span>${so.by === 'name' ? 'Nome' : 'Data'}</span>`;
     $('#btnView').innerHTML = icon(S.libView === 'list' ? 'pages' : 'list');
     $('#btnSelect').classList.toggle('on', this.selecting);

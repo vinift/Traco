@@ -1930,3 +1930,10 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .sel-pad .sp-d::before{border-top:8px solid #7c3aed;border-bottom:0;margin-top:3px}
 .sel-pad .sp-l::before{border-right:8px solid #7c3aed;border-left:0;margin-right:3px}
 .sel-pad .sp-r::before{border-left:8px solid #7c3aed;border-right:0;margin-left:3px}
+
+/* v1.81: botão "Adicionar questões" dividido ao meio: TEC | aula */
+.add-q-split{display:inline-flex;gap:2px;border-radius:999px;overflow:hidden;flex:none}
+.add-q-split.hidden{display:none}
+.add-q-split .bar-btn.add-q{border-radius:0;padding:8px 13px;font-size:14px}
+.add-q-split .bar-btn.add-q:first-child{border-radius:999px 0 0 999px;padding-left:15px}
+.add-q-split .bar-btn.add-q:last-child{border-radius:0 999px 999px 0;padding-right:15px;background:color-mix(in srgb,var(--accent) 82%,#000)}

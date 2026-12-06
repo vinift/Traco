@@ -141,7 +141,7 @@ const Estr = {
     const L = this.lessons(f); if (!L.length) return toast(`Nenhuma aula em PDF na pasta "${f.name}"`, 3500);
     const have = new Set((T.srcs || []).filter((x) => x.kind === 'estr').map((x) => x.note)), sel = new Set();
     const list = el('div', { class: 'rp-list' }), info = el('p', { class: 'lbl-sm' }); let ok = null;
-    const wd = el('input', { type: 'checkbox' }), wdRow = el('label', { class: 'check' }, wd, el('span', {}, 'Trazer também as que já fiz no PDF da aula (com escrita minha em cima)'));
+    const wd = el('input', { type: 'checkbox' }), wdRow = el('label', { class: 'check' }, wd, el('span', {}, 'Trazer também as que já fiz (no PDF da aula ou respondidas em outro caderno)'));
     const paint = () => { list.innerHTML = '';
       for (const h of L) { const on = have.has(h.id), cb = el('input', { type: 'checkbox', checked: on || sel.has(h.id), disabled: on, onchange: () => { cb.checked ? sel.add(h.id) : sel.delete(h.id); paint(); } });
         list.append(el('label', { class: 'check rm-src' + (on ? ' off' : '') }, cb, el('span', {}, el('b', { class: 'rm-wrap' }, h.title || 'Aula'), el('small', {}, on ? 'já está no caderno (para tirar: ⋯ → Remover PDF adicionado)' : `${h.pages} páginas`)))); }
@@ -172,9 +172,10 @@ const Estr = {
       const done = new Set([...Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean), ...(note.tecDrop || [])]);
       const have = new Set(Object.values(T.q || {}).map((q) => q.id)), fora = [...lessonDone].filter((x) => !have.has(x) && !done.has(x)).length;
       for (const x of lessonDone) if (!have.has(x)) done.add(x); /* feita na aula: não entra (a que já está no caderno fica) */
+      let resp = 0; if (!withDone) for (const x of Tec.seen().keys()) if (!have.has(x) && !done.has(x)) { done.add(x); resp++; } /* v1.81: só as que ainda não fiz — respondidas em qualquer caderno ficam de fora */
       const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, order: Tec.ordOf(T) });
-      const fz = fora ? ` · ${fora} já ${fora > 1 ? 'feitas' : 'feita'} na aula ficaram de fora` : '';
-      if (r.empty) { toast('Nenhuma questão nova: as dessas aulas já estão no caderno, já foram respondidas' + (fora ? ' ou já foram feitas na aula' : ''), 4000); return; }
+      const fz = (fora ? ` · ${fora} já ${fora > 1 ? 'feitas' : 'feita'} na aula ficaram de fora` : '') + (resp ? ` · ${resp} já ${resp > 1 ? 'respondidas' : 'respondida'} não ${resp > 1 ? 'vieram' : 'veio'}` : '');
+      if (r.empty) { toast('Nenhuma questão nova: as dessas aulas já estão no caderno, já foram respondidas' + (fora || resp ? ' ou você já fez' : ''), 4000); return; }
       toast(`📘 ${r.novas} questões das aulas · ${r.R.n} no caderno${fz}${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`, 6000);
     } catch (e) { logError(e, 'questões das aulas'); toast('Não deu para trazer as questões: ' + e.message, 6000); }
     finally { Tec._mounting = false; }
