@@ -80,7 +80,7 @@ const Estr = {
           B.qs.push(q); continue;
         }
         if (!cur || cur.closed && B.k === 'list') { if (B.pre && B.k === 'list') continue; if (!cur) continue; }
-        if (B.k === 'list') { if (cur.closed) continue; cur.ln.push(t); if (cur.ly) cur.ly.push([pg, L[1], L[2], t, L[3][0][1], this.rx(L)]); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); cur.rx = Math.max(cur.rx || 0, this.rx(L)); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) cur.al.push(a[1].toUpperCase()); continue; }
+        if (B.k === 'list') { if (cur.closed) continue; const pe = cur.end; cur.ln.push(t); if (cur.ly) cur.ly.push([pg, L[1], L[2], t, L[3][0][1], this.rx(L)]); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); cur.rx = Math.max(cur.rx || 0, this.rx(L)); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) { cur.al.push(a[1].toUpperCase()); if (/^[cC]\s?\)\s*Cert/.test(t) || /^[eE]\s?\)\s*Errad/.test(t)) { cur.ceA = (cur.ceA || 0) + 1; if (!cur.ceCut) cur.ceCut = pe; } } continue; } /* v1.81.2: "C) Certo. / E) Errado." = Certo/Errado */
         /* comentadas: enunciado até "Comentário(s)"; comentário até "Gabarito: …" (inclusive) */
         if (cur.gt) continue;
         { const A = cur.all || (cur.all = [[cur.start[0], cur.start[1] - 2, cur.end[1]]]), sa = A[A.length - 1]; if (sa[0] === pg) sa[2] = L[1] + L[2]; else A.push([pg, L[1] - 2, L[1] + L[2]]); cur.al0 = Math.min(cur.al0 || 1e9, L[3][0][1], cur.x); } /* sem "Comentários:", mostra a questão comentada inteira */
@@ -110,10 +110,11 @@ const Estr = {
         let c = CB && CB.qs[i]; if (c && !same(c, x)) c = (CB.qs.find((y) => !used.has(y) && same(y, x))) || null; if (c) used.add(c);
         let g = c && c.g; if (!g && T) g = (x.no && T.num[x.no]) || T.seq[i] || null;
         const k = this.key(x.ln.slice(x.cmd || 0)); if (!k) return; /* sem o comando "Julgue…" (o mesmo id da v1.79 e da comentada) */
-        const md = x.al.length >= 2 || /^[a-e]$/.test(g || '') ? 'ae' : 'ce', mx = Math.max(4, ...x.al.map((a) => a.charCodeAt(0) - 65)), al = md === 'ae' ? 'ABCDE'.slice(0, Math.min(5, mx + 1)).split('') : null;
+        const ceA = x.ceA === 2 && x.al.join('') === 'CE'; if (ceA && g) g = g.toUpperCase(); /* v1.81.2: alternativas C) Certo / E) Errado */
+        const md = !ceA && (x.al.length >= 2 || /^[a-e]$/.test(g || '')) ? 'ae' : 'ce', mx = Math.max(4, ...x.al.map((a) => a.charCodeAt(0) - 65)), al = md === 'ae' ? 'ABCDE'.slice(0, Math.min(5, mx + 1)).split('') : null;
         if (md === 'ae') g = /^[a-e]$/.test(g || '') ? g.toUpperCase() : g === 'X' ? 'X' : null; else if (!/^[CEX]$/.test(g || '')) g = null;
         const num = String(++n);
-        q[num] = { id: 'e:' + this.hash(k), banca: x.banca, mat: mat || name, ass: x.ass || name, c: null, e: null, nr: x.nr, top: [x.start[0], x.start[1]], end: [x.end[0], Math.round(x.end[1] * 10) / 10], ln: x.ln.slice(), md, al, x: Math.round(x.x * 10) / 10, rx: Math.round((x.rx || 0) * 10) / 10, est: 1 };
+        q[num] = { id: 'e:' + this.hash(k), banca: x.banca, mat: mat || name, ass: x.ass || name, c: null, e: null, nr: x.nr, top: [x.start[0], x.start[1]], end: ceA && x.ceCut ? [x.ceCut[0], Math.round(x.ceCut[1] * 10) / 10] : [x.end[0], Math.round(x.end[1] * 10) / 10], ln: x.ln.slice(), md, al, x: Math.round(x.x * 10) / 10, rx: Math.round((x.rx || 0) * 10) / 10, est: 1 };
         { const R = (a, b) => { const o = []; for (let p = a[0]; p <= b[0]; p++) o.push([p, p === a[0] ? a[1] - 4 : 0, p === b[0] ? b[1] + 4 : 1e5]); return o; }; /* v1.80: onde a escrita do usuário na aula marca a questão como feita (lista + enunciado da comentada) */
           const rg = R(x.start, x.end); if (c) rg.push(...(c.cm ? R(c.start, [c.cm[0][0], c.cm[0][1]]) : (c.all || []).map((s) => [s[0], s[1] - 2, s[2] + 4]))); q[num].rg = rg.map((s) => s.map((v) => Math.round(v))); }
         if (x.pre) q[num].pre = x.pre; { const cm = c && (c.cm || c.all); if (cm) { q[num].cm = cm.map((s) => s.map((v) => Math.round(v * 10) / 10)); q[num].cl = c.cm ? c.cl : c.al0; } }

@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.81.2
+
+- Questões das aulas com as alternativas "C) Certo." e "E) Errado." agora viram Certo/Errado, com gabarito (antes apareciam como A–E e "sem gabarito"). O recorte termina antes dessas duas linhas.
+- Cadernos que já têm essas questões são ajustados sozinhos quando você abrir, com as mesmas questões e os mesmos números. Se você já tinha respondido "C" ou "E" numa delas, a resposta vira Certo/Errado, recebe a correção e entra no relatório e no caderno de erros. Resposta com outra letra (A, B, D) nessas questões é apagada, porque não fazia sentido.
+- Botão "Reorganizar questões" no topo do caderno de questões (ícone de setas girando, ao lado do ⋯).
+
 ## Novidades da v1.81.1
 
 - Questões das aulas do Estratégia cuja banca tem letras minúsculas (ex.: "6. (Avança SP / Prefeitura de Vinhedo - SP - 2025)") não eram reconhecidas e ficavam grudadas na questão de antes. Agora viram questões separadas (na aula 08 de Informática eram 10).

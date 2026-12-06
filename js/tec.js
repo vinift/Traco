@@ -14,7 +14,7 @@ const Tec = {
   /* reconhece (uma vez por nota) — barato: lê a 1ª e a última página com PDF */
   async check(note) {
     if (!note || this._no.has(note.id) || this._busy.has(note.id)) return;
-    this.bankBar(note && note.bank ? note : null); /* v1.26 */
+    this.bankBar(note); /* v1.26; v1.81.2: também liga o botão Reorganizar */
     if (note.tec) { this.reg(note); try { this.upDoubt(note); this.gSyncAll(note); this.redrawMarks(note); } catch (e) { logError(e, 'dúvidas antigas'); } this.reconcile(note); if (this.needsRebuild(note.tec)) setTimeout(() => this.rebuild(note).catch((e) => logError(e, 'cabeçalho')), 300); if (!(note.tec.v >= 2)) await this.upgrade(note); if (!note.bank) this.repeats(note); return; } /* v1.27: no caderno de erros tudo já foi feito — sem etiquetas */ if (note.tec !== undefined) return;
     const P = note.pages.filter((p) => p.pdf); if (!P.length) return;
     this._busy.add(note.id);
@@ -189,7 +189,7 @@ const Tec = {
     const have = {}, want = {}, add = (M, k, p, e) => (M[k] = M[k] || []).push({ p, e }), HID = this.gHidden(T);
     for (const p of note.pages) for (const e of p.elements) { if (e.tq != null) add(have, String(e.tq), p, e); else if (e.tqd != null) add(have, String(e.tqd), p, e); }
     for (const [num, A] of Object.entries(T.ans || {})) { const q = T.q[num]; if (!q || (!(q.c && q.e) && !q.alts) || HID.has(num)) continue; const pg = pageOf(q.alts ? q.alts[A.a] : A.a === 'C' ? q.c : q.e); if (!pg) continue;
-      const old = (have[num] || []).find((o) => o.e.tqa); const tqa = old ? old.e.tqa : { a: A.a, ok: A.ok, d: A.d || 0, t: A.t, x: null, er: null };
+      const old = (have[num] || []).find((o) => o.e.tqa); const tqa = old ? { ...old.e.tqa, ok: A.ok, x: old.e.tqa.x || A._x || null, er: old.e.tqa.er || A._er || null } : { a: A.a, ok: A.ok, d: A.d || 0, t: A.t, x: A._x || null, er: A._er || null };
       for (const e of this.ansEls(note, num, tqa)) add(want, num, pg, e); }
     for (const num of Object.keys(T.d || {})) { const q = T.q[num]; if (!q || !q.nr || HID.has(num)) continue; const pg = pageOf(q.nr); if (!pg) continue; const old = (have[num] || []).find((o) => o.e.tqd != null); add(want, num, pg, this.dMark(note, num, old && old.e.why)); }
     const sig = (L) => (L || []).map((o) => `${o.p.id}:${o.e.tqd != null ? 'd' : ''}${o.e.type}:${o.e.text || ''}:${Math.round(o.e.x ?? o.e.x1)}:${Math.round(o.e.y ?? o.e.y1)}`).sort().join('|');
@@ -659,6 +659,7 @@ const Tec = {
   },
   /* barra do caderno de respostas: pílula no alto ("📚 Informática · não feitas · 120 ▾") → janela com os filtros */
   bankBar(note) {
+    { const b = document.getElementById('btnReorg'); if (b) { const on = !!(note && note.tec && !note.bank); b.classList.toggle('gone', !on); b.onclick = on ? () => this.reorgPop(note, b) : null; } } /* v1.81.2: Reorganizar no topo do caderno */
     let bar = document.getElementById('tecBank'), rf = document.getElementById('tecBankRf'); if (!note || !note.bank) { if (bar) bar.remove(); if (rf) rf.remove(); return; }
     if (!rf) { rf = el('button', { id: 'tecBankRf', class: 'tec-bank-rf', title: 'Atualizar: tira as que você já acertou de novo e traz os erros novos' }); rf.innerHTML = icon('refresh') + '<span>Atualizar</span>'; $('#editor').append(rf); }
     rf.onclick = () => this.bankMount(note, note.bank.mats, note.bank.st === 'everwrong' ? 'everwrong' : 'redo'); /* v1.28 */
@@ -879,12 +880,25 @@ const Tec = {
   },
   /* cadernos montados antes da v1.38.2: refaz o PDF uma vez com o cabeçalho novo, mesmos números, respostas e escrita */
   /* v1.69.2: cadernos agrupados na v1.68 (cartões) viram páginas de grupo */
-  EV: 3, /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados); v1.81.1: de novo (questão de banca com minúsculas grudada na anterior) */
+  EV: 4, /* v1.81.2: de novo (aula com alternativas "C) Certo / E) Errado" virava A–E sem gabarito); */ /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados); v1.81.1: de novo (questão de banca com minúsculas grudada na anterior) */
   needsRebuild(T) { return !!(T && T.built && ((T.hv || 1) < this.HV || ((T.ev || 1) < this.EV && (T.srcs || []).some((x) => x.kind === 'estr') && Object.keys(T.q || {}).length) || (T.grp && (!T.gbx || T.gv !== 2) && Object.keys(T.q || {}).length))); },
   async rebuild(note) {
     const T = note && note.tec; if (!T || this._mounting || !this.needsRebuild(T)) return;
     if (!Object.keys(T.q).length) { T.hv = this.HV; T.sp = this.spOf(T); Editor.markChanged(); return; }
-    return this._reorder(note, this.ordOf(T), true, this.spOf(T));
+    return this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { post: (n) => this.fixCe(n) });
+  },
+  /* v1.81.2: questão da aula que virou Certo/Errado — a resposta dada como "C"/"E" (antes "sem gabarito") ganha a correção e entra no relatório; letra sem sentido sai */
+  fixCe(note) {
+    const T = note.tec; if (!T || !T.ans) return; let ch = 0;
+    for (const [num, A] of Object.entries(T.ans)) {
+      const q = T.q[num]; if (!q || !q.est || q.md !== 'ce' || A.ok != null) continue;
+      if (!/^[CE]$/.test(A.a)) { delete T.ans[num]; ch++; continue; }
+      const g = T.gab[num]; if (g !== 'C' && g !== 'E') continue;
+      A.ok = A.a === g; ch++;
+      if (typeof StudyTimer !== 'undefined' && StudyTimer.log) { const Lg = StudyTimer.log, QA = Lg.qa || (Lg.qa = []), x = [A.t || Date.now(), A.ok ? 1 : 0, note.id, this.subjFor(note), q.ass || q.mat || null, A.d ? 1 : 0, 'tec', num, q.id]; QA.push(x); this._seen = null;
+        Object.defineProperty(A, '_x', { value: x, configurable: true }); if (!A.ok || A.d) Object.defineProperty(A, '_er', { value: this.addErr(note, num, x), configurable: true }); }
+    }
+    if (ch && typeof StudyTimer !== 'undefined' && StudyTimer.log) StudyTimer.saveLog();
   },
   async _reorder(note, ord, keepNums, sp, dropSide, opt = {}) {
     const T = note.tec;
@@ -908,7 +922,7 @@ const Tec = {
       this.inkPlace(pages, T2, ink); if (!dropSide || side) this.keepScratch(note.pages, pages); this.noteEls(T2, pages);
       if (loose.length && pages[0]) pages[0].elements.push(...loose);
       await Editor.close();
-      note.pages = pages; note.tec = T2; this.reg(note); try { this.redrawMarks(note, true); } catch (e) { logError(e, 'marcas'); }
+      note.pages = pages; note.tec = T2; this.reg(note); if (opt.post) { try { opt.post(note); } catch (e) { logError(e, 'respostas'); } } try { this.redrawMarks(note, true); } catch (e) { logError(e, 'marcas'); }
       await Store.putNote(note); if (oldBlob && !srcs.some((x) => x.blobId === oldBlob)) { try { await DB.del('blobs', oldBlob); } catch (_) {} }
       App._busy = false; await App.openNote(note.id);
       toast(opt.done ? opt.done(R) : keepNums ? '' : ord === 'seq' ? 'Questões em ordem' : 'Questões embaralhadas', 1600);
