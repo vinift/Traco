@@ -1919,3 +1919,14 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .tm-qday .pl-row>.rp-name{margin-left:-16px}
 .tm-qday .pl-row>.pl-cell,.tm-qday .pl-row>.pl-ends,.tm-qday .pl-row>.pl-ans{padding-left:0}
 /* v1.77.5: tom do vidro escolhido nas Configurações (S.glassTone → --glassA no #editor; padrão cinza claro 34%, como antes da v1.77.4) */
+
+/* v1.78: setinhas da seleção (anda um quadrado/linha por toque) */
+.sel-pad{position:absolute;z-index:5;display:grid;grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,30px);gap:0;padding:3px;border-radius:50%;background:color-mix(in srgb,var(--ch,var(--panel)) 82%,transparent);border:1px solid var(--chline,var(--line));box-shadow:0 4px 16px rgba(0,0,0,.12);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:manipulation}
+.sel-pad button{width:30px;height:30px;border:0;margin:0;padding:0;border-radius:50%;background:transparent;color:var(--chfg,var(--text));display:grid;place-items:center;cursor:pointer;transition:transform .12s,background .12s}
+.sel-pad button::before{content:'';width:0;height:0;border:6px solid transparent}
+.sel-pad button:active{transform:scale(.86);background:color-mix(in srgb,#7c3aed 22%,transparent)}
+.sel-pad .sp-u{grid-area:1/2}.sel-pad .sp-l{grid-area:2/1}.sel-pad .sp-r{grid-area:2/3}.sel-pad .sp-d{grid-area:3/2}
+.sel-pad .sp-u::before{border-bottom:8px solid #7c3aed;border-top:0;margin-bottom:3px}
+.sel-pad .sp-d::before{border-top:8px solid #7c3aed;border-bottom:0;margin-top:3px}
+.sel-pad .sp-l::before{border-right:8px solid #7c3aed;border-left:0;margin-right:3px}
+.sel-pad .sp-r::before{border-left:8px solid #7c3aed;border-right:0;margin-left:3px}

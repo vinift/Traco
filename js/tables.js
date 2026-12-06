@@ -244,8 +244,22 @@ Object.assign(Editor, {
     a.tx = tx; a.ty = ty;
     const tpl = page.template || this.note.template;
     a.grid = this.snapOn('snapPage') && tpl && tpl.type !== 'blank' && this.note.mode !== 'infinite' ? tpl : null;
-    /* v1.77: passo da grade ao mover (o item anda em quadrados inteiros e fica na mesma posição dentro do quadrado) */
-    try { a.stepX = a.grid && this.gridLines(a.grid, page, 0); a.stepY = a.grid && this.gridLines(a.grid, page, 1); } catch (_) { a.stepX = a.stepY = null; }
+  },
+  /* v1.78: setinhas da seleção — anda um quadrado da grade (direita/esquerda = coluna; cima/baixo = linha da pauta/grade).
+     Sem colunas (pauta) o passo de lado é o da linha; folha lisa = 20 un. Passa para a página vizinha como o mover normal. Um passo do desfazer. */
+  nudgeStep(page, axis) {
+    const tpl = page.template || this.note.template; let g = null;
+    if (tpl && tpl.type !== 'blank') { try { g = this.gridLines(tpl, page, axis) || (axis ? null : this.gridLines(tpl, page, 1)); } catch (_) { g = null; } }
+    return g && g.s > 1 ? g.s : 20;
+  },
+  nudgeSel(ix, iy) {
+    if (!this.sel || this.readOnly || this.selLocked() || this.action) return;
+    const a = { kind: 'move' }; this.prepSel(a); if (!a.b0) return;
+    const dx = ix * this.nudgeStep(a.page, 0), dy = iy * this.nudgeStep(a.page, 1);
+    this.selTf = { ox: a.b0.x, oy: a.b0.y, sx: 1, sy: 1, dx, dy };
+    this.action = a; try { this.endMoveSel(); } finally { this.action = null; }
+    if (navigator.vibrate) try { navigator.vibrate(5); } catch (_) {}
+    this.requestRender();
   },
   gridLines(tpl, page, axis) { // posição das linhas do modelo (para grudar na pauta/grade)
     if (tpl.type === 'custom') return customGridLines(tpl, page, axis);
@@ -314,10 +328,10 @@ Object.assign(Editor, {
       const nearX = Math.abs(dx) * z < 14, nearY = Math.abs(dy) * z < 14;
       const sx = nearX ? null : this.snap1([b.x + dx, b.x + b.w / 2 + dx, b.x + b.w + dx], a.tx, null, tol);
       let sy = nearY ? null : this.snap1([b.y + dy, b.y + b.h / 2 + dy, b.y + b.h + dy], a.ty, null, tol);
-      const step = !!a.noSnap && !a.penFree; /* v1.77.1: com DOIS dedos (2º dedo encostado), anda em quadrados inteiros da grade; com um dedo é livre */
-      if (sx) dx += sx.d; else if (step && a.stepX && a.stepX.s > 1) dx = Math.round(dx / a.stepX.s) * a.stepX.s;
-      if (sy) dy += sy.d; else if (step && a.stepY && a.stepY.s > 1) dy = Math.round(dy / a.stepY.s) * a.stepY.s;
-      const stepped = step && !!(a.stepY && a.stepY.s > 1);
+      /* v1.78: andar em quadrados saiu do arrasto (vai pelas setinhas da seleção, `nudgeSel`); dois dedos = livre */
+      if (sx) dx += sx.d;
+      if (sy) dy += sy.d;
+      const stepped = false;
       const t1 = a.el1;
       if (t1 && t1.type === 'text' && !a.noSnap && !a.penFree) { // texto: base da 1ª linha gruda na pauta; com "alinhar às linhas" sempre fica sobre elas
         const g = this.ruledFor(a.page), L = layoutText(t1), pad = t1.sticky ? STICKY_PAD : 0;

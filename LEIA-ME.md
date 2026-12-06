@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.78.0
+
+- Mover voltou ao jeito de antes: com um dedo, o arrasto que sai reto para o lado fica na mesma altura (e o meio da página continua marcando); com dois dedos, é totalmente livre. Arrastar não anda mais em quadrados.
+- Setinhas da seleção: ao selecionar algo aparece uma cruz com 4 setas perto da seleção. Cada toque anda um quadrado para o lado ou uma linha para cima/baixo, ficando na mesma posição dentro do quadrado. Desfazer volta um passo por toque.
+
 ## Novidades da v1.77.5
 
 - As barras de vidro voltaram ao cinza claro de antes, também no tema escuro.

@@ -352,7 +352,7 @@ const Editor = {
     ctx.save(); this.pageTf(ctx, pi); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(124,58,237,.2)'; ctx.lineWidth = w + 7 / z; ctx.stroke(path); ctx.restore();
   },
   drawSelection() {
-    const bar = $('#selBar');
+    const bar = $('#selBar'), pad = $('#selPad'); if (pad) pad.classList.add('hidden');
     if (this.crop) { bar.classList.add('hidden'); this.drawCropUI(); return; }
     if (!this.sel) { bar.classList.add('hidden'); return; }
     const box = this.selScreenBox();
@@ -381,12 +381,24 @@ const Editor = {
     if (this.selTf && this.selTf.rot != null) { ctx.fillStyle = '#7c3aed'; ctx.font = '600 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText(Math.round(this.selTf.rot * 180 / Math.PI) + '°', rx, ry - 18); }
     ctx.restore();
     }
-    if (this.selTf || this.tPreview) { bar.classList.add('hidden'); return; }
+    if (this.selTf || this.tPreview) { bar.classList.add('hidden'); return; } /* v1.78: as setinhas também somem enquanto move */
     if (bar.classList.contains('hidden') || bar.dataset.n !== String(this.sel.ids.size)) UI.buildSelBar();
     bar.classList.remove('hidden'); bar.dataset.n = this.sel.ids.size;
     const bw = bar.offsetWidth, bh = bar.offsetHeight;
     let y = box.y - bh - 52; if (y < 6) y = box.y + box.h + 16; if (y + bh > this.H - 6) y = clamp(box.y + 10, 6, this.H - bh - 6);
     bar.style.left = clamp(box.x + box.w / 2 - bw / 2, 6, this.W - bw - 6) + 'px'; bar.style.top = y + 'px';
+    if (pad && !this.readOnly && !this.selLocked() && !this.vEditEl() && !this.tableCells()) this.placePad(pad, box, { x: parseFloat(bar.style.left), y, w: bw, h: bh });
+  },
+  /* v1.78: setinhas (cruz) embaixo da seleção; sem espaço, à direita, à esquerda ou em cima — sem cobrir a barra da seleção */
+  placePad(pad, box, sb) {
+    if (!pad._on) { pad._on = 1; pad.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const [ix, iy] = b.dataset.d.split(',').map(Number); this.nudgeSel(ix, iy); }); }
+    pad.classList.remove('hidden'); const pw = pad.offsetWidth, ph = pad.offsetHeight, W = this.W, H = this.H, g = 12;
+    const over = (x, y) => x < sb.x + sb.w && x + pw > sb.x && y < sb.y + sb.h && y + ph > sb.y;
+    const cx = box.x + box.w / 2 - pw / 2, cy = box.y + box.h / 2 - ph / 2;
+    const opts = [[cx, box.y + box.h + g], [box.x + box.w + g, cy], [box.x - pw - g, cy], [cx, box.y - ph - g - 34]];
+    let pos = opts.find(([x, y]) => x >= 6 && y >= 6 && x + pw <= W - 6 && y + ph <= H - 6 && !over(x, y));
+    if (!pos) pos = [clamp(opts[0][0], 6, W - pw - 6), clamp(opts[0][1], 6, H - ph - 6)];
+    pad.style.left = pos[0] + 'px'; pad.style.top = pos[1] + 'px';
   },
   updateHud() { // só mexe na tela quando o texto muda (a cada quadro isso custava um recálculo de layout)
     const ci = this.currentPageIndex(), pg = this.note.pages[ci], key = `${Math.round(this.cam.z * 100)}|${ci}|${this.note.pages.length}|${this.note.mode}|${!!(pg && pg.bookmark)}`;
@@ -491,7 +503,7 @@ const Editor = {
       return;
     }
     if (e.target.closest && e.target.closest('#textBar,#hbar')) return;
-    if (e.target.closest && e.target.closest('#selBar,#cropBar')) return; // botões da seleção não iniciam novo laço
+    if (e.target.closest && e.target.closest('#selBar,#cropBar,#selPad')) return; // botões da seleção não iniciam novo laço
     if (UI.panelOpen) UI.closePanel();
     try { this.stage.setPointerCapture(e.pointerId); } catch (_) {}
     const p = this.pt(e); const rec = { ...p, sx: p.x, sy: p.y, type: e.pointerType, t0: performance.now() };
