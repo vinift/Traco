@@ -27,6 +27,8 @@ const Estr = {
   isHdr(L) { return L[2] >= 25; },
   kind(t) { const n = this.N(t).replace(/[^A-Z]/g, ''); if (/^QUESTOESCOMENTADAS/.test(n)) return 'com'; if (/^LISTADEQUESTOES/.test(n)) return 'list'; if (/^GABARITO/.test(n)) return 'gab'; return null; },
   /* pages = [{pg, lines}] → {q, gab, pm, n}; mat/name = nome da matéria/aula para o assunto quando não há subtítulo */
+  /* v1.80.2: fim da linha (x + largura do último pedaço) */
+  rx(L) { const s = L[3][L[3].length - 1]; return s ? s[1] + s[2] : 0; },
   parse(pages, { name = '', mat = '' } = {}) {
     const pm = {}, blocks = { com: [], list: [], gab: [] }; let mode = null, B = null, topic = '', hl = null;
     const rect = (pg, L, k0 = 0, k1) => { const [t, y, h, segs] = L, at = (i) => { let sg = segs[0]; for (const s of segs) if (s[0] <= i) sg = s; const f = Math.min(1, Math.max(0, (i - sg[0]) / Math.max(1, sg[3]))); return sg[1] + sg[2] * f; }; const x1 = at(k0), x2 = at(k1 == null ? t.length : k1); return [pg, Math.round(x1 * 10) / 10, Math.round(y * 10) / 10, Math.round((x2 - x1) * 10) / 10, Math.round(h * 10) / 10]; };
@@ -36,6 +38,11 @@ const Estr = {
       for (const L of lines) { const t = L[0].trim(); if (L[2] < 2) continue;
         if (L[1] < 75 && L[2] < 15.5) M.hb = Math.max(M.hb, L[1] + L[2]);
         if (L[1] > H * 0.82 && (/estrategiaconcursos\.com\.br/i.test(t) || /^\d{6,}\s*-\s/.test(t) || /^\d{1,3}$/.test(t) || (L[2] < 15.5 && /\s\d{1,3}$/.test(t)))) M.ft = Math.min(M.ft, L[1]); }
+      /* v1.80.2: a onda roxa do cabeçalho desce ~10 un. abaixo do texto dele */
+      if (M.hb) { const nx = Math.min(1e9, ...lines.filter((L) => L[2] >= 2 && L[1] >= M.hb).map((L) => L[1])); M.hb = Math.round(Math.min(M.hb + 14, nx - 2) * 10) / 10; }
+      /* v1.80.2: o rodapé começa no nome do curso (linha pequena logo acima do site) e tem a corujinha à esquerda: corta antes dele */
+      if (M.ft < H) { let top = M.ft; for (const L of [...lines].sort((a, b) => b[1] - a[1])) if (L[1] < top && L[1] > H * 0.82 && L[2] < 15.5 && top - (L[1] + L[2]) < 12) top = L[1];
+        const body = Math.max(0, ...lines.filter((L) => L[2] >= 2 && L[1] + L[2] < top && L[1] < top - 4).map((L) => L[1] + L[2])); M.ft = Math.round(Math.max(body + 3, top - 18) * 10) / 10; }
       for (let li = 0, skip = false; li < lines.length; li++) { const L = lines[li]; if (skip) { skip = false; continue; }
         const t = L[0].trim(); if (!t || L[2] < 2 || L[1] < M.hb || L[1] >= M.ft) continue;
         if (this.isHdr(L)) { const k = this.kind(t);
@@ -53,23 +60,23 @@ const Estr = {
         const can = st && (B.k === 'list' || !cur || cur.gt || (st.no && cur.no && +st.no === +cur.no + 1));
         if (can) {
           if (cur) cur.closed = 1;
-          const q = { no: st.no, banca: st.banca, ass: topic || name, ln: st.rest ? [st.rest] : [], start: [pg, L[1]], end: [pg, L[1] + L[2]], x: L[3][0][1], al: [], pg0: pg, ly: [[pg, L[1], L[2], '', L[3][0][1]]] };
+          const q = { no: st.no, banca: st.banca, ass: topic || name, ln: st.rest ? [st.rest] : [], start: [pg, L[1]], end: [pg, L[1] + L[2]], x: L[3][0][1], rx: this.rx(L), al: [], pg0: pg, ly: [[pg, L[1], L[2], '', L[3][0][1], this.rx(L)]] };
           if (B.k === 'list' && cur && cur.ly && cur.ly.length > 1) { /* v1.80.1: "Julgue o item a seguir…" logo antes do número é da questão nova (vão grande antes dele, colado no número) */
             const Y = cur.ly; let j = Y.length - 1; const tail = Y[j], gapAt = (a) => Y[a - 1][0] !== Y[a][0] || Y[a][1] - (Y[a - 1][1] + Y[a - 1][2]) > 1.2 * L[2];
             if ((tail[0] === pg && L[1] - (tail[1] + tail[2]) < 0.9 * L[2]) || (tail[0] === pg - 1 && L[1] - M.hb < 3.5 * L[2])) { while (j > 1 && !gapAt(j)) j--;
               const n = Y.length - j, first = this.N(Y[j][3]), last = this.N(Y.slice(-2).map((v) => v[3]).join(' '));
               const cmd = n <= 3 && /^(JULGUE|ASSINALE|CONSIDERANDO|COM RELACAO|A RESPEITO|ACERCA|EM RELACAO|RELATIVAMENTE|NO QUE|TENDO EM VISTA|COM BASE|QUANTO|SOBRE|NO TOCANTE|A PARTIR|TEXTO|RESPONDA|INDIQUE|MARQUE|CONSIDERE)/.test(first);
               const cas = !cmd && n <= 30 && /\b(JULGUE|ASSINALE|RESPONDA|MARQUE|INDIQUE)\b/.test(last) && !/^[A-E]\s?\)/.test(first); /* texto do caso ("Determinada empresa…" + "julgue os itens a seguir") antes do número */
-              if (j >= 1 && gapAt(j) && (cmd || cas)) { const prv = Y[j - 1], mv = Y.splice(j); cur.ln.splice(cur.ln.length - mv.length); cur.end = [prv[0], prv[1] + prv[2]]; q.ln.unshift(...mv.map((v) => v[3])); q.cmd = mv.length; q.start = [mv[0][0], mv[0][1]]; q.x = Math.min(q.x, ...mv.map((v) => v[4]));
+              if (j >= 1 && gapAt(j) && (cmd || cas)) { const prv = Y[j - 1], mv = Y.splice(j); cur.ln.splice(cur.ln.length - mv.length); cur.end = [prv[0], prv[1] + prv[2]]; q.ln.unshift(...mv.map((v) => v[3])); q.cmd = mv.length; q.start = [mv[0][0], mv[0][1]]; q.x = Math.min(q.x, ...mv.map((v) => v[4])); q.rx = Math.max(q.rx, ...mv.map((v) => v[5] || 0));
                 if (/\bITENS\b/.test(last)) B.pre = { at: q.start, banca: null }; } } } /* "julgue os itens": vale também para as seguintes da mesma prova */
           q.nr = st.no ? rect(pg, L, 0, st.lead + st.nlen) : [pg, Math.round((L[3][0][1] - 15) * 10) / 10, Math.round(L[1] * 10) / 10, 14, Math.round(L[2] * 10) / 10]; /* sem número no texto: o número desenhado à esquerda é coberto */
-          if (skip) { q.end = [pg, nx[1] + nx[2]]; q.ly.push([pg, nx[1], nx[2], '', nx[3][0][1]]); }
+          if (skip) { q.end = [pg, nx[1] + nx[2]]; q.ly.push([pg, nx[1], nx[2], '', nx[3][0][1], this.rx(nx)]); q.rx = Math.max(q.rx, this.rx(nx)); }
           { const pv = B.qs[B.qs.length - 1], gap = pv && pv.end[0] === pg ? q.start[1] - pv.end[1] : L[1] - Math.max(M.hb, M.hx || 0); if (B.k === 'list' && gap > 110) q.pre = [pg, Math.round((pv && pv.end[0] === pg ? pv.end[1] + 4 : M.hb + 2) * 10) / 10]; } /* figura antes do enunciado ("figura precedente") */
           if (B.pre) { if (B.pre.banca == null) B.pre.banca = st.banca; if (B.pre.banca === st.banca) q.pre = B.pre.at; else B.pre = null; }
           B.qs.push(q); continue;
         }
         if (!cur || cur.closed && B.k === 'list') { if (B.pre && B.k === 'list') continue; if (!cur) continue; }
-        if (B.k === 'list') { if (cur.closed) continue; cur.ln.push(t); if (cur.ly) cur.ly.push([pg, L[1], L[2], t, L[3][0][1]]); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) cur.al.push(a[1].toUpperCase()); continue; }
+        if (B.k === 'list') { if (cur.closed) continue; cur.ln.push(t); if (cur.ly) cur.ly.push([pg, L[1], L[2], t, L[3][0][1], this.rx(L)]); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); cur.rx = Math.max(cur.rx || 0, this.rx(L)); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) cur.al.push(a[1].toUpperCase()); continue; }
         /* comentadas: enunciado até "Comentário(s)"; comentário até "Gabarito: …" (inclusive) */
         if (cur.gt) continue;
         { const A = cur.all || (cur.all = [[cur.start[0], cur.start[1] - 2, cur.end[1]]]), sa = A[A.length - 1]; if (sa[0] === pg) sa[2] = L[1] + L[2]; else A.push([pg, L[1] - 2, L[1] + L[2]]); cur.al0 = Math.min(cur.al0 || 1e9, L[3][0][1], cur.x); } /* sem "Comentários:", mostra a questão comentada inteira */
@@ -102,7 +109,7 @@ const Estr = {
         const md = x.al.length >= 2 || /^[a-e]$/.test(g || '') ? 'ae' : 'ce', mx = Math.max(4, ...x.al.map((a) => a.charCodeAt(0) - 65)), al = md === 'ae' ? 'ABCDE'.slice(0, Math.min(5, mx + 1)).split('') : null;
         if (md === 'ae') g = /^[a-e]$/.test(g || '') ? g.toUpperCase() : g === 'X' ? 'X' : null; else if (!/^[CEX]$/.test(g || '')) g = null;
         const num = String(++n);
-        q[num] = { id: 'e:' + this.hash(k), banca: x.banca, mat: mat || name, ass: x.ass || name, c: null, e: null, nr: x.nr, top: [x.start[0], x.start[1]], end: [x.end[0], Math.round(x.end[1] * 10) / 10], ln: x.ln.slice(), md, al, x: Math.round(x.x * 10) / 10, est: 1 };
+        q[num] = { id: 'e:' + this.hash(k), banca: x.banca, mat: mat || name, ass: x.ass || name, c: null, e: null, nr: x.nr, top: [x.start[0], x.start[1]], end: [x.end[0], Math.round(x.end[1] * 10) / 10], ln: x.ln.slice(), md, al, x: Math.round(x.x * 10) / 10, rx: Math.round((x.rx || 0) * 10) / 10, est: 1 };
         { const R = (a, b) => { const o = []; for (let p = a[0]; p <= b[0]; p++) o.push([p, p === a[0] ? a[1] - 4 : 0, p === b[0] ? b[1] + 4 : 1e5]); return o; }; /* v1.80: onde a escrita do usuário na aula marca a questão como feita (lista + enunciado da comentada) */
           const rg = R(x.start, x.end); if (c) rg.push(...(c.cm ? R(c.start, [c.cm[0][0], c.cm[0][1]]) : (c.all || []).map((s) => [s[0], s[1] - 2, s[2] + 4]))); q[num].rg = rg.map((s) => s.map((v) => Math.round(v))); }
         if (x.pre) q[num].pre = x.pre; { const cm = c && (c.cm || c.all); if (cm) { q[num].cm = cm.map((s) => s.map((v) => Math.round(v * 10) / 10)); q[num].cl = c.cm ? c.cl : c.al0; } }
@@ -207,6 +214,7 @@ const Estr = {
       const strip = document.createElement('canvas'), tot = segs.reduce((a, g) => a + (g.y1 - g.y0), 0); strip.width = Math.round(Wsrc * RZ); strip.height = Math.round(tot * RZ);
       { const sx = strip.getContext('2d'); sx.fillStyle = '#fff'; sx.fillRect(0, 0, strip.width, strip.height); let yy = 0; for (const g of segs) { const h = g.y1 - g.y0; sx.drawImage(g.cv, g.x0 * RZ, g.y0 * RZ, Wsrc * RZ, h * RZ, 0, yy * RZ, Wsrc * RZ, h * RZ); yy += h; } }
       let pi = pi0, y = (q.bot || q.top[1] + 40) + 6, done = 0; const els = [];
+      { const need = tot * f, P0 = note.pages[pi], N = note.pages[pi + 1]; if (P0 && N && P0.h - 12 - y < need && need <= N.h - 24) { pi++; y = 12; } } /* v1.80.2: não corta o comentário entre duas páginas se ele cabe inteiro na seguinte */
       while (done < tot - 0.5 && note.pages[pi]) { const P = note.pages[pi]; let room = (P.h - 12 - y) / f; if (room < 50) { pi++; y = 12; continue; }
         const take = Math.min(room, tot - done), c2 = document.createElement('canvas'); c2.width = strip.width; c2.height = Math.max(1, Math.round(take * RZ)); c2.getContext('2d').drawImage(strip, 0, Math.round(done * RZ), strip.width, c2.height, 0, 0, c2.width, c2.height);
         const blob = await new Promise((r) => c2.toBlob(r, 'image/jpeg', 0.86)), bid = await Store.putBlob(blob);

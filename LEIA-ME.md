@@ -153,6 +153,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.80.2
+
+- Questões das aulas do Estratégia sem cortes: o começo da banca (o "(" logo depois do número) e o fim das linhas aparecem inteiros.
+- Quando a questão continua na página seguinte da aula, não vêm mais junto a corujinha, o rodapé do curso nem a onda roxa do cabeçalho.
+- O comentário do professor não é mais partido entre duas páginas do caderno: se não cabe no resto da página, ele aparece inteiro no alto da página seguinte.
+- Os cadernos que já têm questões das aulas são refeitos sozinhos uma vez ao abrir, com os mesmos números, as mesmas respostas e a escrita no mesmo lugar. Nenhuma questão sai.
+
 ## Novidades da v1.80.1
 
 - As aulas de **Contabilidade** do Estratégia (00 e 01) agora têm as questões reconhecidas (34 + 21). O Traço não entendia alguns jeitos de escrever dessas aulas: título de seção em duas linhas, banca sem o ano ou quebrada em duas linhas, gabarito em tabela no formato "1 CERTO" e em duas colunas.
