@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.72.0
+
+- **Plano de estudos: mudar a ordem dos itens.** Segure um item do dia (ex.: "15 min de Contabilidade") até ele "levantar" e arraste para cima ou para baixo, como nas cores. Um toque rápido continua abrindo o item para editar.
+- **Correção: total da semana do plano.** O "Semana: …" embaixo da grade só somava estudo e questões; agora soma também revisão e caderno de erros.
+
 ## Novidades da v1.71.0
 
 - **Plano de estudos: tempo mais rápido de ajustar.** Ao tocar num item do plano, o tempo agora tem botões **−5** e **+5** ao lado do campo, e mais predefinições: 5, 10, 15, 20, 25, 30, 40, 45, 50 min, 1h, 1h15, 1h30, 1h45, 2h, 2h30, 3h, 3h30 e 4h. A predefinição igual ao tempo escolhido fica marcada.

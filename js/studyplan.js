@@ -181,12 +181,16 @@ const StudyPlan = {
       for (const x of list) { tot[x.k] += x.min; const pk = x.k === 'v' && x.f === '*' ? '*v' : x.f, c = per.get(pk) || { e: 0, q: 0, r: 0, v: 0 }; c[x.k] += x.min; per.set(pk, c); }
       const add = el('button', { class: 'pl-add', title: 'Adicionar', onclick: () => { const lf = (list[list.length - 1] || {}).f, x = { id: uid(), f: lf && lf !== '*' ? lf : subs[0].id, k: 'e', min: 60 }; this.change(tg, () => { (tg.days[d] = tg.days[d] || []).push(x); }); render(); this.itemPop(add, tg, d, x, render, true); } }, '+');
       const dh = el('button', { class: 'pl-dh', onclick: () => this.dayPop(dh, tg, d, render) }, el('b', {}, PL_DN[d]), el('small', {}, dt ? sd(dt) : 'livre'));
-      return el('div', { class: 'pl-col' }, dh, ...list.map((x) => { const f = Store.folders.find((y) => y.id === x.f), gen = x.k === 'v' && x.f === '*', col = x.k === 'r' ? RV_SUBJ.color : gen ? RW_SUBJ.color : (f && (f.color || FOLDER_COLORS[0])) || 'var(--muted)';
-        const b = el('button', { class: 'pl-item' + (x.k === 'q' ? ' q' : x.k === 'r' ? ' r' : x.k === 'v' ? ' v' : ''), onclick: () => this.itemPop(b, tg, d, x, render) }, el('span', {}, x.k === 'r' ? '🔁 Caderno de erros' : gen ? '🔄 Revisão geral' : (x.k === 'q' ? '✍️ ' : x.k === 'v' ? '🔄 ' : '📖 ') + (f ? f.name : 'matéria apagada')), el('small', {}, sd(x.min)));
+      /* v1.72: segurar e arrastar reordena os itens do dia (como as cores); toque abre o item */
+      const arr = list.slice(), wrap = el('div', { class: 'pl-items' });
+      makeSortable(wrap, '.pl-item', arr, () => { this.change(tg, () => { tg.days[d] = arr; }); render(); }, { tap: (i) => { const b = wrap.querySelector(`.pl-item[data-i="${i}"]`); if (b && arr[i]) this.itemPop(b, tg, d, arr[i], render); } });
+      wrap.append(...list.map((x, i) => { const f = Store.folders.find((y) => y.id === x.f), gen = x.k === 'v' && x.f === '*', col = x.k === 'r' ? RV_SUBJ.color : gen ? RW_SUBJ.color : (f && (f.color || FOLDER_COLORS[0])) || 'var(--muted)';
+        const b = el('button', { class: 'pl-item' + (x.k === 'q' ? ' q' : x.k === 'r' ? ' r' : x.k === 'v' ? ' v' : ''), 'data-i': i }, el('span', {}, x.k === 'r' ? '🔁 Caderno de erros' : gen ? '🔄 Revisão geral' : (x.k === 'q' ? '✍️ ' : x.k === 'v' ? '🔄 ' : '📖 ') + (f ? f.name : 'matéria apagada')), el('small', {}, sd(x.min)));
         b.style.setProperty('--c', x.k === 'q' ? StudyReport.qColor(col) : col); /* el() não grava variáveis CSS pelo objeto style */
-        return b; }), add);
+        return b; }));
+      return el('div', { class: 'pl-col' }, dh, wrap, add);
     });
-    const sum = el('div', { class: 'pl-sum' }, el('b', {}, `Semana: ${sd(tot.e + tot.q)}`), el('small', {}, `📖 ${sd(tot.e)} · ✍️ ${sd(tot.q)}${tot.v ? ' · 🔄 ' + sd(tot.v) : ''}${tot.r ? ' · 🔁 ' + sd(tot.r) : ''}`),
+    const sum = el('div', { class: 'pl-sum' }, el('b', {}, `Semana: ${sd(tot.e + tot.q + tot.v + tot.r)}`), el('small', {}, `📖 ${sd(tot.e)} · ✍️ ${sd(tot.q)}${tot.v ? ' · 🔄 ' + sd(tot.v) : ''}${tot.r ? ' · 🔁 ' + sd(tot.r) : ''}`),
       ...[...per.entries()].map(([fid, c]) => { if (fid === '*') return el('span', { class: 'pl-sumi' }, el('i', { class: 'sr-dot', style: { background: RV_SUBJ.color } }), `Caderno de erros 🔁${sd(c.r)}`); if (fid === '*v') return el('span', { class: 'pl-sumi' }, el('i', { class: 'sr-dot', style: { background: RW_SUBJ.color } }), `Revisão geral 🔄${sd(c.v)}`); const f = Store.folders.find((y) => y.id === fid); return el('span', { class: 'pl-sumi' }, el('i', { class: 'sr-dot', style: { background: (f && f.color) || FOLDER_COLORS[0] } }), `${f ? f.name : '—'} ${c.e ? '📖' + sd(c.e) : ''} ${c.q ? '✍️' + sd(c.q) : ''} ${c.v ? '🔄' + sd(c.v) : ''}`); }));
     return el('div', { class: 'rp-card' }, tabs, head, el('div', { class: 'pl-grid' }, ...cols), sum,
       el('p', { class: 'tm-hint' }, tg.week ? 'Mudanças aqui valem só para esta semana.' : 'Toque num item para mudar a matéria, o tipo ou o tempo; toque no dia para copiar ou limpar. Mudanças valem desta semana em diante (as semanas que passaram não mudam).'));

@@ -1887,3 +1887,8 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .pl-mins{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .pl-mins .tm-chip{padding:6px 2px;justify-content:center}
 .pl-mins .tm-chip.on{background:var(--accent);color:#fff}
+/* v1.72: itens do plano arrastáveis */
+.pl-items{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pl-item{touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none}
+.pl-item.lifted{transform:scale(1.04);box-shadow:0 4px 12px rgba(0,0,0,.22);transition:transform .12s}
+.pl-item.dragging{opacity:.65;transform:scale(1.04);z-index:2}
