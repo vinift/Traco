@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.73.0
+
+- **Carimbo de data com predefinições:** os carimbos de data salvos aparecem na barra de baixo, cada um com a prévia do texto, na cor e com a linha. Toque num deles para usar. O **+** cria uma cópia da predefinição atual (abre os ajustes para mudar o texto, a cor e a linha). Segure para reordenar ou apagar.
+- **Tamanho rápido:** a barra da esquerda tem os tamanhos de letra (14, 16, 20, 24, 28), como no texto. O + salva o tamanho atual e segurar reordena ou apaga.
+- O carimbo que você já tinha virou a 1ª predefinição.
+
 ## Novidades da v1.72.0
 
 - **Plano de estudos: mudar a ordem dos itens.** Segure um item do dia (ex.: "15 min de Contabilidade") até ele "levantar" e arraste para cima ou para baixo, como nas cores. Um toque rápido continua abrindo o item para editar.

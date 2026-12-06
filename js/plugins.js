@@ -2,14 +2,25 @@
 /* ===== Ferramentas próprias (plugins em JavaScript) ===== */
 const EXAMPLE_PLUGINS = [
   {
-    id: 'ex-data', name: 'Carimbo de data', enabled: true, builtin: true, ver: 5,
+    id: 'ex-data', name: 'Carimbo de data', enabled: true, builtin: true, ver: 6,
     code: `// Toque na página para inserir a data. Personalize o texto no painel de ajustes da ferramenta.
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const PADRAO = { formato: 'Aula dia {dd}/{mm}/{aaaa}', size: 20, color: '#2563eb', bold: true, line: false, lineDash: 'solid', lineW: 1.5, lineColor: '#2563eb', lineLen: 'margem' };
 const TRACOS = [['solid', 'Contínua'], ['short', 'Tracejada'], ['long', 'Traço longo'], ['dot', 'Pontilhada'], ['dashdot', 'Traço e ponto']];
 const MODELOS = ['Aula dia {dd}/{mm}/{aaaa}', 'Aula {dd}/{mm} — {Dia}', '{Dia}, {dd} de {mes} de {aaaa}', '{dd}/{mm}/{aaaa}', 'Revisão — {dd} de {mes}'];
-const cfg = (api) => Object.assign({}, PADRAO, api.store.get('cfg') || {});
+/* v1.73: várias predefinições (barra de baixo) e tamanhos rápidos (barra da esquerda); a antiga 'cfg' vira a 1ª predefinição */
+function lista(api) {
+  let l = api.store.get('lista');
+  if (!Array.isArray(l) || !l.length) { l = [Object.assign({ id: Traco.uid() }, PADRAO, api.store.get('cfg') || {})]; api.store.set('lista', l); }
+  for (const c of l) for (const k in PADRAO) if (c[k] === undefined) c[k] = PADRAO[k];
+  return l;
+}
+function cfg(api) { const l = lista(api), k = api.store.get('cur'); return l.find((x) => x.id === k) || l[0]; }
+function amostra(c, t) {
+  const s = t.style; s.color = c.color; s.fontWeight = c.bold ? 700 : 400; t.textContent = formatar(c.formato) || '(vazio)';
+  s.borderTop = c.line ? Math.max(1, Math.min(3, c.lineW)) + 'px ' + (c.lineDash === 'solid' ? 'solid' : c.lineDash === 'dot' ? 'dotted' : 'dashed') + ' ' + c.lineColor : ''; s.paddingTop = c.line ? '2px' : '';
+}
 function formatar(f, d = new Date()) {
   const pad = (n) => String(n).padStart(2, '0'), cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const v = { Dia: cap(DIAS[d.getDay()]), dia: DIAS[d.getDay()], dd: pad(d.getDate()), d: d.getDate(), mm: pad(d.getMonth() + 1), m: d.getMonth() + 1,
@@ -29,9 +40,49 @@ Traco.registerTool({
     }
     api.addElements(els); // data e linha num passo só do desfazer
   },
+  /* barra da esquerda: tamanhos de letra salvos (como no carimbo de texto) */
+  renderRail(rail, api) {
+    const { el } = Traco.ui, l = lista(api), c = cfg(api), box = el('div', { class: 'scol' });
+    let sz = api.store.get('sizes'); if (!Array.isArray(sz) || !sz.length) { sz = [14, 16, 20, 24, 28]; api.store.set('sizes', sz); }
+    sz.forEach((w, i) => {
+      const ch = el('button', { class: 'wchip' + (Math.abs(c.size - w) < 0.01 ? ' sel' : ''), title: Traco.fmtW(w) + ' · segure e arraste para reordenar' }); ch.dataset.i = i;
+      ch.append(el('span', { style: { fontWeight: 600, fontSize: Math.min(20, 9 + w / 4) + 'px', lineHeight: 1 } }, 'A'), el('span', { class: 'n' }, Traco.fmtW(w)));
+      if (Traco.editing()) ch.append(el('span', { class: 'xbadge', onclick: (e) => { e.stopPropagation(); if (sz.length < 2) return; sz.splice(i, 1); api.store.set('sizes', sz); Traco.refreshBar(); } }, '×'));
+      box.append(ch);
+    });
+    Traco.sortable(box, '.wchip', sz, () => { api.store.set('sizes', sz); Traco.refreshBar(); }, {
+      tap: (i) => { if (Traco.editing()) return; c.size = sz[i]; api.store.set('lista', l); Traco.refresh(); },
+      long: () => Traco.toggleEditing(),
+    });
+    const add = el('button', { class: 'cbtn addb', title: 'Salvar o tamanho atual (' + Traco.fmtW(c.size) + ')', onclick: () => {
+      if (sz.some((w) => Math.abs(w - c.size) < 0.01)) return Traco.ui.toast('Esse tamanho já está salvo', 1200);
+      sz.push(c.size); sz.sort((a, b) => a - b); api.store.set('sizes', sz); Traco.refreshBar();
+    } });
+    add.innerHTML = Traco.ui.icon('plus'); box.append(add); rail.append(box);
+  },
+  /* barra de baixo: as predefinições, com a prévia do texto; toque escolhe, segurar reordena/apaga */
+  renderBar(bar, api) {
+    const { el } = Traco.ui, l = lista(api), cur = cfg(api), box = el('div', { class: 'scol' });
+    l.forEach((c, i) => {
+      const b = el('button', { class: 'stamp-chip' + (c === cur ? ' sel' : ''), title: formatar(c.formato) + ' · segure e arraste para reordenar' }); b.dataset.i = i;
+      const t = el('span', { class: 'st' }); amostra(c, t); b.append(t);
+      if (Traco.editing()) b.append(el('span', { class: 'xbadge', onclick: (e) => {
+        e.stopPropagation();
+        if (l.length < 2) return Traco.ui.toast('É preciso ter pelo menos uma predefinição');
+        l.splice(i, 1); if (c === cur) api.store.set('cur', l[0].id); api.store.set('lista', l); Traco.refresh();
+      } }, '×'));
+      box.append(b);
+    });
+    Traco.sortable(box, '.stamp-chip', l, () => { api.store.set('lista', l); Traco.refreshBar(); }, {
+      tap: (i) => { if (Traco.editing()) return; api.store.set('cur', l[i].id); Traco.refresh(); },
+      long: () => Traco.toggleEditing(),
+    });
+    const add = el('button', { class: 'cbtn addb', title: 'Nova predefinição (cópia da atual)', onclick: () => { const n = Object.assign({}, cur, { id: Traco.uid() }); l.push(n); api.store.set('lista', l); api.store.set('cur', n.id); Traco.openOptions(); } });
+    add.innerHTML = Traco.ui.icon('plus'); box.append(add, Traco.editBtn('predefinições')); bar.append(box);
+  },
   renderOptions(box, api) {
-    const { el, slider, switchRow, colorSection } = Traco.ui;
-    const c = cfg(api), save = () => api.store.set('cfg', c);
+    const { el, slider, switchRow, colorSection, toast } = Traco.ui;
+    const l = lista(api), c = cfg(api), save = () => { api.store.set('lista', l); Traco.refreshBar(); };
     const prev = el('div', { style: { padding: '12px', borderRadius: '14px', background: 'var(--ch2)', margin: '4px 0 12px', fontWeight: c.bold ? 600 : 400, color: c.color, fontSize: Math.min(26, c.size) + 'px' } }, formatar(c.formato));
     const upd = () => { prev.textContent = formatar(c.formato); prev.style.color = c.color; prev.style.fontWeight = c.bold ? 600 : 400; prev.style.fontSize = Math.min(26, c.size) + 'px'; save(); };
     const inp = el('input', { class: 'tp-input', value: c.formato, spellcheck: 'false' });
@@ -57,7 +108,12 @@ Traco.registerTool({
     const opts = el('div', {}, lprev, el('div', { class: 'tp-sec' }, 'Estilo da linha'), dash, el('div', { class: 'tp-sec' }, 'Comprimento'), len,
       slider('Espessura da linha', c.lineW, 0.5, 8, 0.5, (v) => String(v).replace('.', ','), (v) => { c.lineW = v; lupd(); }),
       colorSection('Cor da linha', c.lineColor, (v) => { c.lineColor = v; lupd(); }));
-    box.append(el('div', { class: 'tp-sec' }, 'Linha'), switchRow('Adicionar uma linha acima da data (na linha da grade de cima)', null, c.line, (v) => { c.line = v; lupd(); }), opts);
+    const del = el('button', { class: 'btn ghost danger', style: { marginTop: '12px' }, onclick: () => {
+      if (l.length < 2) return toast('É preciso ter pelo menos uma predefinição');
+      l.splice(l.indexOf(c), 1); api.store.set('cur', l[0].id); save(); Traco.openOptions();
+    } }, 'Excluir esta predefinição');
+    box.append(el('div', { class: 'tp-sec' }, 'Linha'), switchRow('Adicionar uma linha acima da data (na linha da grade de cima)', null, c.line, (v) => { c.line = v; lupd(); }), opts,
+      el('p', { style: { fontSize: '12px', color: 'var(--chmuted)', margin: '10px 0 0' } }, 'Esta é a predefinição escolhida na barra de baixo; o + de lá cria outra. Os tamanhos rápidos ficam na barra da esquerda.'), del);
     lupd();
   },
 });`,
