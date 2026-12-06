@@ -1901,3 +1901,20 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 /* v1.76: seleção em várias páginas */
 .msel-bar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sab,0px) + 86px);z-index:30;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;border-radius:999px;background:color-mix(in srgb,var(--panel) 92%,transparent);box-shadow:0 6px 20px rgba(0,0,0,.14);font-size:13px;color:var(--text);backdrop-filter:blur(8px)}
 .msel-bar .cbtn{height:30px;padding:0 12px;border-radius:999px}
+/* v1.77.2: painel do cronômetro — botões do item numa linha própria embaixo da matéria (antes caíam na coluna do nome e empilhavam) */
+.tm-qday .pl-row{grid-template-columns:minmax(84px,1.25fr) minmax(64px,1fr) minmax(64px,1fr);row-gap:5px}
+.tm-qday .pl-rows.hv .pl-row{grid-template-columns:minmax(76px,1.2fr) repeat(3,minmax(54px,1fr))}
+.tm-qday .pl-row>.pl-ends,.tm-qday .pl-row>.pl-ans{grid-column:1/-1;justify-content:flex-start;padding-left:16px}
+.tm-qday .pl-row>.pl-ans:empty{display:none}
+.tm-qday .pl-cell{min-width:0}
+.tm-qday .pl-cell small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-cell small{overflow:hidden;text-overflow:ellipsis}
+.pl-cell small.pl-tag{font-size:.86em;color:#16a34a;font-weight:600}
+.pl-cell small.pl-tag.bad{color:#dc2626}
+/* painel do cronômetro: nome numa linha inteira, tempos embaixo com a largura toda */
+.tm-qday .pl-row,.tm-qday .pl-rows.hv .pl-row{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+.tm-qday .pl-rows.hv .pl-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tm-qday .pl-row>.rp-name{grid-column:1/-1}
+.tm-qday .pl-row{padding-left:20px}
+.tm-qday .pl-row>.rp-name{margin-left:-16px}
+.tm-qday .pl-row>.pl-cell,.tm-qday .pl-row>.pl-ends,.tm-qday .pl-row>.pl-ans{padding-left:0}
