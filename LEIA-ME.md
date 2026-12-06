@@ -153,6 +153,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.77.0
+
+- **Mover em quadrados da grade:** ao arrastar uma seleção com o dedo numa folha com grade ou pauta, ela anda em quadrados inteiros (para os lados e para cima/baixo) e continua na mesma posição dentro do quadrado. Ideal para levar um atalho + escrita uma coluna para o lado.
+- **Menos alinhamentos que atrapalhavam:** escrita e formas agora só grudam no meio da página. As bordas da página e de outras coisas não puxam mais.
+- **Imagens:** grudam também nas bordas e no centro de outras imagens da mesma página, ao mover e ao redimensionar, com uma atração mais fraca que antes.
+- Com a caneta o movimento continua livre, para os ajustes finos. O 2º dedo também solta tudo.
+
 ## Novidades da v1.76.0
 
 - **Atalho → caneta:** depois de colocar um atalho (hífen, bolinha, número…), o app já volta para a caneta, com a cor da caneta e, se a nota tiver padrão com "Escrita depois", nessa espessura.

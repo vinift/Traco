@@ -234,14 +234,18 @@ Object.assign(Editor, {
     if (a.free) { a.rb = rawBox(single); a.ratio = a.rb.w / Math.max(a.rb.h, 0.01); a.el = single; }
     // alvos: diretrizes da página e bordas/centros de outros objetos
     const tx = [], ty = [];
-    if (this.snapOn('snapPage') && this.note.mode !== 'infinite') { tx.push([0, 'p'], [page.w / 2, 'p'], [page.w, 'p']); ty.push([0, 'p'], [page.h / 2, 'p'], [page.h, 'p']); }
-    if (this.snapOn('snapObjects')) for (const x of page.elements) {
-      if (this.sel.ids.has(x.id) || attached.has(x.id) || x.type === 'stroke') continue;
-      const b = elBBox(x); tx.push([b.x, 'o'], [b.x + b.w / 2, 'o'], [b.x + b.w, 'o']); ty.push([b.y, 'o'], [b.y + b.h / 2, 'o'], [b.y + b.h, 'o']);
+    /* v1.77: só o meio da página (as bordas da página e de outras coisas não grudam mais); imagens também grudam em outras imagens, mais fraco */
+    if (this.snapOn('snapPage') && this.note.mode !== 'infinite') { tx.push([page.w / 2, 'p']); ty.push([page.h / 2, 'p']); }
+    a.hasImg = els.some((e) => e.type === 'image');
+    if (a.hasImg && this.snapOn('snapObjects')) for (const x of page.elements) {
+      if (this.sel.ids.has(x.id) || attached.has(x.id) || x.type !== 'image') continue;
+      const b = elBBox(x); tx.push([b.x, 'i'], [b.x + b.w / 2, 'i'], [b.x + b.w, 'i']); ty.push([b.y, 'i'], [b.y + b.h / 2, 'i'], [b.y + b.h, 'i']);
     }
     a.tx = tx; a.ty = ty;
     const tpl = page.template || this.note.template;
     a.grid = this.snapOn('snapPage') && tpl && tpl.type !== 'blank' && this.note.mode !== 'infinite' ? tpl : null;
+    /* v1.77: passo da grade ao mover (o item anda em quadrados inteiros e fica na mesma posição dentro do quadrado) */
+    try { a.stepX = a.grid && this.gridLines(a.grid, page, 0); a.stepY = a.grid && this.gridLines(a.grid, page, 1); } catch (_) { a.stepX = a.stepY = null; }
   },
   gridLines(tpl, page, axis) { // posição das linhas do modelo (para grudar na pauta/grade)
     if (tpl.type === 'custom') return customGridLines(tpl, page, axis);
@@ -256,7 +260,7 @@ Object.assign(Editor, {
     if (this.action && (this.action.noSnap || this.action.penFree)) return null; // segundo dedo na tela: movimento livre
     let best = null;
     for (const v of vals) {
-      for (const [t, tg] of targets) { const d = t - v; if (Math.abs(d) < tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: t, vi: vals.indexOf(v), tg }; }
+      for (const [t, tg] of targets) { const d = t - v; if (Math.abs(d) < (tg === 'i' ? tol * 0.7 : tol) && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: t, vi: vals.indexOf(v), tg }; }
       if (grid) { const k = Math.round((v - grid.o) / grid.s), t = grid.o + k * grid.s, d = t - v; if (Math.abs(d) < tol * 0.75 && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: t }; }
     }
     return best;
@@ -308,14 +312,17 @@ Object.assign(Editor, {
       }
       /* v0.25.1: movimento pequeno não gruda; v0.53.1: POR EIXO — arrastando para o lado, a altura só gruda depois de 14 px na vertical (e vice-versa) */
       const nearX = Math.abs(dx) * z < 14, nearY = Math.abs(dy) * z < 14;
-      const sx = nearX ? null : this.snap1([b.x + dx, b.x + b.w / 2 + dx, b.x + b.w + dx], a.tx, a.grid && this.gridLines(a.grid, a.page, 0), tol);
-      let sy = nearY ? null : this.snap1([b.y + dy, b.y + b.h / 2 + dy, b.y + b.h + dy], a.ty, a.grid && this.gridLines(a.grid, a.page, 1), tol);
-      if (sx) dx += sx.d; if (sy) dy += sy.d;
+      const sx = nearX ? null : this.snap1([b.x + dx, b.x + b.w / 2 + dx, b.x + b.w + dx], a.tx, null, tol);
+      let sy = nearY ? null : this.snap1([b.y + dy, b.y + b.h / 2 + dy, b.y + b.h + dy], a.ty, null, tol);
+      const step = !a.noSnap && !a.penFree; /* v1.77: com o dedo, anda em quadrados inteiros da grade (o meio da página/imagens vencem quando grudam) */
+      if (sx) dx += sx.d; else if (step && a.stepX && a.stepX.s > 1) dx = Math.round(dx / a.stepX.s) * a.stepX.s;
+      if (sy) dy += sy.d; else if (step && a.stepY && a.stepY.s > 1) dy = Math.round(dy / a.stepY.s) * a.stepY.s;
+      const stepped = step && !!(a.stepY && a.stepY.s > 1);
       const t1 = a.el1;
       if (t1 && t1.type === 'text' && !a.noSnap && !a.penFree) { // texto: base da 1ª linha gruda na pauta; com "alinhar às linhas" sempre fica sobre elas
         const g = this.ruledFor(a.page), L = layoutText(t1), pad = t1.sticky ? STICKY_PAD : 0;
         if (g && t1.ruled) { const k = Math.round((b.y + dy - g.o) / g.s); dy = g.o + k * g.s - b.y; }
-        else if (g && this.snapOn('snapPage') && !nearY) { const base = b.y + pad + L.lines[0].base + dy, k = Math.round((base - g.o) / g.s), d = g.o + k * g.s - base; if (Math.abs(d) < tol) { dy += d; sy = { d, at: g.o + k * g.s }; } }
+        else if (g && this.snapOn('snapPage') && !nearY && !stepped) { const base = b.y + pad + L.lines[0].base + dy, k = Math.round((base - g.o) / g.s), d = g.o + k * g.s - base; if (Math.abs(d) < tol) { dy += d; sy = { d, at: g.o + k * g.s }; } }
       }
       this.setGuides(a, sx, sy); this.ratioLabel = a.noSnap ? 'livre' : null;
       this.selTf = { ox: b.x, oy: b.y, sx: 1, sy: 1, dx, dy };
@@ -328,7 +335,7 @@ Object.assign(Editor, {
       const hh = a.hh || 'se', dX = hh.includes('e') ? 1 : hh.includes('w') ? -1 : 0, dY = hh.includes('s') ? 1 : hh.includes('n') ? -1 : 0;
       const rb = a.rb; let w = Math.max(8 / z, rb.w + dX * (p.x - a.start.x) / z), h = Math.max(8 / z, rb.h + dY * (p.y - a.start.y) / z);
       const ex = dX < 0 ? rb.x + rb.w - w : rb.x + w, ey = dY < 0 ? rb.y + rb.h - h : rb.y + h; /* borda que está andando */
-      const sx = dX && this.snap1([ex], a.tx, a.grid && this.gridLines(a.grid, a.page, 0), tol), sy = dY && this.snap1([ey], a.ty, a.grid && this.gridLines(a.grid, a.page, 1), tol);
+      const sx = dX && this.snap1([ex], a.tx, null, tol), sy = dY && this.snap1([ey], a.ty, null, tol); /* v1.77: sem grudar na grade; imagem gruda nas bordas de outras imagens */
       if (sx) w += dX * sx.d; if (sy) h += dY * sy.d;
       let label = null;
       if (dX && dY && this.snapOn('snapRatio') && !a.noSnap && !a.penFree) {
