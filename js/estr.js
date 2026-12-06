@@ -18,8 +18,9 @@ const Estr = {
   START: /^(?:(\d{1,3})\s*\.[\s\u200b]*)?(\()?\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9.]{1,14})(?=[^\n]{0,70}?(?:\/|\s[-–]\s))/,
   startOf(t) {
     const s = t.replace(/^[\s\u200b]+/, ''), m = s.match(this.START); if (!m || (!m[1] && !m[2])) return null;
-    const i0 = m.index + m[0].length - m[3].length, head = s.slice(i0, i0 + 140), y = head.match(/(?:19|20)\d{2}/); if (!y) return null;
-    const endY = i0 + head.indexOf(y[0]) + 4, ban = s.slice(i0, endY).replace(/\)\s*$/, ''), rest = s.slice(endY).replace(/^\s*\)?\s*/, '');
+    const i0 = m.index + m[0].length - m[3].length, head = s.slice(i0, i0 + 140); let y = head.match(/(?:19|20)\d{2}/), endY;
+    if (y) endY = i0 + head.indexOf(y[0]) + 4; else { const cp = m[2] ? head.indexOf(')') : -1; if (cp < 4 || !/\//.test(head.slice(0, cp))) return null; endY = i0 + cp; } /* v1.80.1: lista sem o ano ("(CEBRASPE/PC DF/Contador)") */
+    const ban = s.slice(i0, endY).replace(/\)\s*$/, ''), rest = s.slice(endY).replace(/^\s*\)?\s*/, '');
     const parts = ban.split(/\s*\/\s*|\s+[-–]\s*/).map((x) => x.trim()).filter(Boolean), banca = parts.length > 1 ? `${parts[0]} - ${parts.slice(1).join('/')}` : parts[0] || '';
     return { no: m[1] || null, banca, rest, nlen: m[1] ? s.indexOf(m[1]) + m[1].length + 1 : 0, lead: t.length - s.length };
   },
@@ -27,7 +28,7 @@ const Estr = {
   kind(t) { const n = this.N(t).replace(/[^A-Z]/g, ''); if (/^QUESTOESCOMENTADAS/.test(n)) return 'com'; if (/^LISTADEQUESTOES/.test(n)) return 'list'; if (/^GABARITO/.test(n)) return 'gab'; return null; },
   /* pages = [{pg, lines}] → {q, gab, pm, n}; mat/name = nome da matéria/aula para o assunto quando não há subtítulo */
   parse(pages, { name = '', mat = '' } = {}) {
-    const pm = {}, blocks = { com: [], list: [], gab: [] }; let mode = null, B = null, topic = '';
+    const pm = {}, blocks = { com: [], list: [], gab: [] }; let mode = null, B = null, topic = '', hl = null;
     const rect = (pg, L, k0 = 0, k1) => { const [t, y, h, segs] = L, at = (i) => { let sg = segs[0]; for (const s of segs) if (s[0] <= i) sg = s; const f = Math.min(1, Math.max(0, (i - sg[0]) / Math.max(1, sg[3]))); return sg[1] + sg[2] * f; }; const x1 = at(k0), x2 = at(k1 == null ? t.length : k1); return [pg, Math.round(x1 * 10) / 10, Math.round(y * 10) / 10, Math.round((x2 - x1) * 10) / 10, Math.round(h * 10) / 10]; };
     for (const { pg, lines, h: PH } of pages) {
       const H = PH || Math.max(1100, ...lines.map((L) => L[1] + L[2])), M = pm[pg] = { hb: 0, ft: H };
@@ -35,25 +36,40 @@ const Estr = {
       for (const L of lines) { const t = L[0].trim(); if (L[2] < 2) continue;
         if (L[1] < 75 && L[2] < 15.5) M.hb = Math.max(M.hb, L[1] + L[2]);
         if (L[1] > H * 0.82 && (/estrategiaconcursos\.com\.br/i.test(t) || /^\d{6,}\s*-\s/.test(t) || /^\d{1,3}$/.test(t) || (L[2] < 15.5 && /\s\d{1,3}$/.test(t)))) M.ft = Math.min(M.ft, L[1]); }
-      for (const L of lines) {
+      for (let li = 0, skip = false; li < lines.length; li++) { const L = lines[li]; if (skip) { skip = false; continue; }
         const t = L[0].trim(); if (!t || L[2] < 2 || L[1] < M.hb || L[1] >= M.ft) continue;
-        if (this.isHdr(L)) { M.hx = L[1] + L[2]; const k = this.kind(t); mode = k; topic = ''; B = k ? { k, qs: [], pre: null, rows: [], pg } : null; if (B) blocks[k].push(B); continue; }
+        if (this.isHdr(L)) { const k = this.kind(t);
+          if (k) { M.hx = L[1] + L[2]; hl = [pg, L[1] + L[2]]; mode = k; topic = ''; B = { k, qs: [], pre: null, rows: [], pg }; blocks[k].push(B); continue; }
+          if (hl && hl[0] === pg && L[1] - hl[1] < 20) { M.hx = hl[1] = L[1] + L[2]; continue; } /* v1.80.1: 2ª linha do título ("… – CEBRASPE") */
+          if (!B || B.k === 'gab') { M.hx = L[1] + L[2]; mode = null; topic = ''; B = null; continue; } /* capítulo de teoria */
+        } /* letra grande dentro das questões (tabela no comentário): texto comum */
         if (!B) continue;
         if (L[2] >= 21 && L[2] < 25) { M.hx = L[1] + L[2]; topic = t; if (B.k === 'gab') B.rows.push({ sub: t }); B.pre = null; continue; } /* subtítulo do tema */
         if (B.k === 'gab') { B.rows.push({ pg, L }); continue; }
-        const cur = B.qs[B.qs.length - 1], st = this.startOf(t), nt = this.N(t).replace(/[^A-Z]/g, '');
+        const cur = B.qs[B.qs.length - 1], nx = lines[li + 1]; let st = this.startOf(t);
+        if (!st && nx && /^\d{1,3}\s*\.[\s\u200b]*\(/.test(t) && !/\)/.test(t) && nx[1] - L[1] < 2.2 * L[2]) { st = this.startOf(t + ' ' + nx[0].trim()); if (st) skip = true; } /* v1.80.1: banca quebrada em 2 linhas ("…Suprimento de Ben" / "Serviços/2024) A …") */
+        const nt = this.N(t).replace(/[^A-Z]/g, '');
         if (/^TEXTOPARAAS?PROXIMAS?QUESTO/.test(nt) || /^TEXTOPARAASQUESTOES/.test(nt)) { if (cur) cur.closed = 1; B.pre = { at: [pg, L[1]], banca: null }; continue; }
         const can = st && (B.k === 'list' || !cur || cur.gt || (st.no && cur.no && +st.no === +cur.no + 1));
         if (can) {
           if (cur) cur.closed = 1;
-          const q = { no: st.no, banca: st.banca, ass: topic || name, ln: st.rest ? [st.rest] : [], start: [pg, L[1]], end: [pg, L[1] + L[2]], x: L[3][0][1], al: [], pg0: pg };
+          const q = { no: st.no, banca: st.banca, ass: topic || name, ln: st.rest ? [st.rest] : [], start: [pg, L[1]], end: [pg, L[1] + L[2]], x: L[3][0][1], al: [], pg0: pg, ly: [[pg, L[1], L[2], '', L[3][0][1]]] };
+          if (B.k === 'list' && cur && cur.ly && cur.ly.length > 1) { /* v1.80.1: "Julgue o item a seguir…" logo antes do número é da questão nova (vão grande antes dele, colado no número) */
+            const Y = cur.ly; let j = Y.length - 1; const tail = Y[j], gapAt = (a) => Y[a - 1][0] !== Y[a][0] || Y[a][1] - (Y[a - 1][1] + Y[a - 1][2]) > 1.2 * L[2];
+            if ((tail[0] === pg && L[1] - (tail[1] + tail[2]) < 0.9 * L[2]) || (tail[0] === pg - 1 && L[1] - M.hb < 3.5 * L[2])) { while (j > 1 && !gapAt(j)) j--;
+              const n = Y.length - j, first = this.N(Y[j][3]), last = this.N(Y.slice(-2).map((v) => v[3]).join(' '));
+              const cmd = n <= 3 && /^(JULGUE|ASSINALE|CONSIDERANDO|COM RELACAO|A RESPEITO|ACERCA|EM RELACAO|RELATIVAMENTE|NO QUE|TENDO EM VISTA|COM BASE|QUANTO|SOBRE|NO TOCANTE|A PARTIR|TEXTO|RESPONDA|INDIQUE|MARQUE|CONSIDERE)/.test(first);
+              const cas = !cmd && n <= 30 && /\b(JULGUE|ASSINALE|RESPONDA|MARQUE|INDIQUE)\b/.test(last) && !/^[A-E]\s?\)/.test(first); /* texto do caso ("Determinada empresa…" + "julgue os itens a seguir") antes do número */
+              if (j >= 1 && gapAt(j) && (cmd || cas)) { const prv = Y[j - 1], mv = Y.splice(j); cur.ln.splice(cur.ln.length - mv.length); cur.end = [prv[0], prv[1] + prv[2]]; q.ln.unshift(...mv.map((v) => v[3])); q.cmd = mv.length; q.start = [mv[0][0], mv[0][1]]; q.x = Math.min(q.x, ...mv.map((v) => v[4]));
+                if (/\bITENS\b/.test(last)) B.pre = { at: q.start, banca: null }; } } } /* "julgue os itens": vale também para as seguintes da mesma prova */
           q.nr = st.no ? rect(pg, L, 0, st.lead + st.nlen) : [pg, Math.round((L[3][0][1] - 15) * 10) / 10, Math.round(L[1] * 10) / 10, 14, Math.round(L[2] * 10) / 10]; /* sem número no texto: o número desenhado à esquerda é coberto */
-          { const pv = B.qs[B.qs.length - 1], gap = pv && pv.end[0] === pg ? L[1] - pv.end[1] : L[1] - Math.max(M.hb, M.hx || 0); if (B.k === 'list' && gap > 110) q.pre = [pg, Math.round((pv && pv.end[0] === pg ? pv.end[1] + 4 : M.hb + 2) * 10) / 10]; } /* figura antes do enunciado ("figura precedente") */
+          if (skip) { q.end = [pg, nx[1] + nx[2]]; q.ly.push([pg, nx[1], nx[2], '', nx[3][0][1]]); }
+          { const pv = B.qs[B.qs.length - 1], gap = pv && pv.end[0] === pg ? q.start[1] - pv.end[1] : L[1] - Math.max(M.hb, M.hx || 0); if (B.k === 'list' && gap > 110) q.pre = [pg, Math.round((pv && pv.end[0] === pg ? pv.end[1] + 4 : M.hb + 2) * 10) / 10]; } /* figura antes do enunciado ("figura precedente") */
           if (B.pre) { if (B.pre.banca == null) B.pre.banca = st.banca; if (B.pre.banca === st.banca) q.pre = B.pre.at; else B.pre = null; }
           B.qs.push(q); continue;
         }
         if (!cur || cur.closed && B.k === 'list') { if (B.pre && B.k === 'list') continue; if (!cur) continue; }
-        if (B.k === 'list') { if (cur.closed) continue; cur.ln.push(t); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) cur.al.push(a[1].toUpperCase()); continue; }
+        if (B.k === 'list') { if (cur.closed) continue; cur.ln.push(t); if (cur.ly) cur.ly.push([pg, L[1], L[2], t, L[3][0][1]]); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) cur.al.push(a[1].toUpperCase()); continue; }
         /* comentadas: enunciado até "Comentário(s)"; comentário até "Gabarito: …" (inclusive) */
         if (cur.gt) continue;
         { const A = cur.all || (cur.all = [[cur.start[0], cur.start[1] - 2, cur.end[1]]]), sa = A[A.length - 1]; if (sa[0] === pg) sa[2] = L[1] + L[2]; else A.push([pg, L[1] - 2, L[1] + L[2]]); cur.al0 = Math.min(cur.al0 || 1e9, L[3][0][1], cur.x); } /* sem "Comentários:", mostra a questão comentada inteira */
@@ -68,19 +84,21 @@ const Estr = {
       const flush = () => { if (!cols) return; cols.sort((a, b) => a.x - b.x); for (const c of cols) seq.push(...c.v); cols = null; };
       for (const r of G.rows) { if (r.sub) { flush(); continue; } const [t, , , segs] = r.L; let hit = 0;
         for (const m of t.matchAll(/(\d{1,3})\s*\.[\s​]*(LETRA\s+[A-E]|CERT[OA]|CORRET[OA]|ERRAD[OA]|ANULADA|DESATUALIZADA)/gi)) { num[m[1]] = this.ans(m[2]); hit++; }
+        if (!hit) { const AW = '(LETRA\\s+[A-E]|CERT[OA]|CORRET[OA]|ERRAD[OA]|ANULADA|DESATUALIZADA|[A-E])'; if (new RegExp('^(\\s*\\d{1,3}\\s*[.)–-]?\\s+' + AW + '(?=\\s|$))+\\s*$', 'i').test(t)) for (const m of t.matchAll(new RegExp('(\\d{1,3})\\s*[.)–-]?\\s+' + AW + '(?=\\s|$)', 'gi'))) { num[m[1]] = this.ans(m[2]); hit++; } } /* v1.80.1: "1 CERTO", "7 C" */
         if (hit) continue;
         for (const m of t.matchAll(/LETRA\s+[A-E]|CERT[OA]|CORRET[OA]|ERRAD[OA]|ANULADA/gi)) { let sg = segs[0]; for (const s of segs) if (s[0] <= m.index) sg = s; const f = Math.min(1, Math.max(0, (m.index - sg[0]) / Math.max(1, sg[3]))), x = sg[1] + sg[2] * f;
           cols = cols || []; let c = cols.find((c2) => Math.abs(c2.x - x) < 90); if (!c) cols.push(c = { x, v: [] }); c.v.push(this.ans(m[0])); } }
       flush(); return { num, seq }; };
     const q = {}, gab = {}; let n = 0;
-    const kOf = (x) => this.N((x.ln || []).join(' ')).replace(/[^A-Z0-9]/g, '').slice(0, 60);
+    const kOf = (x) => this.N((x.ln || []).join(' ')).replace(/[^A-Z0-9]/g, '').slice(0, 60), kE = (x) => this.key((x.ln || []).slice(x.cmd || 0)) || '';
+    const same = (c, x) => kOf(c) === kOf(x) || (kE(x) && kE(c) === kE(x)); /* v1.80.1: começo OU fim do enunciado (o comando "Julgue…" antes do número só está na lista) */
     blocks.list.forEach((LB, bi) => {
       const CB = blocks.com[bi], T = tab(blocks.gab[bi]), used = new Set();
       LB.qs.forEach((x, i) => {
         if (!x.ln.length) return;
-        let c = CB && CB.qs[i]; if (c && kOf(c) !== kOf(x)) { const k = kOf(x); c = (CB.qs.find((y) => !used.has(y) && kOf(y) === k)) || null; } if (c) used.add(c);
+        let c = CB && CB.qs[i]; if (c && !same(c, x)) c = (CB.qs.find((y) => !used.has(y) && same(y, x))) || null; if (c) used.add(c);
         let g = c && c.g; if (!g && T) g = (x.no && T.num[x.no]) || T.seq[i] || null;
-        const k = this.key(x.ln); if (!k) return;
+        const k = this.key(x.ln.slice(x.cmd || 0)); if (!k) return; /* sem o comando "Julgue…" (o mesmo id da v1.79 e da comentada) */
         const md = x.al.length >= 2 || /^[a-e]$/.test(g || '') ? 'ae' : 'ce', mx = Math.max(4, ...x.al.map((a) => a.charCodeAt(0) - 65)), al = md === 'ae' ? 'ABCDE'.slice(0, Math.min(5, mx + 1)).split('') : null;
         if (md === 'ae') g = /^[a-e]$/.test(g || '') ? g.toUpperCase() : g === 'X' ? 'X' : null; else if (!/^[CEX]$/.test(g || '')) g = null;
         const num = String(++n);

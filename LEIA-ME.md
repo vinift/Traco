@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.80.1
+
+- As aulas de **Contabilidade** do Estratégia (00 e 01) agora têm as questões reconhecidas (34 + 21). O Traço não entendia alguns jeitos de escrever dessas aulas: título de seção em duas linhas, banca sem o ano ou quebrada em duas linhas, gabarito em tabela no formato "1 CERTO" e em duas colunas.
+- O comando ("Julgue os itens a seguir…") e o texto de um caso ("Determinada empresa…") que ficam antes da questão passam a ir junto com ela, e não no fim da questão anterior. Quando o comando vale para vários itens da mesma prova, eles mostram o mesmo texto de apoio.
+- Observação: na aula 01, a questão 16 tem gabarito diferente no comentário (Certo) e na tabela do fim (Errado). O Traço usa o do comentário.
+
 ## Novidades da v1.80.0
 
 - **Questões que você já fez na aula ficam de fora:** ao trazer as questões das aulas para o caderno da matéria, o Traço olha o PDF da aula no app. Se você escreveu em cima de uma questão, ela conta como feita e não entra. Vale para a "Lista de questões" e para o enunciado na parte "Questões comentadas". Grifos no comentário do professor não contam.
