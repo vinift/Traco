@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.80.0
+
+- **Questões que você já fez na aula ficam de fora:** ao trazer as questões das aulas para o caderno da matéria, o Traço olha o PDF da aula no app. Se você escreveu em cima de uma questão, ela conta como feita e não entra. Vale para a "Lista de questões" e para o enunciado na parte "Questões comentadas". Grifos no comentário do professor não contam.
+- Na janela "Trazer questões das aulas" há uma caixa para trazer também essas, se você quiser refazer.
+- O aviso no fim diz quantas ficaram de fora.
+
 ## Novidades da v1.79.0
 
 - **Questões das aulas do Estratégia no caderno da matéria.** No ⋯ do caderno de questões (ou no ⋯ da pasta-matéria) há "Trazer questões das aulas…": você marca as aulas em PDF da pasta e as questões da "Lista de questões" do fim de cada aula entram no caderno, embaralhadas com as que faltam. Nada disso é automático. Também dá para mandar uma aula aberta pelo ⋯ → "Enviar questões ao caderno da matéria".

@@ -85,6 +85,8 @@ const Estr = {
         if (md === 'ae') g = /^[a-e]$/.test(g || '') ? g.toUpperCase() : g === 'X' ? 'X' : null; else if (!/^[CEX]$/.test(g || '')) g = null;
         const num = String(++n);
         q[num] = { id: 'e:' + this.hash(k), banca: x.banca, mat: mat || name, ass: x.ass || name, c: null, e: null, nr: x.nr, top: [x.start[0], x.start[1]], end: [x.end[0], Math.round(x.end[1] * 10) / 10], ln: x.ln.slice(), md, al, x: Math.round(x.x * 10) / 10, est: 1 };
+        { const R = (a, b) => { const o = []; for (let p = a[0]; p <= b[0]; p++) o.push([p, p === a[0] ? a[1] - 4 : 0, p === b[0] ? b[1] + 4 : 1e5]); return o; }; /* v1.80: onde a escrita do usuário na aula marca a questão como feita (lista + enunciado da comentada) */
+          const rg = R(x.start, x.end); if (c) rg.push(...(c.cm ? R(c.start, [c.cm[0][0], c.cm[0][1]]) : (c.all || []).map((s) => [s[0], s[1] - 2, s[2] + 4]))); q[num].rg = rg.map((s) => s.map((v) => Math.round(v))); }
         if (x.pre) q[num].pre = x.pre; { const cm = c && (c.cm || c.all); if (cm) { q[num].cm = cm.map((s) => s.map((v) => Math.round(v * 10) / 10)); q[num].cl = c.cm ? c.cl : c.al0; } }
         gab[num] = g || null;
       });
@@ -114,27 +116,41 @@ const Estr = {
     const L = this.lessons(f); if (!L.length) return toast(`Nenhuma aula em PDF na pasta "${f.name}"`, 3500);
     const have = new Set((T.srcs || []).filter((x) => x.kind === 'estr').map((x) => x.note)), sel = new Set();
     const list = el('div', { class: 'rp-list' }), info = el('p', { class: 'lbl-sm' }); let ok = null;
+    const wd = el('input', { type: 'checkbox' }), wdRow = el('label', { class: 'check' }, wd, el('span', {}, 'Trazer também as que já fiz no PDF da aula (com escrita minha em cima)'));
     const paint = () => { list.innerHTML = '';
       for (const h of L) { const on = have.has(h.id), cb = el('input', { type: 'checkbox', checked: on || sel.has(h.id), disabled: on, onchange: () => { cb.checked ? sel.add(h.id) : sel.delete(h.id); paint(); } });
         list.append(el('label', { class: 'check rm-src' + (on ? ' off' : '') }, cb, el('span', {}, el('b', { class: 'rm-wrap' }, h.title || 'Aula'), el('small', {}, on ? 'já está no caderno (para tirar: ⋯ → Remover PDF adicionado)' : `${h.pages} páginas`)))); }
       info.textContent = sel.size ? `${sel.size} ${sel.size > 1 ? 'aulas' : 'aula'}: as questões da lista do fim entram embaralhadas com as que faltam. Repetidas (mesma questão em outra aula ou no TEC) entram uma vez só.` : 'Marque as aulas. Só a lista de questões do fim da aula entra; o PDF da aula não muda.';
       if (ok) ok.disabled = !sel.size; };
-    const body = el('div', { class: 'rm-pop' }, el('p', { class: 'lbl-sm' }, `Aulas em PDF da pasta "${f.name}" (Estratégia: "Questões comentadas" + "Lista de questões" + "Gabarito").`), list, info); paint();
+    const body = el('div', { class: 'rm-pop' }, el('p', { class: 'lbl-sm' }, `Aulas em PDF da pasta "${f.name}" (Estratégia: "Questões comentadas" + "Lista de questões" + "Gabarito").`), list, info, wdRow); paint();
     setTimeout(() => { const m = body.closest('.modal'); ok = m && m.querySelector('.btn.primary'); paint(); }, 0);
     const r = await openModal({ title: 'Trazer questões das aulas', body, buttons: [{ label: 'Cancelar' }, { label: 'Trazer', cls: 'primary', action: () => (sel.size ? 'ok' : false) }] });
-    if (r !== 'ok') return; return this.add(note, [...sel], f);
+    if (r !== 'ok') return; return this.add(note, [...sel], f, wd.checked);
   },
-  async add(note, ids, f) {
+  /* v1.80: questões que o usuário já fez no próprio PDF da aula (escrita em cima do enunciado na lista ou na comentada) */
+  async doneIn(lessonId, blobId, R) {
+    const out = new Set(), n = await Store.getNote(lessonId); if (!n) return out; const byPg = new Map();
+    for (const p of n.pages || []) { if (!p.pdf || p.pdf.blobId !== blobId) continue; const L = byPg.get(p.pdf.index) || []; byPg.set(p.pdf.index, L);
+      for (const e of p.elements || []) { if (e.type !== 'stroke' && e.type !== 'shape' && e.type !== 'text') continue; let b; try { b = elBBox(e); } catch (_) { continue; } if (!b || Math.max(b.w, b.h) < 4) continue; L.push(b.y + b.h / 2); } }
+    if (!byPg.size) return out;
+    for (const q of Object.values(R.q)) if ((q.rg || []).some(([pg, a, b]) => (byPg.get(pg) || []).some((y) => y >= a && y <= b))) out.add(q.id);
+    return out;
+  },
+  async add(note, ids, f, withDone) {
     const T = note.tec; Tec._mounting = true;
     try {
-      const at = Date.now(), add = [], none = [];
+      const at = Date.now(), add = [], none = [], lessonDone = new Set();
       for (const id of ids) { const h = Store.heads[id], blobId = await this.blobOf(id); if (!blobId) continue; const S0 = { name: (h && h.title) || 'Aula', blobId, kind: 'estr', mat: f ? f.name : '', note: id, at };
-        const R = await this.read(S0, (m) => toast(m, 60000)); if (!Object.keys(R.q).length) { none.push(S0.name); continue; } add.push(S0); }
+        const R = await this.read(S0, (m) => toast(m, 60000)); if (!Object.keys(R.q).length) { none.push(S0.name); continue; } add.push(S0);
+        if (!withDone) try { for (const x of await this.doneIn(id, blobId, R)) lessonDone.add(x); } catch (e) { logError(e, 'feitas na aula'); } }
       if (!add.length) { toast(`Não achei a lista de questões ${none.length > 1 ? 'nessas aulas' : 'nessa aula'} (procuro "Lista de questões" e "Gabarito" no fim do PDF)`, 5000); return; }
       const done = new Set([...Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean), ...(note.tecDrop || [])]);
+      const have = new Set(Object.values(T.q || {}).map((q) => q.id)), fora = [...lessonDone].filter((x) => !have.has(x) && !done.has(x)).length;
+      for (const x of lessonDone) if (!have.has(x)) done.add(x); /* feita na aula: não entra (a que já está no caderno fica) */
       const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, order: Tec.ordOf(T) });
-      if (r.empty) { toast('Nenhuma questão nova: as dessas aulas já estão no caderno ou já foram respondidas', 4000); return; }
-      toast(`📘 ${r.novas} questões das aulas · ${r.R.n} no caderno${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`, 5000);
+      const fz = fora ? ` · ${fora} já ${fora > 1 ? 'feitas' : 'feita'} na aula ficaram de fora` : '';
+      if (r.empty) { toast('Nenhuma questão nova: as dessas aulas já estão no caderno, já foram respondidas' + (fora ? ' ou já foram feitas na aula' : ''), 4000); return; }
+      toast(`📘 ${r.novas} questões das aulas · ${r.R.n} no caderno${fz}${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`, 6000);
     } catch (e) { logError(e, 'questões das aulas'); toast('Não deu para trazer as questões: ' + e.message, 6000); }
     finally { Tec._mounting = false; }
   },
