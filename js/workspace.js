@@ -277,10 +277,13 @@ const Focus = {
   restore() {
     this.initTopTap();
     if (!$('#btnFullExit')) { const b = el('button', { id: 'btnFullExit', class: 'full-exit', title: 'Sair da tela cheia', onclick: () => this.toggle(false) }); b.innerHTML = icon('unfull'); this.ed().append(b); }
-    this.ed().classList.toggle('noglass', Store.settings.glassBars === false); if (Store.settings.immersive) { this.on = true; this.ed().classList.add('immersive'); } this.setIcon();
+    this.ed().classList.toggle('noglass', Store.settings.glassBars === false); glassTone(); if (Store.settings.immersive) { this.on = true; this.ed().classList.add('immersive'); } this.setIcon();
   },
   peek(ms = 4000) { const e = this.ed(); e.classList.add('peek'); clearTimeout(this._pT); this._pT = setTimeout(() => e.classList.remove('peek'), ms); },
   /* caneta encostou: esconde as barras (se a opção estiver ligada); voltam ~1,5 s depois de parar */
   writing() { if (Store.settings.hideWhileWriting === false || this.on) return; clearTimeout(this._wT); this.ed().classList.add('writing'); },
   writingEnd() { clearTimeout(this._wT); this._wT = setTimeout(() => this.ed().classList.remove('writing'), (+Store.settings.writeHideSec || 2.5) * 1000); }, // v0.24.7: tempo ajustável (Configurações → Aparência e barras; padrão 2,5 s)
 };
+/* v1.77.5: tom do vidro das barras (S.glassTone) — opacidade do fundo das barras */
+const GLASS_TONES = [['clear', 'Transparente', 20], ['light', 'Cinza claro', 34], ['mid', 'Médio', 55], ['dark', 'Escuro', 75]];
+function glassTone() { const e = document.getElementById('editor'); if (!e || !Store.settings) return; const t = GLASS_TONES.find((x) => x[0] === Store.settings.glassTone) || GLASS_TONES[1]; e.style.setProperty('--glassA', t[2] + '%'); }

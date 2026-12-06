@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.77.5
+
+- As barras de vidro voltaram ao cinza claro de antes, também no tema escuro.
+- Nova opção em Configurações → Aparência e barras → **Tom do vidro das barras**: Transparente, Cinza claro (padrão), Médio ou Escuro.
+
 ## Novidades da v1.77.4
 
 - **Caderno de erros que acabou:** se não sobrar nada para refazer, a meta do caderno de erros do dia passa a ser o tempo que você já fez, sem precisar tocar em nada. O painel e o relatório mostram "acabou o caderno ✓". Se aparecerem erros novos no mesmo dia, a meta volta ao normal. Os dias que já passaram não mudam.

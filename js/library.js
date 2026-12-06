@@ -388,6 +388,7 @@ async function openSettings(focus) {
   body.append(el('div', { class: 'set-sec' }, el('h3', {}, 'Aparência e barras'),
     el('div', { class: 'field' }, el('label', {}, 'Tamanho das barras do editor (mais estreitas deixam mais espaço para escrever)'), bar),
     UI.check('Barras em vidro (transparentes)', S.glassBars !== false, (v) => { S.glassBars = v; Store.saveSettings(); const e = document.getElementById('editor'); if (e) e.classList.toggle('noglass', !v); }), /* v1.36 */
+    el('div', { class: 'field' }, el('label', {}, 'Tom do vidro das barras'), UI.seg(GLASS_TONES.map((t) => [t[0], t[1]]), S.glassTone || 'light', (v) => { S.glassTone = v; Store.saveSettings(); glassTone(); })), /* v1.77.5 */
     UI.check('Esconder as barras do topo enquanto escrevo com a caneta', S.hideWhileWriting !== false, (v) => { S.hideWhileWriting = v; Store.saveSettings(); }),
     UI.slider('Barras voltam depois de parar de escrever', 1, 15, 0.5, +S.writeHideSec || 2.5, (v) => { S.writeHideSec = v; Store.saveSettings(); }, (v) => String(v).replace('.', ',') + ' s'),
     el('p', { class: 'muted' }, 'Tela cheia: toque duplo com o dedo numa área vazia da nota. Para trazer as barras de volta, toque no topo da tela.'),
