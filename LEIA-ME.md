@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.77.3
+
+- O painel do cronômetro não mostra mais os botões Encerrar, Adiar e Acabaram no "Hoje no plano" (fica só o resumo). Eles continuam no cartão "Hoje no plano" da tela inicial.
+
 ## Novidades da v1.77.2
 
 - Painel do cronômetro ("Hoje no plano") arrumado: o nome da matéria fica numa linha inteira, os tempos embaixo com espaço para não cortar, e os botões Encerrar/Adiar/Acabaram deitados numa linha própria (antes empilhavam embaixo do nome e bagunçavam a lista).

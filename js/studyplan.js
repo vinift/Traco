@@ -145,7 +145,7 @@ const StudyPlan = {
     const d = new Date(); d.setHours(0, 0, 0, 0); const a = d.getTime(), list = this.stats(a, a + 864e5); if (!list) return null;
     const rows = list.filter((c) => this.has(c)), w = this.week(Date.now());
     return el('div', { class: 'tm-qday' }, el('div', { class: 'tm-tot' }, el('span', {}, '📅 Hoje no plano'), el('b', {}, this.label(w))),
-      rows.length ? this.rows(rows, a + 43200000) : el('p', { class: 'tm-hint' }, 'Nada planejado para hoje.'));
+      rows.length ? this.rows(rows) /* v1.77.3: sem os botões Encerrar/Adiar/Acabaram (ficam só no cartão da tela inicial) */ : el('p', { class: 'tm-hint' }, 'Nada planejado para hoje.'));
   },
 
   /* ---------- editor (página inteira) ---------- */
