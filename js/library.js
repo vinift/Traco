@@ -253,6 +253,7 @@ const Library = {
       { label: 'Renomear', icon: 'pen', run: async () => { const n = await askText('Renomear pasta', f.name); if (n) { f.name = n; await Store.saveFolders(); Drive.schedule(); this.render(); } } },
       { label: 'Cor da pasta', icon: 'palette', run: () => colorPop(anchor, f.color || FOLDER_COLORS[0], async (c) => { f.color = c; await Store.saveFolders(); this.render(); }, FOLDER_COLORS.concat(['#111827', '#a16207', '#be185d', '#1d4ed8', '#15803d', '#b91c1c'])) },
       ...(f.subject && typeof Tec !== 'undefined' ? [{ label: 'Adicionar questões (PDF)', icon: 'plus', run: () => Tec.addToSubject(f) }] : []),
+      ...(f.subject && typeof Estr !== 'undefined' ? [{ label: 'Trazer questões das aulas…', icon: 'pages', run: async () => { try { const id = await Tec.qbook(f), n = await Store.getNote(id); if (n) await Estr.pick(n, f); } catch (e) { logError(e, 'aulas'); } } }] : []),
       { label: 'Nova pasta dentro', icon: 'folder', run: () => this.newFolder(f.id) },
       { label: 'Nova matéria dentro', icon: 'timer', run: () => this.newFolder(f.id, true) },
       f.subject ? { label: 'Deixar de ser matéria', icon: 'timer', run: () => { this.setSubject([f], false);  } } : { label: 'Marcar como matéria', icon: 'timer', run: () => { this.setSubject([f], true); hint('subject', `"${f.name}" agora é uma matéria: o tempo de estudo das notas dela conta separado`, 2600); } },

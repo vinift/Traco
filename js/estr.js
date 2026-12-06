@@ -1,0 +1,186 @@
+/* ===== v1.79: questões das aulas do Estratégia no caderno da matéria =====
+   As aulas em PDF do Estratégia terminam com "QUESTÕES COMENTADAS", "LISTA DE QUESTÕES" e "GABARITO" (às vezes em mais de um
+   bloco, um por tema ou por banca). Estr.parse lê as linhas das páginas (PdfFind.pageLines) e devolve o mesmo formato do
+   Tec.parse ({q, gab, pm}), para o Tec.build recortar cada questão da LISTA (o PDF da aula não muda; só as páginas usadas entram
+   no caderno). Cada questão ganha:
+     id  = 'e:' + hash do fim do enunciado (o mesmo texto em outra aula ou num PDF do TEC é reconhecido como a mesma questão)
+     md  = 'ce' (Certo/Errado) | 'ae' (A–E), al = letras, gabarito pelo "Gabarito:" do comentário (reserva: tabela do fim)
+     cm  = trechos do comentário do professor [[pg, y0, y1]] + cl (margem esquerda) — mostrado sob a questão depois de responder
+     pre = [pg, y] início do "Texto para as próximas questões" que vale para ela (mesma prova da 1ª depois do texto) */
+const Estr = {
+  N(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); },
+  /* chave de texto: últimas 120 letras/números do enunciado (sem a banca e sem as alternativas) */
+  key(lines) { const L = []; for (const t of lines || []) { if (/^\s*[a-eA-E]\s?\)\s/.test(t)) break; L.push(t); } const s = this.N(L.join(' ')).replace(/[^A-Z0-9]/g, ''); return s.length >= 30 ? s.slice(-120) : null; },
+  hash(s) { let h1 = 0x811c9dc5, h2 = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 31) + c) | 0; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); },
+  ans(s) { const t = this.N(s); if (/ANULAD|DESATUALIZAD/.test(t)) return 'X'; if (/\b(CERTO|CERTA|CORRETO|CORRETA|VERDADEIRO)\b/.test(t)) return 'C'; if (/\b(ERRADO|ERRADA|INCORRETO|INCORRETA|FALSO)\b/.test(t)) return 'E';
+    const m = t.match(/\b(?:LETRA|ITEM|ALTERNATIVA|OPCAO)\s*["“'(]?\s*([A-E])\b/) || t.match(/^\s*([A-E])\s*[.)]?\s*$/); return m ? m[1].toLowerCase() : null; }, /* letra = minúscula (C/E = Certo/Errado) */
+  /* início de questão: "12. (CEBRASPE / PF - 2025) …", "3.​ CEBRASPE/ANM/2025 …", "(CEBRASPE/ANM/2025) …" (sem número) */
+  START: /^(?:(\d{1,3})\s*\.[\s\u200b]*)?(\()?\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9.]{1,14})(?=[^\n]{0,70}?(?:\/|\s[-–]\s))/,
+  startOf(t) {
+    const s = t.replace(/^[\s\u200b]+/, ''), m = s.match(this.START); if (!m || (!m[1] && !m[2])) return null;
+    const i0 = m.index + m[0].length - m[3].length, head = s.slice(i0, i0 + 140), y = head.match(/(?:19|20)\d{2}/); if (!y) return null;
+    const endY = i0 + head.indexOf(y[0]) + 4, ban = s.slice(i0, endY).replace(/\)\s*$/, ''), rest = s.slice(endY).replace(/^\s*\)?\s*/, '');
+    const parts = ban.split(/\s*\/\s*|\s+[-–]\s*/).map((x) => x.trim()).filter(Boolean), banca = parts.length > 1 ? `${parts[0]} - ${parts.slice(1).join('/')}` : parts[0] || '';
+    return { no: m[1] || null, banca, rest, nlen: m[1] ? s.indexOf(m[1]) + m[1].length + 1 : 0, lead: t.length - s.length };
+  },
+  isHdr(L) { return L[2] >= 25; },
+  kind(t) { const n = this.N(t).replace(/[^A-Z]/g, ''); if (/^QUESTOESCOMENTADAS/.test(n)) return 'com'; if (/^LISTADEQUESTOES/.test(n)) return 'list'; if (/^GABARITO/.test(n)) return 'gab'; return null; },
+  /* pages = [{pg, lines}] → {q, gab, pm, n}; mat/name = nome da matéria/aula para o assunto quando não há subtítulo */
+  parse(pages, { name = '', mat = '' } = {}) {
+    const pm = {}, blocks = { com: [], list: [], gab: [] }; let mode = null, B = null, topic = '';
+    const rect = (pg, L, k0 = 0, k1) => { const [t, y, h, segs] = L, at = (i) => { let sg = segs[0]; for (const s of segs) if (s[0] <= i) sg = s; const f = Math.min(1, Math.max(0, (i - sg[0]) / Math.max(1, sg[3]))); return sg[1] + sg[2] * f; }; const x1 = at(k0), x2 = at(k1 == null ? t.length : k1); return [pg, Math.round(x1 * 10) / 10, Math.round(y * 10) / 10, Math.round((x2 - x1) * 10) / 10, Math.round(h * 10) / 10]; };
+    for (const { pg, lines, h: PH } of pages) {
+      const H = PH || Math.max(1100, ...lines.map((L) => L[1] + L[2])), M = pm[pg] = { hb: 0, ft: H };
+      /* cabeçalho (autores + "Aula NN", letra pequena no alto) e rodapé (curso, site, marca d'água, número da lista) */
+      for (const L of lines) { const t = L[0].trim(); if (L[2] < 2) continue;
+        if (L[1] < 75 && L[2] < 15.5) M.hb = Math.max(M.hb, L[1] + L[2]);
+        if (L[1] > H * 0.82 && (/estrategiaconcursos\.com\.br/i.test(t) || /^\d{6,}\s*-\s/.test(t) || /^\d{1,3}$/.test(t) || (L[2] < 15.5 && /\s\d{1,3}$/.test(t)))) M.ft = Math.min(M.ft, L[1]); }
+      for (const L of lines) {
+        const t = L[0].trim(); if (!t || L[2] < 2 || L[1] < M.hb || L[1] >= M.ft) continue;
+        if (this.isHdr(L)) { M.hx = L[1] + L[2]; const k = this.kind(t); mode = k; topic = ''; B = k ? { k, qs: [], pre: null, rows: [], pg } : null; if (B) blocks[k].push(B); continue; }
+        if (!B) continue;
+        if (L[2] >= 21 && L[2] < 25) { M.hx = L[1] + L[2]; topic = t; if (B.k === 'gab') B.rows.push({ sub: t }); B.pre = null; continue; } /* subtítulo do tema */
+        if (B.k === 'gab') { B.rows.push({ pg, L }); continue; }
+        const cur = B.qs[B.qs.length - 1], st = this.startOf(t), nt = this.N(t).replace(/[^A-Z]/g, '');
+        if (/^TEXTOPARAAS?PROXIMAS?QUESTO/.test(nt) || /^TEXTOPARAASQUESTOES/.test(nt)) { if (cur) cur.closed = 1; B.pre = { at: [pg, L[1]], banca: null }; continue; }
+        const can = st && (B.k === 'list' || !cur || cur.gt || (st.no && cur.no && +st.no === +cur.no + 1));
+        if (can) {
+          if (cur) cur.closed = 1;
+          const q = { no: st.no, banca: st.banca, ass: topic || name, ln: st.rest ? [st.rest] : [], start: [pg, L[1]], end: [pg, L[1] + L[2]], x: L[3][0][1], al: [], pg0: pg };
+          q.nr = st.no ? rect(pg, L, 0, st.lead + st.nlen) : [pg, Math.round((L[3][0][1] - 15) * 10) / 10, Math.round(L[1] * 10) / 10, 14, Math.round(L[2] * 10) / 10]; /* sem número no texto: o número desenhado à esquerda é coberto */
+          { const pv = B.qs[B.qs.length - 1], gap = pv && pv.end[0] === pg ? L[1] - pv.end[1] : L[1] - Math.max(M.hb, M.hx || 0); if (B.k === 'list' && gap > 110) q.pre = [pg, Math.round((pv && pv.end[0] === pg ? pv.end[1] + 4 : M.hb + 2) * 10) / 10]; } /* figura antes do enunciado ("figura precedente") */
+          if (B.pre) { if (B.pre.banca == null) B.pre.banca = st.banca; if (B.pre.banca === st.banca) q.pre = B.pre.at; else B.pre = null; }
+          B.qs.push(q); continue;
+        }
+        if (!cur || cur.closed && B.k === 'list') { if (B.pre && B.k === 'list') continue; if (!cur) continue; }
+        if (B.k === 'list') { if (cur.closed) continue; cur.ln.push(t); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) cur.al.push(a[1].toUpperCase()); continue; }
+        /* comentadas: enunciado até "Comentário(s)"; comentário até "Gabarito: …" (inclusive) */
+        if (cur.gt) continue;
+        { const A = cur.all || (cur.all = [[cur.start[0], cur.start[1] - 2, cur.end[1]]]), sa = A[A.length - 1]; if (sa[0] === pg) sa[2] = L[1] + L[2]; else A.push([pg, L[1] - 2, L[1] + L[2]]); cur.al0 = Math.min(cur.al0 || 1e9, L[3][0][1], cur.x); } /* sem "Comentários:", mostra a questão comentada inteira */
+        if (!cur.cm && /^COMENTARIOS?(\s+COMPLETOS?)?\s*:?/.test(this.N(t))) { cur.cm = [[pg, L[1] - 2, L[1] + L[2]]]; cur.cl = L[3][0][1]; continue; }
+        if (!cur.cm) { cur.ln.push(t); continue; }
+        const sp = cur.cm[cur.cm.length - 1]; if (sp[0] === pg) sp[2] = L[1] + L[2]; else cur.cm.push([pg, L[1] - 2, L[1] + L[2]]); cur.cl = Math.min(cur.cl, L[3][0][1]);
+        const g = t.match(/^\s*Gabarito\s*:\s*(.+)$/i); if (g) { cur.gt = g[1]; cur.g = this.ans(g[1]); }
+      }
+    }
+    /* gabarito da tabela do fim: numerado ("12. LETRA B") ou em colunas sem número (lidas coluna por coluna) */
+    const tab = (G) => { if (!G) return null; const num = {}, seq = []; let cols = null;
+      const flush = () => { if (!cols) return; cols.sort((a, b) => a.x - b.x); for (const c of cols) seq.push(...c.v); cols = null; };
+      for (const r of G.rows) { if (r.sub) { flush(); continue; } const [t, , , segs] = r.L; let hit = 0;
+        for (const m of t.matchAll(/(\d{1,3})\s*\.[\s​]*(LETRA\s+[A-E]|CERT[OA]|CORRET[OA]|ERRAD[OA]|ANULADA|DESATUALIZADA)/gi)) { num[m[1]] = this.ans(m[2]); hit++; }
+        if (hit) continue;
+        for (const m of t.matchAll(/LETRA\s+[A-E]|CERT[OA]|CORRET[OA]|ERRAD[OA]|ANULADA/gi)) { let sg = segs[0]; for (const s of segs) if (s[0] <= m.index) sg = s; const f = Math.min(1, Math.max(0, (m.index - sg[0]) / Math.max(1, sg[3]))), x = sg[1] + sg[2] * f;
+          cols = cols || []; let c = cols.find((c2) => Math.abs(c2.x - x) < 90); if (!c) cols.push(c = { x, v: [] }); c.v.push(this.ans(m[0])); } }
+      flush(); return { num, seq }; };
+    const q = {}, gab = {}; let n = 0;
+    const kOf = (x) => this.N((x.ln || []).join(' ')).replace(/[^A-Z0-9]/g, '').slice(0, 60);
+    blocks.list.forEach((LB, bi) => {
+      const CB = blocks.com[bi], T = tab(blocks.gab[bi]), used = new Set();
+      LB.qs.forEach((x, i) => {
+        if (!x.ln.length) return;
+        let c = CB && CB.qs[i]; if (c && kOf(c) !== kOf(x)) { const k = kOf(x); c = (CB.qs.find((y) => !used.has(y) && kOf(y) === k)) || null; } if (c) used.add(c);
+        let g = c && c.g; if (!g && T) g = (x.no && T.num[x.no]) || T.seq[i] || null;
+        const k = this.key(x.ln); if (!k) return;
+        const md = x.al.length >= 2 || /^[a-e]$/.test(g || '') ? 'ae' : 'ce', mx = Math.max(4, ...x.al.map((a) => a.charCodeAt(0) - 65)), al = md === 'ae' ? 'ABCDE'.slice(0, Math.min(5, mx + 1)).split('') : null;
+        if (md === 'ae') g = /^[a-e]$/.test(g || '') ? g.toUpperCase() : g === 'X' ? 'X' : null; else if (!/^[CEX]$/.test(g || '')) g = null;
+        const num = String(++n);
+        q[num] = { id: 'e:' + this.hash(k), banca: x.banca, mat: mat || name, ass: x.ass || name, c: null, e: null, nr: x.nr, top: [x.start[0], x.start[1]], end: [x.end[0], Math.round(x.end[1] * 10) / 10], ln: x.ln.slice(), md, al, x: Math.round(x.x * 10) / 10, est: 1 };
+        if (x.pre) q[num].pre = x.pre; { const cm = c && (c.cm || c.all); if (cm) { q[num].cm = cm.map((s) => s.map((v) => Math.round(v * 10) / 10)); q[num].cl = c.cm ? c.cl : c.al0; } }
+        gab[num] = g || null;
+      });
+    });
+    return { q, gab, pm, gb: null, blocks: { com: blocks.com.length, list: blocks.list.length, gab: blocks.gab.length } };
+  },
+
+  /* lê o texto da aula (PdfFind.readPage: guarda o texto lido no aparelho, a 2ª vez é rápida) e monta as questões */
+  _pc: new Map(),
+  async read(S0, onStep = () => {}) {
+    const ck = S0.blobId + '|' + (S0.mat || '') + '|' + S0.name; if (this._pc.has(ck)) return this._pc.get(ck);
+    const doc = await PdfCache.doc(S0.blobId), pages = [];
+    for (let i = 0; i < doc.numPages; i++) { if (i % 10 === 0) onStep(`Lendo a aula ${S0.name}: página ${i + 1} de ${doc.numPages}`); let lines; try { lines = await PdfFind.readPage({ blobId: S0.blobId, index: i }); } catch (_) { lines = []; } pages.push({ pg: i, lines }); }
+    try { await PdfFind.save(S0.blobId); } catch (_) {}
+    const R = this.parse(pages, { name: S0.name, mat: S0.mat }); this._pc.set(ck, R); return R;
+  },
+  /* pasta-matéria da nota (ou null) */
+  subjOf(noteId) { const h = Store.heads[noteId], ch = h && h.folderId ? Store.folderChain(h.folderId) || [] : []; for (let i = ch.length - 1; i >= 0; i--) if (ch[i].subject) return ch[i]; return null; },
+  /* aulas candidatas: notas com PDF dentro da pasta (e subpastas), menos os cadernos */
+  lessons(f) { const ids = new Set([f.id, ...(typeof Library !== 'undefined' ? Library.descendants(f.id).map((x) => x.id) : [])]);
+    return Object.values(Store.heads).filter((h) => h.hasPdf && !h.qb && ids.has(h.folderId) && !h.trashed).sort((a, b) => String(a.title).localeCompare(String(b.title), 'pt', { numeric: true })); },
+  async blobOf(id) { const m = await DB.get('notes', id); if (!m || m.tec) return null; const c = {}; for (const p of m.pages || []) if (p.pdf && p.pdf.blobId) c[p.pdf.blobId] = (c[p.pdf.blobId] || 0) + 1; const b = Object.entries(c).sort((a, b2) => b2[1] - a[1])[0]; return b ? b[0] : null; },
+  /* ⋯ do caderno / da pasta-matéria → "Trazer questões das aulas…": escolhe as aulas (nada é automático) */
+  async pick(note, f) {
+    const T = note && note.tec; if (!T || !T.built || note.bank || Tec._mounting) return;
+    f = f || this.subjOf(note.id) || (Store.heads[note.id] && Store.folderChain(Store.heads[note.id].folderId || '')?.slice(-1)[0]); if (!f) return toast('Ponha o caderno dentro de uma pasta-matéria para achar as aulas', 3500);
+    const L = this.lessons(f); if (!L.length) return toast(`Nenhuma aula em PDF na pasta "${f.name}"`, 3500);
+    const have = new Set((T.srcs || []).filter((x) => x.kind === 'estr').map((x) => x.note)), sel = new Set();
+    const list = el('div', { class: 'rp-list' }), info = el('p', { class: 'lbl-sm' }); let ok = null;
+    const paint = () => { list.innerHTML = '';
+      for (const h of L) { const on = have.has(h.id), cb = el('input', { type: 'checkbox', checked: on || sel.has(h.id), disabled: on, onchange: () => { cb.checked ? sel.add(h.id) : sel.delete(h.id); paint(); } });
+        list.append(el('label', { class: 'check rm-src' + (on ? ' off' : '') }, cb, el('span', {}, el('b', { class: 'rm-wrap' }, h.title || 'Aula'), el('small', {}, on ? 'já está no caderno (para tirar: ⋯ → Remover PDF adicionado)' : `${h.pages} páginas`)))); }
+      info.textContent = sel.size ? `${sel.size} ${sel.size > 1 ? 'aulas' : 'aula'}: as questões da lista do fim entram embaralhadas com as que faltam. Repetidas (mesma questão em outra aula ou no TEC) entram uma vez só.` : 'Marque as aulas. Só a lista de questões do fim da aula entra; o PDF da aula não muda.';
+      if (ok) ok.disabled = !sel.size; };
+    const body = el('div', { class: 'rm-pop' }, el('p', { class: 'lbl-sm' }, `Aulas em PDF da pasta "${f.name}" (Estratégia: "Questões comentadas" + "Lista de questões" + "Gabarito").`), list, info); paint();
+    setTimeout(() => { const m = body.closest('.modal'); ok = m && m.querySelector('.btn.primary'); paint(); }, 0);
+    const r = await openModal({ title: 'Trazer questões das aulas', body, buttons: [{ label: 'Cancelar' }, { label: 'Trazer', cls: 'primary', action: () => (sel.size ? 'ok' : false) }] });
+    if (r !== 'ok') return; return this.add(note, [...sel], f);
+  },
+  async add(note, ids, f) {
+    const T = note.tec; Tec._mounting = true;
+    try {
+      const at = Date.now(), add = [], none = [];
+      for (const id of ids) { const h = Store.heads[id], blobId = await this.blobOf(id); if (!blobId) continue; const S0 = { name: (h && h.title) || 'Aula', blobId, kind: 'estr', mat: f ? f.name : '', note: id, at };
+        const R = await this.read(S0, (m) => toast(m, 60000)); if (!Object.keys(R.q).length) { none.push(S0.name); continue; } add.push(S0); }
+      if (!add.length) { toast(`Não achei a lista de questões ${none.length > 1 ? 'nessas aulas' : 'nessa aula'} (procuro "Lista de questões" e "Gabarito" no fim do PDF)`, 5000); return; }
+      const done = new Set([...Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean), ...(note.tecDrop || [])]);
+      const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, order: Tec.ordOf(T) });
+      if (r.empty) { toast('Nenhuma questão nova: as dessas aulas já estão no caderno ou já foram respondidas', 4000); return; }
+      toast(`📘 ${r.novas} questões das aulas · ${r.R.n} no caderno${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`, 5000);
+    } catch (e) { logError(e, 'questões das aulas'); toast('Não deu para trazer as questões: ' + e.message, 6000); }
+    finally { Tec._mounting = false; }
+  },
+  /* ⋯ de uma aula → manda as questões dela para o caderno da matéria (abre o caderno no fim) */
+  async fromLesson(lesson) {
+    const f = this.subjOf(lesson.id); if (!f) return toast('A aula precisa estar dentro de uma pasta-matéria', 3500);
+    const id = await Tec.qbook(f), note = await Store.getNote(id); if (!note) return;
+    if ((note.tec.srcs || []).some((x) => x.kind === 'estr' && x.note === lesson.id)) { toast('As questões desta aula já estão no caderno', 2500); return App.openNote(id); }
+    if (!(await confirmBox('Questões da aula', `As questões da lista do fim desta aula vão para "${note.title}". O PDF da aula continua igual. Depois dá para tirar pelo ⋯ do caderno → Remover PDF adicionado.`, 'Enviar'))) return;
+    return this.add(note, [lesson.id], f);
+  },
+  /* ===== comentário do professor: recorte das páginas da aula, como imagem embaixo da questão (tocar fecha). Não entra no desfazer. */
+  cmEls(note, num) { const out = []; for (const p of note.pages) for (const e of p.elements) if (e.tqk != null && String(e.tqk) === String(num)) out.push([p, e]); return out; },
+  closeCm(note, num) { const H = this.cmEls(note, num); if (!H.length) return false;
+    this.apply(note, [], H); for (const [, e] of H) this.dropBlob(e.blobId); return true; },
+  /* mexe nos itens sem passo no desfazer (como as marcas do TEC) */
+  apply(note, adds, rms) { const open = typeof Editor !== 'undefined' && Editor.note === note;
+    for (const [p, e] of rms) { if (open) Editor.recRemove(p, e); else { const i = p.elements.indexOf(e); if (i >= 0) p.elements.splice(i, 1); } }
+    for (const [p, e] of adds) { if (open) Editor.recAdd(p, e); else p.elements.push(e); }
+    if (open) { const op = Editor.curOp; Editor.opCommit(); const U = Editor.undoStack; if (op && U[U.length - 1] === op) U.pop(); Editor.markChanged(); Editor.requestRender(); } },
+  async dropBlob(id) { try { await DB.del('blobs', id); if (Store.dirty && Store.dirty.blobs) { delete Store.dirty.blobs[id]; Store.saveDirty(); } } catch (_) {} },
+  _cmBusy: false,
+  async toggleCm(note, num) {
+    if (this.closeCm(note, num) || this._cmBusy) return; const T = note.tec, q = T && T.q[num]; if (!q || !q.cm) return;
+    const S0 = (T.srcs || [])[q.src]; if (!S0) return toast('A aula desta questão não está mais no caderno', 2500);
+    this._cmBusy = true;
+    try {
+      let doc; try { doc = await PdfCache.doc(S0.blobId); } catch (_) { doc = null; } if (!doc) return toast('O PDF da aula não está mais no aparelho', 3000);
+      const RZ = 2, segs = []; let Wsrc = 0;
+      for (const [pg, y0, y1] of q.cm) { const P = await doc.getPage(pg + 1), vp = P.getViewport({ scale: (96 / 72) * RZ }), cv = document.createElement('canvas'); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+        const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); await P.render({ canvasContext: cx, viewport: vp }).promise;
+        const pw = vp.width / RZ, x0 = Math.max(0, (q.cl || 40) - 12), x1 = Math.max(x0 + 100, pw - x0); Wsrc = Math.max(Wsrc, x1 - x0); segs.push({ cv, x0, y0: Math.max(0, y0 - 4), y1: y1 + 6 }); }
+      const pi0 = note.pages.findIndex((p) => p.pdf && p.pdf.blobId === T.blob && p.pdf.index === q.top[0]); if (pi0 < 0) return;
+      const pg0 = note.pages[pi0], X = Math.max(4, (T.mx || 29) - 10.7), W = (pg0.pdfW || pg0.w) - 2 * X, f = W / Wsrc;
+      /* uma tira contínua (px do aparelho) cortada em pedaços que cabem em cada página da nota a partir do fim do cartão */
+      const strip = document.createElement('canvas'), tot = segs.reduce((a, g) => a + (g.y1 - g.y0), 0); strip.width = Math.round(Wsrc * RZ); strip.height = Math.round(tot * RZ);
+      { const sx = strip.getContext('2d'); sx.fillStyle = '#fff'; sx.fillRect(0, 0, strip.width, strip.height); let yy = 0; for (const g of segs) { const h = g.y1 - g.y0; sx.drawImage(g.cv, g.x0 * RZ, g.y0 * RZ, Wsrc * RZ, h * RZ, 0, yy * RZ, Wsrc * RZ, h * RZ); yy += h; } }
+      let pi = pi0, y = (q.bot || q.top[1] + 40) + 6, done = 0; const els = [];
+      while (done < tot - 0.5 && note.pages[pi]) { const P = note.pages[pi]; let room = (P.h - 12 - y) / f; if (room < 50) { pi++; y = 12; continue; }
+        const take = Math.min(room, tot - done), c2 = document.createElement('canvas'); c2.width = strip.width; c2.height = Math.max(1, Math.round(take * RZ)); c2.getContext('2d').drawImage(strip, 0, Math.round(done * RZ), strip.width, c2.height, 0, 0, c2.width, c2.height);
+        const blob = await new Promise((r) => c2.toBlob(r, 'image/jpeg', 0.86)), bid = await Store.putBlob(blob);
+        els.push([P, { id: uid(), type: 'image', x: X, y, w: W, h: take * f, blobId: bid, tqk: num, frame: { color: '#f5b544', w: 1.2, r: 8, pad: 0 } }]); done += take; pi++; y = 12; }
+      if (Editor.note !== note) { for (const [, e] of els) this.dropBlob(e.blobId); return; }
+      this.apply(note, els, []);
+      hint('estrcm', 'Comentário do professor recortado da aula. Toque nele (ou em 💬) para fechar.');
+    } catch (e) { logError(e, 'comentário'); toast('Não deu para mostrar o comentário: ' + e.message, 4000); }
+    finally { this._cmBusy = false; }
+  },
+};

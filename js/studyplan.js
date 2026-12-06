@@ -314,7 +314,7 @@ const StudyPlan = {
           el('span', { class: 'rv-lab' }, el('i', { class: 'sr-dot', style: { background: sb(x.f).color } }), el('b', {}, this.errLabel(x) || 'sem número'),
             el('small', {}, `${flt ? '' : sb(x.f).name + ' · '}${new Date(x.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}${x.miss ? ` · errou de novo ${x.miss}×` : ''}${x.duv ? ' · acertou com dúvida' : ''}`)),
           x.tec && typeof Tec !== 'undefined' ? el('button', { class: 'rv-b go', title: 'Ver a questão no caderno', onclick: () => { closePop(); Tec.goErr(x); } }, 'Ver') : null,
-          x.tec ? el('button', { class: 'rv-b go', title: 'Abrir no TEC (comentários e explicação)', onclick: () => window.open(Tec.url(x.tec.id), '_blank') }, 'TEC') : null,
+          x.tec && !String(x.tec.id).startsWith('e:') ? el('button', { class: 'rv-b go', title: 'Abrir no TEC (comentários e explicação)', onclick: () => window.open(Tec.url(x.tec.id), '_blank') }, 'TEC') : null,
           el('button', { class: 'rv-b ok', title: 'Acertei (sai da lista)', onclick: () => { x.done = true; x.doneAt = Date.now(); T.saveLog(); QuizPad.sync(true); paint(); } }, '✓'),
           el('button', { class: 'rv-b no', title: 'Errei de novo (continua na lista)', onclick: () => { x.miss = (x.miss || 0) + 1; x.tryAt = Date.now(); T.saveLog(); paint();  } }, '✗'))))
           : el('p', { class: 'tm-hint' }, 'Nenhum erro para refazer. Os erros entram aqui quando você toca em ✗ no modo Questões.'),

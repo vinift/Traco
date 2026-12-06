@@ -84,6 +84,8 @@ const Tec = {
     const cx = page.elements.find((e) => e.tqx != null && (() => { const b = elBBox(e); return b && x >= b.x - 8 && x <= b.x + b.w + 8 && y >= b.y - 8 && y <= b.y + b.h + 8; })()); /* v1.24: "↺ limpar" (v1.25: área maior) */
     const tn = page.elements.find((e) => e.tqn != null && (() => { const b = elBBox(e); return b && x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6; })()); /* v1.40.1: nota da dúvida */
     if (tn) { this.toggleNote(note, page, tn); return true; }
+    const ck = typeof Estr !== 'undefined' && page.elements.find((e) => (e.tqc != null || e.tqk != null) && (() => { const b = elBBox(e); return b && x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6; })()); /* v1.79: comentário do professor */
+    if (ck) { Estr.toggleCm(note, String(ck.tqc != null ? ck.tqc : ck.tqk)); return true; }
     if (T.gbx) for (const [gid, B] of Object.entries(T.gbx)) { if (!B.nav || B.box[0] !== idx) continue; const i = B.items.indexOf(this.gCur(T, gid)), hit = (r) => r && x >= r[0] - 5 && x <= r[0] + r[2] + 5 && y >= r[1] - 5 && y <= r[1] + r[3] + 5; /* v1.70.1: setas e "TEC nº" desenhados no PDF */
       if (hit(B.nav.prev)) { if (i > 0) this.gSwitch(note, gid, B.items[i - 1]); return true; } if (hit(B.nav.next)) { if (i < B.items.length - 1) this.gSwitch(note, gid, B.items[i + 1]); return true; } if (hit(B.nav.tec)) { window.open(this.url(T.q[B.items[i]].id), '_blank'); return true; } }
     const gbt = T.gbx && page.elements.find((e) => e.tqb != null && e.act && (() => { const b = elBBox(e); return b && x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4; })()); /* v1.69.2: setas, etiquetas e "TEC nº" do quadro do grupo */
@@ -93,9 +95,10 @@ const Tec = {
     const HID = this.gHidden(T);
     for (const [num, q] of Object.entries(T.q)) {
       if (HID.has(num)) continue;
-      if (q.hd && q.hd[0] === idx && x >= q.hd[1] + q.hd[3] - 110 && x <= q.hd[1] + q.hd[3] && y >= q.hd[2] && y <= q.hd[2] + q.hd[4]) { window.open(this.url(q.id), '_blank'); return true; } /* v1.23: "abrir no TEC" da faixa */
+      if (q.hd && !q.est && q.hd[0] === idx && x >= q.hd[1] + q.hd[3] - 110 && x <= q.hd[1] + q.hd[3] && y >= q.hd[2] && y <= q.hd[2] + q.hd[4]) { window.open(this.url(q.id), '_blank'); return true; } /* v1.23: "abrir no TEC" da faixa */
       if (q.c && q.c[0] === idx && this.near(q.c, x, y, pad)) { this.answer(note, page, num, 'C'); return true; }
       if (q.e && q.e[0] === idx && this.near(q.e, x, y, pad)) { this.answer(note, page, num, 'E'); return true; }
+      if (q.alts) for (const [L, r] of Object.entries(q.alts)) if (r[0] === idx && this.near(r, x, y, pad)) { this.answer(note, page, num, L); return true; } /* v1.79: A–E */
       if (q.nr && q.nr[0] === idx && this.near(q.nr, x, y, pad)) { this.doubt(note, page, num); return true; }
     }
     return false;
@@ -114,7 +117,7 @@ const Tec = {
       if (had && !(await confirmBox('Apagar resposta', `Apagar a resposta da questão ${num} (e o registro dela no relatório)?`, 'Apagar', true))) return;
       this.clear(note, page, num); if (had && A.a === v) return; /* tocou de novo na mesma: só apagou */
     }
-    const g = T.gab[num], d = !!T.d[num], ok = g === 'C' || g === 'E' ? g === v : null, t = Date.now();
+    const g = T.gab[num], d = !!T.d[num], ok = q.md === 'ae' ? (/^[A-E]$/.test(g || '') ? g === v : null) : g === 'C' || g === 'E' ? g === v : null, t = Date.now();
     /* dados primeiro: a resposta, o registro (log.qa) e o erro anotado ficam também no círculo (e.tqa) — assim o desfazer/refazer
        do editor mantém tudo em sincronia (Tec.reconcile) */
     let x = null, er = null;
@@ -131,16 +134,18 @@ const Tec = {
     const tqa = { a: v, ok, d: d ? 1 : 0, t, x, er }, els = this.ansEls(note, num, tqa);
     for (const el2 of els) this.recAdd(page, el2); Editor.opCommit();
     try { navigator.vibrate && navigator.vibrate(ok === false ? [18, 50, 18] : 8); } catch (_) {}
-    if (ok == null) toast(`Questão ${num} sem gabarito (anulada ou desatualizada)`, 2200); else if (!ok) toast(`✗ Questão ${num}: gabarito ${g === 'C' ? 'Certo' : 'Errado'} — foi para o caderno de erros`, 2400); else if (d) toast('✓ Acertou, mas com dúvida — foi para a revisão', 1800);
+    if (ok == null) toast(`Questão ${num} sem gabarito (anulada ou desatualizada)`, 2200); else if (!ok) toast(`✗ Questão ${num}: gabarito ${q.md === 'ae' ? 'letra ' + g : g === 'C' ? 'Certo' : 'Errado'} — foi para o caderno de erros`, 2400); else if (d) toast('✓ Acertou, mas com dúvida — foi para a revisão', 1800);
   },
   recAdd(page, e) { Editor.recAdd(page, e); },
   /* marcas de uma resposta: seleção (botão roxo ou círculo) + pílula da correção + "↺" (tqa = {a, ok, d, t, x, er}) */
   ansEls(note, num, tqa) {
     const T = note.tec, q = T.q[num], g = T.gab[num], v = tqa.a, ok = tqa.ok;
-    const c = q.c, e2 = q.e, lab = ok == null ? 'sem gabarito' : ok ? '✓' : `✗ ${g === 'C' ? 'Certo' : 'Errado'}`, top0 = Math.min(c[2], e2[2]), bot0 = Math.max(c[2] + c[4], e2[2] + e2[4]), px = Math.max(c[1] + c[3], e2[1] + e2[3]) + (q.btn ? 10 : 16), py = top0 + (bot0 - top0) / 2 - 7; /* v1.25: só ✓ / ✗ + o gabarito */
-    const R0 = v === 'C' ? c : e2;
-    const sel = q.btn ? (() => { const lab2 = v === 'C' ? 'Certo' : 'Errado', base = { type: 'text', text: lab2, size: 12, bold: true, auto: true, w: 200, x: 0, y: 0 }, L = layoutText(base); return { ...base, id: uid(), x: R0[1] + (R0[3] - L.w) / 2, y: R0[2] + (R0[4] - L.h) / 2, color: '#ffffff', bg: '#7c3aed', pbox: [R0[1], R0[2], R0[3], R0[4]], tq: num, tqa }; })() : this.ring(R0, '#7c3aed', num, { tq: num, width: 2.2, tqa }); /* v1.27: botão vira roxo cheio */
-    return [sel, this.pill(px, py, lab, ok == null ? 'gray' : ok ? 'ok' : 'no', { tq: num }), this.pill(px + this.pillW(lab) + 8, py, '↺', 'gray', { tq: num, tqx: num })];
+    const c = q.c, e2 = q.e, RS = q.alts ? Object.values(q.alts) : [c, e2], gl = q.md === 'ae' ? g : g === 'C' ? 'Certo' : 'Errado', lab = ok == null ? 'sem gabarito' : ok ? '✓' : `✗ ${gl}`, top0 = Math.min(...RS.map((r) => r[2])), bot0 = Math.max(...RS.map((r) => r[2] + r[4])), px = Math.max(...RS.map((r) => r[1] + r[3])) + (q.btn || q.alts ? 10 : 16), py = top0 + (bot0 - top0) / 2 - 7; /* v1.25: só ✓ / ✗ + o gabarito; v1.79: A–E */
+    const R0 = q.alts ? q.alts[v] || RS[0] : v === 'C' ? c : e2;
+    const sel = q.btn || q.alts ? (() => { const lab2 = q.alts ? v : v === 'C' ? 'Certo' : 'Errado', base = { type: 'text', text: lab2, size: 12, bold: true, auto: true, w: 200, x: 0, y: 0 }, L = layoutText(base); return { ...base, id: uid(), x: R0[1] + (R0[3] - L.w) / 2, y: R0[2] + (R0[4] - L.h) / 2, color: '#ffffff', bg: '#7c3aed', pbox: [R0[1], R0[2], R0[3], R0[4]], tq: num, tqa }; })() : this.ring(R0, '#7c3aed', num, { tq: num, width: 2.2, tqa }); /* v1.27: botão vira roxo cheio */
+    const out = [sel, this.pill(px, py, lab, ok == null ? 'gray' : ok ? 'ok' : 'no', { tq: num }), this.pill(px + this.pillW(lab) + 8, py, '↺', 'gray', { tq: num, tqx: num })];
+    if (q.cm) out.push(this.pill(px + this.pillW(lab) + this.pillW('↺') + 16, py, '💬 Comentário', 'amber', { tq: num, tqc: num })); /* v1.79: comentário do professor (aula do Estratégia) */
+    return out;
   },
   /* ===== v1.69.2: página do grupo (enunciado igual) — T.gbx = {gid: {items: [nums], box: [pg, x, y, w, h]}}, T.gcur = {gid: num da vez}.
      Os itens dividem o mesmo Certo/Errado e o mesmo número (q.nr): só as marcas do item da vez ficam na página; as dos outros
@@ -183,7 +188,7 @@ const Tec = {
     const pageOf = (r) => r && note.pages.find((p) => p.pdf && p.pdf.blobId === T.blob && p.pdf.index === r[0]);
     const have = {}, want = {}, add = (M, k, p, e) => (M[k] = M[k] || []).push({ p, e }), HID = this.gHidden(T);
     for (const p of note.pages) for (const e of p.elements) { if (e.tq != null) add(have, String(e.tq), p, e); else if (e.tqd != null) add(have, String(e.tqd), p, e); }
-    for (const [num, A] of Object.entries(T.ans || {})) { const q = T.q[num]; if (!q || !q.c || !q.e || HID.has(num)) continue; const pg = pageOf(A.a === 'C' ? q.c : q.e); if (!pg) continue;
+    for (const [num, A] of Object.entries(T.ans || {})) { const q = T.q[num]; if (!q || (!(q.c && q.e) && !q.alts) || HID.has(num)) continue; const pg = pageOf(q.alts ? q.alts[A.a] : A.a === 'C' ? q.c : q.e); if (!pg) continue;
       const old = (have[num] || []).find((o) => o.e.tqa); const tqa = old ? old.e.tqa : { a: A.a, ok: A.ok, d: A.d || 0, t: A.t, x: null, er: null };
       for (const e of this.ansEls(note, num, tqa)) add(want, num, pg, e); }
     for (const num of Object.keys(T.d || {})) { const q = T.q[num]; if (!q || !q.nr || HID.has(num)) continue; const pg = pageOf(q.nr); if (!pg) continue; const old = (have[num] || []).find((o) => o.e.tqd != null); add(want, num, pg, this.dMark(note, num, old && old.e.why)); }
@@ -206,6 +211,7 @@ const Tec = {
     const T = note.tec, A = T.ans[num]; if (!A && !full) return; const ms = [...this.marks(page, num), ...(full ? this.marks(page, num, 'tqd') : [])];
     if (ms.length) { for (const e of ms) Editor.recRemove(page, e); Editor.opCommit(); }
     if (full) delete T.d[num];
+    if (typeof Estr !== 'undefined') Estr.closeCm(note, num);
     this.forget(note, num, A); Editor.requestRender();
   },
   /* tira a resposta dos dados (sem mexer nas marcas): T.ans, log.qa e o caderno de erros */
@@ -354,13 +360,18 @@ const Tec = {
     const items = [], byId = new Set();
     for (let si = 0; si < srcs.length; si++) {
       const S0 = srcs[si], blob = await Store.getBlob(S0.blobId); if (!blob) throw new Error(`o PDF "${S0.name}" não está mais no aparelho`);
-      const buf = await blob.arrayBuffer(), doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise, pages = [];
-      for (let i = 0; i < doc.numPages; i++) { onStep(`Lendo ${S0.name}: página ${i + 1} de ${doc.numPages}`); pages.push({ pg: i, lines: await PdfFind.pageLines(await doc.getPage(i + 1)) }); }
-      const R = this.parse(pages, true); if (!Object.keys(R.q).length) throw new Error(`"${S0.name}" não parece um caderno impresso do TEC (precisa do cabeçalho "Com matéria e assunto")`);
+      const buf = await blob.arrayBuffer(), est = S0.kind === 'estr' && typeof Estr !== 'undefined'; let R;
+      if (est) { R = await Estr.read(S0, onStep); if (!Object.keys(R.q).length) throw new Error(`não achei a lista de questões na aula "${S0.name}"`); } /* v1.79: aula do Estratégia (texto lido com cache) */
+      else { const doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise, pages = [];
+        for (let i = 0; i < doc.numPages; i++) { onStep(`Lendo ${S0.name}: página ${i + 1} de ${doc.numPages}`); pages.push({ pg: i, lines: await PdfFind.pageLines(await doc.getPage(i + 1)) }); }
+        R = this.parse(pages, true); doc.destroy && doc.destroy(); if (!Object.keys(R.q).length) throw new Error(`"${S0.name}" não parece um caderno impresso do TEC (precisa do cabeçalho "Com matéria e assunto")`); }
       const pdl = await PL.PDFDocument.load(buf, { ignoreEncryption: true });
-      for (const [num, q] of Object.entries(R.q)) { if (byId.has(q.id)) continue; byId.add(q.id); items.push({ q, num, g: R.gab[num] || null, R, pdl, doc, si }); }
-      doc.destroy && doc.destroy();
+      for (const [num, q] of Object.entries(R.q)) { if (byId.has(q.id)) continue; byId.add(q.id); items.push({ q, num, g: R.gab[num] || null, R, pdl, si, sname: S0.name }); }
     }
+    /* v1.79: a mesma questão em outra aula ou num PDF do TEC (mesmo fim de enunciado) entra uma vez só — a do TEC tem preferência */
+    if (typeof Estr !== 'undefined' && items.some((it) => it.q.est)) { const kOf = (it) => Estr.key((it.q.ln || []).map((l) => (typeof l === 'string' ? l : l[3]))), K = new Set();
+      for (const it of items) if (!it.q.est) { const k = kOf(it); if (k) K.add(k); }
+      for (let i = items.length - 1; i >= 0; i--) if (items[i].q.est) { const k = kOf(items[i]); if (k && K.has(k)) items.splice(i, 1); } }
     /* v1.27: 'redo' = última resposta errada ou com dúvida (caderno de erros); 'everwrong' = já errou alguma vez */
     const ever = new Set(); if (filter === 'everwrong') for (const x of (StudyTimer.log && StudyTimer.log.qa) || []) if (x[6] === 'tec' && x[8] && !x[1]) ever.add(x[8]);
     const stOk = ({ q }) => { const s = seen.get(q.id); return filter === 'new' ? !s : filter === 'newwrong' ? !s || !s.ok || s.d : filter === 'redo' ? !!s && (!s.ok || !!s.d) : filter === 'everwrong' ? ever.has(q.id) || (!!s && !!s.d) : true; };
@@ -376,9 +387,12 @@ const Tec = {
     const fit = (t, f, sz, w) => { t = ansi(t); if (f.widthOfTextAtSize(t, sz) <= w) return t; while (t.length > 3 && f.widthOfTextAtSize(t + '...', sz) > w) t = t.slice(0, -1); return t + '...'; };
     const K = 0.75, M = 22, HB = 24, GAP = 14, TOP = 24;
     /* largura útil: a do original (margem esquerda do número espelhada) */
-    const p0 = list[0].pdl.getPage(list[0].q.nr[0]).getSize(), left0 = Math.max(8, list[0].q.nr[1] - 8), cwPt = p0.width - 2 * left0 * K, W = cwPt + 2 * M, H = Math.round(W * 1.414);
+    const lxOf = (q) => (q.est ? q.x : q.nr[1]), p0 = list[0].pdl.getPage(list[0].q.nr[0]).getSize(), left0 = Math.max(8, lxOf(list[0].q) - 8), cwPt = p0.width - 2 * left0 * K, W = cwPt + 2 * M, H = Math.round(W * 1.414);
     /* v1.39: rascunho embaixo de cada questão — espaço quadriculado fixo (pt) logo depois do cartão */
     const spPt = this.SPACE[sp] || 0;
+    /* v1.79: só as páginas usadas de cada PDF entram (a aula do Estratégia tem 100–200 páginas; embutir todas pesava o caderno) */
+    const need = new Map(); for (const it of list) { const a0 = (it.q.pre || it.q.nr)[0], z0 = (it.q.e || it.q.end || it.q.nr)[0], S = need.get(it.pdl) || need.set(it.pdl, new Set()).get(it.pdl); for (let p = a0; p <= z0; p++) S.add(p); }
+    const embOf = async (pdl, pg) => { let C = embC.get(pdl); if (!C) { const L = [...(need.get(pdl) || [])].sort((a, b) => a - b); for (const p of L) this.pruneRes(PL, pdl.getPage(p)); const E2 = await out.embedPages(L.map((p) => pdl.getPage(p))); C = new Map(L.map((p, i) => [p, E2[i]])); embC.set(pdl, C); } if (!C.has(pg)) C.set(pg, (await out.embedPages([pdl.getPage(pg)]))[0]); return C.get(pg); };
     let page = null, pgN = -1, y = 0; const embC = new Map(), vis = {}, tq = {}, gab = {}, newPage = () => { page = out.addPage([W, H]); pgN++; y = TOP; };
     const RR = (x0, y0, w, h, r) => `M ${x0 + r} ${y0} H ${x0 + w - r} Q ${x0 + w} ${y0} ${x0 + w} ${y0 + r} V ${y0 + h - r} Q ${x0 + w} ${y0 + h} ${x0 + w - r} ${y0 + h} H ${x0 + r} Q ${x0} ${y0 + h} ${x0} ${y0 + h - r} V ${y0 + r} Q ${x0} ${y0} ${x0 + r} ${y0} Z`;
     const U = (v) => Math.round((v / K) * 10) / 10;
@@ -398,7 +412,7 @@ const Tec = {
       if (cardH + 6 + boxH + 110 > H - 24 - TOP) return null; /* não cabe numa página: fica com os cartões da v1.68 */
       if (!page || y > TOP) newPage();
       const cx = M - 8, cw = cwPt + 16, ACC = PL.rgb(0.486, 0.227, 0.929), GR = PL.rgb(0.78, 0.8, 0.85), pf = this.isPF(q0.banca), GOLD = PL.rgb(0.79, 0.6, 0.11), NAVY = PL.rgb(0.07, 0.19, 0.42), gid = nums[0];
-      const clip = async (it, P, yy, cover) => { const left = Math.max(8, it.q.nr[1] - 8); for (const [pg, u, v] of P) { const sp0 = it.pdl.getPage(pg), Hs = sp0.getSize().height, emb = (embC.get(it.pdl) || (embC.set(it.pdl, await out.embedPages(it.pdl.getPages())), embC.get(it.pdl)))[pg], hp = (v - u) * K, by = H - yy - hp;
+      const clip = async (it, P, yy, cover) => { const left = Math.max(8, it.q.nr[1] - 8); for (const [pg, u, v] of P) { const sp0 = it.pdl.getPage(pg), Hs = sp0.getSize().height, emb = await embOf(it.pdl, pg), hp = (v - u) * K, by = H - yy - hp;
         page.pushOperators(PL.pushGraphicsState(), PL.rectangle(M, by, cwPt, hp), PL.clip(), PL.endPath()); page.drawPage(emb, { x: M - left * K, y: by - (Hs - v * K) }); page.pushOperators(PL.popGraphicsState());
         if (cover && pg === cover[0] && cover[2] >= u && cover[2] <= v) page.drawRectangle({ x: (M / K + cover[1] - left) * K - 1, y: H - (yy / K + cover[2] - u + cover[4]) * K, width: cover[3] * K + 3, height: cover[4] * K, color: PL.rgb(1, 1, 1) });
         (vis[pgN] = vis[pgN] || []).push([it.si, pg, u, v, left, U(yy)]); yy += hp; } };
@@ -438,21 +452,21 @@ const Tec = {
       const PH = (pg) => pdl.getPage(pg).getSize().height / K, pm = (pg) => R.pm[pg] || { hb: 0, ft: PH(pg) }, ftOf = (pg) => Math.min(PH(pg), pm(pg).ft) - 4, hbOf = (pg) => pm(pg).hb + 4;
       const gr = gOf(k), gIn = !!gr && gOf(k - 1) === gr, gLast = !!gr && gOf(k + 1) !== gr, cutL = gIn && q.ln ? q.ln[gr.p] : null; /* v1.68: no meio do grupo, o recorte começa no item */
       if (gr && !gIn) gr.n0 = keep ? String(keep[q.id] || k + 1) : String(k + 1);
-      const a = cutL ? [cutL[0], 0, cutL[1] + 3] : q.nr, z = q.e || q.end || a, y0 = a[2] - 6, y1 = (q.e ? z[2] + z[4] : z[1]) + 7, parts = [];
+      const a = cutL ? [cutL[0], 0, cutL[1] + 3] : q.pre ? [q.pre[0], 0, q.pre[1]] : q.nr, z = q.e || q.end || a, y0 = a[2] - 6, y1 = (q.e ? z[2] + z[4] : z[1]) + 7, parts = [];
       if (a[0] === z[0]) parts.push([a[0], y0, y1]); else { parts.push([a[0], y0, ftOf(a[0])]); for (let pg = a[0] + 1; pg < z[0]; pg++) parts.push([pg, hbOf(pg), ftOf(pg)]); parts.push([z[0], hbOf(z[0]), y1]); }
       /* v1.40: nota da dúvida (caderno de erros) — caixa âmbar arredondada entre o cabeçalho e o enunciado, cresce com o texto */
       const nt = notes && notes[q.id], noteH = nt ? 17 : 0; /* v1.40.1: só uma faixa para a pílula recolhida (ela é item do app, abre por cima) */
       /* v1.45.3: cabeçalho em até 3 linhas (assunto em 1–2 linhas + banca inteira), nada cortado; PF em destaque */
-      const pf = this.isPF(q.banca), bs = this.bancaShort(q.banca), tecT = `TEC nº ${num}  >`, tecW = font.widthOfTextAtSize(tecT, 8), nW0 = bold.widthOfTextAtSize(String(keep ? (keep[q.id] || k + 1) : k + 1), 9) + 14;
+      const pf = this.isPF(q.banca), bs = this.bancaShort(q.banca), tecT = q.est ? 'Estratégia' : `TEC nº ${num}  >`, tecW = font.widthOfTextAtSize(tecT, 8), nW0 = bold.widthOfTextAtSize(String(keep ? (keep[q.id] || k + 1) : k + 1), 9) + 14;
       const txW = cwPt + 16 - nW0 - tecW - 50, wrap = (t, f, sz, w, max) => { const ws = ansi(t).split(/\s+/).filter(Boolean), L = []; let cur = ''; for (const wd of ws) { const tt = cur ? cur + ' ' + wd : wd; if (f.widthOfTextAtSize(tt, sz) <= w || !cur) cur = tt; else { L.push(cur); cur = wd; } } if (cur) L.push(cur); if (L.length > max) { const keepL = L.slice(0, max - 1); keepL.push(fit(L.slice(max - 1).join(' '), f, sz, w)); return keepL; } return L.map((l) => fit(l, f, sz, w)); };
       const assL = wrap((gIn ? `^ Mesmo enunciado da ${gr.n0}  ·  ` : '') + (q.ass || q.mat || ''), font, 8.5, txW, 2), bsL = wrap((pf ? pf + '  ·  ' : '') + bs, font, 8, txW + tecW + 20, 2), HBq = 10 + assL.length * 11 + bsL.length * 10;
-      const left = Math.max(8, q.nr[1] - 8), hTot = HBq + 6 + noteH + (noteH ? 6 : 0) + parts.reduce((s, [, u, v]) => s + (v - u) * K, 0);
+      const left = Math.max(8, lxOf(q) - 8), ROW = q.est && q.md ? 27 : 0, hTot = HBq + 6 + noteH + (noteH ? 6 : 0) + ROW + parts.reduce((s, [, u, v]) => s + (v - u) * K, 0);
       const gSp = gr ? (gLast ? this.groupSpace(spPt, gr.m.length) : 0) : spPt; if (!page || (y + hTot + 18 + (gSp ? Math.min(gSp, H * 0.4) + 6 : 0) > H - 24 && y > TOP)) newPage();
       /* v1.23: cartão no estilo do app — borda suave arredondada, cabeçalho em pílula lilás, número em etiqueta roxa
          (tocar nela = dúvida), assunto · banca e "abrir no TEC ›" em roxo */
       const yTop = y, cx = M - 8, cw = cwPt + 16, hdY = yTop + 5, hdH = HBq - 2, ACC = PL.rgb(0.486, 0.227, 0.929);
       const rr = (x0, y0, w, h, r) => `M ${x0 + r} ${y0} H ${x0 + w - r} Q ${x0 + w} ${y0} ${x0 + w} ${y0 + r} V ${y0 + h - r} Q ${x0 + w} ${y0 + h} ${x0 + w - r} ${y0 + h} H ${x0 + r} Q ${x0} ${y0 + h} ${x0} ${y0 + h - r} V ${y0 + r} Q ${x0} ${y0} ${x0 + r} ${y0} Z`;
-      const cardH = HBq + 10 + (noteH ? noteH + 6 : 0) + parts.reduce((s2, [, u, v]) => s2 + (v - u) * K, 0) + 8;
+      const cardH = HBq + 10 + (noteH ? noteH + 6 : 0) + ROW + parts.reduce((s2, [, u, v]) => s2 + (v - u) * K, 0) + 8;
       const GOLD = PL.rgb(0.79, 0.6, 0.11), NAVY = PL.rgb(0.07, 0.19, 0.42);
       page.drawSvgPath(rr(0, 0, cw, cardH, 10), { x: cx, y: H - yTop, color: PL.rgb(1, 1, 1), borderColor: pf ? GOLD : PL.rgb(0.88, 0.89, 0.92), borderWidth: pf ? 1.6 : 0.8 });
       page.drawSvgPath(rr(0, 0, cw - 10, hdH, 7), { x: cx + 5, y: H - hdY, color: pf ? PL.rgb(0.996, 0.957, 0.85) : PL.rgb(0.953, 0.937, 0.992) });
@@ -469,7 +483,7 @@ const Tec = {
       const map = {}, put = (r) => { if (!r) return null; const P = map[r[0]]; if (!P) return null; for (const [u, v, yy] of P) if (r[2] >= u - 2 && r[2] <= v + 2) return [pgN, Math.round((M / K + r[1] - left) * 10) / 10, Math.round((yy / K + r[2] - u) * 10) / 10, r[3], r[4]]; return null; };
       for (const [pg, u, v] of parts) {
         /* a página de origem é embutida UMA vez (cache por documento) e só o recorte aparece (clip) — embutir por recorte repetia a página inteira (30 MB) */
-        const sp = pdl.getPage(pg), Hs = sp.getSize().height, emb = (embC.get(pdl) || (embC.set(pdl, await out.embedPages(pdl.getPages())), embC.get(pdl)))[pg], hp = (v - u) * K, by = H - y - hp;
+        const sp = pdl.getPage(pg), Hs = sp.getSize().height, emb = await embOf(pdl, pg), hp = (v - u) * K, by = H - y - hp;
         page.pushOperators(PL.pushGraphicsState(), PL.rectangle(M, by, cwPt, hp), PL.clip(), PL.endPath());
         page.drawPage(emb, { x: M - left * K, y: by - (Hs - v * K) });
         page.pushOperators(PL.popGraphicsState());
@@ -478,18 +492,37 @@ const Tec = {
       const onr = put(q.nr); if (onr) { const [, x, yy, w, h] = onr; page.drawRectangle({ x: x * K - 1, y: H - (yy + h) * K, width: w * K + 3, height: h * K, color: PL.rgb(1, 1, 1) }); } /* o número antigo some: o novo está na etiqueta */
       const nr = badge;
       /* v1.27: Certo/Errado viram dois botões lado a lado (pílulas brancas com borda); c/e passam a ser os retângulos dos botões */
-      let cB = put(q.c), eB = put(q.e);
-      if (cB && eB && cB[0] === eB[0]) {
+      let cB = put(q.c), eB = put(q.e), alts = null;
+      if (ROW) { /* v1.79: aula do Estratégia — a lista não tem Certo/Errado: botões desenhados embaixo do recorte */
+        const bh = 15, by0 = y + 6, mk = (lab, bx, minW = 0) => { const tw = bold.widthOfTextAtSize(lab, 9), bw = Math.max(minW, tw + 22); page.drawSvgPath(rr(0, 0, bw, bh, 7.5), { x: bx, y: H - by0, color: PL.rgb(1, 1, 1), borderColor: PL.rgb(0.78, 0.8, 0.85), borderWidth: 0.9 }); page.drawText(lab, { x: bx + (bw - tw) / 2, y: H - by0 - bh + 4.4, size: 9, font: bold, color: PL.rgb(0.2, 0.24, 0.3) }); return [pgN, Math.round(bx / K * 10) / 10, Math.round(by0 / K * 10) / 10, Math.round(bw / K * 10) / 10, Math.round(bh / K * 10) / 10, 1]; };
+        if (q.md === 'ae') { alts = {}; let bx = M; for (const L of q.al || ['A', 'B', 'C', 'D', 'E']) { alts[L] = mk(L, bx, 30); bx += 38; } }
+        else { cB = mk('Certo', M); eB = mk('Errado', cB[1] * K + cB[3] * K + 8); }
+        y += ROW; }
+      if (!ROW && cB && eB && cB[0] === eB[0]) {
         const x0 = cB[1], y0 = cB[2], hh = eB[2] + eB[4] - y0; page.drawRectangle({ x: x0 * K - 2, y: H - (y0 + hh) * K - 1, width: Math.max(cB[3], eB[3]) * K + 4, height: hh * K + 2, color: PL.rgb(1, 1, 1) });
         const bh = 15, by0 = (y0 + hh / 2) * K - bh / 2, mk = (lab, bx) => { const tw = bold.widthOfTextAtSize(lab, 9), bw = tw + 22; page.drawSvgPath(rr(0, 0, bw, bh, 7.5), { x: bx, y: H - by0, color: PL.rgb(1, 1, 1), borderColor: PL.rgb(0.78, 0.8, 0.85), borderWidth: 0.9 }); page.drawText(lab, { x: bx + 11, y: H - by0 - bh + 4.4, size: 9, font: bold, color: PL.rgb(0.2, 0.24, 0.3) }); return [pgN, Math.round(bx / K * 10) / 10, Math.round(by0 / K * 10) / 10, Math.round(bw / K * 10) / 10, Math.round(bh / K * 10) / 10]; };
         cB = mk('Certo', x0 * K - 2); eB = mk('Errado', cB[1] * K + cB[3] * K + 8); cB.push(1); eB.push(1);
       }
-      tq[n] = { bot: Math.round((yTop + cardH) / K * 10) / 10, id: q.id, banca: q.banca, mat: q.mat, ass: q.ass, c: cB, e: eB, btn: cB && cB[5] ? 1 : 0, nr, top: [pgN, Math.round(yTop / K * 10) / 10], hd: [pgN, (cx + 5) / K, hdY / K, (cw - 10) / K, hdH / K], on: num }; if (ntAt) { tq[n].why = nt; tq[n].nt = ntAt; tq[n].nw = Math.round(cwPt / K); } if (gr) tq[n].g = gr.n0; if (Tec._dbg) tq[n]._d = { parts, src: [q.nr, q.c, q.e], map: JSON.parse(JSON.stringify(map)) };
+      tq[n] = { bot: Math.round((yTop + cardH) / K * 10) / 10, id: q.id, banca: q.banca, mat: q.mat, ass: q.ass, c: cB, e: eB, btn: cB && cB[5] ? 1 : 0, nr, top: [pgN, Math.round(yTop / K * 10) / 10], hd: [pgN, (cx + 5) / K, hdY / K, (cw - 10) / K, hdH / K], on: num }; if (ntAt) { tq[n].why = nt; tq[n].nt = ntAt; tq[n].nw = Math.round(cwPt / K); } if (gr) tq[n].g = gr.n0; if (q.est) { Object.assign(tq[n], { est: 1, md: q.md, src: list[k].si }); if (alts) tq[n].alts = alts; if (q.cm) { tq[n].cm = q.cm; tq[n].cl = q.cl; } } if (Tec._dbg) tq[n]._d = { parts, src: [q.nr, q.c, q.e], map: JSON.parse(JSON.stringify(map)) };
       gab[n] = g; y = yTop + cardH + (gr && !gLast ? 4 : GAP); /* v1.68: itens do mesmo enunciado colados */
       if (gSp) { let s0 = yTop + cardH + 6; if (gr && H - 24 - s0 < Math.min(gSp, H - 48 - TOP) * 0.6) { newPage(); s0 = TOP; } const gh = Math.min(gSp, H - 24 - s0); if (gh >= 40) { this.drawSpace(page, PL, rr, cx, s0, cw, gh, H, font); tq[n].sp = [pgN, Math.round(s0 / K * 10) / 10, Math.round(gh / K * 10) / 10]; y = s0 + gh + GAP; } }
     }
     for (const J of grpJobs) for (let i = 1; i < J.m; i++) { newPage(); const g2 = await J.draw(i); GB[J.gid].var[i] = g2.box[0]; } /* v1.70.1: páginas dos outros itens no fim (a nota não as mostra) */
-    return { matCount, bytes: await out.save(), groups: Object.keys(GB).length, tec: { v: 3, hv: this.HV, sp, grp: !!group, gbx: GB, gv: 2, built: 1, gab, q: tq, ans: {}, d: {}, gb: null, vis, mx: M / K, srcs: srcs.map((x) => (x.at ? { name: x.name, blobId: x.blobId, at: x.at } : { name: x.name, blobId: x.blobId })) }, total: items.length, n: list.length };
+    return { matCount, bytes: await out.save(), groups: Object.keys(GB).length, tec: { v: 3, hv: this.HV, sp, grp: !!group, gbx: GB, gv: 2, built: 1, gab, q: tq, ans: {}, d: {}, gb: null, vis, mx: M / K, srcs: srcs.map((x) => { const o = { name: x.name, blobId: x.blobId }; if (x.at) o.at = x.at; if (x.kind) { o.kind = x.kind; if (x.mat) o.mat = x.mat; if (x.note) o.note = x.note; } return o; }) }, total: items.length, n: list.length };
+  },
+  /* v1.79: PDFs (como as aulas do Estratégia) em que TODAS as páginas apontam para um único dicionário de recursos: embutir uma página
+     levava junto as imagens e fontes do PDF inteiro (13 páginas = 11 MB). Aqui a página ganha recursos próprios só com os XObject/Font
+     que o conteúdo dela usa. */
+  pruneRes(PL, page) {
+    try {
+      const node = page.node, ctx = node.context, R = node.Resources(); if (!R) return; let src = '';
+      const C = node.Contents(), arr = C instanceof PL.PDFArray ? C.asArray() : [C];
+      for (const r of arr) { const st = r instanceof PL.PDFRef ? ctx.lookup(r) : r; if (!st) continue; let bytes; try { bytes = st instanceof PL.PDFRawStream ? PL.decodePDFRawStream(st).decode() : st.getContents(); } catch (_) { return; } let t = ''; for (let i = 0; i < bytes.length; i += 8192) t += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); src += t + '\n'; }
+      const used = new Set(); for (const m of src.matchAll(/\/([^\s\/\[\]()<>{}%]+)\s*(?:\d+(?:\.\d+)?\s+)?(Do|Tf)\b/g)) used.add(m[1]);
+      const nr = ctx.obj({}); for (const [k, v] of R.entries()) nr.set(k, v);
+      for (const key of ['XObject', 'Font']) { const D = R.lookup(PL.PDFName.of(key)); if (!(D instanceof PL.PDFDict)) continue; const nd = ctx.obj({}); for (const [k, v] of D.entries()) if (used.has(k.decodeText ? k.decodeText() : String(k).slice(1))) nd.set(k, v); nr.set(PL.PDFName.of(key), nd); }
+      node.set(PL.PDFName.of('Resources'), nr);
+    } catch (e) { console.warn('pruneRes', e); }
   },
   /* v1.40: nota da dúvida no caderno de erros. Texto = o motivo escolhido ou escrito no "Outro…" (StudyTimer.log.errs[].why, o mais recente por questão) */
   /* v1.40: texto da dúvida por questão = o motivo escolhido ou escrito no "Outro…" (StudyTimer.log.errs[].why, o mais recente por id do TEC) */
@@ -577,10 +610,10 @@ const Tec = {
     const out = [], seenB = new Set();
     out.drop = new Set();
     for (const id of Object.keys(Store.heads)) { let n; try { n = await DB.get('notes', id); } catch (_) { n = null; } for (const d of (n && n.tecDrop) || []) out.drop.add(d); const T = n && n.tec; if (!T || n.bank) continue;
-      for (const s0 of T.built ? T.srcs || [] : [{ name: n.title, blobId: T.blob }]) if (s0 && s0.blobId && !seenB.has(s0.blobId)) { seenB.add(s0.blobId); out.push({ name: s0.name, blobId: s0.blobId }); } }
+      for (const s0 of T.built ? T.srcs || [] : [{ name: n.title, blobId: T.blob }]) if (s0 && s0.blobId && !seenB.has(s0.blobId)) { seenB.add(s0.blobId); out.push(s0.kind ? { name: s0.name, blobId: s0.blobId, kind: s0.kind, mat: s0.mat } : { name: s0.name, blobId: s0.blobId }); } }
     return out;
   },
-  TAGS: ['tq', 'tqd', 'tqr', 'tqh', 'tqx', 'tqg', 'tqn'],
+  TAGS: ['tq', 'tqd', 'tqr', 'tqh', 'tqx', 'tqg', 'tqn', 'tqc', 'tqk'],
   isTag(e) { return e.tqb != null || this.TAGS.some((k) => e[k] != null); },
   /* v1.28: um caderno de erros fixo (S.tecErrNote) — o + da biblioteca abre o mesmo; na 1ª vez pergunta a pasta. Um caderno
      criado nas versões 1.26/1.27 (note.bank) é adotado. */
@@ -660,9 +693,10 @@ const Tec = {
     const T = note.tec, cards = Object.values(T.q).filter((q) => q.top).sort((a, b) => a.top[0] - b.top[0] || a.top[1] - b.top[1]), byId = {}, loose = [];
     const pgOf = (idx) => note.pages.findIndex((p) => p.pdf && p.pdf.blobId === T.blob && p.pdf.index === idx);
     const cp = cards.map((q) => ({ q, pi: pgOf(q.top[0]) }));
-    note.pages.forEach((p, pi) => { for (const e of p.elements) { if (e.tqn != null || e.tqb != null || (this.isTag(e) && !(tags && e.tqg == null))) continue; const b = elBBox(e); if (!b) continue; const cy = b.y + b.h / 2;
+    note.pages.forEach((p, pi) => { for (const e of p.elements) { if (e.tqn != null || e.tqk != null || e.tqb != null || (this.isTag(e) && !(tags && e.tqg == null))) continue; const b = elBBox(e); if (!b) continue; const cy = b.y + b.h / 2;
       let own = null; for (const c of cp) { if (c.pi < 0) continue; if (c.pi < pi || (c.pi === pi && c.q.top[1] <= cy + 0.5)) own = c; else break; }
       if (!own) { loose.push(e); continue; }
+      if (own.q.gid) { const cur = T.q[this.gCur(T, String(own.q.gid))]; if (cur && cur.top && cur.top[0] === own.q.top[0]) own = { q: cur, pi: own.pi }; } /* v1.79: na página do grupo, a escrita é do item que está na tela (não do último da lista) */
       let off = 0; for (let k = own.pi; k < pi; k++) off += note.pages[k].h;
       const ne = transformEl(e, { sx: 1, sy: 1, ox: 0, oy: 0, dx: 0, dy: off - own.q.top[1] }); Object.defineProperty(ne, '_ab', { value: { pi: p.pdf ? p.pdf.index : null, dy: off - own.q.top[1] }, enumerable: false, configurable: true }); /* v1.69.2: onde estava (para o inkRemap) */
       (byId[own.q.id] = byId[own.q.id] || []).push(ne); } });
@@ -679,10 +713,26 @@ const Tec = {
     const gk = (id) => { const q = oldQ[id]; return q && (q.g || q.gid) ? 'g' + (q.g || q.gid) : 'q' + id; };
     const pageAt = (pi) => pages.find((p) => p.pdf && p.pdf.index === pi); let n = 0; const left = [];
     const done = new Map(); /* grupo antigo → [{pi, cy, tpi, dy}] */
+    /* v1.79: a página do grupo é uma só para todos os itens — se o "dono" da escrita saiu (anulada/removida), ela fica com um irmão que continua */
+    for (const id of Object.keys(byId)) { const o = oldQ[id]; if (newQ[id] || !o || !(o.g || o.gid) || !byId[id].length) continue; const g = o.g || o.gid, sib = Object.values(T.q).find((q) => (q.g || q.gid) === g && newQ[q.id]); if (sib) { (byId[sib.id] = byId[sib.id] || []).push(...byId[id]); byId[id] = []; } }
+    /* v1.79: escrita no quadro do item ou no rascunho da página do grupo não tem "trecho" certo (o quadro mostra o item da vez) —
+       vai junto com os botões Certo/Errado da questão no lugar novo (mesma distância), em vez de seguir o traço mais perto */
+    const boxOf = (q) => { const g = q && (q.gid || q.g), B = g && T.gbx && T.gbx[g]; return B ? B.box : null; };
+    const anchor = (o, nq, ab, cyA, e) => { if (!o.c || !nq.c) return false; const pi0 = pages.findIndex((p) => p.pdf && p.pdf.index === nq.c[0]); if (pi0 < 0) return false;
+      let k = pi0, yy = nq.c[2] + (cyA - o.c[2]); while (pages[k + 1] && yy > pages[k].h - 8) { yy -= pages[k].h; k++; } yy = Math.max(8, yy);
+      pages[k].elements.push(transformEl(e, { sx: 1, sy: 1, ox: 0, oy: 0, dx: 0, dy: yy - cyA - ab.dy })); n++; return true; };
+    /* início do recorte (1ª faixa do PDF de origem) do cartão: o enunciado é o mesmo texto, então a distância até ele se mantém */
+    const v0 = (Tx, pi, y0) => { let best = null; for (const v of (Tx.vis || {})[pi] || []) if (v[5] >= y0 - 0.5 && (!best || v[5] < best[5])) best = v; return best ? best[5] : null; };
+    const stemAnchor = (o, nq, ab, cyA, e) => { const a0 = v0(T, ab.pi, o.top[1]), a1 = nq.top && v0(T2, nq.top[0], nq.top[1]), pg = nq.top && pageAt(nq.top[0]); if (a0 == null || a1 == null || !pg) return false;
+      pg.elements.push(transformEl(e, { sx: 1, sy: 1, ox: 0, oy: 0, dx: 0, dy: a1 + (cyA - a0) - cyA - ab.dy })); n++; return true; };
     for (const [id, els] of Object.entries(byId)) {
       const o = oldQ[id], nq = newQ[id]; if (!o || !nq || !((o.g || o.gid) || nq.gid)) continue;
       const keep2 = [];
-      for (const e of els) { const ab = e._ab, b = ab && ab.pi != null && elBBox(e); if (!b) { keep2.push(e); continue; } const cyA = b.y + b.h / 2 - ab.dy, s0 = fwd(ab.pi, cyA), t = s0 && back(s0), pg = t && pageAt(t.pi);
+      for (const e of els) { const ab = e._ab, b = ab && ab.pi != null && elBBox(e); if (!b) { keep2.push(e); continue; } const cyA0 = b.y + b.h / 2 - ab.dy, bx = boxOf(o);
+        if (bx && ab.pi === bx[0] && cyA0 >= bx[2] - 2 && anchor(o, nq, ab, cyA0, e)) continue;
+        if (!bx && o.c && ab.pi === o.c[0] && cyA0 >= o.c[2] - 2 && anchor(o, nq, ab, cyA0, e)) continue; /* abaixo dos botões (rascunho) de um cartão comum que entra num grupo */
+        if (bx && ab.pi === bx[0] && cyA0 < bx[2] && !(() => { const s1 = fwd(ab.pi, cyA0); return s1 && back(s1); })() && stemAnchor(o, nq, ab, cyA0, e)) continue; /* enunciado que veio de outro trecho (o item de cima saiu) */
+        const cyA = cyA0, s0 = fwd(ab.pi, cyA), t = s0 && back(s0), pg = t && pageAt(t.pi);
         if (pg) { pg.elements.push(transformEl(e, { sx: 1, sy: 1, ox: 0, oy: 0, dx: 0, dy: t.cy - cyA - ab.dy })); (done.get(gk(id)) || done.set(gk(id), []).get(gk(id))).push({ pi: ab.pi, cy: cyA, tpi: t.pi, d: t.cy - cyA }); n++; }
         else left.push({ id, e, ab, cyA }); }
       byId[id] = keep2;
@@ -789,7 +839,7 @@ const Tec = {
   examKey(q) { return String((q && q.banca) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim() || null; },
   stemGroups(list) {
     const nz = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const L = new Map(); for (const it of list) { const ln = (it.q.ln || []).map((l) => nz(l[3])); if (ln.length >= 2) L.set(it, ln); }
+    const L = new Map(); for (const it of list) { if (it.q.est) continue; const ln = (it.q.ln || []).map((l) => nz(l[3])); if (ln.length >= 2) L.set(it, ln); }
     const pre = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; }, chars = (a, p) => a.slice(0, p).reduce((s, t) => s + t.length, 0);
     const by = new Map(); for (const [it, ln] of L) { const k = ln[0]; (by.get(k) || by.set(k, []).get(k)).push(it); }
     const out = new Map();

@@ -153,6 +153,19 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.79.0
+
+- **Questões das aulas do Estratégia no caderno da matéria.** No ⋯ do caderno de questões (ou no ⋯ da pasta-matéria) há "Trazer questões das aulas…": você marca as aulas em PDF da pasta e as questões da "Lista de questões" do fim de cada aula entram no caderno, embaralhadas com as que faltam. Nada disso é automático. Também dá para mandar uma aula aberta pelo ⋯ → "Enviar questões ao caderno da matéria".
+- O PDF da aula não muda, e o caderno continua leve: só as páginas da lista entram. Uma aula de 200 páginas deixou o caderno com 0,45 MB.
+- Questões iguais entram uma vez só, mesmo que estejam em duas aulas ou também num PDF do TEC; nesse caso fica a versão do TEC.
+- Responda tocando em **Certo/Errado** ou nas letras **A B C D E**. O gabarito vem do comentário do professor e foi conferido com a tabela do fim da aula: 234 de 234 iguais nas três aulas de exemplo.
+- Depois de responder aparece **💬 Comentário**. Um toque abre, logo embaixo da questão, o comentário do professor recortado da aula; outro toque (no comentário ou no botão) fecha.
+- Para tirar as questões de uma aula: ⋯ do caderno → "Remover PDF adicionado…", marcando a aula.
+- **Escrita nos cadernos ao remover/reorganizar questões (correção).** Ao remover uma questão anulada que tinha 2 itens com o mesmo enunciado, o que você escreveu ficava solto no item seguinte. Agora:
+  - o que está no enunciado fica na mesma linha do texto;
+  - o que está no quadro do item ou no rascunho fica na mesma distância dos botões Certo/Errado.
+  - Também corrigido: ao "separar" os enunciados, a escrita do quadro ia para o cartão de outro item; ao "juntar" de novo, ela subia.
+
 ## Novidades da v1.78.0
 
 - Mover voltou ao jeito de antes: com um dedo, o arrasto que sai reto para o lado fica na mesma altura (e o meio da página continua marcando); com dois dedos, é totalmente livre. Arrastar não anda mais em quadrados.
