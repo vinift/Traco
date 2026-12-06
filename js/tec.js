@@ -879,7 +879,7 @@ const Tec = {
   },
   /* cadernos montados antes da v1.38.2: refaz o PDF uma vez com o cabeçalho novo, mesmos números, respostas e escrita */
   /* v1.69.2: cadernos agrupados na v1.68 (cartões) viram páginas de grupo */
-  EV: 2, /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados) */
+  EV: 3, /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados); v1.81.1: de novo (questão de banca com minúsculas grudada na anterior) */
   needsRebuild(T) { return !!(T && T.built && ((T.hv || 1) < this.HV || ((T.ev || 1) < this.EV && (T.srcs || []).some((x) => x.kind === 'estr') && Object.keys(T.q || {}).length) || (T.grp && (!T.gbx || T.gv !== 2) && Object.keys(T.q || {}).length))); },
   async rebuild(note) {
     const T = note && note.tec; if (!T || this._mounting || !this.needsRebuild(T)) return;

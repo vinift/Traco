@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.81.1
+
+- Questões das aulas do Estratégia cuja banca tem letras minúsculas (ex.: "6. (Avança SP / Prefeitura de Vinhedo - SP - 2025)") não eram reconhecidas e ficavam grudadas na questão de antes. Agora viram questões separadas (na aula 08 de Informática eram 10).
+- Cadernos que já têm questões de aula são ajustados sozinhos na próxima vez que você abrir: mesmas questões, mesmos números, respostas e escrita mantidas; só o recorte da questão que tinha outra grudada fica certo.
+- As questões que estavam grudadas não entram sozinhas. Para trazê-las, use "Questões da aula" de novo. Atenção: como sempre ao adicionar, as questões já respondidas saem do caderno.
+
 ## Novidades da v1.81.0
 
 - Dentro da pasta da matéria, o botão "Adicionar questões" virou dois: **Questões TEC** (PDF do TEC) e **Questões da aula** (aulas do Estratégia da pasta).

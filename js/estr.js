@@ -16,9 +16,13 @@ const Estr = {
     const m = t.match(/\b(?:LETRA|ITEM|ALTERNATIVA|OPCAO)\s*["“'(]?\s*([A-E])\b/) || t.match(/^\s*([A-E])\s*[.)]?\s*$/); return m ? m[1].toLowerCase() : null; }, /* letra = minúscula (C/E = Certo/Errado) */
   /* início de questão: "12. (CEBRASPE / PF - 2025) …", "3.​ CEBRASPE/ANM/2025 …", "(CEBRASPE/ANM/2025) …" (sem número) */
   START: /^(?:(\d{1,3})\s*\.[\s\u200b]*)?(\()?\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9.]{1,14})(?=[^\n]{0,70}?(?:\/|\s[-–]\s))/,
+  START2: /^(\d{1,3})\s*\.[\s\u200b]*(\()\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÀ-ÿ0-9.]{1,14}(?:\s[A-Za-zÀ-ÿ0-9.]{1,14}){0,3})(?=\s*(?:\/|[-–]\s))/,
   startOf(t) {
-    const s = t.replace(/^[\s\u200b]+/, ''), m = s.match(this.START); if (!m || (!m[1] && !m[2])) return null;
+    const s = t.replace(/^[\s\u200b]+/, ''); let m = s.match(this.START), mix = false;
+    if (!m) { m = s.match(this.START2); mix = !!m; } /* v1.81.1: banca com minúsculas ("6. (Avança SP / …)") só com número + "(" + ano */
+    if (!m || (!m[1] && !m[2])) return null;
     const i0 = m.index + m[0].length - m[3].length, head = s.slice(i0, i0 + 140); let y = head.match(/(?:19|20)\d{2}/), endY;
+    if (mix && !y) return null;
     if (y) endY = i0 + head.indexOf(y[0]) + 4; else { const cp = m[2] ? head.indexOf(')') : -1; if (cp < 4 || !/\//.test(head.slice(0, cp))) return null; endY = i0 + cp; } /* v1.80.1: lista sem o ano ("(CEBRASPE/PC DF/Contador)") */
     const ban = s.slice(i0, endY).replace(/\)\s*$/, ''), rest = s.slice(endY).replace(/^\s*\)?\s*/, '');
     const parts = ban.split(/\s*\/\s*|\s+[-–]\s*/).map((x) => x.trim()).filter(Boolean), banca = parts.length > 1 ? `${parts[0]} - ${parts.slice(1).join('/')}` : parts[0] || '';
