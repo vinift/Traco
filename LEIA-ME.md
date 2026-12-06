@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.77.4
+
+- **Caderno de erros que acabou:** se não sobrar nada para refazer, a meta do caderno de erros do dia passa a ser o tempo que você já fez, sem precisar tocar em nada. O painel e o relatório mostram "acabou o caderno ✓". Se aparecerem erros novos no mesmo dia, a meta volta ao normal. Os dias que já passaram não mudam.
+- **Tema escuro:** as barras de vidro ficavam cinza-claras em cima do papel claro, e textos como "1/1" e o zoom quase sumiam. Agora o vidro é mais escuro no tema escuro.
+- Revisão geral: testes de todas as telas (sem erros) e remoção de código que não era mais usado.
+
 ## Novidades da v1.77.3
 
 - O painel do cronômetro não mostra mais os botões Encerrar, Adiar e Acabaram no "Hoje no plano" (fica só o resumo). Eles continuam no cartão "Hoje no plano" da tela inicial.

@@ -1918,3 +1918,6 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .tm-qday .pl-row{padding-left:20px}
 .tm-qday .pl-row>.rp-name{margin-left:-16px}
 .tm-qday .pl-row>.pl-cell,.tm-qday .pl-row>.pl-ends,.tm-qday .pl-row>.pl-ans{padding-left:0}
+/* v1.77.4: tema escuro sobre papel claro — o vidro a 34% ficava cinza-claro e os textos claros sumiam; mais denso no escuro */
+:root[data-theme="dark"] #editor:not(.noglass) :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-topright .cpill,.ch-topleft>.cbtn.round,.ch-topright>.cbtn.round){background:color-mix(in srgb,var(--ch) 72%,transparent)!important;border-color:color-mix(in srgb,#fff 12%,transparent)!important;box-shadow:0 4px 18px rgba(0,0,0,.18)!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #editor:not(.noglass) :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-topright .cpill,.ch-topleft>.cbtn.round,.ch-topright>.cbtn.round){background:color-mix(in srgb,var(--ch) 72%,transparent)!important;border-color:color-mix(in srgb,#fff 12%,transparent)!important;box-shadow:0 4px 18px rgba(0,0,0,.18)!important}}

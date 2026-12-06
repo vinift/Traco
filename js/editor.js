@@ -541,13 +541,6 @@ const Editor = {
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
     this.moveAction(evs && evs.length ? evs : [e], e);
   },
-  /* v1.45.7: a janela de 300 ms depois da caneta só barra toque do lado da mão que escreve. Com a zona da mão calibrada, o Palm
-     (tamanho + zona) já cuida disso e a janela não barra nada; sem ela, toque a mais de 100 px do outro lado da ponta é dedo. */
-  palmSide(e) {
-    const S = Store.settings; if (typeof Palm === 'undefined') return true; if (S.palmZone && S.palmZone.on) return false;
-    if ((S.hand || 'right') === 'none') return true;
-    return (e.clientX - Palm.pen.x) * (S.hand === 'left' ? -1 : 1) > -100;
-  },
   onMove(e) {
     if (e.buttons || e.pressure) this.lastInput = Date.now();
     if (!this.note) return;

@@ -69,11 +69,17 @@ const StudyPlan = {
   defs() { const L = StudyTimer.log; return (L && L.defer) || []; },
   defRest(d) { return Math.max(0, this.baseMin(d.from, d.f, d.k) - this.qDone(d.from, d.f, d.k) / 60000); },
   defState(d) { const need = this.baseMin(d.to, d.f, d.k) + this.defRest(d); if (this.qDone(d.to, d.f, d.k) / 60000 >= need - 0.5) return 'ok'; const e = this.dateOf(d.to); e.setHours(24, 0, 0, 0); return Date.now() >= e.getTime() ? 'fail' : 'wait'; },
-  defOf(t, f, k) { const dk = this.dk(t); return this.defs().find((d) => d.from === dk && d.f === f && d.k === k) || null; },
   hasDfr(t, f, k) { const dk = this.dk(t); return this.defs().some((d) => d.to === dk && d.f === f && d.k === k); },
   setDefer(t, f, on, kind) { const L = StudyTimer.log, from = this.dk(t), to = this.dk(this.dateOf(t).getTime() + 864e5); let D = (L.defer || []).filter((d) => !(d.from === from && d.f === f && d.k === kind));
     if (on) { D.push({ id: uid(), from, to, f, k: kind }); if (this.qEnded(t, f, kind)) this.setQEnd(t, f, false, kind); } D.sort((a, b) => (a.from < b.from ? -1 : 1)); while (D.length > 120) D.shift(); L.defer = D; this.save(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); },
-  dayItems(t) { const k = this.dk(t), raw = this.rawItems(t), D = this.defs();
+  /* v1.77.4: caderno de erros que acabou (nada para refazer) — a meta de erros do dia fica no tempo feito. Hoje vale o estado
+     atual (e fica gravado em log.qEnd como 'r:*', some se aparecerem erros novos no mesmo dia); dias passados, o gravado. */
+  rDone(t) { const d = this.dateOf(t); d.setHours(0, 0, 0, 0); const a = d.getTime(); let v = 0; for (const [x, ms] of StudyReport.within(a, StudyReport.addDays(a, 1))) if (x.r) v += ms; return v; },
+  rEmpty(t) { const today = this.dk(t) === this.dk(Date.now()), rec = this.qEnded(t, '*', 'r'); if (!today) return rec;
+    const L = StudyTimer.log; if (!L || !L.errs) return rec; const now = !this.pending().length; if (now !== rec) this.setQEnd(t, '*', now, 'r'); return now; },
+  dayItems(t) { const it = this.dayItems0(t); if (!it || !it.some((x) => x.k === 'r') || !this.rEmpty(t)) return it;
+    let left = this.rDone(t) / 60000; return it.map((x) => { if (x.k !== 'r') return x; const m = Math.min(x.min, left); left -= m; return { ...x, min: m, end: 1 }; }); },
+  dayItems0(t) { const k = this.dk(t), raw = this.rawItems(t), D = this.defs();
     const ex = D.filter((d) => d.to === k).map((d) => { const r = this.defRest(d); return r > 0.5 ? { id: 'dfr-' + d.id, f: d.f, k: d.k, min: r, dfr: d.from } : null; }).filter(Boolean);
     const L0 = StudyTimer.log; for (const [f, c] of Object.entries((L0 && L0.qComp && L0.qComp[k]) || {})) { if (!this.qEnded(t, f)) continue; const r = this.compRest(t, f); if (r > 0.5) ex.push({ id: 'cmp-' + f, f: c === 'r' ? '*' : f, k: c, min: r, cmp: f }); } /* v1.69 */
     if (!raw && !ex.length) return null;
@@ -91,7 +97,7 @@ const StudyPlan = {
   stats(a, b) {
     const R = StudyReport, m = new Map(); let any = false;
     const get = (sb) => { let c = m.get(sb.key); if (!c) m.set(sb.key, (c = { ...sb, e: 0, q: 0, v: 0, ge: 0, gq: 0, gv: 0, ok: 0, no: 0 })); return c; };
-    for (let t = a; t < b; t = R.addDays(t, 1)) { const it = this.dayItems(t + 43200000); if (!it) continue; any = true; for (const x of it) { if (x.k === 'r') { get(RV_SUBJ).ge += x.min * 60000; continue; } if (x.k === 'v' && x.f === '*') { get(RW_SUBJ).ge += x.min * 60000; continue; } if (x.k === 'v') { const cv = get(subjectOfNote('f:' + x.f)); cv.gv += x.min * 60000; if (x.end) cv.vend = 1; if (x.def) cv.vdef = x.def; continue; } const c = get(subjectOfNote('f:' + x.f)); if (x.k === 'q') { c.gq += x.min * 60000; if (x.end) c.qend = 1; if (x.def) c.qdef = x.def; } else { c.ge += x.min * 60000; if (x.end) c.eend = 1; if (x.def) c.edef = x.def; } } }
+    for (let t = a; t < b; t = R.addDays(t, 1)) { const it = this.dayItems(t + 43200000); if (!it) continue; any = true; for (const x of it) { if (x.k === 'r') { const cr = get(RV_SUBJ); cr.ge += x.min * 60000; if (x.end) cr.eend = 1; continue; } if (x.k === 'v' && x.f === '*') { get(RW_SUBJ).ge += x.min * 60000; continue; } if (x.k === 'v') { const cv = get(subjectOfNote('f:' + x.f)); cv.gv += x.min * 60000; if (x.end) cv.vend = 1; if (x.def) cv.vdef = x.def; continue; } const c = get(subjectOfNote('f:' + x.f)); if (x.k === 'q') { c.gq += x.min * 60000; if (x.end) c.qend = 1; if (x.def) c.qdef = x.def; } else { c.ge += x.min * 60000; if (x.end) c.eend = 1; if (x.def) c.edef = x.def; } } }
     if (!any) return null;
     let allV = 0; for (const [x, v] of R.within(a, b)) { if (x.r) { get(RV_SUBJ).e += v; continue; } if (x.v) { allV += v; const sb = R.subj(x); if (sb.key !== '_v') get(sb).v += v; continue; } /* v1.16: revisão */ /* v1.15: o tempo do caderno de erros vai para a linha própria */ const c = get(R.subj(x)); if (x.q) c.q += v; else c.e += v; }
     /* revisão geral = toda a revisão do período menos o que já cumpriu a revisão de matérias específicas */
@@ -104,10 +110,10 @@ const StudyPlan = {
   rows(list, endT) {
     const T = StudyTimer, sd = (v) => StudyReport.shortDur(v) || '0m';
     const cell = (ic, v, g, col, end, def) => el('span', { class: 'pl-cell' + (reached(v, g) ? ' hit' : '') + (!g && !v ? ' nil' : '') }, el('small', {}, `${ic} ${sd(v)}${g && !def && !end ? ' / ' + sd(g) : ''}${reached(v, g) && !def && !end ? ' ✓' : ''}`), g ? el('i', { class: 'pl-bar' }, el('b', { style: { width: Math.min(100, (v / g) * 100) + '%', background: col } })) : null,
-      def || end ? el('small', { class: 'pl-tag' + (def === 'fail' ? ' bad' : ''), title: '' }, def ? (def === 'fail' ? 'adiado, não cumprido' : def === 'ok' ? 'adiado e cumprido ✓' : 'adiado p/ amanhã ✓') : (ic === '✍️' ? 'acabaram ✓' : 'encerrado ✓')) : null); /* v1.77.2: o aviso fica numa linha própria embaixo da barra (antes passava por cima da coluna vizinha) */
+      def || end ? el('small', { class: 'pl-tag' + (def === 'fail' ? ' bad' : ''), title: '' }, def ? (def === 'fail' ? 'adiado, não cumprido' : def === 'ok' ? 'adiado e cumprido ✓' : 'adiado p/ amanhã ✓') : (ic === '✍️' ? 'acabaram ✓' : ic === '🔁' ? 'acabou o caderno ✓' : 'encerrado ✓')) : null); /* v1.77.2: o aviso fica numa linha própria embaixo da barra (antes passava por cima da coluna vizinha) */
     const hv = list.some((c) => c.key[0] !== '_' && (c.v || c.gv)), blank = () => el('span', { class: 'pl-cell' });
     return el('div', { class: 'pl-rows' + (hv ? ' hv' : '') }, ...list.map((c) => el('div', { class: 'pl-row' }, el('span', { class: 'rp-name' }, el('i', { class: 'sr-dot', style: { background: c.color } }), c.name),
-      c.key === '_r' ? cell('🔁', c.e, c.ge, c.color) : c.key === '_v' ? cell('🔄', c.e, c.ge, c.color) : cell('📖', c.e, c.ge, c.color, c.eend, c.edef), c.key === '_r' ? el('span', { class: 'pl-cell' }, el('small', { class: 'pl-pend' }, `${this.pending().length} para refazer`)) : c.key === '_v' ? blank() : cell('✍️', c.q, c.gq, StudyReport.qColor(c.color), c.qend, c.qdef),
+      c.key === '_r' ? cell('🔁', c.e, c.ge, c.color, c.eend) : c.key === '_v' ? cell('🔄', c.e, c.ge, c.color) : cell('📖', c.e, c.ge, c.color, c.eend, c.edef), c.key === '_r' ? el('span', { class: 'pl-cell' }, el('small', { class: 'pl-pend' }, `${this.pending().length} para refazer`)) : c.key === '_v' ? blank() : cell('✍️', c.q, c.gq, StudyReport.qColor(c.color), c.qend, c.qdef),
       hv ? (c.key[0] === '_' || !(c.v || c.gv) ? blank() : cell('🔄', c.v, c.gv, RW_SUBJ.color, c.vend, c.vdef)) : null,
       (() => { const bs = endT == null || c.key[0] === '_' ? [] : [['e', c.e, c.ge, c.eend, c.edef], ['q', c.q, c.gq, c.qend, c.qdef], ['v', c.v, c.gv, c.vend, c.vdef]].flatMap(([k, v, g, en, df]) => this.endBtns(endT, c.key, k, v, g, en, df, null, true));
         return bs.length ? el('span', { class: 'pl-ends' }, ...bs) : el('small', { class: 'pl-ans' }, c.ok + c.no ? `✓${c.ok} ✗${c.no}` : ''); })())));

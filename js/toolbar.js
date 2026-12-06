@@ -217,7 +217,6 @@ const UI = {
     const walk = (pid, d) => { for (const g of kids(pid)) { out.push([g, d]); if (d < 6) walk(g.id, d + 1); } };
     walk(null, 0); return out;
   },
-  groupPath(g) { const G = Store.settings.presetGroups, names = []; let x = g, k = 0; while (x && k++ < 8) { names.unshift(x.name); x = G.find((y) => y.id === x.parentId); } return names.join(' › '); },
   /* organizar: renomear, mover para dentro de outro grupo, subir/descer e excluir — sem precisar ativar o grupo */
   groupManager() {
     const S = Store.settings, body = el('div', { class: 'gm-list' });
