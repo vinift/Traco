@@ -1892,3 +1892,9 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .pl-item{touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none}
 .pl-item.lifted{transform:scale(1.04);box-shadow:0 4px 12px rgba(0,0,0,.22);transition:transform .12s}
 .pl-item.dragging{opacity:.65;transform:scale(1.04);z-index:2}
+
+/* v1.74: janelinha do + das espessuras/tamanhos */
+.asz-pop{width:min(300px,86vw)}
+.asz-prev{height:64px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--ch2);margin:4px 0 8px;overflow:hidden}
+.asz-ln{display:block;width:70%;border-radius:99px;background:var(--chfg)}
+.asz-in{text-align:center;font-size:18px;font-weight:600;margin-bottom:4px}

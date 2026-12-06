@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.74.0
+
+- **O + das espessuras e dos tamanhos de letra deixa escolher o valor:** ele abre uma janelinha com prévia, um campo para digitar (ex.: 1,4), a barra com − e + e o botão "Adicionar". Ela começa no valor que você está usando. Não é mais preciso mudar a ferramenta antes de salvar.
+- A espessura ou o tamanho novo entra na lista em ordem.
+- Vale para a caneta, o marca-texto, as formas, o texto, a borracha e os tamanhos dos carimbos de texto e de data.
+
 ## Novidades da v1.73.0
 
 - **Carimbo de data com predefinições:** os carimbos de data salvos aparecem na barra de baixo, cada um com a prévia do texto, na cor e com a linha. Toque num deles para usar. O **+** cria uma cópia da predefinição atual (abre os ajustes para mudar o texto, a cor e a linha). Segure para reordenar ou apagar.

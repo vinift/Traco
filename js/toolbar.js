@@ -380,9 +380,31 @@ const UI = {
       tap: (i) => { if (this.editMode) return; st[key] = list[i]; this.save(); if (t === 'text') this.applyTextStyle({ size: list[i] }); this.refresh(); },
       long: () => { this.editMode = !this.editMode; this.renderOptions(); if (this.editMode) hint('editx', 'Toque no × para remover', 1500); },
     });
-    const add = el('button', { class: 'cbtn addb', title: 'Salvar espessura atual (' + fmtW(st[key]) + ')', onclick: () => { if (!list.some((w) => Math.abs(w - st[key]) < 0.01)) { list.push(st[key]); this.save(); this.renderOptions();  } else toast('Essa espessura já está salva', 1200); } });
+    const [mn, mx, stp] = WIDTH_RANGE[t] || [0.5, 40, 0.1], isTxt = t === 'text' || t === 'sticky';
+    const add = el('button', { class: 'cbtn addb', title: isTxt ? 'Adicionar tamanho' : 'Adicionar espessura', onclick: () => this.addSizePop(add, {
+      title: isTxt ? 'Novo tamanho de letra' : t === 'eraser' ? 'Novo tamanho' : 'Nova espessura', val: st[key], min: mn, max: mx, step: stp, text: isTxt,
+      onAdd: (v) => { if (list.some((w) => Math.abs(w - v) < 0.01)) { toast(isTxt ? 'Esse tamanho já está salvo' : 'Essa espessura já está salva', 1200); return false; } list.push(v); list.sort((a, b) => a - b); this.save(); this.renderOptions(); },
+    }) });
     add.innerHTML = icon('plus'); box.append(add, this.editBtn('espessuras'));
     sr.append(box);
+  },
+  /* v1.74: o + das espessuras/tamanhos abre esta janelinha para escolher o valor (começa no atual) */
+  addSizePop(anchor, o) {
+    let v = o.val;
+    const prev = el('div', { class: 'asz-prev' }), paint = () => {
+      prev.innerHTML = '';
+      if (o.text) prev.append(el('span', { style: { fontWeight: 600, fontSize: clamp(v, 8, 60) + 'px', lineHeight: 1 } }, 'Aa'));
+      else prev.append(el('span', { class: 'asz-ln', style: { height: clamp(v * 1.4, 1, 30) + 'px' } }));
+    };
+    const inp = el('input', { class: 'tp-input asz-in', type: 'text', inputmode: 'decimal', value: fmtW(v) });
+    const rows = this.sliderRows('Valor', v, o.min, o.max, o.step, (x) => fmtW(x), (x) => { v = x; inp.value = fmtW(x); paint(); });
+    const rng = rows[0].querySelector('input[type=range]'), val = rows[0].querySelector('.tp-val');
+    inp.addEventListener('input', () => { const x = parseFloat(inp.value.replace(',', '.')); if (!isNaN(x) && x > 0) { v = Math.round(x * 100) / 100; rng.value = clamp(v, o.min, o.max); val.textContent = fmtW(v); paint(); } });
+    const go = () => { if (o.onAdd(v) !== false) closePop(); };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    const box = el('div', { class: 'asz-pop' }, el('div', { class: 'tp-sec' }, o.title), prev, inp, ...rows,
+      el('button', { class: 'btn primary', style: { width: '100%', marginTop: '10px' }, onclick: go }, 'Adicionar'));
+    paint(); const pop = openPop(anchor, box); pop.style.background = 'var(--ch)'; pop.style.color = 'var(--chfg)';
   },
   /* botão de editar as barras: liga/desliga o modo de remover itens (×) */
   editBtn(what) {

@@ -2,7 +2,7 @@
 /* ===== Ferramentas próprias (plugins em JavaScript) ===== */
 const EXAMPLE_PLUGINS = [
   {
-    id: 'ex-data', name: 'Carimbo de data', enabled: true, builtin: true, ver: 6,
+    id: 'ex-data', name: 'Carimbo de data', enabled: true, builtin: true, ver: 7,
     code: `// Toque na página para inserir a data. Personalize o texto no painel de ajustes da ferramenta.
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -54,9 +54,11 @@ Traco.registerTool({
       tap: (i) => { if (Traco.editing()) return; c.size = sz[i]; api.store.set('lista', l); Traco.refresh(); },
       long: () => Traco.toggleEditing(),
     });
-    const add = el('button', { class: 'cbtn addb', title: 'Salvar o tamanho atual (' + Traco.fmtW(c.size) + ')', onclick: () => {
-      if (sz.some((w) => Math.abs(w - c.size) < 0.01)) return Traco.ui.toast('Esse tamanho já está salvo', 1200);
-      sz.push(c.size); sz.sort((a, b) => a - b); api.store.set('sizes', sz); Traco.refreshBar();
+    const add = el('button', { class: 'cbtn addb', title: 'Adicionar tamanho', onclick: () => {
+      Traco.addSizePop(add, { title: 'Novo tamanho de letra', val: c.size, min: 8, max: 80, step: 1, text: true, onAdd: (v) => {
+        if (sz.some((w) => Math.abs(w - v) < 0.01)) { Traco.ui.toast('Esse tamanho já está salvo', 1200); return false; }
+        sz.push(v); sz.sort((a, b) => a - b); api.store.set('sizes', sz); Traco.refreshBar();
+      } });
     } });
     add.innerHTML = Traco.ui.icon('plus'); box.append(add); rail.append(box);
   },
@@ -119,7 +121,7 @@ Traco.registerTool({
 });`,
   },
   {
-    id: 'ex-texto', name: 'Carimbo de texto', enabled: true, builtin: true, ver: 6,
+    id: 'ex-texto', name: 'Carimbo de texto', enabled: true, builtin: true, ver: 7,
     code: `// Toque na página para inserir o texto do carimbo. Crie vários carimbos (barra de baixo) e ajuste texto, tamanho, cor e fonte no painel de ajustes.
 const NOVO = { txt: 'Importante!', size: 20, color: '#dc2626', font: 'sys', bold: true, i: false, u: false };
 const pad = (n) => String(n).padStart(2, '0');
@@ -197,9 +199,11 @@ Traco.registerTool({
       tap: (i) => { if (Traco.editing()) return; c.size = sz[i]; api.store.set('lista', lista(api)); Traco.refresh(); },
       long: () => Traco.toggleEditing(),
     });
-    const add = el('button', { class: 'cbtn addb', title: 'Salvar o tamanho atual (' + Traco.fmtW(c.size) + ')', onclick: () => {
-      if (sz.some((w) => Math.abs(w - c.size) < 0.01)) return Traco.ui.toast('Esse tamanho já está salvo', 1200);
-      sz.push(c.size); sz.sort((a, b) => a - b); api.store.set('sizes', sz); Traco.refreshBar(); 
+    const add = el('button', { class: 'cbtn addb', title: 'Adicionar tamanho', onclick: () => {
+      Traco.addSizePop(add, { title: 'Novo tamanho de letra', val: c.size, min: 8, max: 80, step: 1, text: true, onAdd: (v) => {
+        if (sz.some((w) => Math.abs(w - v) < 0.01)) { Traco.ui.toast('Esse tamanho já está salvo', 1200); return false; }
+        sz.push(v); sz.sort((a, b) => a - b); api.store.set('sizes', sz); Traco.refreshBar();
+      } });
     } });
     add.innerHTML = Traco.ui.icon('plus'); box.append(add); rail.append(box);
   },
@@ -316,7 +320,7 @@ const Plugins = {
       /* v1.11: redesenhar barras/painel da ferramenta (usado pelo carimbo de texto) */
       refresh: () => UI.refresh(), refreshBar: () => UI.renderOptions(), openOptions: () => { UI.openPanel(); },
       /* v1.11.2: reordenar/remover itens da barra igual às cores e espessuras */
-      sortable: (box, sel, list, onDone, o) => makeSortable(box, sel, list, onDone, o), fmtW: (w) => fmtW(w), editing: () => UI.editMode,
+      sortable: (box, sel, list, onDone, o) => makeSortable(box, sel, list, onDone, o), fmtW: (w) => fmtW(w), editing: () => UI.editMode, addSizePop: (a, o) => UI.addSizePop(a, o),
       toggleEditing: () => { UI.editMode = !UI.editMode; UI.renderOptions(); if (UI.editMode) hint('editx', 'Toque no × para remover; toque em ✓ para concluir', 1800); }, editBtn: (what) => UI.editBtn(what),
       ui: { el, icon, toast, openModal, askText, colorPop, PALETTE,
         slider: (label, val, min, max, step, fmt, on) => UI.sliderRows(label, val, min, max, step, fmt, on)[0],
