@@ -165,7 +165,7 @@ function buildShapePath(e) {
     case 'line': p.moveTo(e.x1, e.y1); p.lineTo(e.x2, e.y2); break;
     case 'arrow': {
       p.moveTo(e.x1, e.y1); p.lineTo(e.x2, e.y2);
-      const a = Math.atan2(e.y2 - e.y1, e.x2 - e.x1), L = Math.max(10, e.width * 4.5);
+      const a = Math.atan2(e.y2 - e.y1, e.x2 - e.x1), L = arrowHeadLen(e);
       p.moveTo(e.x2 - L * Math.cos(a - 0.45), e.y2 - L * Math.sin(a - 0.45)); p.lineTo(e.x2, e.y2);
       p.lineTo(e.x2 - L * Math.cos(a + 0.45), e.y2 - L * Math.sin(a + 0.45)); break;
     }
@@ -306,6 +306,8 @@ function elInLasso(e, poly) {
   return anyIn(pts); // v1.8: post-it aberto também (o laço na escrita dentro dele não pega o post-it) — tabela/imagem: o laço precisa pegar a borda (escrever dentro da tabela não seleciona a tabela)
 }
 /* Transformações — sempre retornam um novo objeto (invalida caches) */
+/* v1.75: tamanho da ponta da seta (e.hl = definido pelo atalho; senão o automático de antes) */
+function arrowHeadLen(e) { return e.hl > 0 ? e.hl : Math.max(10, e.width * 4.5); }
 function transformEl(e, f) { // f: {sx, sy, ox, oy, dx, dy}  x' = ox + (x-ox)*sx + dx
   const X = (x) => f.ox + (x - f.ox) * f.sx + f.dx, Y = (y) => f.oy + (y - f.oy) * f.sy + f.dy;
   const s = f.free ? 1 : Math.sqrt(Math.abs(f.sx * f.sy)); // redimensionar livre não engrossa linhas nem letras
@@ -319,7 +321,7 @@ function transformEl(e, f) { // f: {sx, sy, ox, oy, dx, dy}  x' = ox + (x-ox)*sx
     }
     else if (e.kind === 'poly' || e.kind === 'path') { n.pts = e.pts.map((v, i) => r2(i % 2 ? Y(v) : X(v))); delete n.br; if (e.rr && s !== 1) n.rr = e.rr.map((r) => r2(r * Math.sqrt(Math.abs(f.sx * f.sy)))); }
     else { n.x1 = X(e.x1); n.y1 = Y(e.y1); n.x2 = X(e.x2); n.y2 = Y(e.y2); }
-    if (s !== 1) n.width = e.width * s;
+    if (s !== 1) { n.width = e.width * s; if (e.hl) n.hl = e.hl * s; }
   } else if (e.type === 'text') {
     const bw = e.auto ? layoutText(e).w : e.w;
     n.x = X(e.x); n.y = Y(e.y); n.w = Math.max(20, bw * f.sx);

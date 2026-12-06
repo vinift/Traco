@@ -230,7 +230,7 @@ function drawTemplatePreview(cv, tpl, w, h) {
 }
 
 function arrowHead(e) {
-  const p = new Path2D(), a = Math.atan2(e.y2 - e.y1, e.x2 - e.x1), L = Math.max(10, e.width * 4.5);
+  const p = new Path2D(), a = Math.atan2(e.y2 - e.y1, e.x2 - e.x1), L = arrowHeadLen(e);
   p.moveTo(e.x2 - L * Math.cos(a - 0.45), e.y2 - L * Math.sin(a - 0.45)); p.lineTo(e.x2, e.y2); p.lineTo(e.x2 - L * Math.cos(a + 0.45), e.y2 - L * Math.sin(a + 0.45));
   return p;
 }

@@ -98,7 +98,7 @@ const Fades = {
     let start = 0, cur = Math.floor(o / band);
     for (let i = 1; i < n; i++) { const b = Math.floor((o + d[i]) / band); if (b !== cur) { piece(start, i); start = i; cur = b; } }
     if (start < n - 1) piece(start, n - 1);
-    if (e.kind === 'arrow') { ctx.setLineDash([]); ctx.strokeStyle = this.mix(f.c, (o + d[n - 1]) / f.p); const a = Math.atan2(e.y2 - e.y1, e.x2 - e.x1), L = Math.max(10, e.width * 4.5), h = new Path2D();
+    if (e.kind === 'arrow') { ctx.setLineDash([]); ctx.strokeStyle = this.mix(f.c, (o + d[n - 1]) / f.p); const a = Math.atan2(e.y2 - e.y1, e.x2 - e.x1), L = arrowHeadLen(e), h = new Path2D();
       h.moveTo(e.x2 - L * Math.cos(a - 0.45), e.y2 - L * Math.sin(a - 0.45)); h.lineTo(e.x2, e.y2); h.lineTo(e.x2 - L * Math.cos(a + 0.45), e.y2 - L * Math.sin(a + 0.45)); ctx.stroke(h); }
     return true;
   },

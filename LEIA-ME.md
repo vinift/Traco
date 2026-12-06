@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.75.0
+
+- **Ponta da seta do atalho ajustável:** a telinha do atalho (Seta → Tamanho) ganhou o ajuste **"Ponta"**, em % do quadrado. Antes a ponta tinha um tamanho mínimo fixo e ficava comprida demais nas setas pequenas.
+- O padrão agora é 18% do quadrado, menor que antes. As setas que você já colocou continuam como estão.
+
 ## Novidades da v1.74.0
 
 - **O + das espessuras e dos tamanhos de letra deixa escolher o valor:** ele abre uma janelinha com prévia, um campo para digitar (ex.: 1,4), a barra com − e + e o botão "Adicionar". Ela começa no valor que você está usando. Não é mais preciso mudar a ferramenta antes de salvar.
