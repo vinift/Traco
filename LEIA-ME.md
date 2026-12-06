@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.77.1
+
+- Arrastar a seleção com **um dedo** agora é livre de novo: vai para onde você soltar, sem pular de quadrado em quadrado.
+- Para andar em **quadrados inteiros** da grade, encoste um **segundo dedo** na tela enquanto arrasta. Ao tirá-lo, volta a ser livre.
+- Imagens voltam a se alinhar facilmente com outras imagens (com um dedo, o quadrado não atrapalha mais).
+
 ## Novidades da v1.77.0
 
 - **Mover em quadrados da grade:** ao arrastar uma seleção com o dedo numa folha com grade ou pauta, ela anda em quadrados inteiros (para os lados e para cima/baixo) e continua na mesma posição dentro do quadrado. Ideal para levar um atalho + escrita uma coluna para o lado.

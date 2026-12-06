@@ -314,7 +314,7 @@ Object.assign(Editor, {
       const nearX = Math.abs(dx) * z < 14, nearY = Math.abs(dy) * z < 14;
       const sx = nearX ? null : this.snap1([b.x + dx, b.x + b.w / 2 + dx, b.x + b.w + dx], a.tx, null, tol);
       let sy = nearY ? null : this.snap1([b.y + dy, b.y + b.h / 2 + dy, b.y + b.h + dy], a.ty, null, tol);
-      const step = !a.noSnap && !a.penFree; /* v1.77: com o dedo, anda em quadrados inteiros da grade (o meio da página/imagens vencem quando grudam) */
+      const step = !!a.noSnap && !a.penFree; /* v1.77.1: com DOIS dedos (2º dedo encostado), anda em quadrados inteiros da grade; com um dedo é livre */
       if (sx) dx += sx.d; else if (step && a.stepX && a.stepX.s > 1) dx = Math.round(dx / a.stepX.s) * a.stepX.s;
       if (sy) dy += sy.d; else if (step && a.stepY && a.stepY.s > 1) dy = Math.round(dy / a.stepY.s) * a.stepY.s;
       const stepped = step && !!(a.stepY && a.stepY.s > 1);
