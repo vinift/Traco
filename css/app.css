@@ -1880,3 +1880,10 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .pl-eopt b{font-size:13.5px}.pl-eopt small{font-size:11.5px;color:var(--muted)}
 .pl-eopt:disabled{opacity:.45}
 .pl-eic{font-size:18px;flex:none;width:24px;text-align:center}
+/* v1.71: tempo do item do plano com −5/+5 */
+.pl-time{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pl-time .sr-goalin{width:72px;text-align:center}
+.pl-step{min-width:48px;font-weight:700;font-size:15px}
+.pl-mins{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.pl-mins .tm-chip{padding:6px 2px;justify-content:center}
+.pl-mins .tm-chip.on{background:var(--accent);color:#fff}

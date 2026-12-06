@@ -197,10 +197,15 @@ const StudyPlan = {
     const anyOpt = () => { sel.querySelector('.pl-anyopt').hidden = sel.querySelector('.pl-anyopt').disabled = x.k !== 'v'; };
     sel.value = x.f !== '*' || x.k === 'v' ? x.f : subs[0].id; anyOpt(); sel.onchange = () => this.change(tg, () => { x.f = sel.value; });
     const kind = UI.seg([['e', '📖 Estudo'], ['q', '✍️ Questões'], ['v', '🔄 Revisão'], ['r', '🔁 Caderno de erros']], x.k, (v) => { this.change(tg, () => { x.k = v; x.f = v === 'r' ? '*' : x.f === '*' && v !== 'v' ? (sel.value !== '*' && sel.value) || subs[0].id : x.f; }); anyOpt(); if (v !== 'r') sel.value = x.f; subjL.classList.toggle('hidden', v === 'r'); });
-    const min = el('input', { type: 'number', min: 5, max: 600, step: 5, value: x.min, class: 'sr-goalin', onchange: () => this.change(tg, () => { x.min = clamp(Math.round(+min.value || 30), 5, 600); }) });
-    const chips = el('div', { class: 'pl-chips' }, ...[15, 30, 45, 60, 90, 120].map((m) => el('button', { class: 'tm-chip', onclick: () => { min.value = m; this.change(tg, () => { x.min = m; }); } }, StudyReport.shortDur(m * 60000))));
+    /* v1.71: −5/+5 e mais predefinições; a predefinição igual ao tempo fica marcada */
+    const setMin = (m) => { m = clamp(Math.round(m), 5, 600); min.value = m; this.change(tg, () => { x.min = m; }); mark(); };
+    const min = el('input', { type: 'number', min: 5, max: 600, step: 5, value: x.min, class: 'sr-goalin', onchange: () => setMin(+min.value || 30) });
+    const step = (dv) => el('button', { class: 'tm-chip pl-step', onclick: () => setMin((+min.value || x.min) + dv) }, dv > 0 ? '+5' : '−5');
+    const chips = el('div', { class: 'pl-chips pl-mins' }, ...[5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180, 210, 240].map((m) => el('button', { class: 'tm-chip', 'data-m': m, onclick: () => setMin(m) }, StudyReport.shortDur(m * 60000))));
+    const mark = () => chips.querySelectorAll('.tm-chip').forEach((b) => b.classList.toggle('on', +b.dataset.m === x.min));
+    mark();
     const subjL = el('label', { class: x.k === 'r' ? 'hidden' : '' }, 'Matéria', sel);
-    box.append(subjL, kind, el('label', {}, 'Tempo', min, 'min'), chips,
+    box.append(subjL, kind, el('div', { class: 'pl-time' }, el('span', {}, 'Tempo'), step(-5), min, step(5), el('span', {}, 'min')), chips,
       el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost danger', onclick: () => { this.change(tg, () => { tg.days[d] = (tg.days[d] || []).filter((y) => y !== x); }); closePop(); } }, 'Excluir'), el('button', { class: 'btn primary', onclick: () => closePop() }, 'Pronto')));
     openPop(anchor, box, { onClose: () => render() });
   },

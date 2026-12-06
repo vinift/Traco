@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.71.0
+
+- **Plano de estudos: tempo mais rápido de ajustar.** Ao tocar num item do plano, o tempo agora tem botões **−5** e **+5** ao lado do campo, e mais predefinições: 5, 10, 15, 20, 25, 30, 40, 45, 50 min, 1h, 1h15, 1h30, 1h45, 2h, 2h30, 3h, 3h30 e 4h. A predefinição igual ao tempo escolhido fica marcada.
+
 ## Novidades da v1.70.1
 
 - **Página do grupo volta ao texto do PDF:** o item da vez aparece como recorte do PDF original, nítido e sem virar texto selecionável. As setas ‹ › trocam a página para a do próximo item: o enunciado, o rascunho e o que você escreveu continuam no lugar.
