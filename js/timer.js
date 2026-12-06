@@ -17,7 +17,12 @@ const StudyTimer = {
     this.log = l && l.days ? l : { days: {}, titles: {} };
     try { this.migrate(); this.cleanSess(); this.fillGaps1126(); this.fixStale(); } catch (e) { console.warn('histórico', e); }
     if (this._on) return this.tick(); this._on = true; // eventos só uma vez
-    { const pp = document.getElementById('noteTimerPP'); if (pp) { pp.addEventListener('pointerdown', (e) => e.stopPropagation()); pp.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (this.st.running) this.pause(); else this.start(); }); } }
+    { const pp = document.getElementById('noteTimerPP'); if (pp) { /* v1.76: age no pointerup (o click podia ser barrado pela proteção de palma ou se perder no meio de uma rolagem) */
+      let d = null, done = 0; const act = () => { done = performance.now(); if (this.st.running) this.pause(); else this.start(); };
+      pp.addEventListener('pointerdown', (e) => { e.stopPropagation(); d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; try { pp.setPointerCapture(e.pointerId); } catch (_) {} });
+      pp.addEventListener('pointerup', (e) => { e.stopPropagation(); const o = d; d = null; if (o && o.id === e.pointerId && Math.hypot(e.clientX - o.x, e.clientY - o.y) < 30 && performance.now() - o.t < 900) act(); });
+      pp.addEventListener('pointercancel', () => { d = null; });
+      pp.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (performance.now() - done > 700) act(); }); } }
     for (const id of ['noteClock', 'noteTimer', 'libTimer']) { const n = document.getElementById(id); if (n) { n.classList.add('tm-click'); n.addEventListener('click', (e) => { e.stopPropagation(); this.open(n); }); } }
     { const c = document.getElementById('noteClock'); if (c) c.title = 'Horário · toque para o cronômetro de estudo'; }
     /* v0.22: o histórico só soma o tempo com o app aberto na tela (fechado, em segundo plano ou com a tela apagada não conta) */

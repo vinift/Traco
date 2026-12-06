@@ -227,7 +227,7 @@ const Palm = {
     const penSeen = (e) => { if (e.pointerType !== 'pen') return; const t = performance.now(), dn = !!(e.buttons & 1); this.pen = { t, x: e.clientX, y: e.clientY, down: dn }; if (dn || e.type !== 'pointermove') this.ct = t; };
     for (const t of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(t, penSeen, { capture: true, passive: true });
     addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch' || this.pass.has(e.pointerId)) return; this.ids.delete(e.pointerId); this.hold.delete(e.pointerId); /* v1.46.12: id reaproveitado = o toque antigo já acabou (se o fim dele se perdeu, o id ficava barrado e o toque novo travava no editor) */ this.last = Math.round(Math.max(e.width || 0, e.height || 0));
+      if (e.pointerType !== 'touch' || this.pass.has(e.pointerId)) return; if (e.target && e.target.closest && e.target.closest('#noteTimerPP')) return; /* v1.76: o pausar do cronômetro nunca é palma */ this.ids.delete(e.pointerId); this.hold.delete(e.pointerId); /* v1.46.12: id reaproveitado = o toque antigo já acabou (se o fim dele se perdeu, o id ficava barrado e o toque novo travava no editor) */ this.last = Math.round(Math.max(e.width || 0, e.height || 0));
       this.sideIds.delete(e.pointerId);
       if (this.blocked(e)) { /* v1.56.1: na folha o toque segue para o editor só para SELECIONAR (toque, segurar numa palavra); não rola nem dá zoom */
         if (e.target.closest('#vscroll')) { this.ids.add(e.pointerId); stop(e); return; } /* a rolagem rápida também mexe a tela */

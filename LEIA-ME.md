@@ -153,6 +153,15 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.76.0
+
+- **Atalho → caneta:** depois de colocar um atalho (hífen, bolinha, número…), o app já volta para a caneta, com a cor da caneta e, se a nota tiver padrão com "Escrita depois", nessa espessura.
+- **Enviar para trás:** novo botão na barra da seleção, ao lado do "Trazer para frente".
+- **Pausar do cronômetro mais confiável:** o botão de pausar/continuar responde mesmo no meio de uma rolagem ou com a mão apoiada na tela.
+- **Abrir espaço (laço):** novo modo na barra do laço. Toque numa altura e arraste para baixo: tudo abaixo desce (em linhas inteiras da pauta/grade), e o que passa do fim da página vai para o começo da próxima. Arrastar para cima fecha o espaço. Se faltar página, uma nova é criada no fim.
+- **Seleção em várias páginas:** um laço que passa por mais de uma página seleciona nas duas. Arraste a seleção para mover; o que cruzar o fim da página vai para a seguinte. Há também "Excluir".
+- **Mais espaço no fim da nota:** o fim da última página pode subir até a altura do botão do dedo, para escrever no fim dela com folga.
+
 ## Novidades da v1.75.0
 
 - **Ponta da seta do atalho ajustável:** a telinha do atalho (Seta → Tamanho) ganhou o ajuste **"Ponta"**, em % do quadrado. Antes a ponta tinha um tamanho mínimo fixo e ficava comprida demais nas setas pequenas.

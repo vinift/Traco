@@ -307,7 +307,7 @@ const UI = {
       sep(); tune(); this.widthChips(hb, 'eraser');
     } else if (t === 'lasso') {
       const L = S.tools.lasso;
-      for (const [m, ic, n] of [['free', 'lassoFree', 'Laço livre'], ['rect', 'lassoRect', 'Laço retangular'], ['shot', 'camera', 'Print da área (vai para a biblioteca)']]) {
+      for (const [m, ic, n] of [['free', 'lassoFree', 'Laço livre'], ['rect', 'lassoRect', 'Laço retangular'], ['shot', 'camera', 'Print da área (vai para a biblioteca)'], ['space', 'spaceIns', 'Abrir espaço: toque numa altura e arraste para baixo (ou para cima, para fechar); o que passar do fim vai para a próxima página']]) {
         const b = el('button', { class: 'cbtn' + (L.mode === m ? ' soft-on' : ''), title: n, onclick: () => { L.mode = m; this.save(); Editor.sel = null; Editor.requestRender(); this.renderOptions(); if (m === 'shot') hint('shot', 'Arraste sobre a área para tirar o print', 1800); } }); b.innerHTML = icon(ic); sr.append(b);
       }
       sep(); /* v0.58: o que o laço pega — por área (dentro do laço) ou passando por cima (o que o traço tocar) */
@@ -765,6 +765,7 @@ const UI = {
     B('cut', 'Recortar', () => Editor.cutSel());
     B('plus', 'Duplicar', () => Editor.duplicateSel());
     B('front', 'Trazer para frente', () => Editor.orderSel(true));
+    B('toBack', 'Enviar para trás', () => Editor.orderSel(false)); /* v1.76 */
     B('lock', 'Bloquear (não move, não apaga e o laço comum ignora)', () => Editor.lockSel(true));
     { const ge = Editor.selElements(), gs = new Set(ge.map((e) => e.grp || '')); /* v1.55.0 */
       if (ge.length > 1 && (gs.size > 1 || gs.has(''))) B('group', 'Agrupar (tocar num item seleciona o grupo inteiro)', () => Editor.groupSel(true));

@@ -189,7 +189,11 @@ const Editor = {
   },
   /* fim da rolagem: o fim da última página fica um pouco acima da borda de baixo da tela (daí em diante é "puxar para adicionar") */
   camMinY() { return -60 / this.cam.z; }, // topo: só um pouquinho acima da 1ª página
-  camMaxBase() { const z = this.cam.z, vh = this.H / z; return Math.max(this.camMinY(), this.totalH - vh + Math.max(220, this.H * 0.3) / z); }, /* v0.27: margem maior embaixo da última página (antes 90 px) antes de começar o "puxar para nova página" */
+  camMaxBase() { const z = this.cam.z, vh = this.H / z; return Math.max(this.camMinY(), this.totalH - vh + Math.max(220, this.H * 0.3, this.endRoom()) / z); },
+  /* v1.76: o fim da última página pode subir até a altura do botão do dedo (a "mãozinha" da barra da esquerda), para escrever no fim dela com folga */
+  endRoom() { const t = performance.now(); if (this._erT && t - this._erT < 1000) return this._er; this._erT = t; let v = this.H * 0.55;
+    try { const b = document.getElementById('btnFinger'), st = document.getElementById('stage'); if (b && st && b.offsetParent) { const r = b.getBoundingClientRect(), q = st.getBoundingClientRect(); const y = r.top + r.height / 2 - q.top; if (y > 40 && y < this.H - 40) v = this.H - y; } } catch (_) {}
+    return (this._er = v); }, /* v0.27: margem maior embaixo da última página (antes 90 px) antes de começar o "puxar para nova página" */
   camMaxY() { return this.camMaxBase() + (this.pull || 0) * 0.6 / this.cam.z; }, // ao puxar, a folha sobe um pouco (efeito elástico)
   /* ---------- puxar para adicionar página (como no Notewise) ---------- */
   PULL_MAX: 260, PULL_ADD: 190, /* v0.23.6: mais exigente (~340 px de puxada, antes ~150) */
@@ -260,7 +264,7 @@ const Editor = {
     if (dom) {
       skipPages = new Set(); if (skip.size) for (const p of note.pages) if (p.elements.some((e) => skip.has(e.id))) skipPages.add(p.id);
       allDone = this.drawDom(vis, st, skipPages);
-      const needOv = skipPages.size || this.sel || this.flash || this.guides || pv;
+      const needOv = skipPages.size || this.sel || this.msel || this.flash || this.guides || pv;
       this._wantMain = !!(needOv || this.crop || this.textEl || this.action); if (this._wantMain) this.mainOn(); /* v0.58.3: a liberação é agendada no fim do draw */
       if (needOv || this._ovDirty) ctx.clearRect(0, 0, this.cMain.width, this.cMain.height);
       this._ovDirty = !!needOv;
@@ -316,7 +320,7 @@ const Editor = {
         else this.clearLive(); }
     }
     this.idleCanvases(this._wantMain); /* v0.58.3: agenda liberar as telas paradas (depois de limpar a prévia do traço) */
-    this.drawSelection(); this.drawFlash(ctx); this.drawGuides(); this.updateHud(); this.positionText(); this.placePull(); this.updateScroll();
+    this.drawSelection(); if (this.msel) this.drawMsel(ctx); this.drawFlash(ctx); this.drawGuides(); this.updateHud(); this.positionText(); this.placePull(); this.updateScroll();
     if (!allDone && !st.zooming) this.requestRender(); // ainda há blocos a desenhar: continua no próximo quadro
     this._drawnCam = { ...this.cam }; this._drawnComplete = allDone && !st.zooming;
     if (st.rendered && !this.inkOn) this._inkKey = null; /* blocos novos: o fundo da tela rápida precisa ser refeito */
@@ -687,6 +691,8 @@ const Editor = {
     if (a.kind === 'erase') { this.eraseAt(a.last, w); a.last = w; this.drawEraserCursor(p); return; }
     if (a.kind === 'crop') return this.cropMove(p);
     if (a.kind === 'cropout') return;
+    if (a.kind === 'space') { a.p1 = p; this.drawSpace(); return; }
+    if (a.kind === 'mmove') { a.p1 = p; this.requestRender(); return; }
     if (a.kind === 'lasso') { if (a.mode === 'free') a.pts.push([p.x, p.y]); else a.pts = [a.pts[0], [p.x, p.y]]; this.drawLasso(); return; }
     if (a.kind === 'move' || a.kind === 'scale' || a.kind === 'rotate') { if (a.start) a.maxD = Math.max(a.maxD || 0, Math.hypot(p.x - a.start.x, p.y - a.start.y)); return this.moveSel(p); }
     if (a.kind === 'vnode') { if (a.start) a.maxD = Math.max(a.maxD || 0, Math.hypot(p.x - a.start.x, p.y - a.start.y)); if ((a.maxD || 0) < 1.2) return; return this.moveVNode(p); }
@@ -704,6 +710,8 @@ const Editor = {
     if (a.kind === 'draw') { if (e && e.pointerType === 'pen' && e.clientX != null) { this.action = a; try { this.addDrawPoint(e); } catch (er) { console.warn(er); } this.action = null; } return this.endDraw(a); } /* v1.2.1: o ponto onde a caneta levantou também entra (a tinta nativa já ia até ele — sem isto o fim do traço "voltava" um pouco ao trocar) */
     if (a.kind === 'erase') { this.clearLive(); this.opCommit(); return; }
     if (a.kind === 'lasso') return this.endLasso(a);
+    if (a.kind === 'space') return this.endSpace(a);
+    if (a.kind === 'mmove') { a.p1 = this.pt(e) || a.p1; return this.endMmove(a); }
     if (a.kind === 'move') { const p = this.pt(e), md = Math.max(a.maxD || 0, Math.hypot(p.x - a.start.x, p.y - a.start.y)), tap = this.isTapMove(a, md); /* v0.25.1: só é toque se quase não mexeu (antes < 8 px: arrastar um pouquinho voltava ao lugar) */ if (tap) { this.selTf = null; this.guides = null; this.ratioLabel = null; this.requestRender(); if (this.vEditEl()) return this.vTap(p, null); return this.tapOnSel(a, p); } }
     if (a.kind === 'vnode' && this.isTapMove(a, a.maxD || 0)) { this.selTf = null; this.requestRender(); return this.vTap(this.pt(e), a.node || this._vn); } /* toque num ponto (sem arrastar) */
     if (a.kind === 'move' || a.kind === 'scale' || a.kind === 'rotate' || a.kind === 'vnode') return this.endMoveSel();
@@ -923,6 +931,8 @@ const Editor = {
   /* --- Laço / seleção --- */
   startLasso(base, p, w) {
     const mode = (Store.settings.tools.lasso || {}).mode || 'free';
+    if (this.msel) { if (mode !== 'space' && this.mselHit(p)) { this.action = { ...base, kind: 'mmove', p0: p }; return; } this.mselClear(); } /* v1.76: seleção em várias páginas */
+    if (mode === 'space' && this.flowOk()) { this.sel = null; const pi = this.pageIndexAt(w.x, w.y, true); if (pi < 0) return; const l = this.local(pi, w.x, w.y); this.action = { ...base, kind: 'space', pi, y0: clamp(l.y, 0, this.note.pages[pi].h), p0: p }; this.drawSpace(); return; } /* v1.76: abrir espaço */
     const k = mode !== 'shot' && this.sel && this.selHit(p);
     if (k) { this.action = { ...base, kind: k, hh: this._sh, start: p, t0: performance.now(), box: this.selScreenBox(), penFree: base.ptype === 'pen' }; /* v0.25: com a caneta, mover/redimensionar/girar é sempre livre (sem grudar), como com o 2º dedo */ if (k === 'tableact') { this.action.th = this._thit; this.startTableAct(this.action); } return; }
     this.tsel = null;
@@ -1004,6 +1014,11 @@ const Editor = {
   },
   endLasso(a) {
     this.clearLive(); const page = this.note.pages[a.pi]; if (!page) return;
+    if (!a._one && a.mode !== 'shot' && this.flowOk() && a.pts.length > 1) { /* v1.76: laço que passa por mais de uma página seleciona em todas */
+      const pis = new Set(); for (const [x, y] of this.lassoPoly(a)) { const w = this.toWorld(x, y), i = this.pageIndexAt(w.x, w.y); if (i >= 0) pis.add(i); }
+      if (pis.size > 1) { const lo = Math.min(...pis), hi = Math.max(...pis), ids = new Set(); let one = null, cnt = 0;
+        for (let i = lo; i <= hi; i++) { this.endLasso({ ...a, pi: i, _one: true }); if (this.sel && this.sel.ids.size) { cnt++; one = this.sel; for (const id of this.sel.ids) ids.add(id); } }
+        this.sel = null; if (cnt === 1) this.sel = one; else if (cnt > 1) this.msel = ids; this.requestRender(); return; } }
     if (a.mode === 'shot') { const L = Store.settings.tools.lasso; L.mode = 'free'; Store.saveSettings(); UI.renderOptions(); return this.captureArea(a.pi, this.lassoPoly(a)); } /* v0.25: depois do print o laço volta a ser o livre */
     const canSel = (e) => !e.lock || (Store.settings.tools.lasso || {}).locked;
     const toL = ([x, y]) => { const w = this.toWorld(x, y), l = this.local(a.pi, w.x, w.y); return [l.x, l.y]; };

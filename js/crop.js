@@ -373,6 +373,7 @@ Object.assign(Editor, {
     this.qkSync();
     const c = this.quickCell(p); if (!c) return false; const seq = !!this.SEQ[kind], els = this.quickEls(kind, c, seq ? this.seqNext(kind) : 0);
     const g = uid(); for (const e of els) { e.qg = g; e.qk = kind; this.recAdd(c.page, e); } this.opCommit(); if (seq) this.setSeqNext(kind, this.seqNext(kind) + 1);
+    if (this.tool !== 'pen' && typeof UI !== 'undefined' && UI.setTool) UI.setTool('pen'); /* v1.76: depois do atalho, já na caneta para escrever */
     { const np = this.qkPen(kind); if (np && np.pen) this.penTo(np.after > 0 ? np.after : np.w); } /* v1.41: a caneta fica com a espessura do hífen (título); v1.52: ou do tópico */
     return true;
   },
@@ -704,3 +705,95 @@ Object.assign(Editor, {
 /* ação do toque duplo da caneta (configuração; quem tinha desligado os "três toques" fica com "nada") */
 const PEN_DOUBLE_ACTIONS = [['lassoToggle', 'Alternar laço ↔ caneta'], ['hyphen', 'Hífen no quadrado tocado'], ['bullet', 'Tópico (bolinha) no quadrado tocado'], ['eraserToggle', 'Alternar caneta ↔ borracha'], ['undo', 'Desfazer'], ['redo', 'Refazer'], ['read', 'Modo leitura liga/desliga'], ['none', 'Nada (desligado)']];
 function penDoubleAction() { const S = Store.settings; return S.penDouble || (S.penTriple === false ? 'none' : 'lassoToggle'); }
+
+/* v1.76: escrita que passa de uma página para a outra — "Abrir espaço" (laço) e seleção em várias páginas.
+   A nota vira uma faixa contínua (V = soma das alturas das páginas acima + y); o que é movido vai em FAIXAS (itens que se
+   sobrepõem na vertical andam juntos, para a linha não se partir). Faixa que passa do fim da página vai para o começo da
+   seguinte (margem de cima, mesma posição na pauta/grade), e o que vem depois desce o mesmo tanto. Sem página, cria uma no fim. */
+Object.assign(Editor, {
+  flowOk() { return !!(this.note && this.note.mode !== 'infinite' && this.note.pages.length); },
+  flowGrid(page) { try { const R = this.ruledFor(page); return R && R.s > 2 ? R : null; } catch (_) { return null; } },
+  flowMove(items, dx, dy) {
+    const P = this.note.pages, n = P.length; if (!items.length) return null;
+    const last = P[n - 1], tp = last.pdf ? { w: 794, h: 1123, template: null } : { w: last.w, h: last.h, template: last.template || null };
+    const pg = (j) => P[j] || tp, base = []; let acc = 0; for (const p of P) { base.push(acc); acc += p.h; }
+    const B = (j) => (j < n ? base[j] : acc + (j - n) * tp.h), H = (j) => pg(j).h, M = (j) => Math.min(40, H(j) * 0.04);
+    const jAt = (V) => { if (V < 0) return 0; if (V >= acc) return n + Math.floor((V - acc) / tp.h); let j = 0; while (j + 1 < n && base[j + 1] <= V) j++; return j; };
+    const md = (a, s) => ((a % s) + s) % s;
+    const it = items.map((o) => { const b = elBBox(o.e); return { ...o, b, V1: B(o.pi) + b.y, V2: B(o.pi) + b.y + b.h }; }).sort((a, b) => a.V1 - b.V1);
+    const bands = []; for (const x of it) { const c = bands[bands.length - 1]; if (c && x.V1 <= c.V2 + 1) { c.V2 = Math.max(c.V2, x.V2); c.items.push(x); } else bands.push({ V1: x.V1, V2: x.V2, pi: x.pi, items: [x] }); }
+    let extra = 0; const out = [];
+    for (const bd of bands) {
+      const h = bd.V2 - bd.V1, j0 = bd.pi, y0 = bd.V1 - B(j0), G0 = this.flowGrid(pg(j0)), target = bd.V1 + dy + extra;
+      let j = jAt(target), y = target - B(j);
+      const phase = (jj, yy) => { const G = this.flowGrid(pg(jj)); if (!G || !G0 || Math.abs(G.s - G0.s) > 0.01) return yy; let d = md(y0 - G0.o, G.s) - md(yy - G.o, G.s); if (d > G.s / 2) d -= G.s; if (d <= -G.s / 2) d += G.s; return yy + d; };
+      const top = (jj) => { const m = M(jj), G = this.flowGrid(pg(jj)); if (!G || !G0 || Math.abs(G.s - G0.s) > 0.01) return m; let yy = G.o + md(y0 - G0.o, G.s); while (yy < m) yy += G.s; return yy; };
+      y = phase(j, y); if (j !== j0 && y < M(j)) y = top(j);
+      if (y < 0) y = 0;
+      for (let g = 0; g < 60 && y + h > H(j) - M(j) && h <= H(j) - 2 * M(j); g++) { j++; y = top(j); }
+      extra += B(j) + y - target;
+      for (const x of bd.items) out.push({ x, j, ddy: y + (B(x.pi) + x.b.y - bd.V1) - x.b.y });
+    }
+    const need = Math.max(...out.map((o) => o.j)) + 1;
+    this.opBegin();
+    if (need > n) { const a = P.slice(); for (let j = n; j < need; j++) P.push(newPage(tp.w, tp.h, tp.template ? clone(tp.template) : null)); this.curOp.changes.push({ k: 'pages', a, b: P.slice() }); }
+    out.sort((a, b) => P[a.x.pi].elements.indexOf(a.x.e) - P[b.x.pi].elements.indexOf(b.x.e));
+    const where = new Map();
+    for (const o of out) {
+      const nw = transformEl(clone(o.x.e), { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy: o.ddy });
+      if (o.j === o.x.pi) this.recReplace(P[o.j], o.x.e, nw); else { this.recRemove(P[o.x.pi], o.x.e); this.recAdd(P[o.j], nw); }
+      where.set(nw.id, o.j);
+    }
+    this.opCommit(); this.computeLayout(); this.clampCam(); this.markChanged(); this.requestRender();
+    return where;
+  },
+  /* "Abrir espaço": tudo abaixo da altura tocada (nesta página e nas seguintes) desce (ou sobe, arrastando para cima) */
+  spaceDy(a) { const z = this.cam.z, page = this.note.pages[a.pi]; let dy = ((a.p1 ? a.p1.y : a.p0.y) - a.p0.y) / z; const G = this.flowGrid(page); if (G) dy = Math.round(dy / G.s) * G.s;
+    if (dy < 0) { let lim = a.y0; for (const e of page.elements) { const b = elBBox(e); if (b.y < a.y0 - 0.5) lim = Math.min(lim, a.y0 - (b.y + b.h)); } dy = Math.max(dy, -Math.max(0, lim)); if (G) dy = -Math.floor(-dy / G.s + 1e-6) * G.s; }
+    return dy; },
+  drawSpace() {
+    this.liveOn(); const a = this.action, c = this.lctx, d = this.dpr; this.clearLive(); c.setTransform(d, 0, 0, d, 0, 0);
+    const o = this.layout[a.pi], page = this.note.pages[a.pi], s0 = this.toScreen(o.x, o.y + a.y0), x1 = s0.x, x2 = this.toScreen(o.x + page.w, 0).x, dy = this.spaceDy(a), h = dy * this.cam.z;
+    c.fillStyle = dy >= 0 ? 'rgba(124,58,237,.12)' : 'rgba(239,68,68,.12)'; c.fillRect(x1, Math.min(s0.y, s0.y + h), x2 - x1, Math.abs(h));
+    c.strokeStyle = '#7c3aed'; c.lineWidth = 2; c.setLineDash([8, 5]); c.beginPath(); c.moveTo(x1, s0.y); c.lineTo(x2, s0.y); c.stroke(); c.setLineDash([]);
+    if (dy) { c.beginPath(); c.moveTo(x1, s0.y + h); c.lineTo(x2, s0.y + h); c.stroke(); }
+    const G = this.flowGrid(page), t = dy === 0 ? 'arraste para baixo para abrir espaço' : (dy > 0 ? '+ ' : '− ') + (G ? Math.round(Math.abs(dy) / G.s) + ' linha(s)' : Math.round(Math.abs(dy)) + ' de espaço');
+    c.font = '600 13px system-ui, sans-serif'; const tw = c.measureText(t).width, lx = Math.max(8, Math.min(this.W - tw - 20, (x1 + x2) / 2 - tw / 2)), ly = s0.y - 12;
+    c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(lx - 6, ly - 15, tw + 12, 21); c.fillStyle = '#5b21b6'; c.fillText(t, lx, ly);
+  },
+  endSpace(a) {
+    this.clearLive(); const dy = this.spaceDy(a); if (!dy) return;
+    const P = this.note.pages, items = [];
+    for (let j = a.pi; j < P.length; j++) for (const e of P[j].elements) { if (e.lock) continue; if (j === a.pi && elBBox(e).y < a.y0 - 0.5) continue; items.push({ pi: j, e }); }
+    if (!items.length) return hint('space0', 'Não há nada abaixo dessa altura para descer');
+    this.flowMove(items, 0, dy);
+  },
+  /* seleção em várias páginas (laço que passa por mais de uma página) */
+  mselParts() { const m = this.msel; if (!m) return []; const out = []; this.note.pages.forEach((p, pi) => { const els = p.elements.filter((e) => m.has(e.id)); if (els.length) out.push({ pi, page: p, els }); }); return out; },
+  mselBoxes() { return this.mselParts().map((q) => { const b = bboxUnion(q.els), o = this.layout[q.pi], a = this.toScreen(o.x + b.x, o.y + b.y); return { ...q, x: a.x, y: a.y, w: b.w * this.cam.z, h: b.h * this.cam.z }; }); },
+  mselClear() { this.msel = null; const bar = document.getElementById('mselBar'); if (bar) bar.remove(); this.requestRender(); },
+  mselHit(p) { return this.mselBoxes().some((b) => p.x >= b.x - 12 && p.x <= b.x + b.w + 12 && p.y >= b.y - 12 && p.y <= b.y + b.h + 12); },
+  drawMsel(ctx) {
+    if (!this.msel) return; if (this.tool !== 'lasso' || !this.note) return this.mselClear();
+    const bx = this.mselBoxes(); if (!bx.length) return this.mselClear();
+    const a = this.action && this.action.kind === 'mmove' ? this.action : null, ox = a && a.p1 ? a.p1.x - a.p0.x : 0, oy = a && a.p1 ? a.p1.y - a.p0.y : 0, d = this.dpr;
+    ctx.save(); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.strokeStyle = '#7c3aed'; ctx.fillStyle = 'rgba(124,58,237,.07)';
+    for (const b of bx) { ctx.fillRect(b.x - 6 + ox, b.y - 6 + oy, b.w + 12, b.h + 12); ctx.strokeRect(b.x - 6 + ox, b.y - 6 + oy, b.w + 12, b.h + 12); }
+    ctx.restore(); this.mselBar(bx);
+  },
+  mselBar(bx) {
+    let bar = document.getElementById('mselBar'); const n = this.msel.size;
+    if (!bar) { bar = el('div', { id: 'mselBar', class: 'msel-bar' }); document.getElementById('editor').append(bar); }
+    const key = n + ':' + bx.length; if (bar._k === key) return; bar._k = key; bar.innerHTML = '';
+    bar.append(el('span', {}, `${n} item(ns) em ${bx.length} páginas · arraste para mover`),
+      el('button', { class: 'cbtn', onclick: () => { const P = this.mselParts(); for (const q of P) for (const e of q.els) if (!e.lock) this.recRemove(q.page, e); this.opCommit(); this.mselClear(); } }, 'Excluir'),
+      el('button', { class: 'cbtn', title: 'Desfazer a seleção', onclick: () => this.mselClear() }, '✕'));
+  },
+  endMmove(a) {
+    const p1 = a.p1 || a.p0, z = this.cam.z; if (Math.hypot(p1.x - a.p0.x, p1.y - a.p0.y) < 4) { this.requestRender(); return; }
+    const parts = this.mselParts(); if (!parts.length) return this.mselClear();
+    let dy = (p1.y - a.p0.y) / z; const G = this.flowGrid(parts[0].page); if (G) dy = Math.round(dy / G.s) * G.s;
+    const items = []; for (const q of parts) for (const e of q.els) if (!e.lock) items.push({ pi: q.pi, e });
+    const w = this.flowMove(items, (p1.x - a.p0.x) / z, dy); if (w) this.msel = new Set(w.keys()); this.requestRender();
+  },
+});
