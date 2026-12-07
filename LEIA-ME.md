@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.82.1
+
+- **Número romano do atalho rápido: tudo no estilo manuscrito.** As letras agora são sempre as manuscritas (juntinhas, como escrito à mão). Na telinha do atalho, a linha "Manuscrito" tem três variações: **Serifa única** (padrão — uma barra em cima e outra embaixo do número inteiro, como era o Manuscrito), **Serifado** (tracinho em cima e embaixo de cada letra) e **Sem serifa** (só os traços). Quem usava o antigo "Serifa única" passa para a nova.
+
 ## Novidades da v1.82.0
 
 - Questões das aulas com o mesmo enunciado, da mesma prova, agora ficam juntas numa página só, como já acontecia com as do TEC. Isso vale para dois casos: quando o texto do caso se repete em cada questão (ex.: as três do Túlio, CEBRASPE TCE RJ 2022) e quando há um "Texto para as próximas questões". O enunciado fica em cima, e o quadro de baixo mostra um item por vez, com as setas ‹ ›. Só entram questões de Certo/Errado.
