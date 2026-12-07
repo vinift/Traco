@@ -153,6 +153,17 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.82.0
+
+- Questões das aulas com o mesmo enunciado, da mesma prova, agora ficam juntas numa página só, como já acontecia com as do TEC. Isso vale para dois casos: quando o texto do caso se repete em cada questão (ex.: as três do Túlio, CEBRASPE TCE RJ 2022) e quando há um "Texto para as próximas questões". O enunciado fica em cima, e o quadro de baixo mostra um item por vez, com as setas ‹ ›. Só entram questões de Certo/Errado.
+- Recortes das questões das aulas corrigidos:
+  - O comando que vem antes do número ("Considerando os conceitos…, julgue o item a seguir.") ficava de fora e agora aparece.
+  - Quando a questão passa de uma página para outra na aula, não fica mais um vão em branco no meio do texto.
+  - No "Texto para as próximas questões", o começo das linhas não é mais cortado à esquerda.
+  - O número da questão que a aula desenha à parte ("10.", "12.") não aparece mais em pedaços.
+- Os cadernos que têm questões de aulas são ajustados uma vez quando você os abre. As questões, as respostas, as dúvidas e o que você escreveu continuam lá. As questões de um mesmo grupo passam a ficar seguidas, então os números podem mudar a partir delas.
+- Cadernos só com questões do TEC não mudam.
+
 ## Novidades da v1.81.2
 
 - Questões das aulas com as alternativas "C) Certo." e "E) Errado." agora viram Certo/Errado, com gabarito (antes apareciam como A–E e "sem gabarito"). O recorte termina antes dessas duas linhas.

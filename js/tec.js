@@ -179,7 +179,7 @@ const Tec = {
     return 1;
   },
   gSyncAll(note, direct) { const T = note.tec; if (!T || !T.gbx) return; for (const gid of Object.keys(T.gbx)) this.gSync(note, gid, direct); },
-  gSwitch(note, gid, n) { const T = note.tec; if (!T.gbx || !T.gbx[gid] || this.gCur(T, gid) === String(n)) return; (T.gcur = T.gcur || {})[gid] = String(n); Editor.markChanged(); this.gSync(note, gid, false, true); },
+  gSwitch(note, gid, n) { const T = note.tec; if (!T.gbx || !T.gbx[gid] || this.gCur(T, gid) === String(n)) return; { const o = this.gCur(T, gid); if (o && T.q[o] && T.q[o].est && typeof Estr !== 'undefined') try { Estr.closeCm(note, o); } catch (_) {} } /* v1.82: o comentário do item que sai fecha */ (T.gcur = T.gcur || {})[gid] = String(n); Editor.markChanged(); this.gSync(note, gid, false, true); },
   /* v1.38.4: refaz as marcas (resposta e dúvida) dos cadernos montados a partir dos dados (T.ans/T.d), na página e no lugar certos.
      Remontagens antigas espalharam marcas para outras questões (o pbox velho entrava na caixa do item e mudava a "dona" no inkPack).
      Só mexe nas questões cujas marcas não batem com o esperado. direct = nota fora do editor (mexe nas listas sem desfazer). */
@@ -354,7 +354,7 @@ const Tec = {
      última resposta errada/com dúvida) e gera um PDF: cada questão recortada do original (embedPage, continua vetor) com uma
      faixa de cabeçalho própria (número · assunto · banca) e o número novo por cima do antigo. Devolve {bytes, tec} — tec já
      com os retângulos no PDF novo (não precisa reconhecer de novo). */
-  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, order = 'mix', sp = 'none', notes = null, group = true } = {}, onStep = () => {}) {
+  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, order = 'mix', sp = 'none', notes = null, group = true, regroup = false } = {}, onStep = () => {}) {
     const lib = await PdfCache.loadLib(), PL = await loadPdfLib(), out = await PL.PDFDocument.create(), seen = this.seen();
     const font = await out.embedFont(PL.StandardFonts.Helvetica), bold = await out.embedFont(PL.StandardFonts.HelveticaBold);
     const items = [], byId = new Set();
@@ -381,6 +381,7 @@ const Tec = {
     if (!keep && order !== 'seq') this.spreadHi(list); /* v1.49: PF/PRF espalhadas pelo caderno */
     /* v1.68: questões com o MESMO enunciado (só muda o item final) ficam em sequência; as seguintes mostram só o item */
     const SG = group ? this.stemGroups(list) : new Map(); if (SG.size && !keep) list = this.groupOrder(list, SG);
+    else if (SG.size && regroup) { const L2 = this.groupOrder(list, SG); if (L2.some((it, i) => it !== list[i])) { list = L2; keep = Object.fromEntries(list.map((it, i) => [it.q.id, i + 1])); } } /* v1.82: atualização com grupos novos — junta os itens e renumera na ordem de agora */
     const gOf = (k) => (k >= 0 && k < list.length ? SG.get(list[k]) : null) || null;
     if (!list.length) return { matCount, n: 0, empty: true };
     const ansi = (t) => String(t || '').replace(/[–—]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x20-\x7e\xa0-\xff]/g, '?');
@@ -391,30 +392,39 @@ const Tec = {
     /* v1.39: rascunho embaixo de cada questão — espaço quadriculado fixo (pt) logo depois do cartão */
     const spPt = this.SPACE[sp] || 0;
     /* v1.79: só as páginas usadas de cada PDF entram (a aula do Estratégia tem 100–200 páginas; embutir todas pesava o caderno) */
-    const need = new Map(); for (const it of list) { const a0 = (it.q.pre || it.q.nr)[0], z0 = (it.q.e || it.q.end || it.q.nr)[0], S = need.get(it.pdl) || need.set(it.pdl, new Set()).get(it.pdl); for (let p = a0; p <= z0; p++) S.add(p); }
+    const need = new Map(); for (const it of list) { const a0 = it.q.est ? Math.min(...[it.q.pre, it.q.top, it.q.nr].filter(Boolean).map((v) => v[0])) : (it.q.pre || it.q.nr)[0], z0 = (it.q.e || it.q.end || it.q.nr)[0], S = need.get(it.pdl) || need.set(it.pdl, new Set()).get(it.pdl); for (let p = a0; p <= z0; p++) S.add(p); }
     const embOf = async (pdl, pg) => { let C = embC.get(pdl); if (!C) { const L = [...(need.get(pdl) || [])].sort((a, b) => a - b); for (const p of L) this.pruneRes(PL, pdl.getPage(p)); const E2 = await out.embedPages(L.map((p) => pdl.getPage(p))); C = new Map(L.map((p, i) => [p, E2[i]])); embC.set(pdl, C); } if (!C.has(pg)) C.set(pg, (await out.embedPages([pdl.getPage(pg)]))[0]); return C.get(pg); };
     let page = null, pgN = -1, y = 0; const embC = new Map(), vis = {}, tq = {}, gab = {}, newPage = () => { page = out.addPage([W, H]); pgN++; y = TOP; };
     const RR = (x0, y0, w, h, r) => `M ${x0 + r} ${y0} H ${x0 + w - r} Q ${x0 + w} ${y0} ${x0 + w} ${y0 + r} V ${y0 + h - r} Q ${x0 + w} ${y0 + h} ${x0 + w - r} ${y0 + h} H ${x0 + r} Q ${x0} ${y0 + h} ${x0} ${y0 + h - r} V ${y0 + r} Q ${x0} ${y0} ${x0 + r} ${y0} Z`;
     const U = (v) => Math.round((v / K) * 10) / 10;
     /* v1.69.2: página do grupo — enunciado (recorte do PDF) no topo, um quadro com o item da vez (texto do app, setas ‹ ›, Certo/Errado
        no PDF, iguais para todos os itens) e o rascunho no resto da página. Devolve o índice depois do grupo. */
+    /* v1.82: aula do Estratégia — na troca de página o recorte vai até o último texto da página e recomeça no 1º da seguinte
+       (antes ia até o rodapé e começava logo abaixo da onda do cabeçalho: vão grande no meio do texto). Só se o vão for pequeno
+       (≤ 80 un.): uma figura maior no fim/começo da página não é cortada. */
+    const tight = (q, PH, pm) => ({ ft: (pg) => { const f = Math.min(PH(pg), pm(pg).ft) - 4, b = q.est && q.br && q.br[pg], t = b ? b[1] + 3 : 0; return b && pg >= (q.top || q.nr)[0] && t < f && f - t <= 80 ? t : f; },
+      hb: (pg) => { const h = pm(pg).hb + 4, b = q.est && q.br && q.br[pg], t = b ? b[0] - 3 : 0; return b && pg > (q.top || q.nr)[0] && t > h && t - h <= 80 ? t : h; } });
+    /* v1.82: começo da questão — o comando "Julgue o item…" que vem antes do número (aula do Estratégia) também entra */
+    const startOf = (q) => (q.pre ? [q.pre[0], 0, q.pre[1]] : q.est && q.top && (q.top[0] < q.nr[0] || (q.top[0] === q.nr[0] && q.top[1] < q.nr[2] - 1)) ? [q.top[0], 0, q.top[1]] : q.nr);
+    /* onde começa o item de cada questão do grupo ([página, y] do topo da linha) */
+    const cutOf = (gr, it) => { const q = it.q; if (gr.pre) { const t = q.top && (q.top[0] > gr.z[0] || (q.top[0] === gr.z[0] && q.top[1] > gr.z[1] + 1)) ? q.top : [q.nr[0], q.nr[2]]; return [t[0], t[1], t[1] - 3]; } const l = (q.est ? q.lp : q.ln)[gr.p], pl = q.est && q.lp[gr.p - 1]; return [l[0], l[1], pl && pl[0] === l[0] ? Math.max(l[1] - 3, pl[1] + pl[2] + 0.3) : l[1] - 3]; }; /* 3º valor: topo do recorte (na aula, sem as pernas das letras da linha de cima) */
     const grpJobs = [];
     const grpPage = async (k) => {
       const gr = gOf(k), mem = []; let j = k; while (j < list.length && gOf(j) === gr) mem.push(list[j++]);
       const nums = mem.map((it, i) => (keep ? String(keep[it.q.id] || k + i + 1) : String(k + i + 1)));
       const f0 = mem[0], q0 = f0.q; onStep(`Montando a questão ${k + 1} de ${list.length}`);
-      const helpers = (it) => { const PH = (pg) => it.pdl.getPage(pg).getSize().height / K, pmq = (pg) => it.R.pm[pg] || { hb: 0, ft: PH(pg) }; return { ft: (pg) => Math.min(PH(pg), pmq(pg).ft) - 4, hb: (pg) => pmq(pg).hb + 4 }; };
-      const span = (it, a0, ay, z0, zy) => { const { ft, hb } = helpers(it), P = []; if (a0 === z0) P.push([a0, ay, zy]); else { P.push([a0, ay, ft(a0)]); for (let pg = a0 + 1; pg < z0; pg++) P.push([pg, hb(pg), ft(pg)]); P.push([z0, hb(z0), zy]); } return P; };
-      const cutL = q0.ln[gr.p], a = q0.nr, y0 = a[2] - 6, stemP = span(f0, a[0], y0, cutL[0], cutL[1] - 1);
-      const itP = mem.map((it) => { const q = it.q, cl = q.ln[gr.p], z = q.c || q.e; return span(it, cl[0], cl[1] - 3, z ? z[0] : q.end[0], z ? z[2] - 2 : q.end[1]); });
+      const helpers = (it) => { const PH = (pg) => it.pdl.getPage(pg).getSize().height / K, pmq = (pg) => it.R.pm[pg] || { hb: 0, ft: PH(pg) }; return tight(it.q, PH, pmq); };
+      const span = (it, a0, ay, z0, zy) => { const { ft, hb } = helpers(it), P = []; if (a0 === z0) P.push([a0, ay, zy]); else { P.push([a0, ay, ft(a0)]); for (let pg = a0 + 1; pg < z0; pg++) P.push([pg, hb(pg), ft(pg)]); P.push([z0, hb(z0), zy]); } return it.q.est ? P.filter(([, u, v]) => v - u > 0.5) : P; };
+      const cutL = gr.pre ? gr.z : cutOf(gr, f0), a = gr.pre ? [q0.pre[0], 0, q0.pre[1]] : startOf(q0), y0 = a[2] - 6, stemP = span(f0, a[0], y0, cutL[0], cutL[1] - (gr.pre ? 4 : 1));
+      const itP = mem.map((it) => { const q = it.q, cl = cutOf(gr, it), z = q.c || q.e; return span(it, cl[0], cl[2], z ? z[0] : q.end[0], z ? z[2] - 2 : q.end[1] + (q.est ? 4 : 0)); });
       const hOf = (P) => P.reduce((s0, [, u, v]) => s0 + (v - u) * K, 0), stemH = hOf(stemP), itH = Math.max(...itP.map(hOf));
       const HBq = 44, cardH = HBq + 8 + stemH + 8, HDR = 26, bh = 15, boxH = HDR + 6 + itH + 8 + bh + 12;
       if (cardH + 6 + boxH + 110 > H - 24 - TOP) return null; /* não cabe numa página: fica com os cartões da v1.68 */
       if (!page || y > TOP) newPage();
       const cx = M - 8, cw = cwPt + 16, ACC = PL.rgb(0.486, 0.227, 0.929), GR = PL.rgb(0.78, 0.8, 0.85), pf = this.isPF(q0.banca), GOLD = PL.rgb(0.79, 0.6, 0.11), NAVY = PL.rgb(0.07, 0.19, 0.42), gid = nums[0];
-      const clip = async (it, P, yy, cover) => { const left = Math.max(8, it.q.nr[1] - 8); for (const [pg, u, v] of P) { const sp0 = it.pdl.getPage(pg), Hs = sp0.getSize().height, emb = await embOf(it.pdl, pg), hp = (v - u) * K, by = H - yy - hp;
+      const clip = async (it, P, yy, cover) => { const left = Math.max(8, lxOf(it.q) - 8); for (const [pg, u, v] of P) { const sp0 = it.pdl.getPage(pg), Hs = sp0.getSize().height, emb = await embOf(it.pdl, pg), hp = (v - u) * K, by = H - yy - hp;
         page.pushOperators(PL.pushGraphicsState(), PL.rectangle(M, by, cwPt, hp), PL.clip(), PL.endPath()); page.drawPage(emb, { x: M - left * K, y: by - (Hs - v * K) }); page.pushOperators(PL.popGraphicsState());
-        if (cover && pg === cover[0] && cover[2] >= u && cover[2] <= v) page.drawRectangle({ x: (M / K + cover[1] - left) * K - 1, y: H - (yy / K + cover[2] - u + cover[4]) * K, width: cover[3] * K + 3, height: cover[4] * K, color: PL.rgb(1, 1, 1) });
+        if (cover && pg === cover[0] && cover[2] >= u && cover[2] <= v) page.drawRectangle({ x: (M / K + cover[1] - left) * K - 1, y: H - (yy / K + cover[2] - u + cover[4]) * K, width: cover[3] * K + (it.q.est ? 0.8 : 3), height: cover[4] * K, color: PL.rgb(1, 1, 1) });
         (vis[pgN] = vis[pgN] || []).push([it.si, pg, u, v, left, U(yy)]); yy += hp; } };
       /* uma página por item (o 1º no lugar; os outros no fim do PDF, trocados pelas setas): enunciado igual, quadro com o recorte do item */
       const draw = async (i) => {
@@ -432,15 +442,15 @@ const Tec = {
         const arw = (x0, dir, on) => { page.drawSvgPath(RR(0, 0, 24, 15, 7.5), { x: x0, y: H - byN, color: on ? PL.rgb(0.93, 0.91, 0.996) : PL.rgb(0.96, 0.96, 0.97) }); page.drawSvgPath(dir < 0 ? 'M 14 3.5 L 9 7.5 L 14 11.5' : 'M 10 3.5 L 15 7.5 L 10 11.5', { x: x0, y: H - byN, borderColor: on ? ACC : GR, borderWidth: 1.6 }); return [U(x0), U(byN), U(24), U(15)]; };
         const xA = bxN + Math.max(26, nW) + 10, prev = arw(xA, -1, i > 0), next = arw(xA + 30, 1, i < mem.length - 1);
         page.drawText(`item ${i + 1} de ${mem.length}`, { x: xA + 64, y: H - byN - 11, size: 8.5, font, color: PL.rgb(0.42, 0.45, 0.5) });
-        const tecT = `TEC nº ${it.num}  >`, tw = bold.widthOfTextAtSize(tecT, 8), tx = cx + cw - 14 - tw; page.drawText(tecT, { x: tx, y: H - byN - 10.8, size: 8, font: bold, color: ACC });
-        await clip(it, itP[i], by0 + HDR + 6, null);
+        const tecT = it.q.est ? 'Estratégia' : `TEC nº ${it.num}  >`, tw = bold.widthOfTextAtSize(tecT, 8), tx = cx + cw - 14 - tw; page.drawText(tecT, { x: tx, y: H - byN - 10.8, size: 8, font: bold, color: ACC });
+        await clip(it, itP[i], by0 + HDR + 6, it.q.est ? it.q.nr : null); /* v1.82: na aula o item pode começar na linha do número: some como nos cartões */
         const mk = (lab, x0) => { const w0 = bold.widthOfTextAtSize(lab, 9) + 22; page.drawSvgPath(RR(0, 0, w0, bh, 7.5), { x: x0, y: H - rowY, color: PL.rgb(1, 1, 1), borderColor: GR, borderWidth: 0.9 }); page.drawText(lab, { x: x0 + 11, y: H - rowY - bh + 4.4, size: 9, font: bold, color: PL.rgb(0.2, 0.24, 0.3) }); return [pgN, U(x0), U(rowY), U(w0), U(bh), 1]; };
         const cB = mk('Certo', cx + 12), eB = mk('Errado', cB[1] * K + cB[3] * K + 8), s0 = by0 + boxH + 8, gh = H - 24 - s0;
         this.drawSpace(page, PL, RR, cx, s0, cw, gh, H, font);
-        return { cB, eB, nr: [pgN, U(bxN), U(byN), U(Math.max(26, nW)), U(15)], prev, next, tec: [U(tx - 4), U(byN), U(tw + 8), U(15)], box: [pgN, U(cx), U(by0), U(cw), U(boxH)], sp: [pgN, U(s0), U(gh)], top: [pgN, U(yTop)] };
+        return { cB, eB, nr: [pgN, U(bxN), U(byN), U(Math.max(26, nW)), U(15)], prev, next, tec: it.q.est ? null : [U(tx - 4), U(byN), U(tw + 8), U(15)], box: [pgN, U(cx), U(by0), U(cw), U(boxH)], sp: [pgN, U(s0), U(gh)], top: [pgN, U(yTop)] };
       };
       const G = await draw(0);
-      mem.forEach((it, i) => { const n = nums[i]; tq[n] = { bot: G.box[2] + G.box[4], id: it.q.id, banca: it.q.banca, mat: it.q.mat, ass: it.q.ass, c: G.cB, e: G.eB, btn: 1, nr: G.nr, top: G.top, hd: null, on: it.num, gid }; gab[n] = it.g; });
+      mem.forEach((it, i) => { const n = nums[i]; tq[n] = { bot: G.box[2] + G.box[4], id: it.q.id, banca: it.q.banca, mat: it.q.mat, ass: it.q.ass, c: G.cB, e: G.eB, btn: 1, nr: G.nr, top: G.top, hd: null, on: it.num, gid }; if (it.q.est) { Object.assign(tq[n], { est: 1, md: it.q.md, src: it.si }); if (it.q.cm) { tq[n].cm = it.q.cm; tq[n].cl = it.q.cl; } } gab[n] = it.g; });
       tq[gid].sp = G.sp; GB[gid] = { items: nums, box: G.box, nav: { prev: G.prev, next: G.next, tec: G.tec }, var: [G.box[0]] };
       grpJobs.push({ gid, draw, m: mem.length });
       y = H; return j;
@@ -449,11 +459,11 @@ const Tec = {
     for (let k = 0; k < list.length; k++) {
       if (gOf(k)) { const r = await grpPage(k); if (r) { k = r - 1; continue; } } /* v1.69.2: página do grupo (v1.70.1: PDF, uma página por item) */
       const { q, num, g, R, pdl } = list[k], n = keep ? String(keep[q.id] || k + 1) : String(k + 1); if (k % 10 === 0) onStep(`Montando a questão ${k + 1} de ${list.length}`);
-      const PH = (pg) => pdl.getPage(pg).getSize().height / K, pm = (pg) => R.pm[pg] || { hb: 0, ft: PH(pg) }, ftOf = (pg) => Math.min(PH(pg), pm(pg).ft) - 4, hbOf = (pg) => pm(pg).hb + 4;
-      const gr = gOf(k), gIn = !!gr && gOf(k - 1) === gr, gLast = !!gr && gOf(k + 1) !== gr, cutL = gIn && q.ln ? q.ln[gr.p] : null; /* v1.68: no meio do grupo, o recorte começa no item */
+      const PH = (pg) => pdl.getPage(pg).getSize().height / K, pm = (pg) => R.pm[pg] || { hb: 0, ft: PH(pg) }, { ft: ftOf, hb: hbOf } = tight(q, PH, pm);
+      const gr = gOf(k), gIn = !!gr && gOf(k - 1) === gr, gLast = !!gr && gOf(k + 1) !== gr, cutL = gIn ? cutOf(gr, list[k]) : null; /* v1.68: no meio do grupo, o recorte começa no item */
       if (gr && !gIn) gr.n0 = keep ? String(keep[q.id] || k + 1) : String(k + 1);
-      const a = cutL ? [cutL[0], 0, cutL[1] + 3] : q.pre ? [q.pre[0], 0, q.pre[1]] : q.nr, z = q.e || q.end || a, y0 = a[2] - 6, y1 = (q.e ? z[2] + z[4] : z[1]) + 7, parts = [];
-      if (a[0] === z[0]) parts.push([a[0], y0, y1]); else { parts.push([a[0], y0, ftOf(a[0])]); for (let pg = a[0] + 1; pg < z[0]; pg++) parts.push([pg, hbOf(pg), ftOf(pg)]); parts.push([z[0], hbOf(z[0]), y1]); }
+      const a = cutL ? [cutL[0], 0, cutL[2] + 6] : startOf(q), z = q.e || q.end || a, y0 = a[2] - 6, y1 = (q.e ? z[2] + z[4] : z[1]) + 7, parts = [];
+      if (a[0] === z[0]) parts.push([a[0], y0, y1]); else { parts.push([a[0], y0, ftOf(a[0])]); for (let pg = a[0] + 1; pg < z[0]; pg++) parts.push([pg, hbOf(pg), ftOf(pg)]); parts.push([z[0], hbOf(z[0]), y1]); } if (q.est) for (let i = parts.length - 1; i >= 0; i--) if (parts.length > 1 && parts[i][2] - parts[i][1] <= 0.5) parts.splice(i, 1); /* v1.82: pedaço vazio (sobra da troca de página) */
       /* v1.40: nota da dúvida (caderno de erros) — caixa âmbar arredondada entre o cabeçalho e o enunciado, cresce com o texto */
       const nt = notes && notes[q.id], noteH = nt ? 17 : 0; /* v1.40.1: só uma faixa para a pílula recolhida (ela é item do app, abre por cima) */
       /* v1.45.3: cabeçalho em até 3 linhas (assunto em 1–2 linhas + banca inteira), nada cortado; PF em destaque */
@@ -840,17 +850,25 @@ const Tec = {
   examKey(q) { return String((q && q.banca) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim() || null; },
   stemGroups(list) {
     const nz = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const L = new Map(); for (const it of list) { if (it.q.est) continue; const ln = (it.q.ln || []).map((l) => nz(l[3])); if (ln.length >= 2) L.set(it, ln); }
+    /* v1.82: aulas do Estratégia também — só Certo/Errado (o quadro do grupo não tem A–E) e com a posição de cada linha (lp) */
+    const ceOk = (q) => !q.est || (q.md === 'ce' && !q.alts && Array.isArray(q.lp) && q.lp.length === (q.ln || []).length);
+    const L = new Map(); for (const it of list) { if (!ceOk(it.q)) continue; const ln = (it.q.ln || []).map((l) => nz(it.q.est ? l : l[3])); if (ln.length >= 2) L.set(it, ln); }
     const pre = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; }, chars = (a, p) => a.slice(0, p).reduce((s, t) => s + t.length, 0);
     const by = new Map(); for (const [it, ln] of L) { const k = ln[0]; (by.get(k) || by.set(k, []).get(k)).push(it); }
     const out = new Map();
     for (const its of by.values()) {
       if (its.length < 2) continue; const G = [];
       for (const it of its) { const a = L.get(it); let hit = null;
-        for (const g of G) { const p = pre(L.get(g.m[0]), a); if (this.examKey(g.m[0].q) === this.examKey(it.q) && p < a.length && p < L.get(g.m[0]).length && p >= 2 && chars(a, p) >= 40) { hit = g; g.p = Math.min(g.p, p); break; } }
+        for (const g of G) { const p = pre(L.get(g.m[0]), a); if (!g.m[0].q.est === !it.q.est && this.examKey(g.m[0].q) === this.examKey(it.q) && p < a.length && p < L.get(g.m[0]).length && p >= 2 && chars(a, p) >= 40) { hit = g; g.p = Math.min(g.p, p); break; } }
         if (hit) hit.m.push(it); else G.push({ m: [it], p: Infinity }); }
       for (const g of G) if (g.m.length > 1) for (const it of g.m) out.set(it, g);
     }
+    /* v1.82: aula do Estratégia — "Texto para as próximas questões" / "julgue os itens a seguir": o mesmo texto (q.pre) da mesma
+       aula e da mesma prova vira um grupo; o enunciado é o texto até o 1º número, cada item começa no número dele */
+    const P = new Map(); for (const it of list) { const q = it.q; if (!q.est || !q.pre || out.has(it) || !ceOk(q)) continue; const k = it.si + '|' + q.pre.join(',') + '|' + this.examKey(q); (P.get(k) || P.set(k, []).get(k)).push(it); }
+    for (const m of P.values()) { if (m.length < 2) continue; let z = null; for (const it of m) { const v = [it.q.nr[0], it.q.nr[2]]; if (!z || v[0] < z[0] || (v[0] === z[0] && v[1] < z[1])) z = v; }
+      const p0 = m[0].q.pre; if (z[0] < p0[0] || (z[0] === p0[0] && z[1] - p0[1] < 12)) continue; /* sem texto entre o começo e o 1º número */
+      const g = { m, pre: 1, p: 0, z }; for (const it of m) out.set(it, g); }
     return out;
   },
   /* junta os do mesmo grupo no lugar do primeiro (embaralhado: o grupo cai num ponto ao acaso; em ordem: onde estava o 1º) */
@@ -880,12 +898,12 @@ const Tec = {
   },
   /* cadernos montados antes da v1.38.2: refaz o PDF uma vez com o cabeçalho novo, mesmos números, respostas e escrita */
   /* v1.69.2: cadernos agrupados na v1.68 (cartões) viram páginas de grupo */
-  EV: 4, /* v1.81.2: de novo (aula com alternativas "C) Certo / E) Errado" virava A–E sem gabarito); */ /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados); v1.81.1: de novo (questão de banca com minúsculas grudada na anterior) */
+  EV: 5, /* v1.82: enunciados iguais das aulas agrupados, comando antes do número e sem vão na troca de página */ /* v1.81.2: de novo (aula com alternativas "C) Certo / E) Errado" virava A–E sem gabarito); */ /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados); v1.81.1: de novo (questão de banca com minúsculas grudada na anterior) */
   needsRebuild(T) { return !!(T && T.built && ((T.hv || 1) < this.HV || ((T.ev || 1) < this.EV && (T.srcs || []).some((x) => x.kind === 'estr') && Object.keys(T.q || {}).length) || (T.grp && (!T.gbx || T.gv !== 2) && Object.keys(T.q || {}).length))); },
   async rebuild(note) {
     const T = note && note.tec; if (!T || this._mounting || !this.needsRebuild(T)) return;
     if (!Object.keys(T.q).length) { T.hv = this.HV; T.sp = this.spOf(T); Editor.markChanged(); return; }
-    return this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { post: (n) => this.fixCe(n) });
+    return this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { post: (n) => this.fixCe(n), regroup: true });
   },
   /* v1.81.2: questão da aula que virou Certo/Errado — a resposta dada como "C"/"E" (antes "sem gabarito") ganha a correção e entra no relatório; letra sem sentido sai */
   fixCe(note) {
@@ -910,7 +928,7 @@ const Tec = {
       const keep = opt.keep ? opt.keep : keepNums ? Object.fromEntries(Object.entries(idOf).map(([n, id]) => [id, +n])) : null;
       if (keepNums) toast(sp && sp !== T.sp && T.sp ? 'Mudando o rascunho embaixo…' : 'Atualizando o caderno…', 60000);
       if (opt.msg) toast(opt.msg, 60000);
-      const R = await this.build(srcs, { order: ord, only: opt.only || new Set(Object.values(idOf)), keep, sp: sp || this.spOf(T), group: opt.group != null ? opt.group : this.grpOf(T), notes: note.bank ? this.noteMap() : null }, (m) => toast(m, 60000));
+      const R = await this.build(srcs, { regroup: !!opt.regroup, order: ord, only: opt.only || new Set(Object.values(idOf)), keep, sp: sp || this.spOf(T), group: opt.group != null ? opt.group : this.grpOf(T), notes: note.bank ? this.noteMap() : null }, (m) => toast(m, 60000));
       if (!R || R.empty) { if (opt.after) toast('Não sobraria nenhuma questão no caderno', 4000); return; }
       const numOf = {}; for (const [n, q] of Object.entries(R.tec.q)) numOf[q.id] = n;
       const map = (k) => (idOf[k] != null && numOf[idOf[k]] != null ? numOf[idOf[k]] : null), remap = (o) => { const r = {}; for (const [k, v] of Object.entries(o || {})) { const n = map(k); if (n != null) r[n] = v; } return r; };
