@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.83.0
+
+- **Números do atalho viram uma forma só.** Ao tocar ou passar o laço num número romano, num número ou numa letra do atalho rápido, as peças dele (letras, barras, ponto) são selecionadas juntas, como um grupo. Vale também para os que já estão nas suas notas. Se quiser mexer numa peça só, use "Desagrupar" na barra da seleção.
+- **Trocar o estilo de todos os romanos da nota.** Na telinha do atalho → Romano → aba "Sinal", escolha o estilo manuscrito (Serifa única, Serifado ou Sem serifa) e toque em **"Aplicar a todos"** (linha "Nesta nota"). Todos os números romanos do atalho daquela nota mudam para o estilo escolhido (e o espaço entre letras atual), mantendo o número, o tamanho, a cor, a espessura, o sinal e o lugar. Funciona também com os antigos (letras largas) e dá para desfazer.
+
 ## Novidades da v1.82.1
 
 - **Número romano do atalho rápido: tudo no estilo manuscrito.** As letras agora são sempre as manuscritas (juntinhas, como escrito à mão). Na telinha do atalho, a linha "Manuscrito" tem três variações: **Serifa única** (padrão — uma barra em cima e outra embaixo do número inteiro, como era o Manuscrito), **Serifado** (tracinho em cima e embaixo de cada letra) e **Sem serifa** (só os traços). Quem usava o antigo "Serifa única" passa para a nova.

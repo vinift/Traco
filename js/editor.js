@@ -957,8 +957,8 @@ const Editor = {
     if (on) this.sel = null; UI.buildSelBar(); this.requestRender();
   },
   /* v1.55.0: grupos — itens com o mesmo `grp` (na mesma página) são selecionados juntos */
-  expandGroups() { const s = this.sel; if (!s) return; const page = this.pageById(s.pageId); if (!page) return; const g = new Set(); for (const e of page.elements) if (s.ids.has(e.id) && e.grp) g.add(e.grp); if (!g.size) return; for (const e of page.elements) if (e.grp && g.has(e.grp) && !e.lock) s.ids.add(e.id); },
-  groupSel(on) { const page = this.pageById(this.sel.pageId), id = uid(); for (const e of this.selElements()) { if (e.lock) continue; const n = { ...e }; if (on) n.grp = id; else delete n.grp; this.recReplace(page, e, n); } this.opCommit(); UI.buildSelBar(); this.requestRender(); },
+  expandGroups() { const s = this.sel; if (!s) return; const page = this.pageById(s.pageId); if (!page) return; const g = new Set(); for (const e of page.elements) if (s.ids.has(e.id) && e.grp) g.add(e.grp); if (this.qkOld) for (const e of page.elements.filter((q) => s.ids.has(q.id) && this.qkOld(q))) for (const q of this.qkCluster(page, e)) if (!q.lock) s.ids.add(q.id); /* v1.83: números antigos do atalho = uma forma só */ if (!g.size) return; for (const e of page.elements) if (e.grp && g.has(e.grp) && !e.lock) s.ids.add(e.id); },
+  groupSel(on) { const page = this.pageById(this.sel.pageId), id = uid(); for (const e of this.selElements()) { if (e.lock) continue; const n = { ...e }; if (on) { n.grp = id; delete n.ug; } else { delete n.grp; if (n.qg) n.ug = 1; /* v1.83: número do atalho desagrupado não se junta de novo */ } this.recReplace(page, e, n); } this.opCommit(); UI.buildSelBar(); this.requestRender(); },
   /* print da área: recorta a página (com modelo, PDF e tudo) como imagem */
   async captureArea(pi, poly) {
     const page = this.note.pages[pi]; if (!page) return;

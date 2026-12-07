@@ -337,14 +337,19 @@ Object.assign(Editor, {
       const e = { id: uid(), type: 'shape', kind: 'ellipse', x1: r2(c.cx - r), y1: r2(cy - r), x2: r2(cx + r), y2: r2(cy + r), color: st.color, width: st.width, fill: null };
       if (st.dash && st.dash !== 'solid') e.dash = st.dash; return [e];
     }
-    /* v0.45: número romano com serifas; centralizado no quadrado, mais largo que ele → começa na borda esquerda e cresce para a direita */
-    const H = s * o.rH, gap = o.rGap, txt = this.romanStr(n || 1), suf = this.seqSuffix('roman'), k = o.rSS;
+    /* v0.45: número romano; centralizado no quadrado, mais largo que ele → começa na borda esquerda e cresce para a direita (v1.83: montagem em romanBuild) */
+    const cy = (c.rows ? c.cy + s * o.rD : c.cy), left = c.left != null ? c.left : c.cx - s / 2, H = s * o.rH;
+    return this.romanBuild(n || 1, { H, top: cy - H / 2, color: st.color, lw, sc, suf: this.seqSuffix('roman'), k: o.rSS, gap: o.rGap, sty: o.rSty,
+      place: (Wpx) => Wpx <= s * 0.92 && Store.settings.seqAlign !== 'left' ? c.cx - Wpx / 2 : left + s * 0.04 /* v0.47.4: S.seqAlign 'left' = sempre a partir da borda esquerda do quadrado */ });
+  },
+  /* v1.83: desenha o número romano n — P = {H (altura), top, place(largura px) → x da esquerda, color, lw, sc (cor do sinal), suf, k (tamanho do sinal), gap, sty} */
+  romanBuild(n, P) {
+    const els = [], H = P.H, gap = P.gap, txt = this.romanStr(n), suf = P.suf, k = P.k, lw = P.lw, sc = P.sc, st = { color: P.color };
     /* v1.82.1: tudo é manuscrito (letras juntas); variações: 'hand' (padrão, serifa única = barra em cima e embaixo passando das pontas; o antigo 'bar' também), 'serif' (serifa em cada letra), 'sans' (só os traços) */
-    const sty = o.rSty === 'serif' || o.rSty === 'sans' ? o.rSty : 'hand', gl = [...txt].map((ch) => this.romanGlyph(ch)), gp = gap * 1.35 /* v1.19: I sem largura → espaço 30% vira 0,4 entre as hastes */; let W = gl.reduce((a, g) => a + g.w, 0) + gp * (gl.length - 1);
+    const sty = P.sty === 'serif' || P.sty === 'sans' ? P.sty : 'hand', gl = [...txt].map((ch) => this.romanGlyph(ch)), gp = gap * 1.35 /* v1.19: I sem largura → espaço 30% vira 0,4 entre as hastes */; let W = gl.reduce((a, g) => a + g.w, 0) + gp * (gl.length - 1);
     const hPad = sty === 'hand' ? Math.max(0.09, (0.36 - W) / 2) : sty === 'serif' ? 0.12 : 0; W += 2 * hPad;
     const sufW = suf === '.' ? 0.22 * k : suf === '-' ? 0.55 * k : suf === ')' ? 0.32 * k : 0, sGap = 0.22; if (suf) W += sGap + sufW;
-    const cy = (c.rows ? c.cy + s * o.rD : c.cy), left = c.left != null ? c.left : c.cx - s / 2;
-    const Wpx = W * H, x0 = Wpx <= s * 0.92 && Store.settings.seqAlign !== 'left' ? c.cx - Wpx / 2 : left + s * 0.04 /* v0.47.4: S.seqAlign 'left' = sempre a partir da borda esquerda do quadrado */, top = cy - H / 2, X = (u) => r2(x0 + u * H), Y = (v) => r2(top + v * H);
+    const Wpx = W * H, x0 = P.place(Wpx), top = P.top, X = (u) => r2(x0 + u * H), Y = (v) => r2(top + v * H);
     const line = (a, b, cc, d) => els.push({ id: uid(), type: 'shape', kind: 'line', x1: X(a), y1: Y(b), x2: X(cc), y2: Y(d), color: st.color, width: lw, fill: null });
     let u = hPad; /* a barra/serifa passa das pontas — o número começa depois dela */
     gl.forEach((g, i) => { const m = u + g.w / 2; for (const [a, b, cc, d, isS] of g.L) if (!isS || sty === 'serif') line(m + a, b, m + cc, d); u += g.w + (i < gl.length - 1 ? gp : 0); });
@@ -372,10 +377,69 @@ Object.assign(Editor, {
   quickPlace(kind, p) {
     this.qkSync();
     const c = this.quickCell(p); if (!c) return false; const seq = !!this.SEQ[kind], els = this.quickEls(kind, c, seq ? this.seqNext(kind) : 0);
-    const g = uid(); for (const e of els) { e.qg = g; e.qk = kind; this.recAdd(c.page, e); } this.opCommit(); if (seq) this.setSeqNext(kind, this.seqNext(kind) + 1);
+    const g = uid(), gr = seq && els.length > 1; for (const e of els) { e.qg = g; e.qk = kind; if (gr) e.grp = g; /* v1.83: número = um grupo só */ this.recAdd(c.page, e); } this.opCommit(); if (seq) this.setSeqNext(kind, this.seqNext(kind) + 1);
     if (this.tool !== 'pen' && typeof UI !== 'undefined' && UI.setTool) UI.setTool('pen'); /* v1.76: depois do atalho, já na caneta para escrever */
     { const np = this.qkPen(kind); if (np && np.pen) this.penTo(np.after > 0 ? np.after : np.w); } /* v1.41: a caneta fica com a espessura do hífen (título); v1.52: ou do tópico */
     return true;
+  },
+  /* ===== v1.83: números do atalho como uma forma só e troca do estilo dos romanos da nota =====
+     Os novos já saem com e.grp; os de antes só têm e.qg (o mesmo nas cópias coladas) → qkOld/qkCluster juntam as peças vizinhas do mesmo qg.
+     Desagrupar marca e.ug (não junta mais). */
+  qkOld(e) { return !!(e && e.qg && !e.grp && !e.ug && this.SEQ[e.qk]); },
+  qkCluster(page, e) {
+    const bx = new Map(), same = page.elements.filter((q) => q.qg === e.qg && q.qk === e.qk && !q.grp && !q.ug); for (const q of same) bx.set(q, elBBox(q));
+    const tol = 0.8 * Math.max(...[...bx.values()].map((b) => b.h)), gapOf = (a, b) => (Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) < -0.5 ? Infinity : Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w))); /* mesma linha (alturas se cruzam) e perto na horizontal */
+    const out = new Set([e]); let grew = true;
+    while (grew) { grew = false; for (const q of same) if (!out.has(q) && [...out].some((r) => gapOf(bx.get(q), bx.get(r) || elBBox(r)) <= tol)) { out.add(q); grew = true; } }
+    return [...out];
+  },
+  /* lê um romano já colocado (qualquer estilo, também os antigos): número, altura, topo, cores, espessura, sinal e seu tamanho */
+  romanRead(pcs) {
+    const L = pcs.filter((e) => e.type === 'shape' && e.kind === 'line'), sfx = pcs.filter((e) => e.type === 'shape' && (e.kind === 'ellipse' || e.kind === 'path'));
+    const tall = L.filter((e) => Math.abs(e.y2 - e.y1) > 1e-6); if (!tall.length) return null;
+    const top = Math.min(...tall.map((e) => Math.min(e.y1, e.y2))), H = Math.max(...tall.map((e) => Math.max(e.y1, e.y2))) - top; if (!(H > 0)) return null;
+    const flat = L.filter((e) => Math.abs(e.y2 - e.y1) <= 1e-6), mid = flat.filter((e) => Math.abs(e.y1 - top) > 0.2 * H && Math.abs(e.y1 - top - H) > 0.2 * H);
+    const full = tall.filter((e) => Math.abs(e.y2 - e.y1) > 0.6 * H), vert = full.filter((e) => Math.abs(e.x2 - e.x1) < 0.08 * H), diag = full.filter((e) => Math.abs(e.x2 - e.x1) >= 0.08 * H);
+    const curl = tall.filter((e) => Math.abs(e.y2 - e.y1) <= 0.6 * H), tk = [];
+    for (const v of vert) { const x = v.x1, isL = curl.some((c) => c.x1 > x + 0.05 * H && c.x1 < x + 0.9 * H); tk.push([x, isL ? 'L' : 'I']); }
+    const ds = diag.map((e) => ({ e, x: Math.min(e.x1, e.x2) })).sort((a, b) => a.x - b.x);
+    for (let i = 0; i + 1 < ds.length; i += 2) { const a = ds[i].e, b = ds[i + 1].e, bot = (q) => (q.y1 > q.y2 ? q.x1 : q.x2); tk.push([(Math.min(a.x1, a.x2) + Math.max(b.x1, b.x2)) / 2, Math.abs(bot(a) - bot(b)) < 0.1 * H ? 'V' : 'X']); }
+    tk.sort((a, b) => a[0] - b[0]); const str = tk.map((t) => t[1]).join(''), val = { I: 1, V: 5, X: 10, L: 50 }; let n = 0;
+    for (let i = 0; i < str.length; i++) { const v = val[str[i]], nx = val[str[i + 1]] || 0; n += v < nx ? -v : v; }
+    if (!(n >= 1 && n <= 89) || this.romanStr(n) !== str) return null;
+    const letter = tall[0], dot = sfx.find((e) => e.kind === 'ellipse'), par = sfx.find((e) => e.kind === 'path'), dash = mid[0];
+    let suf = '', k = 1, sc = letter.color;
+    if (dot) { suf = '.'; sc = dot.color; const D = (dot.x2 - dot.x1) + (dot.width || 0), lw = letter.width || 2; k = D / (2 * Math.max(lw * 0.75, H * 0.06) + lw); }
+    else if (dash) { suf = '-'; sc = dash.color; k = Math.abs(dash.x2 - dash.x1) / (0.55 * H); }
+    else if (par) { suf = ')'; sc = par.color; k = (Math.max(...par.pts.filter((_, i) => i % 2 === 0)) - Math.min(...par.pts.filter((_, i) => i % 2 === 0))) / (0.256 * H); }
+    const bb = pcs.map(elBBox), x1 = Math.min(...bb.map((b) => b.x)), x2 = Math.max(...bb.map((b) => b.x + b.w));
+    return { n, H, top, color: letter.color, lw: letter.width || 2, dash: letter.dash, sc, suf, k: clamp(k || 1, 0.1, 2.5), x1, x2 };
+  },
+  /* troca o estilo (S.romanStyle atual + espaço entre letras atual) de todos os romanos do atalho na nota; mantém número, tamanho, cor, espessura, sinal e lugar */
+  restyleRomans(sty) {
+    if (!this.note) return 0; const S = Store.settings; sty = sty || S.romanStyle || 'hand'; const gap = clamp((S.romanGap ?? 30) / 100, 0.05, 0.8); let cnt = 0, bad = 0;
+    for (const page of this.note.pages) {
+      const seen = new Set(), groups = [];
+      for (const e of page.elements) { if (e.qk !== 'roman' || seen.has(e) || e.lock) continue; const pcs = e.grp ? page.elements.filter((q) => q.grp === e.grp) : this.qkCluster(page, e); pcs.forEach((q) => seen.add(q)); groups.push(pcs); }
+      for (const pcs of groups) {
+        if (pcs.some((q) => q.lock || q.qk !== 'roman')) { bad++; continue; } const r = this.romanRead(pcs); if (!r) { bad++; continue; }
+        const tpl = page.template || this.note.template, cols = tpl && tpl.type !== 'blank' ? this.gridLines(tpl, page, 0) : null, sq = cols && cols.s > 0 ? cols.s : 0, oldW = r.x2 - r.x1, cx = (r.x1 + r.x2) / 2;
+        const leftKeep = S.seqAlign === 'left' || !sq || oldW > sq * 0.92, cellL = sq ? cols.o + Math.floor((cx - cols.o) / sq) * sq : r.x1;
+        const els = this.romanBuild(r.n, { H: r.H, top: r.top, color: r.color, lw: r.lw, sc: r.sc, suf: r.suf, k: r.k, gap, sty, place: (W) => (leftKeep ? r.x1 : W <= sq * 0.92 ? cx - W / 2 : cellL + sq * 0.04) });
+        const g = uid(), at = Math.min(...pcs.map((q) => page.elements.indexOf(q)));
+        for (const q of pcs) this.recRemove(page, q);
+        els.forEach((e, i) => { e.qg = g; e.qk = 'roman'; e.grp = g; if (r.dash && e.kind === 'line') e.dash = r.dash; this.recAdd(page, e, Math.min(at + i, page.elements.length)); });
+        cnt++;
+      }
+    }
+    if (cnt) { this.opCommit(); this.sel = null; this.requestRender(); }
+    return { cnt, bad };
+  },
+  restyleRomansAsk() {
+    const S = Store.settings, nm = { serif: 'Serifado', sans: 'Sem serifa' }[S.romanStyle] || 'Serifa única';
+    confirmBox('Trocar estilo dos romanos', `Trocar todos os números romanos desta nota para "Manuscrito – ${nm}"? Número, tamanho, cor e lugar ficam iguais. Dá para desfazer.`, 'Trocar').then((ok) => {
+      if (!ok) return; const r = this.restyleRomans(); toast(!r.cnt ? 'Nenhum número romano do atalho nesta nota' : `${r.cnt} número${r.cnt > 1 ? 's' : ''} romano${r.cnt > 1 ? 's' : ''} trocado${r.cnt > 1 ? 's' : ''}` + (r.bad ? ` (${r.bad} não reconhecido${r.bad > 1 ? 's' : ''})` : ''));
+    });
   },
   /* v0.41 hífen rápido / v0.44 tópico rápido (chamados também pelo toque duplo) */
   placeHyphen(p) { return this.quickPlace('hyphen', p); },
@@ -564,7 +628,8 @@ Object.assign(Editor, {
         body.append(info('O que vem depois do número ou da letra, e onde ele começa no quadrado.'),
           el('div', { class: 'qk-row' }, el('span', {}, 'Depois'), ...[['', 'nada'], ['.', ex + '.'], ['-', ex + ' -'], [')', ex + ')']].map(([v, lb]) => chip(lb, suf === v, () => { S[this.SEQ[k][2]] = v; Store.saveSettings(); draw(); }))),
           el('div', { class: 'qk-row' }, el('span', {}, 'Posição'), ...[['center', 'Centralizado', 'No meio do quadrado (largo demais → começa na borda e cresce p/ direita)'], ['left', 'À esquerda', 'Começa na borda esquerda do quadrado']].map(([v, lb, t]) => chip(lb, (S.seqAlign || 'center') === v, () => { S.seqAlign = v; Store.saveSettings(); draw(); }, t))));
-        if (k === 'roman') body.append(el('div', { class: 'qk-row' }, el('span', {}, 'Manuscrito'), ...[['hand', 'Serifa única', 'Uma barra em cima e outra embaixo do número inteiro'], ['serif', 'Serifado', 'Serifa em cada letra'], ['sans', 'Sem serifa', 'Só os traços']].map(([v, lb, t]) => chip(lb, (S.romanStyle === 'serif' || S.romanStyle === 'sans' ? S.romanStyle : 'hand') === v, () => { S.romanStyle = v; Store.saveSettings(); draw(); }, t))));
+        if (k === 'roman') body.append(el('div', { class: 'qk-row' }, el('span', {}, 'Manuscrito'), ...[['hand', 'Serifa única', 'Uma barra em cima e outra embaixo do número inteiro'], ['serif', 'Serifado', 'Serifa em cada letra'], ['sans', 'Sem serifa', 'Só os traços']].map(([v, lb, t]) => chip(lb, (S.romanStyle === 'serif' || S.romanStyle === 'sans' ? S.romanStyle : 'hand') === v, () => { S.romanStyle = v; Store.saveSettings(); draw(); }, t))),
+          el('div', { class: 'qk-row' }, el('span', {}, 'Nesta nota'), chip('Aplicar a todos', false, () => this.restyleRomansAsk(), 'Troca o estilo (e o espaço entre letras) de todos os números romanos desta nota pelo escolhido acima')));
         body.append(sl('Tamanho do sinal (ponto, hífen, parêntese)', 'romanSufSize', 10, 250, 100, (v) => v + '%'));
       } else {
         const BRK = ['brCurve', 'brTop', 'brLines', 'bracketDrop', 'brTip'], bs = this.brStyle(k);

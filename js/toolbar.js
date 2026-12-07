@@ -766,9 +766,9 @@ const UI = {
     B('front', 'Trazer para frente', () => Editor.orderSel(true));
     B('toBack', 'Enviar para trás', () => Editor.orderSel(false)); /* v1.76 */
     B('lock', 'Bloquear (não move, não apaga e o laço comum ignora)', () => Editor.lockSel(true));
-    { const ge = Editor.selElements(), gs = new Set(ge.map((e) => e.grp || '')); /* v1.55.0 */
+    { const ge = Editor.selElements(), old = (e) => !!(Editor.qkOld && Editor.qkOld(e)), gs = new Set(ge.map((e) => e.grp || (old(e) ? 'q' + e.qg : ''))); /* v1.55.0 */
       if (ge.length > 1 && (gs.size > 1 || gs.has(''))) B('group', 'Agrupar (tocar num item seleciona o grupo inteiro)', () => Editor.groupSel(true));
-      if (ge.some((e) => e.grp)) B('ungroup', 'Desagrupar', () => Editor.groupSel(false)); }
+      if (ge.some((e) => e.grp || old(e))) B('ungroup', 'Desagrupar', () => Editor.groupSel(false)); }
     const one = Editor.selElements(); 
     if (one.length === 1 && ['stroke', 'shape', 'text'].includes(one[0].type)) B('eyedrop', 'Conta-gotas: usar este estilo na ferramenta', () => Editor.pickStyle());
     if (one.length === 1 && one[0].type === 'text' && !one[0].folded) B('text', 'Editar texto (ou toque duas vezes)', () => { const e = one[0], pg = Editor.pageById(Editor.sel.pageId); Editor.sel = null; Editor.openTextEditor(pg, e, false); });
