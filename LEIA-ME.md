@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.83.1
+
+- **Distância do sinal até o número.** Na telinha do atalho → aba "Sinal" (romano, número ou letra), o novo ajuste **"Distância do sinal até o número"** afasta ou aproxima o ponto, o hífen ou o parêntese do fim do número: 100% é a distância de antes, 0% encosta, até 400%. O "Aplicar a todos" dos romanos também usa essa distância.
+
 ## Novidades da v1.83.0
 
 - **Números do atalho viram uma forma só.** Ao tocar ou passar o laço num número romano, num número ou numa letra do atalho rápido, as peças dele (letras, barras, ponto) são selecionadas juntas, como um grupo. Vale também para os que já estão nas suas notas. Se quiser mexer numa peça só, use "Desagrupar" na barra da seleção.

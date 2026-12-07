@@ -9,7 +9,7 @@ const BR_CURVE = 5; /* v1.4.0: curvatura padrão do colchete do toque duplo (% d
 /* v1.4.0: ajustes dos atalhos rápidos guardados por grupo/subgrupo de caneta (S.quickByGroup[grupo] = {chave: valor}). Quem está em uso
    fica nas chaves normais de Store.settings; ao trocar de grupo (qkSync) o conjunto atual é guardado e o do grupo novo é carregado.
    Grupo nunca usado começa com os ajustes de agora. A contagem (I, II…, 1, 2…, a, b…) continua por nota. */
-const QK_KEYS = ['quickKind', 'quickTab', 'hyphenLen', 'hyphenDrop', 'bulletSize', 'bulletDrop', 'arrowLen', 'arrowDrop', 'arrowHead', 'boxSize', 'boxDrop', 'romanSize', 'romanDrop', 'romanGap', 'romanSufSize', 'romanStyle', 'romanSuffix', 'numSuffix', 'alphaSuffix', 'seqAlign', 'quickColors', 'quickSufColors', 'quickWidths', 'quickColor', 'quickSufColor', 'quickBrW', 'quickBrC', 'brCurve', 'brTop', 'brLines', 'bracketDrop', 'brTip', 'quickPresets', 'quickPresetsSeeded'];
+const QK_KEYS = ['quickKind', 'quickTab', 'hyphenLen', 'hyphenDrop', 'bulletSize', 'bulletDrop', 'arrowLen', 'arrowDrop', 'arrowHead', 'boxSize', 'boxDrop', 'romanSize', 'romanDrop', 'romanGap', 'romanSufSize', 'romanSufGap', 'romanStyle', 'romanSuffix', 'numSuffix', 'alphaSuffix', 'seqAlign', 'quickColors', 'quickSufColors', 'quickWidths', 'quickColor', 'quickSufColor', 'quickBrW', 'quickBrC', 'brCurve', 'brTop', 'brLines', 'bracketDrop', 'brTip', 'quickPresets', 'quickPresetsSeeded'];
 const CROP_RATIOS = [['Livre', 0], ['Original', -1], ['1:1', 1], ['4:3', 4 / 3], ['3:4', 3 / 4], ['16:9', 16 / 9]];
 
 /* arrasto de uma alça: c0 = moldura no início, h = alça (n, ne, e… ou move), dx/dy em frações, ratio = largura/altura em px (0 = livre) */
@@ -284,7 +284,7 @@ Object.assign(Editor, {
   quickOpt() {
     const S = Store.settings, pc = (v, d, a, b) => clamp((v ?? d) / 100, a, b), hd = S.hyphenDrop ?? 10;
     return { hL: pc(S.hyphenLen, 25, 0.05, 0.95), hD: pc(S.hyphenDrop, 10, -0.45, 0.45), bS: pc(S.bulletSize, 30, 0.05, 0.95), bD: pc(S.bulletDrop, hd, -0.45, 0.45),
-      rH: pc(S.romanSize, 50, 0.15, 0.95), rD: pc(S.romanDrop, hd, -0.45, 0.45), rSuf: S.romanSuffix ?? '.', rSS: pc(S.romanSufSize, 100, 0.1, 2.5), rGap: pc(S.romanGap, 30, 0.05, 0.8), rSty: S.romanStyle || 'hand',
+      rH: pc(S.romanSize, 50, 0.15, 0.95), rD: pc(S.romanDrop, hd, -0.45, 0.45), rSuf: S.romanSuffix ?? '.', rSS: pc(S.romanSufSize, 100, 0.1, 2.5), rSG: pc(S.romanSufGap, 100, 0, 4) /* v1.83.1: distância do sinal (× a de antes) */, rGap: pc(S.romanGap, 30, 0.05, 0.8), rSty: S.romanStyle || 'hand',
       aL: pc(S.arrowLen, 70, 0.2, 1.6), aH: pc(S.arrowHead, 18, 0.04, 0.8), aD: pc(S.arrowDrop, hd, -0.45, 0.45), xS: pc(S.boxSize, 55, 0.15, 0.95), xD: pc(S.boxDrop, hd, -0.45, 0.45) };
   },
   /* v0.53: cor salva POR TIPO de atalho (S.quickColors / S.quickSufColors = {tipo: cor|null}); tipo sem entrada usa a cor geral antiga (S.quickColor / S.quickSufColor) */
@@ -339,7 +339,7 @@ Object.assign(Editor, {
     }
     /* v0.45: número romano; centralizado no quadrado, mais largo que ele → começa na borda esquerda e cresce para a direita (v1.83: montagem em romanBuild) */
     const cy = (c.rows ? c.cy + s * o.rD : c.cy), left = c.left != null ? c.left : c.cx - s / 2, H = s * o.rH;
-    return this.romanBuild(n || 1, { H, top: cy - H / 2, color: st.color, lw, sc, suf: this.seqSuffix('roman'), k: o.rSS, gap: o.rGap, sty: o.rSty,
+    return this.romanBuild(n || 1, { H, top: cy - H / 2, color: st.color, lw, sc, suf: this.seqSuffix('roman'), k: o.rSS, sg: o.rSG, gap: o.rGap, sty: o.rSty,
       place: (Wpx) => Wpx <= s * 0.92 && Store.settings.seqAlign !== 'left' ? c.cx - Wpx / 2 : left + s * 0.04 /* v0.47.4: S.seqAlign 'left' = sempre a partir da borda esquerda do quadrado */ });
   },
   /* v1.83: desenha o número romano n — P = {H (altura), top, place(largura px) → x da esquerda, color, lw, sc (cor do sinal), suf, k (tamanho do sinal), gap, sty} */
@@ -348,7 +348,7 @@ Object.assign(Editor, {
     /* v1.82.1: tudo é manuscrito (letras juntas); variações: 'hand' (padrão, serifa única = barra em cima e embaixo passando das pontas; o antigo 'bar' também), 'serif' (serifa em cada letra), 'sans' (só os traços) */
     const sty = P.sty === 'serif' || P.sty === 'sans' ? P.sty : 'hand', gl = [...txt].map((ch) => this.romanGlyph(ch)), gp = gap * 1.35 /* v1.19: I sem largura → espaço 30% vira 0,4 entre as hastes */; let W = gl.reduce((a, g) => a + g.w, 0) + gp * (gl.length - 1);
     const hPad = sty === 'hand' ? Math.max(0.09, (0.36 - W) / 2) : sty === 'serif' ? 0.12 : 0; W += 2 * hPad;
-    const sufW = suf === '.' ? 0.22 * k : suf === '-' ? 0.55 * k : suf === ')' ? 0.32 * k : 0, sGap = 0.22; if (suf) W += sGap + sufW;
+    const sufW = suf === '.' ? 0.22 * k : suf === '-' ? 0.55 * k : suf === ')' ? 0.32 * k : 0, sGap = 0.22 * (P.sg ?? 1); if (suf) W += sGap + sufW;
     const Wpx = W * H, x0 = P.place(Wpx), top = P.top, X = (u) => r2(x0 + u * H), Y = (v) => r2(top + v * H);
     const line = (a, b, cc, d) => els.push({ id: uid(), type: 'shape', kind: 'line', x1: X(a), y1: Y(b), x2: X(cc), y2: Y(d), color: st.color, width: lw, fill: null });
     let u = hPad; /* a barra/serifa passa das pontas — o número começa depois dela */
@@ -425,7 +425,7 @@ Object.assign(Editor, {
         if (pcs.some((q) => q.lock || q.qk !== 'roman')) { bad++; continue; } const r = this.romanRead(pcs); if (!r) { bad++; continue; }
         const tpl = page.template || this.note.template, cols = tpl && tpl.type !== 'blank' ? this.gridLines(tpl, page, 0) : null, sq = cols && cols.s > 0 ? cols.s : 0, oldW = r.x2 - r.x1, cx = (r.x1 + r.x2) / 2;
         const leftKeep = S.seqAlign === 'left' || !sq || oldW > sq * 0.92, cellL = sq ? cols.o + Math.floor((cx - cols.o) / sq) * sq : r.x1;
-        const els = this.romanBuild(r.n, { H: r.H, top: r.top, color: r.color, lw: r.lw, sc: r.sc, suf: r.suf, k: r.k, gap, sty, place: (W) => (leftKeep ? r.x1 : W <= sq * 0.92 ? cx - W / 2 : cellL + sq * 0.04) });
+        const els = this.romanBuild(r.n, { H: r.H, top: r.top, color: r.color, lw: r.lw, sc: r.sc, suf: r.suf, k: r.k, sg: clamp((S.romanSufGap ?? 100) / 100, 0, 4), gap, sty, place: (W) => (leftKeep ? r.x1 : W <= sq * 0.92 ? cx - W / 2 : cellL + sq * 0.04) });
         const g = uid(), at = Math.min(...pcs.map((q) => page.elements.indexOf(q)));
         for (const q of pcs) this.recRemove(page, q);
         els.forEach((e, i) => { e.qg = g; e.qk = 'roman'; e.grp = g; if (r.dash && e.kind === 'line') e.dash = r.dash; this.recAdd(page, e, Math.min(at + i, page.elements.length)); });
@@ -437,7 +437,7 @@ Object.assign(Editor, {
   },
   restyleRomansAsk() {
     const S = Store.settings, nm = { serif: 'Serifado', sans: 'Sem serifa' }[S.romanStyle] || 'Serifa única';
-    confirmBox('Trocar estilo dos romanos', `Trocar todos os números romanos desta nota para "Manuscrito – ${nm}"? Número, tamanho, cor e lugar ficam iguais. Dá para desfazer.`, 'Trocar').then((ok) => {
+    confirmBox('Trocar estilo dos romanos', `Trocar todos os números romanos desta nota para "Manuscrito – ${nm}"? Número, tamanho, cor e lugar ficam iguais; o espaço entre letras e a distância do sinal seguem os ajustes atuais. Dá para desfazer.`, 'Trocar').then((ok) => {
       if (!ok) return; const r = this.restyleRomans(); toast(!r.cnt ? 'Nenhum número romano do atalho nesta nota' : `${r.cnt} número${r.cnt > 1 ? 's' : ''} romano${r.cnt > 1 ? 's' : ''} trocado${r.cnt > 1 ? 's' : ''}` + (r.bad ? ` (${r.bad} não reconhecido${r.bad > 1 ? 's' : ''})` : ''));
     });
   },
@@ -487,7 +487,7 @@ Object.assign(Editor, {
   seqEls(kind, c, n, st, o, sc = st.color) {
     const s = c.s || 40, H = s * o.rH, gap = 0.14, txt = this.seqStr(kind, n || 1), suf = this.seqSuffix(kind), k = o.rSS, els = [], lw = st.width || 2;
     const gl = [...txt].map((ch) => this.strokeGlyph(ch)); let W = gl.reduce((a, g) => a + g.w, 0) + gap * (gl.length - 1);
-    const sufW = suf === '.' ? 0.22 * k : suf === '-' ? 0.55 * k : suf === ')' ? 0.3 * k : 0, sGap = suf === ')' ? 0.16 : 0.22; if (suf) W += sGap + sufW;
+    const sufW = suf === '.' ? 0.22 * k : suf === '-' ? 0.55 * k : suf === ')' ? 0.3 * k : 0, sGap = (suf === ')' ? 0.16 : 0.22) * (o.rSG ?? 1); if (suf) W += sGap + sufW;
     const cy = c.rows ? c.cy + s * o.rD : c.cy, left = c.left != null ? c.left : c.cx - s / 2;
     const Wpx = W * H, x0 = Wpx <= s * 0.92 && Store.settings.seqAlign !== 'left' ? c.cx - Wpx / 2 : left + s * 0.04 /* v0.47.4: S.seqAlign 'left' = sempre a partir da borda esquerda do quadrado */, top = cy - H / 2, X = (u) => r2(x0 + u * H), Y = (v) => r2(top + v * H);
     const stroke = (pts) => { const e = { id: uid(), type: 'stroke', tool: 'pen', color: st.color, width: lw, pen: st.type === 'calli' ? 'ball' : st.type || 'ball', pts: [] }; for (const [x, y] of pts) e.pts.push(X(x), Y(y), 0.5); els.push(e); };
@@ -629,8 +629,8 @@ Object.assign(Editor, {
           el('div', { class: 'qk-row' }, el('span', {}, 'Depois'), ...[['', 'nada'], ['.', ex + '.'], ['-', ex + ' -'], [')', ex + ')']].map(([v, lb]) => chip(lb, suf === v, () => { S[this.SEQ[k][2]] = v; Store.saveSettings(); draw(); }))),
           el('div', { class: 'qk-row' }, el('span', {}, 'Posição'), ...[['center', 'Centralizado', 'No meio do quadrado (largo demais → começa na borda e cresce p/ direita)'], ['left', 'À esquerda', 'Começa na borda esquerda do quadrado']].map(([v, lb, t]) => chip(lb, (S.seqAlign || 'center') === v, () => { S.seqAlign = v; Store.saveSettings(); draw(); }, t))));
         if (k === 'roman') body.append(el('div', { class: 'qk-row' }, el('span', {}, 'Manuscrito'), ...[['hand', 'Serifa única', 'Uma barra em cima e outra embaixo do número inteiro'], ['serif', 'Serifado', 'Serifa em cada letra'], ['sans', 'Sem serifa', 'Só os traços']].map(([v, lb, t]) => chip(lb, (S.romanStyle === 'serif' || S.romanStyle === 'sans' ? S.romanStyle : 'hand') === v, () => { S.romanStyle = v; Store.saveSettings(); draw(); }, t))),
-          el('div', { class: 'qk-row' }, el('span', {}, 'Nesta nota'), chip('Aplicar a todos', false, () => this.restyleRomansAsk(), 'Troca o estilo (e o espaço entre letras) de todos os números romanos desta nota pelo escolhido acima')));
-        body.append(sl('Tamanho do sinal (ponto, hífen, parêntese)', 'romanSufSize', 10, 250, 100, (v) => v + '%'));
+          el('div', { class: 'qk-row' }, el('span', {}, 'Nesta nota'), chip('Aplicar a todos', false, () => this.restyleRomansAsk(), 'Troca o estilo (e o espaço entre letras e a distância do sinal) de todos os números romanos desta nota pelo escolhido acima')));
+        body.append(sl('Tamanho do sinal (ponto, hífen, parêntese)', 'romanSufSize', 10, 250, 100, (v) => v + '%'), sl('Distância do sinal até o número', 'romanSufGap', 0, 400, 100, (v) => v + '%'));
       } else {
         const BRK = ['brCurve', 'brTop', 'brLines', 'bracketDrop', 'brTip'], bs = this.brStyle(k);
         body.append(info('Colchete criado com toque duplo da caneta em cima do atalho. A prévia mostra como ele fica.'),
