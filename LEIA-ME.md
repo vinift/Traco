@@ -153,6 +153,23 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.84.0
+
+- **Cadernos de questões em rolo contínuo.** Cada questão vira uma folha colada na seguinte. O comentário do professor e o rascunho abrem embaixo da própria questão ("✏️ Rascunho ▾"), e "＋ espaço" aumenta o rascunho. Os cadernos antigos são remontados sozinhos ao abrir. Nos grupos (mesmo enunciado), cada item tem a sua escrita.
+- **Caderno de erros:** o rascunho também abre embaixo da questão. **"🕘 Anterior"** mostra o rascunho que você fez quando errou ou ficou com dúvida. O botão Atualizar não fica mais por cima do pause.
+- **Revisão espaçada.** A questão errada (ou com dúvida) volta para refazer em 1 dia; acertando, volta em 1, 3, 7 e 15 dias e sai da revisão. O filtro "Para refazer hoje" do caderno de erros segue essa agenda.
+- **Relatório → aba "Revisão".** Contagem do que vence hoje, das erradas e das com dúvida, organizadas por matéria e assunto. Tocar numa questão abre o caderno nela.
+- **"Matérias no período" mais visual.** Uma barra por matéria com o tempo feito × o planejado até hoje, e a marca da meta.
+- **🔎 Termos (Português).** Nas questões que citam palavras entre aspas, a pílula "🔎 Termos" marca no texto onde elas aparecem.
+- **Meu sumário.** Selecione um título com o laço → "Adicionar ao sumário" na barra da seleção. Escolha o nível (1–3). O sumário da nota mostra "Meu sumário" no início, com recolher/expandir e tocar para ir.
+- **Botão de avançar a escrita.** Um botão semitransparente leva a folha para a esquerda, para você continuar a linha sem arrastar. Pode ser arrastado (lembra o lugar). Em Configurações → Aparência e barras: "Botão de avançar a escrita" e "Avançar sozinho".
+- **Formas com preenchimento.** Preenchimento com opacidade própria (painel da ferramenta forma) e botão de preenchimento na barra da seleção para mudar a cor ou a opacidade depois.
+- **Cronômetro verde ao bater a meta** do item do plano (ou do dia). Ao começar outra etapa do plano pela tela inicial, a contagem mostrada recomeça.
+- **Voltar para a matéria:** ao fechar uma nota aberta por uma tarefa do plano, a biblioteca volta à pasta da matéria.
+- **Mini painel da meta do dia** dentro das pastas.
+- **Metas dos dias passados não mudam mais** quando você edita o plano. No editor do plano, "Metas de dias passados" deixa corrigir um intervalo de dias com outro plano.
+- Correções na leitura das aulas do Estratégia: a faixa "LISTA DE QUESTÕES" não aparece mais no topo do grupo, e a busca no PDF do TEC respeita as duas colunas.
+
 ## Novidades da v1.83.1
 
 - **Distância do sinal até o número.** Na telinha do atalho → aba "Sinal" (romano, número ou letra), o novo ajuste **"Distância do sinal até o número"** afasta ou aproxima o ponto, o hífen ou o parêntese do fim do número: 100% é a distância de antes, 0% encosta, até 400%. O "Aplicar a todos" dos romanos também usa essa distância.

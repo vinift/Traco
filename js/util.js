@@ -138,6 +138,7 @@ const ICONS = {
   swapSides: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
   timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.6M9.5 2.5h5M12 2.5V6M18.4 6.6l1.3-1.3"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  fill: '<path d="M19 11 11 3 3.5 10.5a2 2 0 0 0 0 2.8l5.2 5.2a2 2 0 0 0 2.8 0Z"/><path d="M5 2l3 3"/><path d="M2 13h17"/><path d="M21 16.5s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3Z"/>', /* v1.84: balde (preenchimento) */
   sortUp: '<path d="M12 19V5M5 12l7-7 7 7"/>', sortDown: '<path d="M12 5v14M5 12l7 7 7-7"/>',
   sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
   external: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',

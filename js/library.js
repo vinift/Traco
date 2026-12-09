@@ -390,6 +390,8 @@ async function openSettings(focus) {
     el('div', { class: 'field' }, el('label', {}, 'Tamanho das barras do editor (mais estreitas deixam mais espaço para escrever)'), bar),
     UI.check('Barras em vidro (transparentes)', S.glassBars !== false, (v) => { S.glassBars = v; Store.saveSettings(); const e = document.getElementById('editor'); if (e) e.classList.toggle('noglass', !v); }), /* v1.36 */
     el('div', { class: 'field' }, el('label', {}, 'Tom do vidro das barras'), UI.seg(GLASS_TONES.map((t) => [t[0], t[1]]), S.glassTone || 'light', (v) => { S.glassTone = v; Store.saveSettings(); glassTone(); })), /* v1.77.5 */
+    UI.check('Botão de avançar a escrita (rola de lado até a última palavra ficar à esquerda; arraste para mudar o lugar)', S.advBtn !== false, (v) => { S.advBtn = v; Store.saveSettings(); if (typeof AdvBtn !== 'undefined') AdvBtn.sync(); }), /* v1.84 */
+    UI.check('Avançar sozinho ao levantar a caneta perto da borda direita', !!S.autoAdvance, (v) => { S.autoAdvance = v; Store.saveSettings(); }),
     UI.check('Esconder as barras do topo enquanto escrevo com a caneta', S.hideWhileWriting !== false, (v) => { S.hideWhileWriting = v; Store.saveSettings(); }),
     UI.slider('Barras voltam depois de parar de escrever', 1, 15, 0.5, +S.writeHideSec || 2.5, (v) => { S.writeHideSec = v; Store.saveSettings(); }, (v) => String(v).replace('.', ',') + ' s'),
     el('p', { class: 'muted' }, 'Tela cheia: toque duplo com o dedo numa área vazia da nota. Para trazer as barras de volta, toque no topo da tela.'),
@@ -699,7 +701,10 @@ const HomeTop = {
     const d = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     h1.textContent = d.charAt(0).toUpperCase() + d.slice(1);
     const doy = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5); q.textContent = HOME_QUOTES[doy % HOME_QUOTES.length];
-    box.classList.toggle('hidden', !full); if (!full) return;
+    if (!full) { /* v1.84: dentro das pastas, um painel pequeno com a meta do dia (e o plano da matéria, se a pasta é de uma matéria) */
+      const L = typeof Library !== 'undefined' ? Library : null; let mini = null; try { mini = L && L.folder && L.view === 'home' && !L.query.trim() ? this.mini(L.folder) : null; } catch (e) { logError(e, 'painel da meta'); }
+      box.innerHTML = ''; if (mini) box.append(mini); box.classList.toggle('hidden', !mini); box.classList.toggle('mini', !!mini); return; }
+    box.classList.remove('hidden', 'mini');
     box.innerHTML = ''; try { const c = this.cont(); if (c) box.append(c); const st = this.study(); if (st) box.append(st); const pl = this.plan(); if (pl) box.append(pl); } catch (e) { logError(e, 'tela inicial'); }
     if (!box.children.length) box.classList.add('hidden');
     clearInterval(this._t); this._t = setInterval(() => { if ($('#library') && !$('#library').classList.contains('hidden') && document.visibilityState === 'visible' && !$('#homeCards').classList.contains('hidden')) { const s2 = this.study(), old = $('#homeCards .hc-study'); if (s2 && old) old.replaceWith(s2); this.refreshPlan(); } }, 60000);
@@ -733,7 +738,8 @@ const HomeTop = {
       pend ? el('button', { class: 'hc-prv', onclick: () => P.redoPop() }, `🔁 ${pend} ${pend === 1 ? 'erro' : 'erros'} para refazer`) : null);
   },
   go(o, btn) {
-    const T = StudyTimer; T.setSubj(o.f || T.st.subj); T.setQ(o.k === 'r' ? 'r' : o.k === 'v' ? 'v' : o.k === 'q');
+    const T = StudyTimer, cur = () => `${T.st.subj || ''}|${T.st.q}`, was = cur(); T.setSubj(o.f || T.st.subj); T.setQ(o.k === 'r' ? 'r' : o.k === 'v' ? 'v' : o.k === 'q');
+    if (!T.idle() && cur() !== was) T.restartView(); /* v1.84: etapa nova → o mostrador recomeça (o tempo de antes continua gravado) */
     if (!T.st.running) T.start();
     toast(`Cronômetro: ${o.k === 'r' ? 'caderno de erros' : !o.f ? 'revisão geral' : subjectOfNote('f:' + o.f).name + (o.k === 'q' ? ' · questões' : o.k === 'v' ? ' · revisão' : ' · estudo')}`, 1600);
     this.openFor(o, btn); this.refreshPlan();
@@ -748,7 +754,7 @@ const HomeTop = {
     return out.sort((a, b) => (b._same - a._same) || (b.updated || 0) - (a.updated || 0));
   },
   openFor(o, btn) {
-    const S = Store.settings, open = (id) => App.openNote(id);
+    const S = Store.settings, open = (id) => { this._fromPlan = true; return App.openNote(id); }; /* v1.84: ao fechar, a biblioteca volta na pasta da matéria (App.closeNote) */
     if (o.k === 'r') { if (S.tecErrNote && Store.heads[S.tecErrNote]) open(S.tecErrNote); else StudyPlan.redoPop(); return; }
     if (!o.f) return; /* revisão geral: qualquer nota */
     const F = Store.folders.find((x) => x.id === o.f);
@@ -781,6 +787,18 @@ const HomeTop = {
       } catch (_) {}
     })();
     return card;
+  },
+  mini(fid) {
+    if (typeof StudyReport === 'undefined' || typeof StudyTimer === 'undefined' || !StudyTimer.st || !StudyTimer.log) return null;
+    const R = StudyReport, T = StudyTimer, now = Date.now(), map = R.dayMap(), goal = R.goalMs(), today = R.sum(map[T.dayKey(now)]), frac = goal ? Math.min(1, today / goal) : today > 0 ? 1 : 0, streak = R.streaks(map).cur;
+    const r = 15, C = 2 * Math.PI * r, ring = el('span', { class: 'hm-ring' }); ring.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="${r}" fill="none" stroke="var(--panel2)" stroke-width="5"/><circle cx="20" cy="20" r="${r}" fill="none" stroke="${frac >= 1 ? 'var(--ok, #16a34a)' : 'var(--accent)'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 20 20)"/></svg>`;
+    const sb = subjectOfNote('f:' + fid), chips = [];
+    if (sb && Store.folders.some((f) => f.id === sb.key) && typeof StudyPlan !== 'undefined') { const it = StudyPlan.dayItems(now) || [], sd = (v) => R.shortDur(v) || '0m';
+      for (const [k, ic] of [['e', '📖'], ['q', '✍️'], ['v', '🔄']]) { const L = it.filter((x) => x.f === sb.key && x.k === k); if (!L.length) continue; const g = L.reduce((a, x) => a + x.min, 0) * 60000, d = StudyPlan.qDone(now, sb.key, k), ok = reached(d, g) || L.some((x) => x.end);
+        chips.push(el('span', { class: 'hm-chip' + (ok ? ' ok' : '') }, `${ic} ${sd(d)} / ${sd(g)}${ok ? ' ✓' : ''}`)); } }
+    return el('button', { class: 'hc-card hm-mini', title: 'Abrir relatório de estudo', onclick: () => R.open() }, ring,
+      el('span', { class: 'hm-txt' }, el('small', {}, 'Hoje'), el('b', {}, goal ? `${T.fmtDur(today)} de ${T.fmtDur(goal)}` : `${T.fmtDur(today)} · descanso`), streak ? el('em', {}, `🔥 ${streak}`) : null),
+      chips.length ? el('span', { class: 'hm-plan' }, el('small', {}, sb.name), ...chips) : null);
   },
   study() {
     if (typeof StudyReport === 'undefined' || typeof StudyTimer === 'undefined') return null;

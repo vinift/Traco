@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '1.83.1',
+  version: '1.84.0',
   async init() {
     hydrateIcons();
     await Store.init();
@@ -89,8 +89,11 @@ const App = {
   async closeNote() {
     if (this._busy) return; this._busy = true;
     try { localStorage.removeItem('traco-last-note'); } catch (_) {}
+    const nid = Editor.note && Editor.note.id, fromPlan = typeof HomeTop !== 'undefined' && HomeTop._fromPlan; if (typeof HomeTop !== 'undefined') HomeTop._fromPlan = false;
     try { await Editor.close(); } catch (e) { logError(e, 'fechar nota'); }
-    finally { this._busy = false; Library.show(); if (typeof Tec !== 'undefined') Tec.bankBar(null); /* v1.26 */ }
+    finally { this._busy = false;
+      if (fromPlan && nid && Store.heads[nid]) { const sb = subjectOfNote(nid), fid = sb && !'_~?'.includes(sb.key[0]) && Store.folders.some((f) => f.id === sb.key) ? sb.key : Store.heads[nid].folderId; if (fid) { Library.folder = fid; Library.view = 'home'; Library.query = ''; const ls = $('#libSearch'); if (ls) ls.value = ''; } } /* v1.84: nota aberta pelo plano da tela inicial → volta na pasta da matéria */
+      Library.show(); if (typeof Tec !== 'undefined') Tec.bankBar(null); /* v1.26 */ }
   },
   wire() {
     on(['btnNewNote2'], async () => { const n = await newNoteDialog(Library.folder); if (n) this.openNote(n.id); });

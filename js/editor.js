@@ -1,6 +1,9 @@
 'use strict';
 /* ===== Editor: câmera, entrada (caneta/dedo), ferramentas e desenho ===== */
 const GAP = 28;
+/* v1.84: etiquetas e botões do caderno de questões (Certo/Errado marcados, pílulas, comentário) não são selecionáveis nem apagáveis */
+function uiTag(e) { return typeof Tec !== 'undefined' && Tec.isTag(e) && e.tqg == null; }
+function pageGap(n) { return n && n.tec && n.tec.roll ? 0 : GAP; }
 const Editor = {
   note: null, cam: { x: 0, y: 0, z: 1 }, W: 0, H: 0, dpr: 1, layout: [], maxW: 0, totalH: 0,
   tool: 'pen', undoStack: [], redoStack: [], curOp: null,
@@ -134,8 +137,9 @@ const Editor = {
     const n = this.note;
     if (n.mode === 'infinite') { this.layout = [{ x: 0, y: 0 }]; this.maxW = 0; this.totalH = 0; return; }
     let y = 0, mw = 0;
-    this.layout = n.pages.map((p) => { const o = { x: -p.w / 2, y }; y += p.h + GAP; mw = Math.max(mw, p.w); return o; });
-    this.totalH = y - GAP; this.maxW = mw;
+    const G = pageGap(n); /* v1.84: caderno de questões em rolo contínuo = folhas coladas */
+    this.layout = n.pages.map((p) => { const o = { x: -p.w / 2, y }; y += p.h + G; mw = Math.max(mw, p.w); return o; });
+    this.totalH = y - G; this.maxW = mw;
   },
   resize(silent) {
     const r = this.stage.getBoundingClientRect(); this.dpr = Math.min(3, devicePixelRatio || 1);
@@ -405,7 +409,7 @@ const Editor = {
     if (key === this._hudKey) return;
     /* v0.24.1: na pinça o zoom muda a cada quadro; reescrever o "157%" a cada quadro redesenhava a barra de cima o tempo todo (piscava no Android) */
     if (this.gesture && this._hudKey && performance.now() - (this._hudT || 0) < 120) { clearTimeout(this._hudTO); this._hudTO = setTimeout(() => this.updateHud(), 130); return; }
-    this._hudKey = key; this._hudT = performance.now();
+    this._hudKey = key; this._hudT = performance.now(); if (typeof AdvBtn !== 'undefined') AdvBtn.sync(); /* v1.84 */
     $('#hudZoom').textContent = Math.round(this.cam.z * 100) + '%';
     const hp = $('#hudPage');
     if (this.note.mode === 'infinite') hp.classList.add('hidden');
@@ -885,7 +889,7 @@ const Editor = {
     const sp = a.rawPts && a.rawPts.length >= 24 /* 8 pontos */ ? a.rawPts : a.pts; // a estabilização arredonda o vai-e-vem rápido: o rabisco é lido nos pontos crus
     const scr = a.tool === 'pen' && !a.snap && Store.settings.scribbleErase ? isScribble(sp, this.cam.z) : 0;
     if (scr) {
-      const targets = scribbleTargets(page.elements, sp, this.cam.z, scr);
+      const targets = scribbleTargets(page.elements.filter((e) => !uiTag(e)), sp, this.cam.z, scr);
       if (targets.length) { for (const e of targets) this.recRemove(page, e); this.sel = null; this.opCommit(); return; }
     }
     if (a.tool === 'highlighter' && !a.snap && ((page.pdf && Store.settings.hlSnapPdf !== false) || Store.settings.hlSnapInk !== false)) { // marca-texto no PDF: vira faixa reta exatamente sobre as linhas do texto
@@ -903,6 +907,7 @@ const Editor = {
     if (a.tool === 'pen') { el.pen = a.pen; if (a.pen === 'calli') el.nib = a.nib; if (a.fade) Fades.end(a, el); }
     if (a.nat) Native.inkNote(this, a, el); /* v1.2.3: diagnóstico da tinta nativa (vai no relatório de problema visual) */
     this.recAdd(page, el); this.opCommit();
+    if (a.tool === 'pen') { this._lastInk = { pg: page.id, id: el.id }; if (typeof AdvBtn !== 'undefined') AdvBtn.afterStroke(page, el); } /* v1.84: botão de avançar a escrita */
   },
 
   /* --- Borracha --- */
@@ -917,7 +922,7 @@ const Editor = {
       for (let i = page.elements.length - 1; i >= 0; i--) {
         const e = page.elements[i];
         if (st.onlyHl && !(e.type === 'stroke' && e.tool === 'highlighter')) continue;
-        if (e.type === 'table' || e.type === 'image' || e.lock) continue; // tabelas, imagens e bloqueados: apagar pelo laço (evita sumir ao apagar a escrita em cima)
+        if (e.type === 'table' || e.type === 'image' || e.lock || uiTag(e)) continue; // tabelas, imagens e bloqueados: apagar pelo laço (evita sumir ao apagar a escrita em cima)
         if (st.mode === 'area' && e.type === 'stroke') {
           const parts = eraseFromStroke(e, l.x, l.y, r);
           if (parts) { const idx = page.elements.indexOf(e); this.recRemove(page, e); parts.forEach((pp, k) => this.recAdd(page, pp, idx + k)); changed = true; }
@@ -1025,7 +1030,7 @@ const Editor = {
         for (let i = lo; i <= hi; i++) { this.endLasso({ ...a, pi: i, _one: true }); if (this.sel && this.sel.ids.size) { cnt++; one = this.sel; for (const id of this.sel.ids) ids.add(id); } }
         this.sel = null; if (cnt === 1) this.sel = one; else if (cnt > 1) this.msel = ids; this.requestRender(); return; } }
     if (a.mode === 'shot') { const L = Store.settings.tools.lasso; L.mode = 'free'; Store.saveSettings(); UI.renderOptions(); return this.captureArea(a.pi, this.lassoPoly(a)); } /* v0.25: depois do print o laço volta a ser o livre */
-    const canSel = (e) => !e.lock || (Store.settings.tools.lasso || {}).locked;
+    const canSel = (e) => !uiTag(e) && (!e.lock || (Store.settings.tools.lasso || {}).locked);
     const toL = ([x, y]) => { const w = this.toWorld(x, y), l = this.local(a.pi, w.x, w.y); return [l.x, l.y]; };
     let len = 0; for (let i = 1; i < a.pts.length; i++) len += Math.hypot(a.pts[i][0] - a.pts[i - 1][0], a.pts[i][1] - a.pts[i - 1][1]);
     let ids = [];
@@ -1092,6 +1097,12 @@ const Editor = {
     for (const e of this.selElements()) if (!e.lock && ['stroke', 'shape', 'text'].includes(e.type) && !e.sticky) { /* v1.7: post-it muda pela cor do papel */ const { fade, ...r } = e; this.recReplace(page, e, { ...r, color }); } /* v0.38: cor nova tira o degradê */
     this.opCommit();
   },
+  /* v1.84: preenchimento das formas selecionadas — patch {fill: cor|null, fillA: 0–1}; entra no desfazer */
+  fillSel(patch) {
+    const page = this.pageById(this.sel.pageId);
+    for (const e of this.selElements()) { if (e.lock || e.type !== 'shape' || ['line', 'arrow'].includes(e.kind) || (e.kind === 'poly' && !e.closed) || e.kind === 'path') continue; const n = { ...e, ...patch }; if (!n.fill) { n.fill = null; delete n.fillA; } else if (n.fillA == null || n.fillA >= 1) delete n.fillA; this.recReplace(page, e, n); }
+    this.opCommit();
+  },
   /* v0.27: moldura de caixas de texto e imagens — fn(moldura atual ou null) → nova moldura (null = sem); cada mudança entra no desfazer */
   frameSel(fn) {
     const page = this.pageById(this.sel.pageId);
@@ -1120,7 +1131,7 @@ const Editor = {
   startShape(base, w) {
     const pi = this.pageIndexAt(w.x, w.y, this.note.mode === 'infinite'); if (pi < 0) return;
     const st = Store.settings.tools.shape, l = this.local(pi, w.x, w.y);
-    this.action = { ...base, kind: 'shape', pi, el: { id: uid(), type: 'shape', kind: st.kind, x1: l.x, y1: l.y, x2: l.x, y2: l.y, color: st.color, width: st.width, fill: st.fill ? st.fillColor : null, dash: st.dash || 'solid' } };
+    this.action = { ...base, kind: 'shape', pi, el: { id: uid(), type: 'shape', kind: st.kind, x1: l.x, y1: l.y, x2: l.x, y2: l.y, color: st.color, width: st.width, fill: st.fill ? st.fillColor : null, ...(st.fill && st.fillA != null && st.fillA < 1 ? { fillA: st.fillA } : {}), dash: st.dash || 'solid' } };
   },
   moveShape(w) {
     const a = this.action, l = this.local(a.pi, w.x, w.y); let { x, y } = l; const e = a.el;

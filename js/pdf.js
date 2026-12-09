@@ -161,7 +161,7 @@ async function exportNotePdf(note, onProgress, { shouldStop, dpi = PDF_DPI, jpeg
           srcs.set(page.pdf.blobId, src);
         }
         const list = src && src.get(page.pdf.alt ?? page.pdf.index), cp = list && list.shift();
-        if (cp && !(cp.getRotation().angle % 360)) {
+        if (cp && !(cp.getRotation().angle % 360) && !(page.pdfH && page.pdfH < page.h - 0.5)) { /* v1.84: folha esticada (rascunho/comentário) vai como imagem */
           const pg = out.addPage(cp); let box = pg.getCropBox ? pg.getCropBox() : { x: 0, y: 0, ...pg.getSize() };
           const pw = page.pdfW && page.pdfW < page.w ? page.pdfW : 0; /* v1.21: margem de rascunho — a página do PDF fica mais larga e a margem vira imagem */
           if (pw) { const W = box.width * page.w / pw; pg.setMediaBox(box.x, box.y, W, box.height); if (pg.setCropBox) pg.setCropBox(box.x, box.y, W, box.height); box = { x: box.x, y: box.y, width: W, height: box.height };

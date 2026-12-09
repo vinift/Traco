@@ -15,7 +15,7 @@ const Tec = {
   async check(note) {
     if (!note || this._no.has(note.id) || this._busy.has(note.id)) return;
     this.bankBar(note); /* v1.26; v1.81.2: também liga o botão Reorganizar */
-    if (note.tec) { this.reg(note); try { this.upDoubt(note); this.gSyncAll(note); this.redrawMarks(note); } catch (e) { logError(e, 'dúvidas antigas'); } this.reconcile(note); if (this.needsRebuild(note.tec)) setTimeout(() => this.rebuild(note).catch((e) => logError(e, 'cabeçalho')), 300); if (!(note.tec.v >= 2)) await this.upgrade(note); if (!note.bank) this.repeats(note); return; } /* v1.27: no caderno de erros tudo já foi feito — sem etiquetas */ if (note.tec !== undefined) return;
+    if (note.tec) { this.reg(note); try { this.upDoubt(note); this.gSyncAll(note); this.redrawMarks(note); if (note.tec.roll) { if (note.bank) this.loadOink().then(() => { if (Editor.note === note) this.rollSync(note); }); else this.rollSync(note); } } catch (e) { logError(e, 'dúvidas antigas'); } this.reconcile(note); if (this.needsRebuild(note.tec)) setTimeout(() => this.rebuild(note).catch((e) => logError(e, 'cabeçalho')), 300); if (!(note.tec.v >= 2)) await this.upgrade(note); if (!note.bank) this.repeats(note); return; } /* v1.27: no caderno de erros tudo já foi feito — sem etiquetas */ if (note.tec !== undefined) return;
     const P = note.pages.filter((p) => p.pdf); if (!P.length) return;
     this._busy.add(note.id);
     try {
@@ -79,6 +79,7 @@ const Tec = {
   /* toque da caneta (Editor.penTap) — true = tratado (não vira ponto) */
   tap(note, page, x, y) {
     const T = note && note.tec; if (!T || !page.pdf || page.pdf.blobId !== T.blob) return false;
+    if (T.roll && this.rollTap(note, page, x, y)) return true; /* v1.84: rascunho embaixo */
     const idx = page.pdf.index, pad = Math.max(3, 7 / Editor.cam.z);
     const hid = page.elements.find((e) => e.tqh && e.type === 'shape' && x >= e.x1 && x <= e.x2 && y >= e.y1 && y <= e.y2); /* v1.22: faixa "já acertada" → mostra a questão */
     const cx = page.elements.find((e) => e.tqx != null && (() => { const b = elBBox(e); return b && x >= b.x - 8 && x <= b.x + b.w + 8 && y >= b.y - 8 && y <= b.y + b.h + 8; })()); /* v1.24: "↺ limpar" (v1.25: área maior) */
@@ -134,6 +135,8 @@ const Tec = {
     const tqa = { a: v, ok, d: d ? 1 : 0, t, x, er }, els = this.ansEls(note, num, tqa);
     for (const el2 of els) this.recAdd(page, el2); Editor.opCommit();
     try { navigator.vibrate && navigator.vibrate(ok === false ? [18, 50, 18] : 8); } catch (_) {}
+    if (T.roll && (ok === false || (ok && d))) setTimeout(() => this.snapInk(note, page, num), 60); /* v1.84 */
+    if (q.est && q.cm && typeof Estr !== 'undefined' && Estr.prepCm) setTimeout(() => Estr.prepCm(note, num), 400); /* v1.84: comentário pronto antes do toque */
     if (ok == null) toast(`Questão ${num} sem gabarito (anulada ou desatualizada)`, 2200); else if (!ok) toast(`✗ Questão ${num}: gabarito ${q.md === 'ae' ? 'letra ' + g : g === 'C' ? 'Certo' : 'Errado'} — foi para o caderno de erros`, 2400); else if (d) toast('✓ Acertou, mas com dúvida — foi para a revisão', 1800);
   },
   recAdd(page, e) { Editor.recAdd(page, e); },
@@ -160,11 +163,16 @@ const Tec = {
     return els;
   },
   /* tira do fim as páginas dos outros itens dos grupos (ficam só no PDF, mostradas por page.pdf.alt) */
-  trimVar(pages, T2) { const vs = Object.values((T2 && T2.gbx) || {}).flatMap((B) => (B.var || []).slice(1)); if (vs.length) pages.length = Math.min(pages.length, Math.min(...vs)); return pages; },
+  trimVar(pages, T2) { const vs = Object.values((T2 && T2.gbx) || {}).flatMap((B) => (B.var || []).slice(1)); if (vs.length) pages.length = Math.min(pages.length, Math.min(...vs)); if (T2 && T2.roll) for (const p of pages) p.pdfH = p.h; /* v1.84: altura do PDF (o resto da folha = comentário + rascunho) */ return pages; },
   /* põe na página o quadro do item da vez e só as marcas dele (direct = nota fora do editor, sem desfazer) */
   gSync(note, gid, direct, force) {
     const T = note.tec, B = T.gbx && T.gbx[gid]; if (!B) return 0; const pg = note.pages.find((p) => p.pdf && p.pdf.blobId === T.blob && p.pdf.index === B.box[0]); if (!pg) return 0;
-    const cur = this.gCur(T, gid), want = this.gboxEls(note, gid), have = pg.elements.filter((e) => e.tqb != null && String(e.tqb) === gid);
+    const cur = this.gCur(T, gid);
+    if (T.roll && pg.pdfH) { const gon = T.gon || (T.gon = {}), was = gon[gid] != null && B.items.includes(String(gon[gid])) ? String(gon[gid]) : cur; /* v1.84: escrita do quadro e do rascunho é de cada item */
+      if (was !== cur) { const top = B.box[2] - 2, gi = T.gink || (T.gink = {}), gx = T.gxs || (T.gxs = {}), mine = pg.elements.filter((e) => !this.isTag(e) && (() => { const b = elBBox(e); return b && b.y + b.h / 2 >= top; })());
+        gi[was] = mine; gx[was] = pg.xs || 0; if (!mine.length) delete gi[was]; if (!gx[was]) delete gx[was]; const back = gi[cur] || []; delete gi[cur]; for (const e of back) toPts32(e); const xs = gx[cur] || 0; delete gx[cur]; gon[gid] = cur;
+        this.rollSet(note, pg, 0, xs, back, mine, direct); force = true; } else gon[gid] = cur; }
+    const want = this.gboxEls(note, gid), have = pg.elements.filter((e) => e.tqb != null && String(e.tqb) === gid);
     if (B.var) { const alt = B.var[B.items.indexOf(cur)], a0 = alt != null && alt !== pg.pdf.index ? alt : null; if ((pg.pdf.alt ?? null) !== a0) { const { alt: _x, ...rest } = pg.pdf; pg.pdf = a0 != null ? { ...rest, alt: a0 } : rest; force = true; if (!direct) { Editor.markChanged(); Editor.requestRender(); } } } /* v1.70.1: a página mostra o PDF do item da vez */
     const sig = (L) => L.map((e) => `${e.text}:${Math.round(e.x)}:${Math.round(e.y)}:${e.color}:${e.frame ? 1 : 0}`).sort().join('|');
     if (!force && sig(have) === sig(want)) return 0;
@@ -244,6 +252,7 @@ const Tec = {
       StudyTimer.saveLog();
     }
     if (on) this.whyPop(note, page, num);
+    if (on && A && A.ok && T.roll) setTimeout(() => this.snapInk(note, page, num), 60);
   },
   /* v1.38: dúvida = o número da questão fica AMARELO (selo por cima, do tamanho do número) em vez da elipse laranja; guarda o motivo em `why` */
   dMark(note, num, why) {
@@ -286,6 +295,27 @@ const Tec = {
   },
   /* v1.22: questões do TEC já respondidas, em qualquer caderno — id do TEC → última resposta {t, ok, d, n (nota)}.
      Lê log.qa (qa[8] = id do TEC, a partir da v1.22); para respostas da v1.21 (sem id), procura o id na nota quando ela é a aberta. */
+  /* v1.84: revisão espaçada — por questão que já foi errada ou respondida com dúvida: errou/dúvida → volta em 1 dia; acertou sem
+     dúvida → 3, depois 7, depois 15 dias, depois sai (out). Resposta certa antes do dia marcado não avança. Lido de log.qa. */
+  REV: [1, 3, 7, 15],
+  rev() {
+    const QA = (typeof StudyTimer !== 'undefined' && StudyTimer.log && StudyTimer.log.qa) || [], day = StudyTimer.dayKey(Date.now()); if (this._rev && this._rev.len === QA.length && this._rev.day === day) return this._rev.m;
+    const H = new Map(); for (const x of QA) { if (x[6] !== 'tec' || !x[8]) continue; let o = H.get(x[8]); if (!o) H.set(x[8], (o = [])); o.push(x); }
+    const ds = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }, add = (t, n) => { const d = new Date(ds(t)); d.setDate(d.getDate() + n); return d.getTime(); }, m = new Map();
+    for (const [id, L] of H) {
+      L.sort((a, b) => a[0] - b[0]); let lb = -1; for (let i = 0; i < L.length; i++) if (!L[i][1] || L[i][5]) lb = i; if (lb < 0) continue;
+      const B = L[lb]; let s = 0, due = add(B[0], this.REV[0]), out = false;
+      for (let i = lb + 1; i < L.length && !out; i++) if (L[i][0] >= due) { s++; if (s >= this.REV.length) out = true; else due = add(L[i][0], this.REV[s]); }
+      const last = L[L.length - 1]; m.set(id, { id, st: B[1] ? 'duv' : 'err', s, due, out, nE: L.filter((x) => !x[1]).length, nD: L.filter((x) => x[1] && x[5]).length, n: L.length, t: last[0], note: last[2], num: last[7], ass: last[4] || B[4] || '', subj: StudyTimer.ansSubj(last), fixed: s > 0 });
+    }
+    this._rev = { len: QA.length, day, m }; return m;
+  },
+  revDue(id) { const R = this.rev().get(id); return !!R && !R.out && R.due <= Date.now(); },
+  /* abre a nota na questão (pelo id; o caderno pode ter sido remontado) */
+  async openQ(noteId, qid) {
+    if (!Store.heads[noteId]) return toast('A nota dessa questão não existe mais', 2200); if (!Editor.note || Editor.note.id !== noteId) { closePop(); await App.openNote(noteId); }
+    const T = Editor.note && Editor.note.tec; if (!T) return; const num = Object.keys(T.q).find((k) => T.q[k].id === qid); if (!num) return toast('Essa questão não está mais nesse caderno', 2500); this.goTo(noteId, T.q[num], T.blob);
+  },
   seen() {
     const QA = (typeof StudyTimer !== 'undefined' && StudyTimer.log && StudyTimer.log.qa) || []; if (this._seen && this._seen.len === QA.length) return this._seen.m;
     const m = new Map(); for (const x of QA) { if (x[6] !== 'tec' || !x[8]) continue; const o = m.get(x[8]); if (!o || o.t < x[0]) m.set(x[8], { t: x[0], ok: x[1], d: x[5] ? 1 : 0, n: x[2] }); }
@@ -374,7 +404,7 @@ const Tec = {
       for (let i = items.length - 1; i >= 0; i--) if (items[i].q.est) { const k = kOf(items[i]); if (k && K.has(k)) items.splice(i, 1); } }
     /* v1.27: 'redo' = última resposta errada ou com dúvida (caderno de erros); 'everwrong' = já errou alguma vez */
     const ever = new Set(); if (filter === 'everwrong') for (const x of (StudyTimer.log && StudyTimer.log.qa) || []) if (x[6] === 'tec' && x[8] && !x[1]) ever.add(x[8]);
-    const stOk = ({ q }) => { const s = seen.get(q.id); return filter === 'new' ? !s : filter === 'newwrong' ? !s || !s.ok || s.d : filter === 'redo' ? !!s && (!s.ok || !!s.d) : filter === 'everwrong' ? ever.has(q.id) || (!!s && !!s.d) : true; };
+    const stOk = ({ q }) => { const s = seen.get(q.id); return filter === 'new' ? !s : filter === 'newwrong' ? !s || !s.ok || s.d : filter === 'redo' ? this.revDue(q.id) /* v1.84: revisão espaçada */ : filter === 'everwrong' ? ever.has(q.id) || (!!s && !!s.d) : true; };
     const matCount = {}; for (const it of items) if (stOk(it)) matCount[it.q.mat || '—'] = (matCount[it.q.mat || '—'] || 0) + 1; /* v1.26: matérias (para os chips do caderno de erros), já com o filtro de situação */
     let list = items.filter((it) => { if (skip && skip.has(it.q.id)) return false; if (only && !only.has(it.q.id)) return false; if (mats && mats.length && !mats.includes(it.q.mat || '—')) return false; return stOk(it); });
     if (keep) list.sort((a, b) => (keep[a.q.id] || 1e9) - (keep[b.q.id] || 1e9)); else if (order === 'seq') list.sort((a, b) => a.si - b.si || +a.num - +b.num); /* v1.37: em ordem = a ordem dos PDFs (os novos no fim) e a de dentro de cada um */ else for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
@@ -386,15 +416,15 @@ const Tec = {
     if (!list.length) return { matCount, n: 0, empty: true };
     const ansi = (t) => String(t || '').replace(/[–—]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x20-\x7e\xa0-\xff]/g, '?');
     const fit = (t, f, sz, w) => { t = ansi(t); if (f.widthOfTextAtSize(t, sz) <= w) return t; while (t.length > 3 && f.widthOfTextAtSize(t + '...', sz) > w) t = t.slice(0, -1); return t + '...'; };
-    const K = 0.75, M = 22, HB = 24, GAP = 14, TOP = 24;
+    const roll = true, K = 0.75, M = 22, HB = 24, GAP = 14, TOP = roll ? 6 : 24; /* v1.84: rolo contínuo — uma folha por questão, da altura do cartão */
     /* largura útil: a do original (margem esquerda do número espelhada) */
-    const lxOf = (q) => (q.est ? q.x : q.nr[1]), p0 = list[0].pdl.getPage(list[0].q.nr[0]).getSize(), left0 = Math.max(8, lxOf(list[0].q) - 8), cwPt = Math.max(p0.width - 2 * left0 * K, ...list.map((it) => (it.q.est && it.q.rx ? Math.ceil((it.q.rx - it.q.x + 18) * K) : 0))) /* v1.80.2: a aula do Estratégia não perde o fim das linhas */, W = cwPt + 2 * M, H = Math.round(W * 1.414);
+    const lxOf = (q) => (q.est ? q.x : q.nr[1]), p0 = list[0].pdl.getPage(list[0].q.nr[0]).getSize(), left0 = Math.max(8, lxOf(list[0].q) - 8), cwPt = Math.max(p0.width - 2 * left0 * K, ...list.map((it) => (it.q.est && it.q.rx ? Math.ceil((it.q.rx - it.q.x + 18) * K) : 0))) /* v1.80.2: a aula do Estratégia não perde o fim das linhas */, W = cwPt + 2 * M, H0 = Math.round(W * 1.414); let H = H0;
     /* v1.39: rascunho embaixo de cada questão — espaço quadriculado fixo (pt) logo depois do cartão */
     const spPt = this.SPACE[sp] || 0;
     /* v1.79: só as páginas usadas de cada PDF entram (a aula do Estratégia tem 100–200 páginas; embutir todas pesava o caderno) */
     const need = new Map(); for (const it of list) { const a0 = it.q.est ? Math.min(...[it.q.pre, it.q.top, it.q.nr].filter(Boolean).map((v) => v[0])) : (it.q.pre || it.q.nr)[0], z0 = (it.q.e || it.q.end || it.q.nr)[0], S = need.get(it.pdl) || need.set(it.pdl, new Set()).get(it.pdl); for (let p = a0; p <= z0; p++) S.add(p); }
     const embOf = async (pdl, pg) => { let C = embC.get(pdl); if (!C) { const L = [...(need.get(pdl) || [])].sort((a, b) => a - b); for (const p of L) this.pruneRes(PL, pdl.getPage(p)); const E2 = await out.embedPages(L.map((p) => pdl.getPage(p))); C = new Map(L.map((p, i) => [p, E2[i]])); embC.set(pdl, C); } if (!C.has(pg)) C.set(pg, (await out.embedPages([pdl.getPage(pg)]))[0]); return C.get(pg); };
-    let page = null, pgN = -1, y = 0; const embC = new Map(), vis = {}, tq = {}, gab = {}, newPage = () => { page = out.addPage([W, H]); pgN++; y = TOP; };
+    let page = null, pgN = -1, y = 0; const embC = new Map(), vis = {}, tq = {}, gab = {}, newPage = (h) => { H = h ? Math.ceil(h) : H0; page = out.addPage([W, H]); pgN++; y = TOP; };
     const RR = (x0, y0, w, h, r) => `M ${x0 + r} ${y0} H ${x0 + w - r} Q ${x0 + w} ${y0} ${x0 + w} ${y0 + r} V ${y0 + h - r} Q ${x0 + w} ${y0 + h} ${x0 + w - r} ${y0 + h} H ${x0 + r} Q ${x0} ${y0 + h} ${x0} ${y0 + h - r} V ${y0 + r} Q ${x0} ${y0} ${x0 + r} ${y0} Z`;
     const U = (v) => Math.round((v / K) * 10) / 10;
     /* v1.69.2: página do grupo — enunciado (recorte do PDF) no topo, um quadro com o item da vez (texto do app, setas ‹ ›, Certo/Errado
@@ -405,7 +435,7 @@ const Tec = {
     const tight = (q, PH, pm) => ({ ft: (pg) => { const f = Math.min(PH(pg), pm(pg).ft) - 4, b = q.est && q.br && q.br[pg], t = b ? b[1] + 3 : 0; return b && pg >= (q.top || q.nr)[0] && t < f && f - t <= 80 ? t : f; },
       hb: (pg) => { const h = pm(pg).hb + 4, b = q.est && q.br && q.br[pg], t = b ? b[0] - 3 : 0; return b && pg > (q.top || q.nr)[0] && t > h && t - h <= 80 ? t : h; } });
     /* v1.82: começo da questão — o comando "Julgue o item…" que vem antes do número (aula do Estratégia) também entra */
-    const startOf = (q) => (q.pre ? [q.pre[0], 0, q.pre[1]] : q.est && q.top && (q.top[0] < q.nr[0] || (q.top[0] === q.nr[0] && q.top[1] < q.nr[2] - 1)) ? [q.top[0], 0, q.top[1]] : q.nr);
+    const startOf = (q) => (q.pre ? [q.pre[0], 0, q.pre[1]] : q.est && q.top && (q.top[0] < q.nr[0] || (q.top[0] === q.nr[0] && q.top[1] < q.nr[2] - 1)) ? [q.top[0], 0, q.top[1]] : q.sk ? [q.sk[0], 0, q.sk[1] + 3] : q.nr); /* v1.84: q.sk = pula a linha só com a banca */
     /* onde começa o item de cada questão do grupo ([página, y] do topo da linha) */
     const cutOf = (gr, it) => { const q = it.q; if (gr.pre) { const t = q.top && (q.top[0] > gr.z[0] || (q.top[0] === gr.z[0] && q.top[1] > gr.z[1] + 1)) ? q.top : [q.nr[0], q.nr[2]]; return [t[0], t[1], t[1] - 3]; } const l = (q.est ? q.lp : q.ln)[gr.p], pl = q.est && q.lp[gr.p - 1]; return [l[0], l[1], pl && pl[0] === l[0] ? Math.max(l[1] - 3, pl[1] + pl[2] + 0.3) : l[1] - 3]; }; /* 3º valor: topo do recorte (na aula, sem as pernas das letras da linha de cima) */
     const grpJobs = [];
@@ -419,8 +449,8 @@ const Tec = {
       const itP = mem.map((it) => { const q = it.q, cl = cutOf(gr, it), z = q.c || q.e; return span(it, cl[0], cl[2], z ? z[0] : q.end[0], z ? z[2] - 2 : q.end[1] + (q.est ? 4 : 0)); });
       const hOf = (P) => P.reduce((s0, [, u, v]) => s0 + (v - u) * K, 0), stemH = hOf(stemP), itH = Math.max(...itP.map(hOf));
       const HBq = 44, cardH = HBq + 8 + stemH + 8, HDR = 26, bh = 15, boxH = HDR + 6 + itH + 8 + bh + 12;
-      if (cardH + 6 + boxH + 110 > H - 24 - TOP) return null; /* não cabe numa página: fica com os cartões da v1.68 */
-      if (!page || y > TOP) newPage();
+      if (!roll && cardH + 6 + boxH + 110 > H0 - 24 - TOP) return null; /* não cabe numa página: fica com os cartões da v1.68 */
+      const gH = roll ? TOP + cardH + 6 + boxH + 8 + 22 : 0; /* v1.84: + linha do "Rascunho" embaixo do quadro */ if (roll) newPage(gH); else if (!page || y > TOP) newPage();
       const cx = M - 8, cw = cwPt + 16, ACC = PL.rgb(0.486, 0.227, 0.929), GR = PL.rgb(0.78, 0.8, 0.85), pf = this.isPF(q0.banca), GOLD = PL.rgb(0.79, 0.6, 0.11), NAVY = PL.rgb(0.07, 0.19, 0.42), gid = nums[0];
       const clip = async (it, P, yy, cover) => { const left = Math.max(8, lxOf(it.q) - 8); for (const [pg, u, v] of P) { const sp0 = it.pdl.getPage(pg), Hs = sp0.getSize().height, emb = await embOf(it.pdl, pg), hp = (v - u) * K, by = H - yy - hp;
         page.pushOperators(PL.pushGraphicsState(), PL.rectangle(M, by, cwPt, hp), PL.clip(), PL.endPath()); page.drawPage(emb, { x: M - left * K, y: by - (Hs - v * K) }); page.pushOperators(PL.popGraphicsState());
@@ -446,13 +476,13 @@ const Tec = {
         await clip(it, itP[i], by0 + HDR + 6, it.q.est ? it.q.nr : null); /* v1.82: na aula o item pode começar na linha do número: some como nos cartões */
         const mk = (lab, x0) => { const w0 = bold.widthOfTextAtSize(lab, 9) + 22; page.drawSvgPath(RR(0, 0, w0, bh, 7.5), { x: x0, y: H - rowY, color: PL.rgb(1, 1, 1), borderColor: GR, borderWidth: 0.9 }); page.drawText(lab, { x: x0 + 11, y: H - rowY - bh + 4.4, size: 9, font: bold, color: PL.rgb(0.2, 0.24, 0.3) }); return [pgN, U(x0), U(rowY), U(w0), U(bh), 1]; };
         const cB = mk('Certo', cx + 12), eB = mk('Errado', cB[1] * K + cB[3] * K + 8), s0 = by0 + boxH + 8, gh = H - 24 - s0;
-        this.drawSpace(page, PL, RR, cx, s0, cw, gh, H, font);
-        return { cB, eB, nr: [pgN, U(bxN), U(byN), U(Math.max(26, nW)), U(15)], prev, next, tec: it.q.est ? null : [U(tx - 4), U(byN), U(tw + 8), U(15)], box: [pgN, U(cx), U(by0), U(cw), U(boxH)], sp: [pgN, U(s0), U(gh)], top: [pgN, U(yTop)] };
+        if (!roll) this.drawSpace(page, PL, RR, cx, s0, cw, gh, H, font);
+        return { cB, eB, nr: [pgN, U(bxN), U(byN), U(Math.max(26, nW)), U(15)], prev, next, tec: it.q.est ? null : [U(tx - 4), U(byN), U(tw + 8), U(15)], box: [pgN, U(cx), U(by0), U(cw), U(boxH)], sp: roll ? null : [pgN, U(s0), U(gh)], top: [pgN, U(yTop)] };
       };
       const G = await draw(0);
-      mem.forEach((it, i) => { const n = nums[i]; tq[n] = { bot: G.box[2] + G.box[4], id: it.q.id, banca: it.q.banca, mat: it.q.mat, ass: it.q.ass, c: G.cB, e: G.eB, btn: 1, nr: G.nr, top: G.top, hd: null, on: it.num, gid }; if (it.q.est) { Object.assign(tq[n], { est: 1, md: it.q.md, src: it.si }); if (it.q.cm) { tq[n].cm = it.q.cm; tq[n].cl = it.q.cl; } } gab[n] = it.g; });
-      tq[gid].sp = G.sp; GB[gid] = { items: nums, box: G.box, nav: { prev: G.prev, next: G.next, tec: G.tec }, var: [G.box[0]] };
-      grpJobs.push({ gid, draw, m: mem.length });
+      mem.forEach((it, i) => { const n = nums[i]; tq[n] = { bot: G.box[2] + G.box[4], id: it.q.id, banca: it.q.banca, mat: it.q.mat, ass: it.q.ass, c: G.cB, e: G.eB, btn: 1, nr: G.nr, top: G.top, hd: null, on: it.num, gid }; { const qt = Tec.qTerms(it.q.ln); if (qt) tq[n].qt = qt; } if (it.q.est) { Object.assign(tq[n], { est: 1, md: it.q.md, src: it.si }); if (it.q.cm) { tq[n].cm = it.q.cm; tq[n].cl = it.q.cl; } } gab[n] = it.g; });
+      if (G.sp) tq[gid].sp = G.sp; GB[gid] = { items: nums, box: G.box, nav: { prev: G.prev, next: G.next, tec: G.tec }, var: [G.box[0]] };
+      grpJobs.push({ gid, draw, m: mem.length, h: gH });
       y = H; return j;
     };
     const GB = {};
@@ -471,7 +501,7 @@ const Tec = {
       const txW = cwPt + 16 - nW0 - tecW - 50, wrap = (t, f, sz, w, max) => { const ws = ansi(t).split(/\s+/).filter(Boolean), L = []; let cur = ''; for (const wd of ws) { const tt = cur ? cur + ' ' + wd : wd; if (f.widthOfTextAtSize(tt, sz) <= w || !cur) cur = tt; else { L.push(cur); cur = wd; } } if (cur) L.push(cur); if (L.length > max) { const keepL = L.slice(0, max - 1); keepL.push(fit(L.slice(max - 1).join(' '), f, sz, w)); return keepL; } return L.map((l) => fit(l, f, sz, w)); };
       const assL = wrap((gIn ? `^ Mesmo enunciado da ${gr.n0}  ·  ` : '') + (q.ass || q.mat || ''), font, 8.5, txW, 2), bsL = wrap((pf ? pf + '  ·  ' : '') + bs, font, 8, txW + tecW + 20, 2), HBq = 10 + assL.length * 11 + bsL.length * 10;
       const left = Math.max(8, lxOf(q) - 8), ROW = q.est && q.md ? 27 : 0, hTot = HBq + 6 + noteH + (noteH ? 6 : 0) + ROW + parts.reduce((s, [, u, v]) => s + (v - u) * K, 0);
-      const gSp = gr ? (gLast ? this.groupSpace(spPt, gr.m.length) : 0) : spPt; if (!page || (y + hTot + 18 + (gSp ? Math.min(gSp, H * 0.4) + 6 : 0) > H - 24 && y > TOP)) newPage();
+      const gSp = roll ? 0 : gr ? (gLast ? this.groupSpace(spPt, gr.m.length) : 0) : spPt; if (roll) newPage(TOP + HBq + 10 + (noteH ? noteH + 6 : 0) + ROW + parts.reduce((s2, [, u, v]) => s2 + (v - u) * K, 0) + 8 + 6); else if (!page || (y + hTot + 18 + (gSp ? Math.min(gSp, H * 0.4) + 6 : 0) > H - 24 && y > TOP)) newPage();
       /* v1.23: cartão no estilo do app — borda suave arredondada, cabeçalho em pílula lilás, número em etiqueta roxa
          (tocar nela = dúvida), assunto · banca e "abrir no TEC ›" em roxo */
       const yTop = y, cx = M - 8, cw = cwPt + 16, hdY = yTop + 5, hdH = HBq - 2, ACC = PL.rgb(0.486, 0.227, 0.929);
@@ -513,12 +543,12 @@ const Tec = {
         const bh = 15, by0 = (y0 + hh / 2) * K - bh / 2, mk = (lab, bx) => { const tw = bold.widthOfTextAtSize(lab, 9), bw = tw + 22; page.drawSvgPath(rr(0, 0, bw, bh, 7.5), { x: bx, y: H - by0, color: PL.rgb(1, 1, 1), borderColor: PL.rgb(0.78, 0.8, 0.85), borderWidth: 0.9 }); page.drawText(lab, { x: bx + 11, y: H - by0 - bh + 4.4, size: 9, font: bold, color: PL.rgb(0.2, 0.24, 0.3) }); return [pgN, Math.round(bx / K * 10) / 10, Math.round(by0 / K * 10) / 10, Math.round(bw / K * 10) / 10, Math.round(bh / K * 10) / 10]; };
         cB = mk('Certo', x0 * K - 2); eB = mk('Errado', cB[1] * K + cB[3] * K + 8); cB.push(1); eB.push(1);
       }
-      tq[n] = { bot: Math.round((yTop + cardH) / K * 10) / 10, id: q.id, banca: q.banca, mat: q.mat, ass: q.ass, c: cB, e: eB, btn: cB && cB[5] ? 1 : 0, nr, top: [pgN, Math.round(yTop / K * 10) / 10], hd: [pgN, (cx + 5) / K, hdY / K, (cw - 10) / K, hdH / K], on: num }; if (ntAt) { tq[n].why = nt; tq[n].nt = ntAt; tq[n].nw = Math.round(cwPt / K); } if (gr) tq[n].g = gr.n0; if (q.est) { Object.assign(tq[n], { est: 1, md: q.md, src: list[k].si }); if (alts) tq[n].alts = alts; if (q.cm) { tq[n].cm = q.cm; tq[n].cl = q.cl; } } if (Tec._dbg) tq[n]._d = { parts, src: [q.nr, q.c, q.e], map: JSON.parse(JSON.stringify(map)) };
+      tq[n] = { bot: Math.round((yTop + cardH) / K * 10) / 10, id: q.id, banca: q.banca, mat: q.mat, ass: q.ass, c: cB, e: eB, btn: cB && cB[5] ? 1 : 0, nr, top: [pgN, Math.round(yTop / K * 10) / 10], hd: [pgN, (cx + 5) / K, hdY / K, (cw - 10) / K, hdH / K], on: num }; { const qt = Tec.qTerms(q.ln); if (qt) tq[n].qt = qt; } if (ntAt) { tq[n].why = nt; tq[n].nt = ntAt; tq[n].nw = Math.round(cwPt / K); } if (gr) tq[n].g = gr.n0; if (q.est) { Object.assign(tq[n], { est: 1, md: q.md, src: list[k].si }); if (alts) tq[n].alts = alts; if (q.cm) { tq[n].cm = q.cm; tq[n].cl = q.cl; } } if (Tec._dbg) tq[n]._d = { parts, src: [q.nr, q.c, q.e], map: JSON.parse(JSON.stringify(map)) };
       gab[n] = g; y = yTop + cardH + (gr && !gLast ? 4 : GAP); /* v1.68: itens do mesmo enunciado colados */
       if (gSp) { let s0 = yTop + cardH + 6; if (gr && H - 24 - s0 < Math.min(gSp, H - 48 - TOP) * 0.6) { newPage(); s0 = TOP; } const gh = Math.min(gSp, H - 24 - s0); if (gh >= 40) { this.drawSpace(page, PL, rr, cx, s0, cw, gh, H, font); tq[n].sp = [pgN, Math.round(s0 / K * 10) / 10, Math.round(gh / K * 10) / 10]; y = s0 + gh + GAP; } }
     }
-    for (const J of grpJobs) for (let i = 1; i < J.m; i++) { newPage(); const g2 = await J.draw(i); GB[J.gid].var[i] = g2.box[0]; } /* v1.70.1: páginas dos outros itens no fim (a nota não as mostra) */
-    return { matCount, bytes: await out.save(), groups: Object.keys(GB).length, tec: { v: 3, hv: this.HV, ev: this.EV, sp, grp: !!group, gbx: GB, gv: 2, built: 1, gab, q: tq, ans: {}, d: {}, gb: null, vis, mx: M / K, srcs: srcs.map((x) => { const o = { name: x.name, blobId: x.blobId }; if (x.at) o.at = x.at; if (x.kind) { o.kind = x.kind; if (x.mat) o.mat = x.mat; if (x.note) o.note = x.note; } return o; }) }, total: items.length, n: list.length };
+    for (const J of grpJobs) for (let i = 1; i < J.m; i++) { newPage(J.h); const g2 = await J.draw(i); GB[J.gid].var[i] = g2.box[0]; } /* v1.70.1: páginas dos outros itens no fim (a nota não as mostra) */
+    return { matCount, bytes: await out.save(), groups: Object.keys(GB).length, tec: { v: 3, roll: roll ? 1 : 0, hv: this.HV, ev: this.EV, sp, grp: !!group, gbx: GB, gv: 2, built: 1, gab, q: tq, ans: {}, d: {}, gb: null, vis, mx: M / K, cw: Math.round(cwPt / K * 10) / 10, srcs: srcs.map((x) => { const o = { name: x.name, blobId: x.blobId }; if (x.at) o.at = x.at; if (x.kind) { o.kind = x.kind; if (x.mat) o.mat = x.mat; if (x.note) o.note = x.note; } return o; }) }, total: items.length, n: list.length };
   },
   /* v1.79: PDFs (como as aulas do Estratégia) em que TODAS as páginas apontam para um único dicionário de recursos: embutir uma página
      levava junto as imagens e fontes do PDF inteiro (13 páginas = 11 MB). Aqui a página ganha recursos próprios só com os XObject/Font
@@ -571,7 +601,7 @@ const Tec = {
   },
   async setSpace(note, k) {
     const T = note && note.tec; if (!T || !T.built || this._mounting) return;     const old = this.spOf(T); if (old === k) return;
-    if (!Object.keys(T.q).length) { T.sp = k; Editor.markChanged(); return; }
+    if (!Object.keys(T.q).length || T.roll) { T.sp = k; Editor.markChanged(); if (T.roll) toast(`Rascunho ao abrir: ${this.SPACE_LAB[k] === 'Sem' ? 'médio' : this.SPACE_LAB[k].toLowerCase()}`, 1600); return; } /* v1.84: no rolo, é só o tamanho ao abrir */
     if (this.SPACE[k] < this.SPACE[old] && note.pages.some((p) => p.elements.some((e) => !this.isTag(e))) && !(await confirmBox('Diminuir o rascunho', 'Se algum rascunho for maior que o espaço novo, ele vai ficar por cima da questão seguinte. Continuar?', 'Diminuir'))) return;
     return this._reorder(note, this.ordOf(T), true, k);
   },
@@ -588,7 +618,9 @@ const Tec = {
   async virtLines(ref) {
     const T = this._virt.get(ref.blobId); if (!T) return null; const out = (T.rt && T.rt[ref.index] || []).map((L) => L.slice()); /* cadernos montados na v1.30.0 (texto refeito, desfeito na v1.30.1) continuam com busca */
     for (const [si, pg, u, v, left, yy] of T.vis[ref.index] || []) { const S0 = T.srcs[si]; if (!S0) continue; let L; try { L = await PdfFind.readPage({ blobId: S0.blobId, index: pg }); } catch (e) { continue; }
-      for (const [t, y, h, segs] of L) if (y >= u - 1 && y + h <= v + 1) out.push([t, Math.round((y - u + yy) * 10) / 10, h, segs.map(([st, x, w, n]) => [st, Math.round((x - left + T.mx) * 10) / 10, w, n])]); }
+      for (const [t, y, h, segs] of L) if (y >= u - 1 && y + h <= v + 1) { let S = segs.map(([st, x, w, n]) => [st, Math.round((x - left + T.mx) * 10) / 10, w, n]);
+        if (T.cw) { /* v1.84: só o que está dentro do recorte (PDF do TEC em 2 colunas: a outra coluna não entra na busca) */ const k = S.filter(([, x, w]) => x + w > T.mx - 2 && x < T.mx + T.cw + 2); if (!k.length) continue; if (k.length < S.length) { let tt = ''; S = k.map(([st, x, w, n]) => { if (tt && !tt.endsWith(' ')) tt += ' '; const o = [tt.length, x, w, n]; tt += t.substr(st, n); return o; }); out.push([tt, Math.round((y - u + yy) * 10) / 10, h, S]); continue; } }
+        out.push([t, Math.round((y - u + yy) * 10) / 10, h, S]); } }
     return out.sort((a, b) => a[1] - b[1]);
   },
   /* biblioteca → "Importar questões do TEC": escolhe 1 ou mais PDFs */
@@ -623,7 +655,7 @@ const Tec = {
       for (const s0 of T.built ? T.srcs || [] : [{ name: n.title, blobId: T.blob }]) if (s0 && s0.blobId && !seenB.has(s0.blobId)) { seenB.add(s0.blobId); out.push(s0.kind ? { name: s0.name, blobId: s0.blobId, kind: s0.kind, mat: s0.mat } : { name: s0.name, blobId: s0.blobId }); } }
     return out;
   },
-  TAGS: ['tq', 'tqd', 'tqr', 'tqh', 'tqx', 'tqg', 'tqn', 'tqc', 'tqk'],
+  TAGS: ['tq', 'tqd', 'tqr', 'tqh', 'tqx', 'tqg', 'tqn', 'tqc', 'tqk', 'tqs'],
   isTag(e) { return e.tqb != null || this.TAGS.some((k) => e[k] != null); },
   /* v1.28: um caderno de erros fixo (S.tecErrNote) — o + da biblioteca abre o mesmo; na 1ª vez pergunta a pasta. Um caderno
      criado nas versões 1.26/1.27 (note.bank) é adotado. */
@@ -658,7 +690,7 @@ const Tec = {
       const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file), R.tec);
       const T2 = { ...R.tec, blob: pages[0].pdf.blobId };
       try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
-      this.inkPlace(pages, T2, ink); this.keepScratch(note.pages, pages); this.fitScratch(pages); this.noteEls(T2, pages);
+      this.inkPlace(pages, T2, ink); this.rollPost(T2, pages); this.keepScratch(note.pages, pages); this.fitScratch(pages); this.noteEls(T2, pages);
       if (loose.length && pages[0]) pages[0].elements.push(...loose);
       await Editor.close();
       note.pages = pages; note.tec = T2; note.bank = { mats: mats && mats.length ? mats : null, st, all: R.matCount, ink: {} }; this.reg(note);
@@ -671,7 +703,7 @@ const Tec = {
   bankBar(note) {
     { const b = document.getElementById('btnReorg'); if (b) { const on = !!(note && note.tec && !note.bank); b.classList.toggle('gone', !on); b.onclick = on ? () => this.reorgPop(note, b) : null; } } /* v1.81.2: Reorganizar no topo do caderno */
     let bar = document.getElementById('tecBank'), rf = document.getElementById('tecBankRf'); if (!note || !note.bank) { if (bar) bar.remove(); if (rf) rf.remove(); return; }
-    if (!rf) { rf = el('button', { id: 'tecBankRf', class: 'tec-bank-rf', title: 'Atualizar: tira as que você já acertou de novo e traz os erros novos' }); rf.innerHTML = icon('refresh') + '<span>Atualizar</span>'; $('#editor').append(rf); }
+    if (!rf) { rf = el('button', { id: 'tecBankRf', class: 'tec-bank-rf', title: 'Atualizar: tira as que você já respondeu (voltam no dia da revisão) e traz as que venceram hoje' }); rf.innerHTML = icon('refresh') + '<span>Atualizar</span>'; $('#editor').append(rf); }
     rf.onclick = () => this.bankMount(note, note.bank.mats, note.bank.st === 'everwrong' ? 'everwrong' : 'redo'); /* v1.28 */
     const B = note.bank, ST = { all: 'todas', new: 'não feitas', newwrong: 'não feitas + erradas', redo: 'para refazer', everwrong: 'todas que já errei' }, n = Object.keys(note.tec.q).length;
     if (!bar) { bar = el('button', { id: 'tecBank', class: 'tec-bank' }); $('#editor').append(bar); }
@@ -687,7 +719,9 @@ const Tec = {
         el('div', { class: 'tm-hint' }, 'Matérias'),
         el('div', { class: 'pl-chips' }, chip('Todas', !sel.size, () => sel.clear(), names.reduce((s, k) => s + all[k], 0)), ...names.map((k) => chip(k, sel.has(k), () => (sel.has(k) ? sel.delete(k) : sel.add(k)), all[k]))),
         el('div', { class: 'tm-hint' }, 'Situação'),
-        el('div', { class: 'pl-chips' }, ...[['redo', 'Para refazer'], ['everwrong', 'Todas que já errei']].map(([k, l]) => chip(l, st === k, () => { st = k; }))),
+        el('div', { class: 'pl-chips' }, ...[['redo', 'Para refazer hoje'], ['everwrong', 'Todas que já errei']].map(([k, l]) => chip(l, st === k, () => { st = k; }))),
+        (() => { const R = [...this.rev().values()].filter((x) => !x.out), now = Date.now(), tm = new Date(); tm.setHours(24, 0, 0, 0); const today = R.filter((x) => x.due <= now).length, tom = R.filter((x) => x.due > now && x.due <= tm.getTime()).length;
+          return el('small', { class: 'tm-hint' }, `Revisão espaçada: errou ou ficou com dúvida → volta amanhã; acertou → volta em 3, depois 7, depois 15 dias, e sai. Hoje: ${today} · amanhã: ${tom} · em revisão: ${R.length}.`); })(),
         el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost', onclick: () => closePop() }, 'Cancelar'), el('button', { class: 'btn primary', onclick: () => { closePop(); this.bankMount(note, [...sel], st); } }, 'Montar (embaralhado)')),
         el('small', { class: 'tm-hint' }, 'O que você escreveu em cada questão fica guardado e volta quando ela aparecer de novo.'));
     };
@@ -704,13 +738,16 @@ const Tec = {
     const T = note.tec, cards = Object.values(T.q).filter((q) => q.top).sort((a, b) => a.top[0] - b.top[0] || a.top[1] - b.top[1]), byId = {}, loose = [];
     const pgOf = (idx) => note.pages.findIndex((p) => p.pdf && p.pdf.blobId === T.blob && p.pdf.index === idx);
     const cp = cards.map((q) => ({ q, pi: pgOf(q.top[0]) }));
-    note.pages.forEach((p, pi) => { for (const e of p.elements) { if (e.tqn != null || e.tqk != null || e.tqb != null || (this.isTag(e) && !(tags && e.tqg == null))) continue; const b = elBBox(e); if (!b) continue; const cy = b.y + b.h / 2;
-      let own = null; for (const c of cp) { if (c.pi < 0) continue; if (c.pi < pi || (c.pi === pi && c.q.top[1] <= cy + 0.5)) own = c; else break; }
-      if (!own) { loose.push(e); continue; }
-      if (own.q.gid) { const cur = T.q[this.gCur(T, String(own.q.gid))]; if (cur && cur.top && cur.top[0] === own.q.top[0]) own = { q: cur, pi: own.pi }; } /* v1.79: na página do grupo, a escrita é do item que está na tela (não do último da lista) */
+    const take = (p, pi, e, fq) => { if (e.tqs != null || e.tqn != null || e.tqk != null || e.tqb != null || (this.isTag(e) && !(tags && e.tqg == null && e.tqs == null))) return; const b = elBBox(e); if (!b) return; const cy = b.y + b.h / 2;
+      let own = fq ? { q: fq, pi } : null; if (!own) { for (const c of cp) { if (c.pi < 0) continue; if (c.pi < pi || (c.pi === pi && c.q.top[1] <= cy + 0.5)) own = c; else break; }
+        if (!own) { loose.push(e); return; }
+        if (own.q.gid) { const cur = T.q[this.gCur(T, String(own.q.gid))]; if (cur && cur.top && cur.top[0] === own.q.top[0]) own = { q: cur, pi: own.pi }; } } /* v1.79: na página do grupo, a escrita é do item que está na tela (não do último da lista) */
       let off = 0; for (let k = own.pi; k < pi; k++) off += note.pages[k].h;
-      const ne = transformEl(e, { sx: 1, sy: 1, ox: 0, oy: 0, dx: 0, dy: off - own.q.top[1] }); Object.defineProperty(ne, '_ab', { value: { pi: p.pdf ? p.pdf.index : null, dy: off - own.q.top[1] }, enumerable: false, configurable: true }); /* v1.69.2: onde estava (para o inkRemap) */
-      (byId[own.q.id] = byId[own.q.id] || []).push(ne); } });
+      if (p.pdfH && p.xc && b.y >= p.pdfH + p.xc - 1) off -= p.xc; /* v1.84: rascunho embaixo do comentário aberto */
+      const ne = transformEl(e, { sx: 1, sy: 1, ox: 0, oy: 0, dx: 0, dy: off - own.q.top[1] }); ne._ow = own.q.id; Object.defineProperty(ne, '_ab', { value: { pi: p.pdf ? p.pdf.index : null, dy: off - own.q.top[1] }, enumerable: false, configurable: true }); /* v1.69.2: onde estava (para o inkRemap) */
+      (byId[own.q.id] = byId[own.q.id] || []).push(ne); };
+    note.pages.forEach((p, pi) => { for (const e of p.elements) take(p, pi, e); });
+    for (const [n, els] of Object.entries(T.gink || {})) { const q = T.q[n], B = q && q.gid && T.gbx && T.gbx[q.gid], pi = B ? pgOf(B.box[0]) : -1; if (pi < 0) continue; for (const e of els) { toPts32(e); take(note.pages[pi], pi, e, q); } } /* v1.84: escrita guardada dos itens que não estão na tela */
     return { byId, loose };
   },
   /* v1.69.2: escrita de questões em grupo (antes ou depois) segue o TRECHO do PDF de origem em que estava (vis: [si, pg, u, v, left, y]),
@@ -730,7 +767,7 @@ const Tec = {
        vai junto com os botões Certo/Errado da questão no lugar novo (mesma distância), em vez de seguir o traço mais perto */
     const boxOf = (q) => { const g = q && (q.gid || q.g), B = g && T.gbx && T.gbx[g]; return B ? B.box : null; };
     const anchor = (o, nq, ab, cyA, e) => { if (!o.c || !nq.c) return false; const pi0 = pages.findIndex((p) => p.pdf && p.pdf.index === nq.c[0]); if (pi0 < 0) return false;
-      let k = pi0, yy = nq.c[2] + (cyA - o.c[2]); while (pages[k + 1] && yy > pages[k].h - 8) { yy -= pages[k].h; k++; } yy = Math.max(8, yy);
+      let k = pi0, yy = nq.c[2] + (cyA - o.c[2]); while (!T2.roll && pages[k + 1] && yy > pages[k].h - 8) { yy -= pages[k].h; k++; } yy = Math.max(8, yy);
       pages[k].elements.push(transformEl(e, { sx: 1, sy: 1, ox: 0, oy: 0, dx: 0, dy: yy - cyA - ab.dy })); n++; return true; };
     /* início do recorte (1ª faixa do PDF de origem) do cartão: o enunciado é o mesmo texto, então a distância até ele se mantém */
     const v0 = (Tx, pi, y0) => { let best = null; for (const v of (Tx.vis || {})[pi] || []) if (v[5] >= y0 - 0.5 && (!best || v[5] < best[5])) best = v; return best ? best[5] : null; };
@@ -755,6 +792,7 @@ const Tec = {
   /* põe a escrita guardada (y relativo) no cartão novo; se passar do fim da página, continua na(s) seguinte(s) */
   inkPlace(pages, T2, byId) {
     for (const q of Object.values(T2.q)) { const els = byId[q.id]; if (!els || !q.top) continue; let pi = q.top[0]; if (!pages[pi]) continue;
+      if (T2.roll) { for (const e of els) pages[pi].elements.push(transformEl(e, { sx: 1, sy: 1, ox: 0, oy: 0, dx: 0, dy: q.top[1] })); continue; } /* v1.84: tudo na folha da questão (o rascunho abre embaixo) */
       for (const e of els) { let k = pi, y = q.top[1]; const b = elBBox(e); let cy = b ? b.y + b.h / 2 + y : y; while (pages[k + 1] && cy > pages[k].h) { cy -= pages[k].h; y -= pages[k].h; k++; } pages[k].elements.push(transformEl(e, { sx: 1, sy: 1, ox: 0, oy: 0, dx: 0, dy: y })); } }
   },
   /* v1.31.1: y (unidades da página) dos topos das questões de uma página — linhas que separam a margem por questão */
@@ -811,7 +849,7 @@ const Tec = {
     const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file), R.tec);
     const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord: bopts.order || T.ord }; if (after) after(T2, novas);
     try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
-    this.inkPlace(pages, T2, ink); this.keepScratch(note.pages, pages); this.fitScratch(pages);
+    this.inkPlace(pages, T2, ink); this.rollPost(T2, pages); this.keepScratch(note.pages, pages); this.fitScratch(pages);
     if (loose.length && pages[0]) pages[0].elements.push(...loose);
     await Editor.close();
     note.pages = pages; note.tec = T2; note.tecOut = out; this.reg(note);
@@ -831,7 +869,7 @@ const Tec = {
   /* v1.38.2: cabeçalho "banca · órgão ano · cargo (área)". Ex.: "CEBRASPE (CESPE) - PCF/PF/Área 1/2018" → "CEBRASPE · PF 2018 · PCF (Área 1)".
      Antes só as 2 últimas partes ("Área 1/2018") — o órgão e o cargo sumiam. Áreas genéricas ("Sem Área", "Qualquer Área de Formação") saem. */
   /* v1.45.3: versão do cabeçalho (cadernos mais antigos são remontados uma vez, mesmos números) */
-  HV: 4,
+  HV: 5, /* v1.84: rolo contínuo (todos os cadernos montados são refeitos uma vez) */
   /* v1.45.3: questão da Polícia Federal (carreira do usuário) — destaque no cabeçalho */
   /* v1.45.4: devolve 'PF' | 'PRF' | '' (PRF também em destaque, a pedido) */
   /* v1.49: embaralhado com as questões em destaque (PF/PRF) espalhadas por igual: cada uma cai numa faixa do caderno (faixas de N/m),
@@ -937,7 +975,7 @@ const Tec = {
       const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord, ans: remap(T.ans), d: remap(T.d), rep: remap(T.rep), shown: remap(T.shown), gq: remap(T.gq), gw: remap(T.gw) }; { const oc = Object.values(T.gcur || {}).map((v) => map(String(v))).filter((v) => v != null).map(String), gc = {}; for (const [g, B] of Object.entries(T2.gbx || {})) { const c = B.items.find((n) => oc.includes(n)); if (c) gc[g] = c; } T2.gcur = gc; } if (opt.after) opt.after(T2);
       const side = note.pages.some((p) => p.pdfW && p.elements.some((e) => { if (this.isTag(e)) return false; const b = elBBox(e); return b && b.x + b.w > p.pdfW + 2; }));
       try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
-      this.inkPlace(pages, T2, ink); if (!dropSide || side) this.keepScratch(note.pages, pages); this.noteEls(T2, pages);
+      this.inkPlace(pages, T2, ink); this.rollPost(T2, pages); if (!dropSide || side) this.keepScratch(note.pages, pages); this.noteEls(T2, pages);
       if (loose.length && pages[0]) pages[0].elements.push(...loose);
       await Editor.close();
       note.pages = pages; note.tec = T2; this.reg(note); if (opt.post) { try { opt.post(note); } catch (e) { logError(e, 'respostas'); } } try { this.redrawMarks(note, true); } catch (e) { logError(e, 'marcas'); }
@@ -1073,6 +1111,106 @@ const Tec = {
     const box = el('div', { class: 'nmenu tec-scr' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Rascunho ao lado'), el('small', {}, 'faixa em branco à direita de cada página do PDF, com a grade da nota'))),
       el('div', { class: 'pl-chips' }, ...[[0, 'Sem'], [40, '40%'], [60, '60%'], [80, '80%'], [100, '100%']].map(([k, l]) => el('button', { class: 'tm-chip' + (k === cur ? ' on' : ''), onclick: () => set(k) }, l))));
     openPop(anchor, box);
+  },
+  /* ===== v1.84: rolo contínuo — cada questão é uma folha da altura do cartão (page.pdfH), coladas umas nas outras (pageGap 0).
+     Embaixo do PDF a folha cresce: page.xc = altura do comentário do professor (imagens tqk), page.xs = altura do rascunho.
+     Pílulas do app (tqs, não selecionáveis): "✏️ Rascunho ▾/▴" na linha do Certo/Errado, "＋ espaço" no pé do rascunho e,
+     no caderno de erros, "🕘 Anterior" (rascunho guardado quando errou/ficou com dúvida). No grupo, a escrita do quadro do item
+     e do rascunho é de cada item (T.gink/T.gxs; T.gon = item cuja escrita está na folha). */
+  SPH: { none: 420, s: 300, m: 420, l: 620 },
+  spH(T) { return this.SPH[this.spOf(T)] || 420; },
+  rollPage(note, page) { const T = note && note.tec; return !!(T && T.roll && page && page.pdf && page.pdf.blobId === T.blob && page.pdfH); },
+  rollNum(note, page) { const T = note.tec, idx = page.pdf.index; for (const [gid, B] of Object.entries(T.gbx || {})) if (B.box[0] === idx) return this.gCur(T, gid); for (const [n, q] of Object.entries(T.q)) if (q.top && q.top[0] === idx && !q.gid) return n; return null; },
+  rollInk(page) { const y0 = page.pdfH + (page.xc || 0) - 1; return page.elements.filter((e) => !this.isTag(e) && (() => { const b = elBBox(e); return b && b.y >= y0; })()); },
+  rollPills(note, page, inked) {
+    const num = this.rollNum(note, page), q = num && note.tec.q[num]; if (!q) return [];
+    const RS = q.alts ? Object.values(q.alts) : q.c && q.e ? [q.c, q.e] : [], pw = page.pdfW || page.w; /* sem a linha do Certo/Errado: no pé do cartão */
+    const gB = q.gid && note.tec.gbx && note.tec.gbx[q.gid], y = gB ? gB.box[2] + gB.box[4] + 5 : RS.length ? (Math.min(...RS.map((r) => r[2])) + Math.max(...RS.map((r) => r[2] + r[4]))) / 2 - 7 : page.pdfH - 20;
+    const lab = page.xs ? '✏️ Rascunho  ▴' : inked ? '✏️ Rascunho (escrito)  ▾' : '✏️ Rascunho  ▾', x = pw - 30 - this.pillW(lab), out = [this.pill(x, y, lab, page.xs || inked ? 'amber' : 'gray', { tqs: num, act: 'sp' })];
+    if (page.xs) { const m = '＋ espaço'; out.push(this.pill(pw - 30 - this.pillW(m), page.h - 30, m, 'gray', { tqs: num, act: 'more' })); }
+    let xl = x; if (note.bank && this._oink && this._oink.has(q.id)) { const o = '🕘 Anterior'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'warn', { tqs: num, act: 'old' })); }
+    if (q.qt && q.qt.length) { const o = '🔎 Termos'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'gray', { tqs: num, act: 'find' })); }
+    return out;
+  },
+  /* muda o tamanho do comentário/rascunho de uma folha: o que está no rascunho anda junto; sem passo no desfazer */
+  rollSet(note, page, xc, xs, adds = [], rms = [], direct) {
+    const P0 = page.pdfH, oc = page.xc || 0, dy = xc - oc, open = !direct && typeof Editor !== 'undefined' && Editor.note === note, ops = [], R = new Set(rms);
+    const inked = page.elements.some((e) => !R.has(e) && !this.isTag(e) && (() => { const b = elBBox(e); return b && b.y >= P0 + oc - 1; })()) || adds.some((e) => !this.isTag(e) && (() => { const b = elBBox(e); return b && b.y >= P0 - 1; })());
+    for (const e of rms) ops.push(['rm', e]);
+    for (const e of page.elements) { if (R.has(e)) continue; if (e.tqs != null) { ops.push(['rm', e]); continue; } if (dy && e.tqk == null) { const b = elBBox(e); if (b && b.y >= P0 + oc - 1) ops.push(['rep', e, transformEl(e, { sx: 1, sy: 1, ox: 0, oy: 0, dx: 0, dy })]); } }
+    page.xc = xc; page.xs = xs; page.h = Math.round((P0 + xc + xs) * 10) / 10; if (!xc) delete page.xc; if (!xs) delete page.xs;
+    for (const e of adds) ops.push(['add', e]); for (const e of this.rollPills(note, page, inked)) ops.push(['add', e]);
+    for (const [k, e, n] of ops) { if (open) { if (k === 'rm') Editor.recRemove(page, e); else if (k === 'add') Editor.recAdd(page, e); else Editor.recReplace(page, e, n); } else { const i = page.elements.indexOf(e); if (k === 'rm') { if (i >= 0) page.elements.splice(i, 1); } else if (k === 'add') page.elements.push(e); else if (i >= 0) page.elements[i] = n; } }
+    if (open) { const op = Editor.curOp; Editor.opCommit(); const U = Editor.undoStack; if (op && U[U.length - 1] === op) U.pop(); Editor.computeLayout(); Editor.clampCam(); Editor.markChanged(); Editor.requestRender(); }
+  },
+  /* pílulas certas em todas as folhas (ao abrir o caderno) */
+  rollSync(note, direct) {
+    const T = note && note.tec; if (!T || !T.roll) return; const sig = (L) => L.map((e) => `${e.text}:${Math.round(e.x)}:${Math.round(e.y)}:${e.tqs}`).sort().join('|');
+    for (const p of note.pages) { if (!this.rollPage(note, p)) continue; const want = this.rollPills(note, p, this.rollInk(p).length > 0), have = p.elements.filter((e) => e.tqs != null); if (sig(want) !== sig(have)) this.rollSet(note, p, p.xc || 0, p.xs || 0, [], [], direct); }
+  },
+  spToggle(note, page) {
+    if (page.xs) return this.rollSet(note, page, page.xc || 0, 0);
+    const y0 = page.pdfH + (page.xc || 0); let ext = 0; for (const e of this.rollInk(page)) { const b = elBBox(e); ext = Math.max(ext, b.y + b.h - y0); }
+    this.rollSet(note, page, page.xc || 0, Math.max(this.spH(note.tec), ext ? ext + 60 : 0)); hint('rollsp', 'Rascunho aberto embaixo da questão. Toque em "Rascunho ▴" para recolher (o que você escreveu fica guardado) e em "＋ espaço" para aumentar.');
+  },
+  rollTap(note, page, x, y) {
+    const sp = page.elements.find((e) => e.tqs != null && (() => { const b = elBBox(e); return b && x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6; })()); if (!sp) return false;
+    if (sp.act === 'find') this.findTerms(note, page, String(sp.tqs)); else if (sp.act === 'old') this.oldInk(note, String(sp.tqs)); else if (sp.act === 'more') this.rollSet(note, page, page.xc || 0, (page.xs || 0) + 320); else this.spToggle(note, page);
+    return true;
+  },
+  /* depois de remontar: rascunho aberto onde há escrita embaixo do cartão; escrita dos itens de grupo que não estão na tela vai para T.gink */
+  rollPost(T2, pages) {
+    if (!T2.roll) { for (const p of pages) for (const e of p.elements) delete e._ow; return; }
+    const ext = (p, els) => { let m = 0; for (const e of els) { if (this.isTag(e)) continue; const b = elBBox(e); if (b) m = Math.max(m, b.y + b.h - p.pdfH); } return m > 2 ? Math.max(this.spH(T2), m + 60) : 0; };
+    const idNum = {}; for (const [n, q] of Object.entries(T2.q)) idNum[q.id] = n;
+    for (const [gid, B] of Object.entries(T2.gbx || {})) { const pg = pages.find((p) => p.pdf && p.pdf.index === B.box[0]); if (!pg) continue; const cur = this.gCur(T2, gid), top = B.box[2] - 2; (T2.gon = T2.gon || {})[gid] = cur;
+      for (const e of [...pg.elements]) { const n = e._ow && idNum[e._ow]; if (!n || n === cur || !B.items.includes(n)) continue; const b = elBBox(e); if (!b || b.y + b.h / 2 < top) continue; pg.elements.splice(pg.elements.indexOf(e), 1); ((T2.gink = T2.gink || {})[n] = T2.gink[n] || []).push(e); }
+      for (const [n, els] of Object.entries(T2.gink || {})) if (B.items.includes(n)) { const v = ext(pg, els); if (v) (T2.gxs = T2.gxs || {})[n] = v; } }
+    for (const p of pages) { for (const e of p.elements) delete e._ow; if (!p.pdfH) continue; const v = ext(p, p.elements); if (v) { p.xs = v; p.h = Math.round((p.pdfH + v) * 10) / 10; } }
+    for (const els of Object.values(T2.gink || {})) for (const e of els) delete e._ow;
+  },
+  /* v1.84: guarda uma imagem da folha (questão + rascunho) quando a resposta é errada ou com dúvida — o caderno de erros mostra em "🕘 Anterior" */
+  async snapInk(note, page, num) {
+    try {
+      const q = note.tec.q[num]; if (!q || !page.elements.some((e) => !this.isTag(e))) return;
+      const cv = await renderPageCanvas(note, page, Math.min(1.3, 1000 / page.w)), blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.8)); if (!blob) return;
+      const k = 'errInk:' + q.id, L = (await DB.get('meta', k)) || []; L.push({ t: Date.now(), n: note.title, b: blob }); while (L.length > 3) L.shift(); await DB.put('meta', L, k);
+      const idx = (await DB.get('meta', 'errInkIdx')) || {}; idx[q.id] = Date.now(); await DB.put('meta', idx, 'errInkIdx'); (this._oink = this._oink || new Set()).add(q.id);
+    } catch (e) { logError(e, 'guardar rascunho'); }
+  },
+  /* v1.84: termos citados entre aspas no enunciado ("A expressão “bem como”…") — guardados na montagem (tq.qt); "🔎 Termos" marca onde eles aparecem no texto */
+  qTerms(ln) {
+    if (!ln || !ln.length) return null; const t = ln.map((l) => (typeof l === 'string' ? l : l[3] || '')).join(' ').replace(/\s+/g, ' '), out = [], seen = new Set();
+    const add = (s) => { s = s.replace(/^[\s.,;:]+|[\s.,;:]+$/g, ''); const k = s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); if (s.length < 2 || /^[\d\s.,()-]+$/.test(s) || seen.has(k) || out.length >= 8) return; seen.add(k); out.push(s); };
+    for (const re of [/[“"]([^”"“]{1,90})[”"]/g, /‘([^’‘]{1,70})’/g, /(?:^|[\s(])'([^']{1,60})'(?=[\s.,;:)?!]|$)/g]) { let m; while ((m = re.exec(t))) add(m[1]); }
+    return out.length ? out : null;
+  },
+  async findTerms(note, page, num) {
+    const q = note.tec.q[num], pi = note.pages.indexOf(page); if (!q || !q.qt || pi < 0) return; let lines = [];
+    try { lines = (await PdfFind.readPage(page.pdf)) || []; } catch (e) { return toast('Não consegui ler o texto desta folha', 2200); }
+    lines = lines.filter((L) => L[1] < page.pdfH);
+    const nrm = (s) => [...s].map(normCh).join(''), QO = '“"‘\'', QC = '”"’\'', isL = (c) => /[a-z0-9]/.test(c || ' ');
+    const hitsOf = (piece) => PdfFind.findIn(lines, piece).filter((h) => { const nt = nrm(h.line), np = nrm(piece); return !isL(nt[h.at - 1]) && !isL(nt[h.at + np.length]); });
+    const self = (h, piece) => { const b = h.line.slice(0, h.at).trimEnd(), a = h.line.slice(h.at + piece.length).trimStart(); return QO.includes(b.slice(-1)) || QC.includes(a.charAt(0)); };
+    const rects = [], miss = [];
+    for (const term of q.qt) {
+      const parts = term.split(/\s*(?:\(\s*(?:\.\.\.|…)\s*\)|\[\s*(?:\.\.\.|…)\s*\]|\.\.\.|…)\s*/).filter((s) => s.trim().length >= 2); let got = 0;
+      for (const piece of parts) {
+        const w = piece.trim().split(/\s+/), tries = [piece.trim()]; if (w.length > 3) tries.push(w.slice(0, 3).join(' '), w.slice(-3).join(' '));
+        for (const tr of tries) { const H = hitsOf(tr); if (!H.length) continue; let keep = H.filter((h) => !self(h, tr)); if (!keep.length) keep = H; /* só entre aspas: o próprio texto cita o trecho (ou o texto não está nesta folha) */ for (const h of keep) rects.push(h.rect); got += keep.length; if (keep.length) break; }
+      }
+      if (!got) miss.push(term);
+    }
+    if (rects.length) { Editor.flashRects(pi, rects, false, 'keep'); hint('tecterms', 'Os trechos citados entre aspas ficam marcados em amarelo no texto. A marca sai quando a caneta toca a folha.'); }
+    if (miss.length) toast(`Não achei no texto desta folha: ${miss.map((s) => `“${s}”`).join(', ')}`, 3200);
+  },
+  async loadOink() { try { this._oink = new Set(Object.keys((await DB.get('meta', 'errInkIdx')) || {})); } catch (_) { this._oink = new Set(); } },
+  async oldInk(note, num) {
+    const q = note.tec.q[num]; if (!q) return; let L = []; try { L = (await DB.get('meta', 'errInk:' + q.id)) || []; } catch (_) {}
+    if (!L.length) return toast('Nenhum rascunho guardado desta questão', 2000);
+    const fd = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), urls = [];
+    const body = el('div', { class: 'tec-oink' }, ...[...L].reverse().map((x) => { const u = URL.createObjectURL(x.b); urls.push(u); return el('figure', {}, el('figcaption', {}, `${fd(x.t)}${x.n ? ' · ' + x.n : ''}`), el('img', { src: u, alt: 'rascunho' })); }));
+    await openModal({ title: `🕘 Questão ${num} — como você fez antes`, body, buttons: [{ label: 'Fechar', cls: 'primary' }] }); for (const u of urls) URL.revokeObjectURL(u);
   },
 };
 

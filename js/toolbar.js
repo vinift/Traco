@@ -89,6 +89,7 @@ const UI = {
 
   /* ---------- ferramenta ativa ---------- */
   setTool(t, keepSel = false) {
+    setTimeout(() => { if (typeof AdvBtn !== 'undefined') AdvBtn.sync(); }, 0); /* v1.84 */
     if (Editor.crop) Editor.applyCrop(); // trocou de ferramenta no meio do recorte: aplica
     Editor.commitText();
     if (Editor.readOnly) Editor.setReadOnly(false);
@@ -121,7 +122,7 @@ const UI = {
     const mid = el('div', { class: 'rail-mid' }), items = [], dragAt = () => mid._dragT && Date.now() - mid._dragT < 500;
     const M = (k, ic, title, fn, cls = '', html) => { const b = el('button', { class: 'cbtn ' + cls, title: title + ' · segure e arraste para mudar a ordem', onclick: (e) => { if (!dragAt()) fn(e); } }); b.innerHTML = html || icon(ic); items.push({ k, b }); return b; };
     for (const t of TOOLS) {
-      const b = M(t.id, t.icon, t.name, () => this.setTool(t.id), Editor.tool === t.id ? 'on' : '');
+      const b = M(t.id, t.icon, t.name, () => this.setTool(t.id), Editor.tool === t.id ? 'on' : ''); b.dataset.tool = t.id;
       if ((t.id === 'pen' || t.id === 'highlighter') && Editor.tool !== t.id) b.append(el('span', { style: { position: 'absolute', right: '7px', bottom: '7px', width: '9px', height: '9px', borderRadius: '50%', background: S.tools[t.id].color, boxShadow: '0 0 0 1.5px var(--ch)' } }));
     }
     /* v0.24.8: ferramentas próprias (carimbo de data etc.) junto com as outras, sem divisória */
@@ -527,6 +528,7 @@ const UI = {
     if (t === 'shape') {
       p.append(this.switchRow('Preencher forma', null, st.fill, (v) => { st.fill = v; this.save(); }));
       p.append(this.colorSection('Cor do preenchimento', st.fillColor, (c) => { st.fillColor = c; st.fill = true; this.save(); this.buildPanel(); }, PALETTE.concat(HL_PALETTE), false));
+      p.append(...this.sliderRows('Opacidade do preenchimento', Math.round((st.fillA ?? 1) * 100), 10, 100, 5, (v) => v + '%', (v) => { st.fillA = v / 100; st.fill = true; this.save(); }, false)); /* v1.84 */
     }
     if (t === 'text') {
       p.append(this.switchRow('Negrito', null, st.bold, (v) => { st.bold = v; this.save(); this.applyTextStyle({ bold: v }); }));
@@ -756,10 +758,12 @@ const UI = {
     }
     else {
       const cb = B('palette', 'Mudar cor', () => colorPop(cb, (Editor.selElements()[0] || {}).color || '#000000', (c) => Editor.recolorSel(c), PALETTE, { alpha: true }));
+      if (Editor.selElements().some((e) => e.type === 'shape' && !['line', 'arrow', 'path'].includes(e.kind) && !(e.kind === 'poly' && !e.closed))) { const fb2 = B('fill', 'Preenchimento (cor e opacidade)', () => this.fillPop(fb2)); } /* v1.84 */
     }
     if (Editor.selElements().some((e) => (e.type === 'stroke' || e.type === 'shape') && !e.lock)) { const wb = B('line', 'Espessura e tipo de linha', () => this.selWidthPop(wb)); }
     { const one = Editor.selElements(); if (one.length === 1 && one[0].type === 'shape') { const vb = B('nodes', 'Editar pontos: vértices, arestas e curvas (a espessura não muda)', () => Editor.toggleVEdit()); if (Editor.vEdit) vb.classList.add('vedit-on'); } }
     if (Editor.selElements().some((e) => (e.type === 'text' && !e.sticky) || e.type === 'image')) { const fb = B('frame', 'Moldura (borda e cantos arredondados)', () => this.framePop(fb)); }
+    if (Editor.note && Editor.note.mode !== 'infinite') { const tb = B('list', 'Adicionar ao sumário (título, subtítulo, item)', () => Outline.addPop(tb)); } /* v1.84 */
     B('copy', 'Copiar', () => Editor.copySel());
     B('cut', 'Recortar', () => Editor.cutSel());
     B('plus', 'Duplicar', () => Editor.duplicateSel());
@@ -783,6 +787,22 @@ const UI = {
     const d = B('trash', 'Excluir', () => Editor.deleteSel()); d.style.color = 'var(--danger)';
   },
 
+  /* v1.84: preenchimento das formas selecionadas — sem/cor (grupo, paleta, personalizada) + opacidade; a cor do contorno fica no botão de cor */
+  fillPop(anchor) {
+    const box = el('div', { class: 'sw-pop fr-pop' }), cur = () => Editor.selElements().find((e) => e.type === 'shape' && e.fill) || null;
+    const slow = debounce((v) => { const f = cur(); if (f) Editor.fillSel({ fill: f.fill, fillA: v / 100 }); }, 300); /* um passo no desfazer por ajuste, não por pixel */
+    const render = () => {
+      const f = cur(), fc = ((f && f.fill) || '').toLowerCase(), a = f ? Math.round((f.fillA ?? 1) * 100) : 100, fa = f ? f.fillA : Store.settings.tools.shape.fillA; box.innerHTML = '';
+      const cols = [...new Set([...this.groupColors(), ...PALETTE, ...HL_PALETTE].map((c) => c.toLowerCase()))].slice(0, 28);
+      const custom = el('button', { class: 'fr-c fr-more', title: 'Outra cor' }); custom.onclick = () => colorPop(custom, fc || '#7c3aed', (c) => { Editor.fillSel({ fill: c, fillA: fa }); render(); }, PALETTE);
+      const sw = el('div', { class: 'fr-colors' }, el('button', { class: 'fr-c fr-none' + (!f ? ' on' : ''), title: 'Sem preenchimento', onclick: () => { Editor.fillSel({ fill: null }); render(); } }),
+        ...cols.map((c) => el('button', { class: 'fr-c' + (c === fc ? ' on' : ''), style: { background: c }, title: c, onclick: () => { Editor.fillSel({ fill: c, fillA: fa }); render(); } })), custom);
+      box.append(el('div', { class: 'sw-head' }, el('span', {}, 'Preenchimento')), sw);
+      if (f) box.append(...this.sliderRows('Opacidade do preenchimento', a, 10, 100, 5, (v) => v + '%', (v) => slow(v), false));
+      box.append(el('small', { class: 'tm-hint' }, 'A cor do contorno muda no botão de cor da barra.'));
+    };
+    render(); openPop(anchor, box);
+  },
   /* laço: mudar a espessura dos traços e formas selecionados */
   /* v0.27: moldura das caixas de texto e imagens selecionadas */
   framePop(anchor) {

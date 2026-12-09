@@ -92,6 +92,30 @@ const StudyReport = {
       rows.length ? el('div', { class: 'rp-qlist' }, ...rows.map((c) => this.qRow(c, goals[c.key] || 0))) : el('p', { class: 'tm-hint' }, 'Sem questões neste período. No cronômetro, toque em "✍️ Questões" e inicie: os botões ✓ e ✗ aparecem na tela.'));
     return el('div', { class: 'rp-quest' }, tiles, table, this.assCard(r.a, r.b), typeof StudyPlan !== 'undefined' ? StudyPlan.errCard(r.a, r.b, render) : null);
   },
+  /* v1.84: aba Revisão — questões dos cadernos (TEC/Estratégia) que você errou ou respondeu com dúvida, pela revisão espaçada
+     (Tec.rev: 1 → 3 → 7 → 15 dias). Agrupadas por matéria e assunto (onde mais erro primeiro); tocar numa questão abre a nota nela. */
+  viewRev(r, render) {
+    if (typeof Tec === 'undefined') return el('p', { class: 'tm-hint' }, 'Indisponível.');
+    const T = StudyTimer, now = Date.now(), tm = new Date(); tm.setHours(24, 0, 0, 0); const R = [...Tec.rev().values()], act = R.filter((x) => !x.out), today = act.filter((x) => x.due <= now), tom = act.filter((x) => x.due > now && x.due <= tm.getTime());
+    const tile = (lab, val, sub, cls = '') => el('div', { class: 'rp-tile ' + cls }, el('small', {}, lab), el('b', {}, val), sub ? el('span', {}, sub) : null);
+    const tiles = el('div', { class: 'rp-tiles' }, tile('Para revisar hoje', String(today.length), tom.length ? `+${tom.length} amanhã` : 'nenhuma amanhã', today.length ? 'down' : 'up'), tile('Erradas', String(act.filter((x) => x.st === 'err').length), 'última vez que errou'), tile('Com dúvida', String(act.filter((x) => x.st === 'duv').length), 'acertou, mas marcou dúvida'), tile('Fixadas', String(R.filter((x) => x.out).length), 'acertou em 1, 3, 7 e 15 dias', 'up'));
+    const bank = el('div', { class: 'rp-goalrow' }, el('button', { class: 'btn primary', onclick: () => { const pg = this._page; Tec.bankCreate(); if (pg) pg.remove(); } }, '📕 Abrir o caderno de erros'), el('small', {}, 'Errou ou ficou com dúvida → volta amanhã · acertou → volta em 3, 7 e 15 dias, depois sai da revisão.'));
+    if (!R.length) return el('div', { class: 'rp-quest' }, tiles, el('div', { class: 'rp-card' }, el('p', { class: 'tm-hint' }, 'Nada para revisar ainda. Responda questões nos cadernos (TEC ou Estratégia): as que você errar ou marcar dúvida aparecem aqui.')));
+    const fd = (t) => { const d = Math.round((StudyReport.dayStart(t) - StudyReport.dayStart(now)) / 864e5); return d <= 0 ? 'para hoje' : d === 1 ? 'amanhã' : `em ${d} dias`; };
+    const qRow = (x) => el('button', { class: 'rv-q', onclick: () => { const pg = this._page; if (pg) pg.remove(); Tec.openQ(x.note, x.id); } },
+      el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `Questão ${x.num || ''}`), el('small', {}, `${x.nE ? `errou ${x.nE}×` : ''}${x.nE && x.nD ? ' · ' : ''}${x.nD ? `dúvida ${x.nD}×` : ''} · ${(Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada'}`)),
+      el('span', { class: 'rv-due' + (x.due <= now ? ' now' : '') }, x.out ? 'fixada ✓' : fd(x.due)));
+    const by = new Map(); for (const x of act) { const k = x.subj.key; let g = by.get(k); if (!g) by.set(k, (g = { sb: x.subj, ass: new Map(), n: 0 })); g.n++; const a = x.ass || 'Sem assunto'; (g.ass.get(a) || g.ass.set(a, []).get(a)).push(x); }
+    const rate = new Map(); for (const x of T.log.qa || []) { if (x[6] !== 'tec' || !x[4]) continue; const k = T.ansSubj(x).key + '|' + x[4], o = rate.get(k) || { ok: 0, n: 0 }; o.n++; if (x[1] && !x[5]) o.ok++; rate.set(k, o); }
+    this._rvOpen = this._rvOpen || new Set();
+    const cards = [...by.values()].sort((a, b) => b.n - a.n).map((g) => el('div', { class: 'rp-card' }, el('div', { class: 'rp-h' }, el('span', {}, el('i', { class: 'sr-dot', style: { background: g.sb.color } }), ' ', g.sb.name), el('span', { class: 'rp-hs' }, `${g.n} em revisão`)),
+      ...[...g.ass.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 40).map(([a, L]) => { const k = g.sb.key + '|' + a, o = rate.get(k), p = o && o.n ? Math.round((o.ok / o.n) * 100) : null, open = this._rvOpen.has(k), due = L.filter((x) => x.due <= now).length;
+        L.sort((x, y) => x.due - y.due);
+        return el('div', { class: 'rv-ass' + (open ? ' open' : '') }, el('button', { class: 'rv-ah', onclick: () => { open ? this._rvOpen.delete(k) : this._rvOpen.add(k); render(); } },
+          el('span', { class: 'rv-an' }, a), el('span', { class: 'rv-ac' }, el('b', {}, String(L.length)), due ? el('small', { class: 'now' }, ` · ${due} hoje`) : null), p != null ? el('span', { class: 'rv-ap' + (p < 60 ? ' bad' : p >= 80 ? ' good' : '') }, `${p}% de acerto`) : el('span'), el('span', { class: 'rv-ch' }, open ? '▴' : '▾')),
+          open ? el('div', { class: 'rv-ql' }, ...L.slice(0, 40).map(qRow)) : null); })));
+    return el('div', { class: 'rp-quest' }, tiles, bank, el('div', { class: 'rp-h rv-top' }, 'Onde mais erro', el('span', { class: 'rp-hs' }, 'todo o histórico · toque num assunto para ver as questões')), ...cards);
+  },
   /* v1.21: acertos por assunto (respostas dos cadernos do TEC guardam o assunto em qa[4] e a dúvida em qa[5]) — piores primeiro */
   assCard(a, b) {
     const by = new Map(); for (const x of StudyTimer.log.qa || []) { if (x[0] < a || x[0] >= b || !x[4]) continue; const sb = StudyTimer.ansSubj(x), k = sb.key + '|' + x[4], o = by.get(k) || { sb, ass: x[4], ok: 0, n: 0, d: 0 }; o.n++; if (x[1]) o.ok++; if (x[5]) o.d++; by.set(k, o); }
@@ -205,6 +229,7 @@ const StudyReport = {
   },
 
   open(opt = {}) {
+    try { if (typeof StudyPlan !== 'undefined') StudyPlan.freezePast(); } catch (_) {}
     if (this._page && this._page.isConnected) this._page.remove();
     this.anchor = opt.anchor || Date.now(); if (opt.unit) this.unit = opt.unit; if (opt.tab) this.tab = opt.tab; this.sel = null; this.openSubj = null;
     const T = StudyTimer, body = el('div', { class: 'rp-body' }), close = () => { clearInterval(this._iv); page.remove(); this._page = null; };
@@ -216,7 +241,7 @@ const StudyReport = {
       render(); reload.classList.remove('spin'); toast('Relatório atualizado', 1500);
     } }, iconEl('refresh'), el('span', {}, 'Recarregar'));
     const page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Relatório de estudo'), units, nav, reload), tabs, body);
-    const TABS = [['geral', 'Visão geral'], ['cal', 'Calendário'], ['subj', 'Matérias'], ['quest', 'Questões'], ['hours', 'Horários'], ['sess', 'Sessões'], ['notes', 'Notas']];
+    const TABS = [['geral', 'Visão geral'], ['cal', 'Calendário'], ['subj', 'Matérias'], ['quest', 'Questões'], ['rev', 'Revisão'], ['hours', 'Horários'], ['sess', 'Sessões'], ['notes', 'Notas']];
     const render = () => {
       const r = this.range();
       units.innerHTML = ''; for (const [k, n] of [['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês'], ['year', 'Ano']]) units.append(el('button', { class: 'xp-tab' + (this.unit === k ? ' on' : ''), onclick: () => { this.unit = k; this.sel = null; render(); } }, n));
@@ -225,7 +250,7 @@ const StudyReport = {
         isNow ? null : el('button', { class: 'btn ghost rp-today', onclick: () => { this.anchor = Date.now(); this.sel = null; render(); } }, 'Hoje')].filter(Boolean));
       tabs.innerHTML = ''; for (const [k, n] of TABS) tabs.append(el('button', { class: 'rp-tab' + (this.tab === k ? ' on' : ''), onclick: () => { this.tab = k; render(); } }, n));
       body.innerHTML = '';
-      const fn = { geral: 'viewGeral', cal: 'viewCal', subj: 'viewSubj', quest: 'viewQuest', hours: 'viewHours', sess: 'viewSess', notes: 'viewNotes' }[this.tab] || 'viewGeral';
+      const fn = { geral: 'viewGeral', cal: 'viewCal', subj: 'viewSubj', quest: 'viewQuest', rev: 'viewRev', hours: 'viewHours', sess: 'viewSess', notes: 'viewNotes' }[this.tab] || 'viewGeral';
       try { body.append(this[fn](r, render, close)); } catch (e) { console.error(e); body.append(el('p', { class: 'tm-hint' }, 'Erro ao montar esta aba: ' + e.message)); }
     };
     this._render = render; render();
@@ -264,7 +289,7 @@ const StudyReport = {
     const plot = el('div', { class: 'rp-plot' + (B.length > 14 ? ' dense' : '') }, gl ? el('div', { class: 'rp-goal', style: { bottom: `calc(20px + (100% - 20px) * ${gl / max})` } }, el('span', {}, 'meta')) : null,
       ...B.map((b, i) => el('button', { class: 'rp-col' + (b.day && (b.g === 0 ? b.v > 0 : reached(b.v, b.g)) ? ' hit' : '') + (b.day && b.g === 0 ? ' rest' : '') + (now >= b.a && now < b.b ? ' now' : ''), title: `${b.tip}: ${T.fmtDur(b.v)}`, onclick: () => showB(b, i) },
         b.day && b.g !== gl && b.g > 0 ? el('i', { class: 'rp-gtick', style: { bottom: `calc(${(b.g / max) * 100}% - 1px)` } }) : null, el('div', { class: 'rp-stack', style: { height: b.v ? Math.max(1.5, (b.v / max) * 100) + '%' : '0' } }, ...b.parts.flatMap((p) => [p.v - p.q > 0 ? el('i', { style: { flex: String(p.v - p.q), background: p.color } }) : null, p.q > 0 ? el('i', { class: 'qpart', style: { flex: String(p.q), background: this.qColor(p.color) } }) : null].filter(Boolean))), this.totLabel(b.v, max, B.length > 14), el('small', {}, b.lab))));
-    const side = el('div', { class: 'rp-card' }, el('div', { class: 'rp-h' }, 'Matérias no período'), (() => { const pl = planOn && this.unit !== 'year' ? StudyPlan.stats(r.a, r.b) : null; return pl ? StudyPlan.rows(pl.filter((c) => StudyPlan.has(c))) : null; })() || (list.length ? this.subjRows(this.bySubj(list), total, this.unit === 'year' ? null : this.qGoalSum(r.a, r.b)) : null) || el('p', { class: 'tm-hint' }, 'Sem tempo registrado. O tempo conta com o cronômetro rodando e o app na tela.'));
+    const side = this.subjCard(r, list, planOn);
     const S = Store.settings, goalIn = el('input', { type: 'number', min: 5, max: 900, step: 15, value: Math.round(Math.max(5, +S.studyGoal || 60)), class: 'sr-goalin', onchange: () => { this.keepGoal(); S.studyGoal = clamp(Math.round(+goalIn.value || 60), 5, 900); Store.saveSettings(); toast(S.goalFrom === 'today' ? 'Meta nova já vale hoje — os dias anteriores não mudam' : 'Meta nova vale a partir de amanhã — a sequência não quebra', 2200); render(); } });
     const dayIn = (key) => { const v = S[key] === undefined && key === 'studyGoalSun' ? S.studyGoalWE : S[key], i = el('input', { type: 'number', min: 0, max: 900, step: 15, value: v != null && v !== '' ? v : '', placeholder: 'igual', class: 'sr-goalin', onchange: () => { const t = i.value.trim(); this.keepGoal(); S[key] = t === '' ? null : clamp(Math.round(+t || 0), 0, 900); Store.saveSettings(); toast(S.goalFrom === 'today' ? 'Meta nova já vale hoje — os dias anteriores não mudam' : 'Meta nova vale a partir de amanhã — a sequência não quebra', 2200); render(); } }); return i; };
     const satIn = dayIn('studyGoalWE'), sunIn = dayIn('studyGoalSun');
@@ -280,6 +305,33 @@ const StudyReport = {
     const ci = B.findIndex((b) => now >= b.a && now < b.b), si = this.sel != null && B[this.sel] ? this.sel : ci >= 0 ? ci : B.length - 1;
     if (B[si]) showB(B[si], si); /* v0.43.1: na hora (antes num setTimeout → a tela mudava depois de aparecer) */
     return out;
+  },
+  /* v1.84: "Matérias no período" — uma linha por matéria: total feito × meta do plano, barra única (estudo, questões e revisão
+     empilhados, marca da meta) e o detalhe pequeno embaixo; no topo, o total do período contra o planejado */
+  subjCard(r, list, planOn) {
+    const T = StudyTimer, sd = (v) => this.shortDur(v) || '0m', pl = planOn && this.unit !== 'year' ? StudyPlan.stats(r.a, r.b) : null;
+    let rows;
+    if (pl) rows = pl.filter((c) => StudyPlan.has(c)).map((c) => ({ ...c, d: c.e + c.q + c.v, g: c.ge + c.gq + c.gv }));
+    else { const m = new Map(); for (const [x, v] of list) { const sb = this.subj(x), c = m.get(sb.key) || { ...sb, e: 0, q: 0, v: 0, ge: 0, gq: 0, gv: 0 }; if (x.q) c.q += v; else if (x.v) c.v += v; else c.e += v; m.set(sb.key, c); } rows = [...m.values()].map((c) => ({ ...c, d: c.e + c.q + c.v, g: 0 })); }
+    rows.sort((a, b) => b.d - a.d || b.g - a.g);
+    const head = el('div', { class: 'rp-h' }, 'Matérias no período');
+    if (!rows.length) return el('div', { class: 'rp-card' }, head, el('p', { class: 'tm-hint' }, 'Sem tempo registrado. O tempo conta com o cronômetro rodando e o app na tela.'));
+    const D = rows.reduce((s0, c) => s0 + c.d, 0), G = rows.reduce((s0, c) => s0 + c.g, 0), mx = Math.max(1, ...rows.map((c) => Math.max(c.d, c.g)));
+    const eT = this.addDays(this.dayStart(Date.now()), 1), part = pl && r.b > eT && r.a < eT, G2 = part ? (StudyPlan.stats(r.a, eT) || []).reduce((s0, c) => s0 + c.ge + c.gq + c.gv, 0) : G, GG = G2 || G; /* período em andamento: compara com o planejado ATÉ HOJE */
+    const top = G ? el('div', { class: 'rp-sxtop' + (reached(D, GG) ? ' hit' : '') }, el('div', {}, el('b', {}, T.fmtDur(D)), el('span', {}, part ? ` de ${T.fmtDur(G2)} planejados até hoje · ${T.fmtDur(G)} no período` : ` de ${T.fmtDur(G)} planejados`), el('em', {}, Math.min(999, Math.round((D / GG) * 100)) + '%')), el('i', { class: 'rp-sxprog' }, el('b', { style: { width: Math.min(100, (D / GG) * 100) + '%' } })))
+      : el('div', { class: 'rp-sxtop' }, el('div', {}, el('b', {}, T.fmtDur(D)), el('span', {}, ` em ${rows.length} ${rows.length === 1 ? 'matéria' : 'matérias'}`)));
+    const chip = (ic, v, g, end, def) => (!v && !g ? null : el('span', { class: 'rp-sxc' + (reached(v, g) || end || def === 'ok' || def === 'wait' ? ' ok' : '') }, `${ic} ${sd(v)}${g && !end && !def ? ' / ' + sd(g) : ''}${end ? ' · encerrado' : def ? ' · adiado' : ''}`));
+    const row = (c) => {
+      const sp = c.key === '_r' || c.key === '_v', hit = c.g ? reached(c.d, c.g) || ['e', 'q', 'v'].every((k) => !c['g' + k] || reached(c[k], c['g' + k]) || c[k + 'end'] || (c[k + 'def'] && c[k + 'def'] !== 'fail')) : false;
+      const seg = (v, col) => (v > 0 ? el('i', { style: { width: (v / mx) * 100 + '%', background: col } }) : null);
+      return el('div', { class: 'rp-sx' + (hit ? ' hit' : '') },
+        el('div', { class: 'rp-sxh' }, el('i', { class: 'sr-dot', style: { background: c.color } }), el('span', { class: 'rp-sxn' }, c.name), el('span', { class: 'rp-sxv' }, el('b', {}, sd(c.d)), c.g ? el('small', {}, ' / ' + sd(c.g)) : null, hit ? el('em', {}, '✓') : null)),
+        el('div', { class: 'rp-sxbar' }, seg(c.e, c.color), seg(c.q, this.qColor(c.color)), seg(c.v, `color-mix(in srgb, ${c.color} 45%, #fff)`), c.g ? el('u', { style: { left: `calc(${(c.g / mx) * 100}% - 1px)` } }) : null),
+        el('div', { class: 'rp-sxd' }, ...(sp ? [chip(c.key === '_r' ? '🔁' : '🔄', c.e, c.ge, c.eend)] : [chip('📖', c.e, c.ge, c.eend, c.edef), chip('✍️', c.q, c.gq, c.qend, c.qdef), chip('🔄', c.v, c.gv, c.vend, c.vdef)]).filter(Boolean),
+          c.ok + c.no ? el('span', { class: 'rp-sxc' }, `✓${c.ok} ✗${c.no}`) : null, c.key === '_r' && typeof StudyPlan !== 'undefined' ? el('span', { class: 'rp-sxc warn' }, `${StudyPlan.pending().length} para refazer`) : null));
+    };
+    return el('div', { class: 'rp-card rp-subjcard' }, head, top, el('div', { class: 'rp-sxlist' }, ...rows.map(row)),
+      el('div', { class: 'rp-legend' }, el('span', {}, el('i', { style: { background: 'var(--accent)' } }), 'estudo'), el('span', {}, el('i', { style: { background: this.qColor('var(--accent)') } }), 'questões'), el('span', {}, el('i', { style: { background: 'color-mix(in srgb, var(--accent) 45%, #fff)' } }), 'revisão'), G ? el('span', {}, el('i', { class: 'mk' }), 'meta') : null));
   },
   /* lista de matérias com barra; tocar abre as notas daquela matéria no período */
   isPause(t) { return (Store.settings.pauseDays || []).includes(StudyTimer.dayKey(typeof t === 'string' ? new Date(t + 'T12:00').getTime() : t)); },

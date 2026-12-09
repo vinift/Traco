@@ -38,7 +38,7 @@ Object.assign(Editor, {
   pageSig(page) {
     let h = 2166136261 ^ page.elements.length;
     for (const e of page.elements) h = Math.imul(h ^ oid(e), 16777619) >>> 0;
-    return [h, `${oid(page.template)}|${oid(this.note.template)}|${page.w}|${page.h}|${oid(page.pdf)}|${Fonts.ver}|${this.imgEpoch}`];
+    return [h, `${oid(page.template)}|${oid(this.note.template)}|${page.w}|${page.h}|${page.xc || 0}|${oid(page.pdf)}|${Fonts.ver}|${this.imgEpoch}`];
   },
   pageCache(page) {
     if (!this.pcache) this.resetTiles();

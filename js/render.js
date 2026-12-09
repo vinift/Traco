@@ -90,7 +90,7 @@ function drawElement(ctx, e) {
     }
   } else if (e.type === 'shape') {
     const p = elPath(e); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.globalAlpha = e.opacity ?? 1;
-    if (e.fill && e.kind !== 'line' && e.kind !== 'arrow') { ctx.fillStyle = e.fill; ctx.fill(p); }
+    if (e.fill && e.kind !== 'line' && e.kind !== 'arrow') { ctx.fillStyle = e.fill; if (e.fillA != null && e.fillA < 1) { ctx.globalAlpha = (e.opacity ?? 1) * e.fillA; ctx.fill(p); ctx.globalAlpha = e.opacity ?? 1; } else ctx.fill(p); } /* v1.84: opacidade só do preenchimento (fillA) */
     if (e.width > 0 && e.fade && e.fade.c && typeof Fades !== 'undefined' && Fades.drawShape(ctx, e)) { /* v1.42.15: forma em degradê */ }
     else if (e.width > 0) {
       ctx.strokeStyle = e.color; ctx.lineWidth = e.width;
@@ -176,7 +176,9 @@ function drawPageContent(ctx, note, page, vis, z, opts = {}) {
   else if (page.pdf) {
     const bmp = opts.pdfBitmap || PdfCache.bitmap(pdfRef(page), z * (opts.dpr || 1));
     const pw = page.pdfW && page.pdfW < page.w ? page.pdfW : page.w; /* v1.21: margem de rascunho à direita (page.pdfW = largura do PDF) */
-    if (bmp) ctx.drawImage(bmp, 0, 0, pw, page.h);
+    const ph = page.pdfH && page.pdfH < page.h ? page.pdfH : page.h; /* v1.84: rolo contínuo — o PDF ocupa só o alto da folha; embaixo, comentário (xc) e rascunho */
+    if (bmp) ctx.drawImage(bmp, 0, 0, pw, ph);
+    if (ph < page.h) drawRollExt(ctx, note, page, ph, pw, vis, z, opts.dpr || 1);
     if (page.template && page.template.type !== 'blank') drawTemplate(ctx, page.template, vis, z, bounded, page.w, page.h, opts.dpr || 1);
     else if (pw < page.w) { ctx.save(); ctx.beginPath(); ctx.rect(pw, 0, page.w - pw, page.h); ctx.clip(); drawTemplate(ctx, scratchTpl(note), vis, z, bounded, page.w, page.h, opts.dpr || 1); ctx.restore();
       ctx.save(); ctx.strokeStyle = 'rgba(100,116,139,.35)'; ctx.lineWidth = Math.max(1 / z, 1); ctx.beginPath(); ctx.moveTo(pw, 0); ctx.lineTo(pw, page.h); ctx.stroke();
@@ -190,6 +192,16 @@ function drawPageContent(ctx, note, page, vis, z, opts = {}) {
     if (!rectsHit(elBBox(e), vis)) continue;
     drawElement(ctx, e);
   }
+}
+
+/* v1.84: parte de baixo da folha da questão (rolo contínuo): rascunho quadriculado com borda tracejada e cantos redondos */
+function drawRollExt(ctx, note, page, ph, pw, vis, z, dpr) {
+  const y0 = ph + (page.xc || 0), h = page.h - y0; if (h < 4) return;
+  const x0 = 14, w = pw - 28, top = y0 + 4, hh = h - 12; if (hh < 8) return;
+  ctx.save(); ctx.beginPath(); ctx.roundRect(x0, top, w, hh, 10); ctx.clip();
+  ctx.fillStyle = '#fcfcfe'; ctx.fillRect(x0, top, w, hh);
+  drawTemplate(ctx, scratchTpl(note), vis, z, true, page.w, page.h, dpr); ctx.restore();
+  ctx.save(); ctx.strokeStyle = 'rgba(148,163,184,.75)'; ctx.lineWidth = Math.max(1 / z, 0.9); ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.roundRect(x0, top, w, hh, 10); ctx.stroke(); ctx.restore();
 }
 
 /* Renderiza uma página isolada num canvas (miniaturas, exportação) */

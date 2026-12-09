@@ -100,6 +100,7 @@ const Outline = {
     const topicBox = typeof AutoToc !== 'undefined' ? AutoToc.section(n, (it) => { closePop(); Editor.flashRects(it.pi, [it.rect], true); }) : null;
     const appendPdf = () => { if (topicBox) list.append(topicBox); if (pdfBox) list.append(pdfBox); };
     renderMarks(); if (topicBox) list.append(topicBox);
+    { const my = this.mySection(n, () => closePop()); if (my) list.prepend(my); } /* v1.84: sumário manual */
     box.append(el('div', { class: 'qs-head' }, el('h3', {}, 'Sumário')), list);
     openPop(anchor, box);
     // índice (outline) dos PDFs desta nota
@@ -117,6 +118,45 @@ const Outline = {
       if (!rows.length) pdfBox.append(el('p', { class: 'qs-empty' }, 'Este PDF não tem índice.'));
       for (const [t, lv, pi] of rows) pdfBox.append(el('div', { class: 'ol-item' + (pi < 0 ? ' off' : ''), style: { paddingLeft: 10 + lv * 16 + 'px' }, onclick: () => pi >= 0 && go(pi) }, el('span', { class: 'ol-t' }, t), el('span', { class: 'ol-pg' }, pi >= 0 ? String(pi + 1) : '—')));
     } catch (e) { pdfBox.lastChild.textContent = 'Não consegui ler o índice do PDF.'; logError(e, 'sumário'); }
+  },
+  /* ===== v1.84: sumário manual — note.toc = [{id, pg (id da página), r: [x, y, w, h], t (texto; vazio = mostra o recorte da escrita), lv 1–3}];
+     note.tocFold = ids recolhidos. Adicionar: barra da seleção → "Sumário" (addPop). Ordem: página, depois altura. */
+  items(n) { const idx = new Map(n.pages.map((p, i) => [p.id, i])); return (n.toc || []).filter((x) => idx.has(x.pg)).map((x) => ({ ...x, pi: idx.get(x.pg) })).sort((a, b) => a.pi - b.pi || a.r[1] - b.r[1] || a.r[0] - b.r[0]); },
+  mySection(n, done) {
+    const L = this.items(n); if (!L.length) return el('div', {}, el('div', { class: 'qs-sec' }, 'Meu sumário'), el('p', { class: 'qs-empty' }, 'Selecione palavras (laço ou segurar o dedo) e toque em "Sumário" na barra da seleção para montar o seu, com títulos e subtítulos.'));
+    const fold = new Set(n.tocFold || []), box = el('div', { class: 'toc-my' }), render = () => {
+      box.innerHTML = ''; box.append(el('div', { class: 'qs-sec' }, 'Meu sumário'));
+      let hide = 99;
+      L.forEach((x, i) => {
+        if (x.lv > hide) return; hide = 99; const kids = L[i + 1] && L[i + 1].lv > x.lv, shut = kids && fold.has(x.id); if (shut) hide = x.lv;
+        const tw = el('button', { class: 'toc-tw' + (kids ? '' : ' none'), onclick: (e) => { e.stopPropagation(); if (!kids) return; shut ? fold.delete(x.id) : fold.add(x.id); n.tocFold = [...fold]; Editor.markChanged(); render(); } }, kids ? (shut ? '▸' : '▾') : '');
+        const name = el('span', { class: 'ol-t' }); if (x.t) name.textContent = x.t; else { const img = el('img', { class: 'ol-crop', alt: '' }); name.append(img); AutoToc.crop(n, { pi: x.pi, rect: { x: x.r[0], y: x.r[1], w: x.r[2], h: x.r[3] } }).then((u) => u && (img.src = u)); }
+        const more = el('button', { class: 'cbtn', title: 'Editar' }); more.innerHTML = icon('pen'); more.onclick = (e) => { e.stopPropagation(); this.editPop(n, x.id, more, render0); };
+        box.append(el('div', { class: `ol-item toc-it lv${x.lv}`, style: { paddingLeft: 4 + (x.lv - 1) * 18 + 'px' }, onclick: () => { done && done(); Editor.flashRects(x.pi, [{ x: x.r[0] - 4, y: x.r[1] - 4, w: x.r[2] + 8, h: x.r[3] + 8 }], true); } }, tw, name, el('span', { class: 'ol-pg' }, String(x.pi + 1)), more));
+      });
+    }, render0 = () => { const N = this.items(n); L.length = 0; L.push(...N); render(); };
+    render(); return box;
+  },
+  editPop(n, id, anchor, after) {
+    const x = (n.toc || []).find((y) => y.id === id); if (!x) return; const inp = el('input', { class: 'rp-in toc-in', value: x.t || '', placeholder: 'Texto (vazio = mostra a escrita)' });
+    const save = () => { x.t = inp.value.trim(); Editor.markChanged(); after(); };
+    const lvs = el('div', { class: 'pl-chips' }, ...[[1, 'Título'], [2, 'Subtítulo'], [3, 'Item']].map(([v, l]) => el('button', { class: 'tm-chip' + (x.lv === v ? ' on' : ''), onclick: () => { x.lv = v; Store.settings.tocLv = v; Store.saveSettings(); save(); closePop(); } }, l)));
+    const box = el('div', { class: 'toc-pop' }, el('b', {}, 'Item do sumário'), inp, lvs, el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost danger', onclick: () => { n.toc = n.toc.filter((y) => y.id !== id); Editor.markChanged(); closePop(); after(); } }, 'Remover'), el('button', { class: 'btn primary', onclick: () => { save(); closePop(); } }, 'Salvar')));
+    openPop(anchor, box);
+  },
+  /* barra da seleção → "Sumário": texto (caixa de texto selecionada, texto do PDF embaixo, ou ler a escrita) + nível */
+  async addPop(anchor) {
+    const n = Editor.note, els = Editor.selElements(), page = Editor.sel && Editor.pageById(Editor.sel.pageId); if (!n || !page || !els.length) return;
+    let bb = null; for (const e of els) { const b = elBBox(e); if (!b) continue; bb = bb ? { x: Math.min(bb.x, b.x), y: Math.min(bb.y, b.y), x2: Math.max(bb.x2, b.x + b.w), y2: Math.max(bb.y2, b.y + b.h) } : { x: b.x, y: b.y, x2: b.x + b.w, y2: b.y + b.h }; } if (!bb) return;
+    const r = [Math.round(bb.x), Math.round(bb.y), Math.round(bb.x2 - bb.x), Math.round(bb.y2 - bb.y)];
+    let guess = els.filter((e) => e.type === 'text').map((e) => String(e.text || '').replace(/<[^>]+>/g, ' ')).join(' ').replace(/\s+/g, ' ').trim();
+    if (!guess && page.pdf) { try { const lines = await PdfFind.readPage(page.pdf); guess = lines.filter((L) => L[1] + L[2] / 2 >= r[1] && L[1] + L[2] / 2 <= r[1] + r[3]).map((L) => L[0]).join(' ').trim().slice(0, 120); } catch (_) {} }
+    const inp = el('input', { class: 'rp-in toc-in', value: guess, placeholder: 'Texto (vazio = mostra a sua escrita)' }); let lv = Store.settings.tocLv || 1;
+    const strokes = els.filter((e) => e.type === 'stroke' && e.tool === 'pen');
+    const ocr = strokes.length ? el('button', { class: 'btn ghost', onclick: async () => { if (!navigator.onLine) return toast('Ler a escrita precisa de internet', 2000); ocr.disabled = true; ocr.textContent = 'Lendo…'; try { inp.value = (await OCR.recognize(strokes)).replace(/\s+/g, ' ').trim(); } catch (e) { toast('Não consegui ler: ' + e.message, 3000); } ocr.disabled = false; ocr.textContent = '✍️ Ler a escrita'; } }, '✍️ Ler a escrita') : null;
+    const lvs = el('div', { class: 'pl-chips' }), paint = () => { lvs.innerHTML = ''; for (const [v, l] of [[1, 'Título'], [2, 'Subtítulo'], [3, 'Item']]) lvs.append(el('button', { class: 'tm-chip' + (lv === v ? ' on' : ''), onclick: () => { lv = v; paint(); } }, l)); }; paint();
+    const add = () => { (n.toc = n.toc || []).push({ id: uid(), pg: page.id, r, t: inp.value.trim(), lv }); Store.settings.tocLv = lv; Store.saveSettings(); Editor.markChanged(); closePop(); toast(`Adicionado ao sumário (${lv === 1 ? 'título' : lv === 2 ? 'subtítulo' : 'item'})`, 1600); };
+    openPop(anchor, el('div', { class: 'toc-pop' }, el('b', {}, 'Adicionar ao sumário'), el('div', { class: 'toc-row' }, inp, ocr), lvs, el('small', { class: 'tm-hint' }, 'Sem texto, o sumário mostra a sua escrita. Abra em ⋯ → Sumário.'), el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost', onclick: () => closePop() }, 'Cancelar'), el('button', { class: 'btn primary', onclick: add }, 'Adicionar'))));
   },
 };
 
@@ -287,3 +327,53 @@ const Focus = {
 /* v1.77.5: tom do vidro das barras (S.glassTone) — opacidade do fundo das barras */
 const GLASS_TONES = [['clear', 'Transparente', 20], ['light', 'Cinza claro', 34], ['mid', 'Médio', 55], ['dark', 'Escuro', 75]];
 function glassTone() { const e = document.getElementById('editor'); if (!e || !Store.settings) return; const t = GLASS_TONES.find((x) => x[0] === Store.settings.glassTone) || GLASS_TONES[1]; e.style.setProperty('--glassA', t[2] + '%'); }
+
+/* ===== v1.84: botão de avançar a escrita — semitransparente, na altura do laço, à direita da barra de cores (arrastável; lugar em
+   S.advPos, frações da tela). Tocar: a página anda de lado até a 1ª letra da última palavra escrita ficar à esquerda (junto da
+   margem das barras). S.autoAdvance: faz sozinho ao levantar a caneta perto da borda direita. Só aparece com a caneta e quando a
+   folha é mais larga que a tela (dá para rolar de lado). */
+const AdvBtn = {
+  el: null,
+  make() {
+    const b = el('button', { id: 'btnAdvance', class: 'adv-btn hidden', title: 'Avançar a escrita: a última palavra vai para a esquerda · arraste para mudar o lugar' });
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16"/><path d="M20 12H9"/><path d="M13 7l-5 5 5 5"/></svg>';
+    let d = null;
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); d = { id: e.pointerId, x: e.clientX, y: e.clientY, l: b.offsetLeft, t: b.offsetTop, mv: false }; try { b.setPointerCapture(e.pointerId); } catch (_) {} });
+    b.addEventListener('pointermove', (e) => { if (!d || d.id !== e.pointerId) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.mv && Math.hypot(dx, dy) < 10) return; d.mv = true; this.place(d.l + dx, d.t + dy); });
+    b.addEventListener('pointerup', (e) => { e.stopPropagation(); if (!d || d.id !== e.pointerId) return; const o = d; d = null; if (o.mv) { Store.settings.advPos = { x: b.offsetLeft / innerWidth, y: b.offsetTop / innerHeight }; Store.saveSettings(); } else Editor.advanceWrite(); });
+    b.addEventListener('pointercancel', () => { d = null; });
+    b.addEventListener('click', (e) => e.stopPropagation());
+    $('#editor').append(b); this.el = b;
+  },
+  place(x, y) { const b = this.el; b.style.left = clamp(x, 4, innerWidth - 50) + 'px'; b.style.top = clamp(y, 40, innerHeight - 56) + 'px'; },
+  defPos() { const sr = $('#subrail'), rr = $('#rail'), la = document.querySelector('#rail [data-tool="lasso"]'), r = (sr && sr.childElementCount && getComputedStyle(sr).display !== 'none' ? sr : rr).getBoundingClientRect(); return [r.right + 10, la ? la.getBoundingClientRect().top : innerHeight / 2]; },
+  sync() {
+    const S = Store.settings, ed = $('#editor'), on = !!(ed && !ed.classList.contains('hidden') && Editor.note && Editor.note.mode !== 'infinite' && S.advBtn !== false && Editor.tool === 'pen' && Editor.hScrollable());
+    if (!on) { if (this.el) this.el.classList.add('hidden'); return; } if (!this.el) this.make();
+    const P = S.advPos; if (P) this.place(P.x * innerWidth, P.y * innerHeight); else { const [x, y] = this.defPos(); this.place(x, y); } this.el.classList.remove('hidden');
+  },
+  /* "Avançar sozinho": a caneta saiu do traço perto da borda direita (últimos 14% da área de escrita) → avança se não voltar a escrever em 0,5 s */
+  afterStroke(page, e) {
+    clearTimeout(this._t); if (!Store.settings.autoAdvance || !Editor.hScrollable()) return; const i = Editor.note.pages.indexOf(page), o = Editor.layout[i], b = elBBox(e); if (!o || !b) return;
+    const m = Editor.barMargins(), xr = Editor.toScreen(o.x + b.x + b.w, 0).x, edge = Editor.W - m.mR - (Editor.W - m.mL - m.mR) * 0.14; if (xr < edge) return;
+    const n0 = Editor.note; this._t = setTimeout(() => { if (Editor.note === n0 && !Editor.action) Editor.advanceWrite(true); }, 500);
+  },
+};
+Object.assign(Editor, {
+  /* a 1ª letra da última palavra escrita: volta pelos traços da caneta (ordem em que foram feitos) enquanto estiverem na mesma linha e colados */
+  lastWordLeft() {
+    const L = this._lastInk, page = L && this.pageById(L.pg); let strokes, idx;
+    if (page) { strokes = page.elements.filter((e) => e.type === 'stroke' && e.tool === 'pen'); idx = strokes.findIndex((e) => e.id === L.id); }
+    if (!page || idx < 0) return null;
+    const b0 = elBBox(strokes[idx]); let left = b0.x, top = b0.y, bot = b0.y + b0.h;
+    for (let i = idx - 1; i >= 0 && idx - i < 80; i--) { const c = elBBox(strokes[i]); if (!c) continue; const h = Math.max(8, bot - top), ov = Math.min(bot, c.y + c.h) - Math.max(top, c.y); if (ov < -0.15 * h) break;
+      const gap = left - (c.x + c.w); if (gap > Math.max(5, 0.32 * h)) break; if (c.x > left + 2 * h) break; left = Math.min(left, c.x); top = Math.min(top, c.y); bot = Math.max(bot, c.y + c.h); }
+    return { page, left };
+  },
+  advanceWrite(auto) {
+    const w = this.lastWordLeft(); if (!w) { if (!auto) toast('Escreva algo com a caneta primeiro', 1600); return; }
+    const i = this.note.pages.indexOf(w.page), o = this.layout[i]; if (!o) return; const m = this.barMargins(), z = this.cam.z, x1 = o.x + w.left - (m.mL + 14) / z, x0 = this.cam.x;
+    if (Math.abs(x1 - x0) * z < 3) return; const t0 = performance.now(), D = 220, ease = (t) => 1 - Math.pow(1 - t, 3);
+    if (this.stopInertia) this.stopInertia(); const step = (t) => { const k = Math.min(1, (t - t0) / D); this.cam.x = x0 + (x1 - x0) * ease(k); this.clampCam(); this.requestRender(); if (k < 1) requestAnimationFrame(step); else this.updateHud && this.updateHud(); }; requestAnimationFrame(step);
+  },
+});

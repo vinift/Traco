@@ -16,6 +16,7 @@ const StudyTimer = {
     this.st = { ...clone(this.DEF), ...(s || {}) }; this.st.pomo = { ...this.DEF.pomo, ...(this.st.pomo || {}) };
     this.log = l && l.days ? l : { days: {}, titles: {} };
     try { this.migrate(); this.cleanSess(); this.fillGaps1126(); this.fixStale(); } catch (e) { console.warn('histórico', e); }
+    try { if (typeof StudyPlan !== 'undefined') StudyPlan.freezePast(); } catch (e) { console.warn('plano', e); } /* v1.84 */
     if (this._on) return this.tick(); this._on = true; // eventos só uma vez
     { const pp = document.getElementById('noteTimerPP'); if (pp) { /* v1.76: age no pointerup (o click podia ser barrado pela proteção de palma ou se perder no meio de uma rolagem) */
       let d = null, done = 0; const act = () => { done = performance.now(); if (this.st.running) this.pause(); else this.start(); };
@@ -212,6 +213,20 @@ const StudyTimer = {
   reset() {
     this.pause(); const s = this.st; s.acc = 0; s.cycle = 0; s.phase = 'focus'; s.subj = null; s.segSubj = null; this.resetPhase(); this.save(); this.paint(); this.renderPanel();
   },
+  /* v1.84: nova etapa do plano (tela inicial) — o mostrador recomeça do zero; o tempo de antes já foi gravado (boundary) */
+  restartView() { const s = this.st; if (s.mode === 'pomodoro') return; s.acc = 0; if (s.running) s.runStart = Date.now(); if (s.mode === 'countdown') s.target = s.cdMin * 60000; this.save(); this.paint(); this.renderPanel(); },
+  /* v1.84: bateu a meta de hoje do que está sendo contado (item do plano: matéria + estudo/questões/revisão, ou caderno de erros;
+     sem plano: a meta do dia) → o cronômetro fica verde. Conta refeita a cada 15 s. */
+  goalHit() {
+    const s = this.st, now = Date.now(); if (this._gh && now - this._gh.t < 15000 && this._gh.k === `${s.subj}|${s.q}|${s.running}`) return this._gh.v; let v = false;
+    try {
+      const P = typeof StudyPlan !== 'undefined' ? StudyPlan : null, it = P && P.dayItems(now), kind = s.q === 'r' ? 'r' : s.q === 'v' ? 'v' : s.q ? 'q' : 'e';
+      if (it) { if (kind === 'r') { const g = it.filter((x) => x.k === 'r').reduce((a, x) => a + x.min, 0) * 60000; v = g > 0 && reached(P.rDone(now), g); }
+        else { const sb = this.curSubj(), f = sb && sb.key; if (f && !'_~?'.includes(f[0])) { const g = it.filter((x) => x.f === f && x.k === kind).reduce((a, x) => a + x.min, 0) * 60000; v = g > 0 && reached(P.qDone(now, f, kind), g); } } }
+      else if (typeof StudyReport !== 'undefined') { const g = StudyReport.goalMs(now), d = new Date(); d.setHours(0, 0, 0, 0); const tot = [...StudyReport.within(d.getTime(), now + 1)].reduce((a, [x, ms]) => a + (StudyReport.countable(x) ? ms : 0), 0); v = g > 0 && reached(tot, g); }
+    } catch (_) { v = false; }
+    this._gh = { t: now, k: `${s.subj}|${s.q}|${s.running}`, v }; return v;
+  },
   resetPhase() {
     const s = this.st, P = s.pomo; s.acc = 0;
     s.target = s.mode === 'countdown' ? s.cdMin * 60000 : s.mode === 'pomodoro' ? (s.phase === 'focus' ? P.focus : s.phase === 'long' ? P.long : P.short) * 60000 : 0;
@@ -289,13 +304,13 @@ const StudyTimer = {
     for (const id of ['noteTimer', 'libTimer']) {
       const n = document.getElementById(id); if (!n) continue;
       n.classList.toggle('hidden', !show); if (!show) continue;
-      const key = txt + '|' + s.running + '|' + brk + '|' + s.q; if (n._k === key) continue; n._k = key;
+      const gh = show && this.goalHit(), key = txt + '|' + s.running + '|' + brk + '|' + s.q + '|' + gh; if (n._k === key) continue; n._k = key; n.classList.toggle('goal', !!gh && !brk);
       const eq = s.running && s.segQ === 'r' ? 'r' : s.q; /* v1.29: no caderno de erros o chip mostra E */
       n.innerHTML = icon('timer') + (eq ? '<i class="tm-qtag">' + (eq === 'r' ? 'E' : eq === 'v' ? 'R' : 'Q') + '</i>' : '') + '<b>' + txt + '</b>'; n.classList.toggle('paused', !s.running); n.classList.toggle('brk', brk); n.classList.toggle('qmode', !!s.q);
-      n.title = `${this.phaseName()}${s.running ? '' : ' (pausado)'} · toque para abrir`;
+      n.title = `${this.phaseName()}${s.running ? '' : ' (pausado)'}${gh ? ' · meta de hoje batida ✓' : ''} · toque para abrir`;
     }
     const pp = document.getElementById('noteTimerPP'); /* v1.39.1: pausar/continuar com um toque; v1.45.1: sempre na nota, embaixo do botão de tela cheia */
-    if (pp) { pp.classList.toggle('hidden', !show); if (show) this.placePP(); const k = show ? (s.running ? 'r' : 'p') : ''; if (pp._k !== k) { pp._k = k; pp.classList.toggle('paused', !s.running);
+    if (pp) { pp.classList.toggle('hidden', !show); pp.classList.toggle('goal', !!(show && this.goalHit())); if (show) this.placePP(); const k = show ? (s.running ? 'r' : 'p') : ''; if (pp._k !== k) { pp._k = k; pp.classList.toggle('paused', !s.running);
       pp.innerHTML = s.running ? '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="5" width="4.2" height="14" rx="1.3" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3" fill="currentColor"/></svg>' : '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l10.6-6.8a1 1 0 0 0 0-1.72L9.5 4.34A1 1 0 0 0 8 5.2Z" fill="currentColor"/></svg>';
       pp.title = s.running ? 'Pausar' : 'Continuar'; } }
     const ct = document.querySelector('.ch-title'); if (ct) ct.classList.toggle('has-timer', show);

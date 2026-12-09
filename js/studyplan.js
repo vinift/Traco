@@ -64,7 +64,17 @@ const StudyPlan = {
   /* v1.62: adiar o resto para amanhã — StudyTimer.log.defer = [{id, from, to, f, k}]. No dia de origem a meta da matéria vira o
      feito (cumprido provisório); amanhã entra um item extra com o resto (meta do dia de origem − feito nele). Se amanhã terminar sem
      cumprir meta normal + resto, o dia de origem volta à meta inteira (def 'fail'). */
-  rawItems(t) { const w = this.week(t); return w ? w.days[this.dateOf(t).getDay()] || [] : null; },
+  rawItems(t) { const k = this.dk(t), F = this.data() && this.data().frozen; if (F && k in F && k < this.dk(Date.now())) return F[k] ? F[k] : null; /* v1.84: dia que já passou = metas congeladas */ return this.rawLive(t); },
+  rawLive(t) { const w = this.week(t); return w ? w.days[this.dateOf(t).getDay()] || [] : null; },
+  /* v1.84: congela as metas de cada dia que passou (P.frozen = {'AAAA-MM-DD': itens | 0 sem plano}) — mudar o plano, o ciclo ou um período só
+     mexe de hoje em diante (antes a semana atual, ou a 1ª semana de um período, era recalculada com o plano novo e a sequência quebrava) */
+  freezePast() {
+    const P = this.data(); if (!P || !P.plans || !P.plans.length) return; const today = this.dk(Date.now()); if (P.frozenTo && P.frozenTo >= this.dk(Date.now() - 864e5)) return;
+    const F = (P.frozen = P.frozen || {}), C = P.cycle || {}, S0 = (StudyTimer.log.sessions || [])[0], c = [C.start, ...this.periods().map((x) => x.from), ...Object.keys(P.weeks || {}), S0 ? this.dk(S0.s) : null].filter(Boolean).sort();
+    let t = Date.parse(((P.frozenTo && this.dk(Date.parse(P.frozenTo + 'T12:00') + 864e5)) || c[0] || today) + 'T12:00'); t = Math.max(t, Date.now() - 400 * 864e5); let n = 0;
+    for (let k = this.dk(t); k < today; t += 864e5, k = this.dk(t)) { if (!(k in F)) { const it = this.rawLive(t); F[k] = it ? clone(it) : 0; n++; } P.frozenTo = k; }
+    const ks = Object.keys(F).sort(); while (ks.length > 500) delete F[ks.shift()]; if (n) this.save();
+  },
   baseMin(t, f, k) { return (this.rawItems(t) || []).filter((x) => x.f === f && x.k === k).reduce((s, x) => s + x.min, 0); },
   defs() { const L = StudyTimer.log; return (L && L.defer) || []; },
   defRest(d) { return Math.max(0, this.baseMin(d.from, d.f, d.k) - this.qDone(d.from, d.f, d.k) / 60000); },
@@ -156,12 +166,12 @@ const StudyPlan = {
 
   /* ---------- editor (página inteira) ---------- */
   open(onClose) {
-    this.ensure(); const P = this.data(); if (this._page && this._page.isConnected) this._page.remove();
+    this.ensure(); this.freezePast(); const P = this.data(); if (this._page && this._page.isConnected) this._page.remove();
     const body = el('div', { class: 'pl-body' }), close = () => { page.remove(); this._page = null; this.save(); onClose && onClose(); };
     const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
     const page = el('div', { class: 'settings-page pl-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, 'Plano de estudos')), body);
     if (!this._sel || !P.plans.find((p) => p.id === this._sel)) this._sel = P.plans[0] && P.plans[0].id; this._wk = null;
-    const render = () => { body.innerHTML = ''; body.append(this.cycleCard(render), this.periodCard(render), this.gridCard(render)); };
+    const render = () => { body.innerHTML = ''; body.append(this.cycleCard(render), this.periodCard(render), this.gridCard(render), this.pastCard(render)); };
     render(); document.body.append(page); this._page = page;
     const iv = setInterval(() => { if (!page.isConnected) { clearInterval(iv); this.save(); onClose && onClose(); } }, 500); /* fechou pelo voltar do Android */
   },
@@ -200,7 +210,7 @@ const StudyPlan = {
     const sum = el('div', { class: 'pl-sum' }, el('b', {}, `Semana: ${sd(tot.e + tot.q + tot.v + tot.r)}`), el('small', {}, `📖 ${sd(tot.e)} · ✍️ ${sd(tot.q)}${tot.v ? ' · 🔄 ' + sd(tot.v) : ''}${tot.r ? ' · 🔁 ' + sd(tot.r) : ''}`),
       ...[...per.entries()].map(([fid, c]) => { if (fid === '*') return el('span', { class: 'pl-sumi' }, el('i', { class: 'sr-dot', style: { background: RV_SUBJ.color } }), `Caderno de erros 🔁${sd(c.r)}`); if (fid === '*v') return el('span', { class: 'pl-sumi' }, el('i', { class: 'sr-dot', style: { background: RW_SUBJ.color } }), `Revisão geral 🔄${sd(c.v)}`); const f = Store.folders.find((y) => y.id === fid); return el('span', { class: 'pl-sumi' }, el('i', { class: 'sr-dot', style: { background: (f && f.color) || FOLDER_COLORS[0] } }), `${f ? f.name : '—'} ${c.e ? '📖' + sd(c.e) : ''} ${c.q ? '✍️' + sd(c.q) : ''} ${c.v ? '🔄' + sd(c.v) : ''}`); }));
     return el('div', { class: 'rp-card' }, tabs, head, el('div', { class: 'pl-grid' }, ...cols), sum,
-      el('p', { class: 'tm-hint' }, tg.week ? 'Mudanças aqui valem só para esta semana.' : 'Toque num item para mudar a matéria, o tipo ou o tempo; toque no dia para copiar ou limpar. Mudanças valem desta semana em diante (as semanas que passaram não mudam).'));
+      el('p', { class: 'tm-hint' }, tg.week ? 'Mudanças aqui valem só para esta semana.' : 'Toque num item para mudar a matéria, o tipo ou o tempo; toque no dia para copiar ou limpar. Mudanças valem de hoje em diante (os dias que passaram não mudam).'));
   },
   itemPop(anchor, tg, d, x, render, isNew) {
     const subs = this.subjects(), box = el('div', { class: 'pl-pop' });
@@ -247,6 +257,23 @@ const StudyPlan = {
       C.start && !(w && w.per) ? el('small', { class: 'tm-hint' }, 'Falhou uma semana ou precisa descansar antes? Mude "esta semana é a" e o ciclo segue a partir dela (as semanas que passaram não mudam).') : null);
   },
 
+  /* v1.84: corrigir as metas de dias que já passaram (escolhe o plano que valia) — grava em P.frozen */
+  pastCard(render) {
+    const P = this.data(), y = this.dk(Date.now() - 864e5), d0 = this.dk(Date.now() - 7 * 864e5);
+    const from = el('input', { type: 'date', class: 'rp-in', value: d0, max: y }), to = el('input', { type: 'date', class: 'rp-in', value: y, max: y });
+    const plan = el('select', { class: 'rp-in' }, ...P.plans.map((p) => el('option', { value: p.id }, p.name)), el('option', { value: '-' }, 'Sem plano (meta simples)'));
+    const go = el('button', { class: 'btn', onclick: async () => {
+      let a = from.value, b = to.value; if (!a || !b) return; if (a > b) [a, b] = [b, a]; if (b > y) b = y; const p = this.plan(plan.value), F = (P.frozen = P.frozen || {});
+      const fmt = (k) => this.dateOf(k).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); let n = 0, hit0 = 0, hit1 = 0; const v = {};
+      for (let t = Date.parse(a + 'T12:00'); this.dk(t) <= b; t += 864e5) { const k = this.dk(t), dd = StudyReport.dayStart(t); v[k] = [...StudyReport.within(dd, StudyReport.addDays(dd, 1))].reduce((s0, [x, ms]) => s0 + (StudyReport.countable(x) ? ms : 0), 0); if (StudyReport.dayHit(k, v[k]) > 0) hit0++; }
+      if (!(await confirmBox('Metas de dias passados', `De ${fmt(a)} a ${fmt(b)} as metas passam a ser as do ${p ? 'plano "' + p.name + '"' : 'modo sem plano (meta simples)'}. O tempo estudado não muda.`, 'Aplicar'))) return;
+      for (let t = Date.parse(a + 'T12:00'); this.dk(t) <= b; t += 864e5) { const k = this.dk(t); F[k] = p ? clone(p.days[this.dateOf(t).getDay()] || []) : 0; n++; if (StudyReport.dayHit(k, v[k]) > 0) hit1++; }
+      this.save(); toast(`${n} ${n === 1 ? 'dia corrigido' : 'dias corrigidos'} · metas cumpridas: ${hit0} → ${hit1}`, 3200); render();
+    } }, 'Aplicar');
+    return el('div', { class: 'rp-card pl-cycle' }, el('div', { class: 'pl-now' }, el('b', {}, 'Metas de dias passados'), el('small', {}, 'para corrigir dias antigos')),
+      el('div', { class: 'pl-per' }, el('label', {}, 'De', from), el('label', {}, 'até', to), el('label', {}, 'Plano', plan), go),
+      el('small', { class: 'tm-hint' }, 'Os dias que já passaram guardam as metas que valiam neles: mudar o plano, o ciclo ou um período só vale de hoje em diante.'));
+  },
   /* v1.48: períodos com outro plano (férias, semana de provas…). Valem por cima do ciclo; uma semana com "plano só desta semana" vence o período */
   periodCard(render) {
     const P = this.data(), L = (P.periods = P.periods || []), fmt = (k) => this.dateOf(k).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }), today = this.dk(Date.now());

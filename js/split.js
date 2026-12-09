@@ -28,7 +28,7 @@ function svPane(note) {
       n.pages.forEach((page, i) => {
         let o;
         if (inf) { const b = bboxUnion(page.elements) || { x: 0, y: 0, w: 800, h: 1000 }, m = 40; o = { x: b.x - m, y: b.y - m, w: Math.max(400, b.w + 2 * m), h: Math.max(300, b.h + 2 * m) }; }
-        else { o = { x: -page.w / 2, y, w: page.w, h: page.h }; y += page.h + GAP; }
+        else { o = { x: -page.w / 2, y, w: page.w, h: page.h }; y += page.h + pageGap(n); }
         const tpl = page.template || n.template, f = el('div', { class: 'sv-pg' });
         Object.assign(f.style, { left: o.x + 'px', top: o.y + 'px', width: o.w + 'px', height: o.h + 'px' }); f.style.setProperty('--pbg', page.pdf ? '#fff' : (tpl && tpl.paper) || '#fff');
         this.world.append(f); this.hs.push({ page, i, o, f, cv: null, k: 0, det: null, sig: null });

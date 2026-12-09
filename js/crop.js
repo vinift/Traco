@@ -823,7 +823,7 @@ Object.assign(Editor, {
   endSpace(a) {
     this.clearLive(); const dy = this.spaceDy(a); if (!dy) return;
     const P = this.note.pages, items = [];
-    for (let j = a.pi; j < P.length; j++) for (const e of P[j].elements) { if (e.lock) continue; if (j === a.pi && elBBox(e).y < a.y0 - 0.5) continue; items.push({ pi: j, e }); }
+    for (let j = a.pi; j < P.length; j++) for (const e of P[j].elements) { if (e.lock || uiTag(e)) continue; if (j === a.pi && elBBox(e).y < a.y0 - 0.5) continue; items.push({ pi: j, e }); }
     if (!items.length) return hint('space0', 'Não há nada abaixo dessa altura para descer');
     this.flowMove(items, 0, dy);
   },
