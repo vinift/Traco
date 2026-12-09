@@ -38,27 +38,32 @@ Object.assign(Editor, {
   pageSig(page) {
     let h = 2166136261 ^ page.elements.length;
     for (const e of page.elements) h = Math.imul(h ^ oid(e), 16777619) >>> 0;
-    return [h, `${oid(page.template)}|${oid(this.note.template)}|${page.w}|${page.h}|${page.xc || 0}|${oid(page.pdf)}|${Fonts.ver}|${this.imgEpoch}`];
+    /* v1.84.1: folha do rolo (page.pdfH) — altura/comentário mudam só a parte de baixo: ficam fora do rs (que invalida tudo) e vão no 3º valor */
+    const roll = page.pdfH && page.pdfH < page.h + 0.5 && !(page.template && page.template.type !== 'blank');
+    return [h, `${oid(page.template)}|${oid(this.note.template)}|${page.w}|${roll ? 'r' + page.pdfH : page.h + '|' + (page.xc || 0)}|${oid(page.pdf)}|${Fonts.ver}|${this.imgEpoch}`, roll ? `${page.h}|${page.xc || 0}` : ''];
   },
   pageCache(page) {
     if (!this.pcache) this.resetTiles();
-    let pc = this.pcache.get(page.id); const [es, rs] = this.pageSig(page);
-    if (!pc) { pc = { es, rs, levels: new Map(), preview: null, lastLevel: null, els: this.elMap(page) }; this.pcache.set(page.id, pc); }
-    else if (pc.es !== es || pc.rs !== rs) {
+    let pc = this.pcache.get(page.id); const [es, rs, ex] = this.pageSig(page);
+    if (!pc) { pc = { es, rs, ex, levels: new Map(), preview: null, lastLevel: null, els: this.elMap(page) }; this.pcache.set(page.id, pc); }
+    else if (pc.es !== es || pc.rs !== rs || pc.ex !== ex) {
+      const exCh = pc.ex !== ex && pc.rs === rs; /* v1.84.1: rascunho/comentário abriu ou fechou — só da altura do PDF para baixo */
       // só itens adicionados/removidos/alterados: invalida apenas os blocos da área mexida; o resto (modelo, tamanho…) invalida tudo
       let area = null, added = [], removed = 0;
       if (pc.rs === rs && pc.els) {
         const now = this.elMap(page); let changed = 0;
         for (const [k, e] of now) if (!pc.els.has(k)) { area = unionBox(area, elBBox(e)); changed++; added.push(e); }
         for (const [k, e] of pc.els) if (!now.has(k)) { area = unionBox(area, elBBox(e)); changed++; removed++; }
-        if (!changed) area = null; // só mudou a ordem: redesenha tudo
+        if (!changed && !exCh) area = null; // só mudou a ordem: redesenha tudo
         pc.els = now;
+        if (exCh) area = unionBox(area, { x: -20, y: page.pdfH - 20, w: page.w + 40, h: 1e6 });
       } else pc.els = this.elMap(page);
       const m = 14; if (area) area = { x: area.x - m, y: area.y - m, w: area.w + 2 * m, h: area.h + 2 * m };
       /* v0.22: só itens novos no fim da lista (o caso de cada traço): pinta só eles por cima dos blocos que já existem.
          O resultado é igual a redesenhar (a ordem de desenho é a mesma), mas leva microssegundos em vez de redesenhar a página inteira entre um traço e outro */
       const E = page.elements, tail = added.length && !removed && added.length <= 64 ? E.slice(E.length - added.length) : null;
-      const addSet = new Set(added), appendOnly = !!(tail && area && tail.every((e) => addSet.has(e)));
+      const addSet = new Set(added), appendOnly = !exCh && !!(tail && area && tail.every((e) => addSet.has(e)));
+      if (exCh) for (const [lvl, lv] of pc.levels) for (const [key, t] of [...lv]) { const ty = +key.split(',')[1]; if ((ty * TILE) / lvl >= page.h) { lv.delete(key); this.tiles.delete(t.pid + '|' + t.lvl + '|' + key); this.freeCanvas(t.cv); } } /* folha encolheu: blocos que ficaram fora dela saem */
       for (const [lvl, lv] of pc.levels) for (const [key, t] of lv) {
         if (area) { const [tx, ty] = key.split(',').map(Number); if (!rectsHit(area, { x: (tx * TILE) / lvl, y: (ty * TILE) / lvl, w: TILE / lvl, h: TILE / lvl })) continue; }
         if (appendOnly && !t.stale && t.cv && t.cv.width) { try { this.paintOnTile(t, page, lvl, key, tail); continue; } catch (e) { console.warn(e); } }
@@ -67,9 +72,9 @@ Object.assign(Editor, {
       /* v0.23.1: miniatura também recebe só os itens novos (não fica "velha" a cada traço — ela é o fundo que aparece ao tirar o zoom) */
       let prevOk = false;
       if (appendOnly && pc.preview && !pc.preview.stale) { try { this.paintOnPreview(pc.preview, page, tail); prevOk = true; } catch (e) { console.warn(e); } }
-      if (pc.preview && !prevOk) pc.preview.stale = true;
+      if (pc.preview && !prevOk) { if (pc.ex !== ex) { this.freeCanvas(pc.preview.cv); pc.preview = null; } else pc.preview.stale = true; } /* v1.84.1: altura mudou — a miniatura antiga apareceria esticada */
       if (pc.pjob && !appendOnly) { this.freeCanvas(pc.pjob.cv); pc.pjob = null; }
-      pc.es = es; pc.rs = rs; pc.changed = true;
+      pc.es = es; pc.rs = rs; pc.ex = ex; pc.changed = true;
     }
     return pc;
   },

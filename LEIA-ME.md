@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.84.1
+
+- **Escrita no lugar certo nos grupos.** Nos cadernos que viraram "rolo contínuo" na v1.84.0, a escrita do rascunho das questões com o mesmo enunciado (página do grupo) tinha subido cerca de uma linha e ficava por cima da linha do "Rascunho". Ao abrir o caderno, ela volta para o lugar sozinha (uma vez só; a escrita feita depois da atualização não é mexida). Cadernos antigos que ainda vão virar rolo já entram certos.
+- **Rascunho e comentário abrem de uma vez.** No app nativo, ao abrir/fechar o rascunho, abrir o comentário ou trocar o item do grupo, a tela não mostra mais o texto da questão esticado nem pedaços velhos e novos misturados: a folha muda inteira, num passo só. Também ficou mais leve: só a parte de baixo da folha é redesenhada.
+
 ## Novidades da v1.84.0
 
 - **Cadernos de questões em rolo contínuo.** Cada questão vira uma folha colada na seguinte. O comentário do professor e o rascunho abrem embaixo da própria questão ("✏️ Rascunho ▾"), e "＋ espaço" aumenta o rascunho. Os cadernos antigos são remontados sozinhos ao abrir. Nos grupos (mesmo enunciado), cada item tem a sua escrita.

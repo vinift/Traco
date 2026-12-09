@@ -25,7 +25,25 @@ const NatPage = {
   },
   /* modo nativo ligado (canal pronto + configuração) */
   on() { return !!this.port && !!(Store.settings && Store.settings.nativePage !== false); },
-  call(fn, ...a) { try { return TracoNative[fn](...a); } catch (e) { console.warn('natpage', fn, e); } },
+  call(fn, ...a) {
+    if (this._hold) { const k = fn === 'pgFrames' ? 'F' : fn === 'pgPrev' ? 'V' + a[0] : fn === 'pgPlace' ? 'P' + a[0] : fn === 'pgScene' ? 'S' : null;
+      if (k && !this.busy()) { this._hold.delete(k); this._hold.set(k, [fn, a]); return; } this.release(); }
+    try { return TracoNative[fn](...a); } catch (e) { console.warn('natpage', fn, e); }
+  },
+  /* v1.84.1: troca de uma vez (rascunho/comentário do rolo). A folha muda de altura e os blocos novos vão pelo canal, que chega aos poucos
+     no Android: as molduras mudavam na hora e os blocos um a um (miniatura esticada, escrita "rasgada" entre bloco velho e novo).
+     Segurando, posições/molduras/cena ficam guardadas (a tela nativa continua com a imagem anterior, inteira) até os pixels novos
+     estarem lá (fence); aí vai tudo junto. Solta sozinho em 900 ms ou se um gesto começar. */
+  holdSwap() {
+    if (!this.on()) return; if (!this._hold) this._hold = new Map(); clearTimeout(this._holdT); this._holdT = setTimeout(() => this.release(), 900);
+    const tk = this._holdK = (this._holdK || 0) + 1; requestAnimationFrame(() => requestAnimationFrame(() => this.fence().then(() => { if (this._holdK === tk) this.release(); })));
+  },
+  release() {
+    const H = this._hold; if (!H) return; this._hold = null; clearTimeout(this._holdT);
+    const ord = (k) => (k === 'F' ? 0 : k[0] === 'V' ? 1 : k[0] === 'P' ? 2 : 3);
+    for (const [, [fn, a]] of [...H.entries()].sort((x, y) => ord(x[0]) - ord(y[0]))) this.call(fn, ...a);
+    this.flush();
+  },
   ctxOpt() { return this.on() ? { willReadFrequently: true } : undefined; },
   /* pixels de uma tela (bloco ou miniatura) para o Android */
   send(cv) {
@@ -59,7 +77,7 @@ const NatPage = {
      até o novo chegar — pela ponte, o apagar chegava antes dos pixels e o pedaço piscava (só a miniatura por um instante) */
   free(cv) { if (cv && cv._nid) { if (!this._bulk) this._fq.push(cv._nid); cv._nid = 0; cv._ns = false; } },
   ctl(kind, ids) { if (!this.port) return; const a = new Int32Array(4 + ids.length); a[3] = kind; a.set(ids, 4); try { this.port.postMessage(a.buffer); } catch (e) { console.warn('natpage ctl', e); } },
-  flush() { if (this._fq.length && !this._sq.length) { this.ctl(1, this._fq); this._fq = []; } },
+  flush() { if (this._fq.length && !this._sq.length && !this._hold) { this.ctl(1, this._fq); this._fq = []; } },
   /* bloco: posição (px CSS dentro do nível L, como o placeTile do DOM) — só chama o Android se mudou */
   place(t, left, top) {
     this.sync(t.cv); const k = t.lvl + '|' + left + '|' + top;
@@ -69,7 +87,7 @@ const NatPage = {
   frames(list) { const s = JSON.stringify(list); if (s !== this._frames) { this._frames = s; this.call('pgFrames', s); } },
   scene(o) { this.flush(); const s = JSON.stringify(o); if (s !== this._scene) { this._scene = s; this.call('pgScene', s); } },
   /* limpar: a cena/molduras/posições saem na hora (ponte); os bitmaps com id < nid saem pelo canal, na ordem dos pixels */
-  clear() { this._scene = ''; this._frames = ''; this._fq = []; for (const cv of this._sq) cv._nq = 0; this._sq = []; if (this.port) { this.call('pgClear'); this.ctl(2, [this.nid]); } },
+  clear() { this._hold = null; clearTimeout(this._holdT); this._scene = ''; this._frames = ''; this._fq = []; for (const cv of this._sq) cv._nq = 0; this._sq = []; if (this.port) { this.call('pgClear'); this.ctl(2, [this.nid]); } },
   /* v1.46.16: resolve quando os blocos já enviados estão na tela nativa — fila vazia + resposta do Android (pgFence, APK ≥ 1.0.26), que passa
      pela mesma fila dos pixels e espera 2 quadros da PageView; APK antigo: 150 ms. Limite de 600 ms depois da fila vazia. */
   fence() {
