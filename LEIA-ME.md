@@ -153,6 +153,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.85.0
+
+- **Revisão por temas:** os assuntos do TEC, que são muito picados, agora são juntados em temas pelo material da própria matéria. O app lê as notas da pasta da matéria (PDFs das aulas, resumos, sua escrita) e acha em que capítulo cada assunto é tratado. Na aba Revisão do relatório, cada matéria mostra os temas onde você mais erra, com quantas questões estão em revisão, quantas vencem hoje e o % de acerto.
+- **O que reler:** ao tocar num tema aparecem as páginas do material que tratam dele (aula, página, subtítulo e um trecho). Tocar abre a página com os trechos marcados em amarelo, e a pílula "‹ Plano de revisão" leva de volta. O quadradinho marca a página como já relida.
+- **Plano de revisão:** tocar num item 🔄 Revisão do plano de hoje (ou em "🧭 O que revisar" no cronômetro, ou em "Plano ›" na aba Revisão) abre o plano da matéria, com uma sugestão de temas que cabe nos minutos do dia, as páginas para reler e as questões para refazer.
+- **Ajustes:** toque num assunto para movê-lo para outro tema, ou use "Juntar com outro tema…". "Juntar por Capítulo | Aula" troca para uma visão mais ampla (a aula inteira). "✓ Revisei este tema" manda o tema para o fim da lista até você errar de novo nele.
+- A primeira leitura do material de uma matéria demora um pouco (aparece o progresso); depois é rápida.
+
 ## Novidades da v1.84.1
 
 - **Escrita no lugar certo nos grupos.** Nos cadernos que viraram "rolo contínuo" na v1.84.0, a escrita do rascunho das questões com o mesmo enunciado (página do grupo) tinha subido cerca de uma linha e ficava por cima da linha do "Rascunho". Ao abrir o caderno, ela volta para o lugar sozinha (uma vez só; a escrita feita depois da atualização não é mexida). Cadernos antigos que ainda vão virar rolo já entram certos.
