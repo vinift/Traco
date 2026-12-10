@@ -113,8 +113,13 @@ const StudyReport = {
     if (f === 'duv') return el('div', { class: 'rp-quest' }, tiles, bank, seg, ...RevPlan.doubts(sel, { leave, render }));
     const by = new Map(); for (const x of sel) { const k = x.subj.key; let g = by.get(k); if (!g) by.set(k, (g = { sb: x.subj, L: [] })); g.L.push(x); }
     this._rvOpen = this._rvOpen || new Set();
-    const cards = [...by.values()].sort((a, b) => b.L.length - a.L.length).map((g) => RevPlan.card(g.sb, g.L, { qRow, leave, render, open: this._rvOpen, plan: true }));
-    return el('div', { class: 'rp-quest' }, tiles, bank, seg, el('div', { class: 'rp-h rv-top' }, 'Onde mais erro', el('span', { class: 'rp-hs' }, 'por tema · toque num tema para ver onde está no seu caderno e o que refazer')), ...cards);
+    const G = [...by.values()].sort((a, b) => b.L.length - a.L.length), cards = G.map((g) => RevPlan.card(g.sb, g.L, { qRow, leave, render, open: this._rvOpen, plan: true }));
+    /* v1.89.3: resumo por matéria no alto (toque → desce até a matéria) */
+    const ov = G.length > 1 ? el('div', { class: 'rv-subjs' }, ...G.map((g) => { const d = g.L.filter((x) => x.due <= now).length, e = g.L.filter((x) => x.st === 'err').length;
+      return el('button', { class: 'rv-sb', onclick: () => { const c = document.querySelector(`.rt-card[data-sk="${CSS.escape(g.sb.key)}"]`); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
+        el('span', { class: 'rv-sbn' }, el('i', { class: 'sr-dot', style: { background: g.sb.color } }), g.sb.name),
+        el('b', { class: d ? 'now' : 'ok' }, d ? `${d} para hoje` : 'em dia'), el('small', {}, `${g.L.length} em revisão · ${e} ${e === 1 ? 'errada' : 'erradas'} · ${g.L.length - e} ${g.L.length - e === 1 ? 'dúvida' : 'dúvidas'}`)); })) : null;
+    return el('div', { class: 'rp-quest' }, tiles, bank, seg, ov, el('div', { class: 'rp-h rv-top' }, 'Onde mais erro', el('span', { class: 'rp-hs' }, 'por tema · toque num tema para ver onde está no seu caderno e o que refazer')), ...cards);
   },
   /* v1.21: acertos por assunto (respostas dos cadernos do TEC guardam o assunto em qa[4] e a dúvida em qa[5]) — piores primeiro */
   assCard(a, b) {

@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.89.3
+- **Revisão: resumo por matéria no alto.** Antes da lista de temas aparece um cartão por matéria com quantas questões são para hoje, quantas estão em revisão e quantas são erradas ou dúvidas. Tocar num cartão desce direto até a matéria.
+- **Menos rolagem.** Cada matéria mostra os 6 temas principais. O resto fica em "Ver mais N temas", que também diz quantas desses são para hoje. No Plano de revisão da matéria continuam aparecendo todos.
+- **Sem temas falsos.** Questões do Estratégia sem assunto (que apareciam como "02 Lingua portuguesa", "03 Informática", "Aula 01: …") e números romanos soltos (como "LXXIX") ficam juntos num tema só: "Questões das aulas (sem assunto)", com o nome das aulas embaixo. Dá para mover cada aula para outro tema tocando nela, como antes.
+- A linha do caderno onde o app procura as páginas ficou mais curta. A dica do "Meu sumário" só aparece no Plano de revisão.
+
 ## Novidades da v1.89.2
 - **Revisão mais fácil de ler.** Na aba Revisão do relatório (e no Plano de revisão da matéria), cada tema virou um cartão, em colunas lado a lado. Os números ficam junto do nome e com legenda: "6 para hoje" em âmbar (ou "em dia" em verde), quantas erradas e quantas dúvidas, e uma barrinha de **acerto** colorida (vermelho abaixo de 60%, laranja até 80%, verde acima). Temas com questões para hoje têm uma faixa âmbar na borda. O nome do tema aparece em até 2 linhas, sem cortar. O cabeçalho da matéria também diz quantas são para hoje.
 

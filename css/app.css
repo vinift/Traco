@@ -2208,3 +2208,15 @@ html.booting,html.booting body{background:var(--home)}
 .rt-acc.mid em{background:#d97706}.rt-acc.mid b{color:#d97706}
 .rt-acc.good em{background:#16a34a}.rt-acc.good b{color:#16a34a}
 .rt-tile.open .rt-body{padding:0 14px 14px}
+/* v1.89.3: resumo por matéria no alto da Revisão + "ver mais" temas */
+.rv-subjs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:4px 0 6px}
+.rv-sb{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);text-align:left;cursor:pointer;min-width:0}
+.rv-sbn{display:flex;align-items:center;gap:7px;font-weight:650;font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rv-sb b{font-size:20px;font-variant-numeric:tabular-nums}
+.rv-sb b.now{color:#b45309}.rv-sb b.ok{color:#15803d}
+:root[data-theme="dark"] .rv-sb b.now{color:#fbbf24}:root[data-theme="dark"] .rv-sb b.ok{color:#4ade80}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rv-sb b.now{color:#fbbf24}:root:not([data-theme="light"]) .rv-sb b.ok{color:#4ade80}}
+.rv-sb small{color:var(--muted);font-size:12px}
+.rt-more{display:block;width:100%;margin-top:10px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:transparent;color:var(--accent);font-weight:650;cursor:pointer}
+.rt-more small{color:var(--muted);font-weight:400}
+.rt-cad{font-size:12.5px}

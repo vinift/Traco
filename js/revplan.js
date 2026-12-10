@@ -234,12 +234,14 @@ const RevPlan = {
 
   /* ---------- temas de uma matéria ---------- */
   /* act = itens de Tec.rev() desta matéria (em revisão). Devolve temas ordenados (os marcados "revisei" vão para o fim). */
+  /* v1.89.3: "assunto" que é só o nome da aula (Estratégia: "02 Lingua portuguesa", "Aula 01: …") ou um número romano solto ("LXXIX") — vão juntos para um tema só */
+  lessonAss(a) { const s = String(a || '').trim(); return /^\d{1,3}\s*[-–.:]?\s+\S/.test(s) || /^aula\s*\d+/i.test(s) || (s.length < 9 && /^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(s) && s !== ''); },
   themes(sk, act) {
     const S = Store.settings, I = this.ready(sk) ? this._idx.get(sk) : null, map = (S.revMap || {})[sk] || {}, T = new Map(), byA = new Map();
     for (const x of act) { const a = x.ass || 'Sem assunto'; (byA.get(a) || byA.set(a, []).get(a)).push(x); }
     const qa = (StudyTimer.log.qa || []).filter((x) => x[6] === 'tec' && x[4] && StudyTimer.ansSubj(x).key === sk);
     for (const [a, L] of byA) {
-      const m = I ? this.match(I, a) : { pages: [], theme: null }, ov = map[a], au = false; /* v1.86: material = só o caderno da matéria → "por aula" não se aplica */ let th = ov ? { k: ov.k, n: ov.n, note: ov.note || null, nt: ov.nt || '', man: 1 } : m.theme || { k: 'a|' + a, n: a, solo: 1 };
+      const m = I ? this.match(I, a) : { pages: [], theme: null }, ov = map[a], au = false; /* v1.86: material = só o caderno da matéria → "por aula" não se aplica */ let th = ov ? { k: ov.k, n: ov.n, note: ov.note || null, nt: ov.nt || '', man: 1 } : this.lessonAss(a) ? { k: 'aulas', n: 'Questões das aulas (sem assunto)', aulas: 1 } : m.theme || { k: 'a|' + a, n: a, solo: 1 };
       if (au && !ov && th.note) th = { k: 'n|' + th.note, n: th.nt, note: th.note, nt: '', aula: 1 }; /* visão mais ampla: a aula inteira */
       let o = T.get(th.k); if (!o) T.set(th.k, (o = { ...th, ass: new Map(), items: [], pages: [], due: 0, w: 0 })); o.ass.set(a, L); o.items.push(...L);
     }
@@ -292,11 +294,12 @@ const RevPlan = {
     const cad = has ? this.materialIds(sk).map((id) => Store.heads[id].title).join(', ') : '';
     const info = has && !rd ? el('p', { class: 'tm-hint rt-load' }, pr && pr[1] ? `Lendo o seu caderno (${cad})… ${pr[0]} de ${pr[1]} páginas (só demora na 1ª vez)` : 'Lendo o seu caderno…')
       : !has && Store.folders.some((f) => f.id === sk) ? el('p', { class: 'tm-hint' }, `Não achei o seu caderno de ${sb.name}: crie (ou renomeie) na pasta da matéria uma nota chamada "${sb.name}". O app procura nela (escrita lida pelo OCR, caixas de texto e PDF) onde está explicado o que você errou.`)
-      : has && rd ? el('p', { class: 'tm-hint' }, `Procurando no seu caderno: ${cad}${I && I.notes.some((n) => n.chs.length) ? '' : ' · dica: com o "Meu sumário" preenchido, os assuntos se juntam pelos seus títulos'}`) : null;
-    const rows = th.map((t, i) => {
+      : has && rd ? el('p', { class: 'tm-hint rt-cad' }, `📖 Páginas para reler procuradas em: ${cad}${o.first && !(I && I.notes.some((n) => n.chs.length)) ? ' · dica: com o "Meu sumário" preenchido, os assuntos se juntam pelos seus títulos' : ''}`) : null;
+    const LIM = 6, allK = sk + '|*', cut = !o.first && th.length > LIM + 1 && !o.open.has(allK) && !th.slice(LIM).some((t) => o.open.has(sk + '|' + t.k)); /* v1.89.3: no relatório, 6 temas por matéria e "ver mais" */
+    const rows = (cut ? th.slice(0, LIM) : th).map((t, i) => {
       const k = sk + '|' + t.k, open = o.open.has(k) || (o.first && i === 0 && !o.open.size), due = t.due, p = t.rate == null ? null : Math.round(t.rate * 100);
       /* v1.89.2: tema em cartão — nome em até 2 linhas, números com legenda ao lado do nome e barra de acerto (antes: números soltos na ponta direita) */
-      const nE = t.items.filter((x) => x.st === 'err').length, nD = t.items.length - nE, sub = [t.done ? `✓ revisado em ${new Date(t.done).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : null, t.nt && t.nt !== t.n && t.nt !== sb.name ? t.nt : null, t.ass.size > 1 || !t.solo ? `${t.ass.size} ${t.ass.size === 1 ? 'assunto' : 'assuntos'}` : null].filter(Boolean).join(' · ');
+      const nE = t.items.filter((x) => x.st === 'err').length, nD = t.items.length - nE, sub = [t.done ? `✓ revisado em ${new Date(t.done).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : null, t.nt && t.nt !== t.n && t.nt !== sb.name ? t.nt : null, t.aulas ? [...t.ass.keys()].slice(0, 3).join(' · ') + (t.ass.size > 3 ? ` +${t.ass.size - 3}` : '') : t.ass.size > 1 || !t.solo ? `${t.ass.size} ${t.ass.size === 1 ? 'assunto' : 'assuntos'}` : null].filter(Boolean).join(' · ');
       const lvl = p == null ? '' : p < 60 ? ' bad' : p >= 80 ? ' good' : ' mid';
       const hdr = el('button', { class: 'rt-h2' + (due && !t.done ? ' due' : ''), onclick: () => { open ? o.open.delete(k) : o.open.add(k); if (o.first && i === 0 && !o.open.has(k)) o.open.add('_none'); o.render(); } },
         el('span', { class: 'rt-n2' }, el('b', {}, t.n), sub ? el('small', {}, sub) : null),
@@ -321,7 +324,8 @@ const RevPlan = {
           th.length > 1 ? el('button', { class: 'btn ghost', onclick: (e) => this.movePop(e.currentTarget, sk, [...t.ass.keys()], t, th, o.render) }, 'Juntar com outro tema…') : null));
       return el('div', { class: 'rv-ass rt rt-tile open' + (t.done ? ' done' : '') }, hdr, body);
     });
-    return el('div', { class: 'rp-card rt-card' }, head, info, el('div', { class: 'rt-grid' }, ...rows));
+    const more = cut ? el('button', { class: 'rt-more', onclick: () => { o.open.add(allK); o.render(); } }, `Ver mais ${th.length - LIM} temas`, el('small', {}, ` · ${th.slice(LIM).reduce((a, t) => a + t.due, 0)} para hoje`)) : null;
+    return el('div', { class: 'rp-card rt-card', 'data-sk': sk }, head, info, el('div', { class: 'rt-grid' }, ...rows), more);
   },
   /* ---------- v1.86: filtro e dúvidas com a questão à vista ---------- */
   filtSeg(cur, act, on) { const nE = act.filter((x) => x.st === 'err').length, nD = act.length - nE; return el('div', { class: 'rt-filt' }, UI.seg([['all', `Todas · ${act.length}`], ['err', `✗ Erradas · ${nE}`], ['duv', `? Dúvidas · ${nD}`]], cur, on)); },
