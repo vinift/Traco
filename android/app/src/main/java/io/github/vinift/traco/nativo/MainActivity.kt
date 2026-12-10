@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
     lateinit var bridge: Bridge
     lateinit var page: PageView
     var pageOk = false
-    var bootColor = Color.parseColor("#0b0a0f")
+    var bootColor = Color.parseColor("#171614")
     private var pgPort: WebMessagePortCompat? = null
     private val pgThread by lazy { HandlerThread("traco-pg").apply { start() } }
     val pgHandler by lazy { Handler(pgThread.looper) } /* v1.46.15: mesma fila dos pixels da página (o Bridge.inkClear passa por ela) */
@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
             WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER) && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_PORT_SET_MESSAGE_CALLBACK)
         /* v1.88: abertura sem tela branca — fundo na cor da tela inicial (guardada pela página em bootBg) com o ícone no meio,
            até a página desenhar; depois só a cor (o ícone não pode aparecer atrás da nota, que tem o WebView transparente) */
-        bootColor = try { Color.parseColor(getSharedPreferences("traco", MODE_PRIVATE).getString("bootBg", null) ?: "#0b0a0f") } catch (_: Exception) { Color.parseColor("#0b0a0f") }
+        bootColor = try { Color.parseColor(getSharedPreferences("traco", MODE_PRIVATE).getString("bootBg", null) ?: "#171614") } catch (_: Exception) { Color.parseColor("#171614") }
         try {
             val ic = getDrawable(R.mipmap.ic_launcher)
             if (ic != null) {

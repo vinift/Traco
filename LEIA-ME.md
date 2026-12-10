@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.89.1
+- **Ícone novo no Traço Nativo:** a mesma folha com o traço, agora nas cores novas (azul-petróleo). Para ver, instale o APK novo pela pílula "APK" da tela inicial. A abertura do app no tema escuro também ficou na cor nova.
+- O Traço antigo (o app do PWABuilder) continua com o ícone de antes: ele só mudaria se o APK fosse gerado de novo no PWABuilder.
+
 ## Novidades da v1.89.0
 - **Visual próprio do Traço.** Sai o roxo do visual "Notewise" e entra uma tinta azul-petróleo sobre fundo cor de papel, igual em todas as telas (tela inicial, nota, janelas, Configurações, relatório, cronômetro). O modo escuro ficou mais quente, sem o tom azulado. Laço, alças da seleção, régua e tabela em edição também usam a cor nova. O ícone do app na tela do tablet continua o mesmo.
 - **Tela inicial mais direta.** O "Hoje no plano" vem primeiro. Embaixo dele aparecem as questões com revisão vencida ("🔄 N questões para revisar hoje", abre a aba Revisão do relatório). A data ficou menor, sem o fundo lilás pontilhado.
