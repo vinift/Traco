@@ -98,7 +98,7 @@ Object.assign(Editor, {
     c.setTransform(s, 0, 0, s, -tx * TILE, -ty * TILE);
     const vis = { x: (tx * TILE) / s, y: (ty * TILE) / s, w: TILE / s, h: TILE / s };
     if (!inf) { c.beginPath(); c.rect(0, 0, page.w, page.h); c.clip(); }
-    drawPageContent(c, this.note, page, vis, s / this.dpr, { dpr: this.dpr });
+    drawPageContent(c, this.note, page, vis, s / this.dpr, { dpr: this.dpr }); drawPageSep(c, this.note, page, pi, s); /* v1.86 */
     return { cv, pdfB: page.pdf ? PdfCache.bitmap(pdfRef(page), s) : null, used: 0 };
   },
   /* miniatura em pedaços: fundo e modelo primeiro, depois os traços aos poucos (no máx. ~budget ms por vez).
@@ -113,6 +113,7 @@ Object.assign(Editor, {
     }
     while (J.i < n && performance.now() - t0 < budget) { const to = Math.min(n, J.i + 24); drawPageContent(J.c, this.note, page, { x: 0, y: 0, w: page.w, h: page.h }, J.s, { dpr: 1, range: [J.i, to], noBg: true }); J.i = to; }
     if (J.i < n) return false;
+    drawPageSep(J.c, this.note, page, this.note.pages.indexOf(page), J.s); /* v1.86 */
     if (pc.preview) this.freeCanvas(pc.preview.cv);
     pc.preview = { cv: J.cv, s: J.s, used: this.frameNo - 1 }; pc.pjob = null; return true;
   },

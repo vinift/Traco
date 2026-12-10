@@ -31,10 +31,87 @@ const RevPlan = {
   QZ: /quest(ao|oes)|gabarito|lista de exerc|exercicios|simulado/,
 
   /* ---------- material da matéria ---------- */
+  /* ---------- v1.86: de onde veio cada questão (matéria do TEC, caderno, folha) ---------- */
+  _qi: null, /* {sig, m: Map qid → {mat, note, num, blob, pi, pw, ph, r:[y1,y2], ref}} */
+  _qiP: null,
+  qiSig() { const QA = (StudyTimer.log && StudyTimer.log.qa) || [], ids = new Set(); for (const x of QA) if (x[6] === 'tec' && x[8] && x[2]) ids.add(x[2]); return [...ids].filter((id) => Store.heads[id]).map((id) => id + ':' + (Store.heads[id].updated || 0)).sort().join(','); },
+  qiReady() { return !!this._qi && this._qi.sig === this.qiSig(); },
+  /* lê só os metadados (sem os itens) das notas onde há respostas do TEC; ao terminar, a revisão é recalculada */
+  loadQ() {
+    if (this.qiReady()) return Promise.resolve(false); if (this._qiP) return this._qiP;
+    this._qiP = (async () => {
+      const sig = this.qiSig(), m = new Map();
+      for (const k of sig ? sig.split(',') : []) { const id = k.slice(0, k.lastIndexOf(':')); let n = null; try { n = await DB.get('notes', id); } catch (_) {} const T = n && n.tec; if (!T || !T.q) continue;
+        for (const [num, q] of Object.entries(T.q)) { if (!q || !q.id) continue; const r = q.nr || q.c; let pi = -1, pw = 0, ph = 0, y1 = 0, y2 = 0;
+          if (r) { pi = n.pages.findIndex((p) => p.pdf && p.pdf.blobId === T.blob && p.pdf.index === r[0]); if (pi >= 0) { const P = n.pages[pi], b = q.e && q.e[0] === r[0] ? q.e : r; pw = P.pdfW && P.pdfW < P.w ? P.pdfW : P.w; ph = P.pdfH && P.pdfH < P.h ? P.pdfH : P.h; y1 = Math.max(0, r[2] - 48); y2 = Math.min(ph, b[2] + b[4] + 6); if (T.roll) { y1 = 0; y2 = ph; } } }
+          const o = { mat: q.mat || '', ass: q.ass || '', note: id, num, pi, pw, ph, r: [y1, y2], ref: pi >= 0 ? n.pages[pi].pdf : null, roll: !!T.roll };
+          const old = m.get(q.id); if (!old || (!old.ref && o.ref) || (o.ref && old.note !== id && n.tec.built && !old.mat)) m.set(q.id, o); else if (!old.mat && o.mat) old.mat = o.mat; }
+        await new Promise((r) => setTimeout(r, 0)); }
+      this._qi = { sig, m }; if (typeof Tec !== 'undefined') Tec._rev = null; return true;
+    })().finally(() => { this._qiP = null; });
+    return this._qiP;
+  },
+  qi(id) { return this._qi ? this._qi.m.get(id) : null; },
+  real(sb) { return !!sb && !['~', '?', '_', '_r', '_v'].includes(sb.key); },
+  subjOf(fid) { const f = Store.folders.find((x) => x.id === fid); return f && f.subject ? subjectOfNote('f:' + fid) : null; },
+  /* matéria do TEC → pasta-matéria: escolhida por você (S.revSubj) › onde você mais respondeu questões dessa matéria › nome parecido */
+  matSubj(mat, votes) {
+    const k = this.nm(mat); if (!k) return null; const man = (Store.settings.revSubj || {})[k]; if (man) { const sb = this.subjOf(man); if (sb) return sb; }
+    const v = votes && votes.get(k); if (v) { let b = null; for (const [f, c] of v) if (!b || c > b[1]) b = [f, c]; const sb = b && this.subjOf(b[0]); if (sb) return sb; }
+    const F = Store.folders.filter((f) => f.subject), toks = (x) => new Set(this.toks(x)), A = toks(mat); if (!A.size || !F.length) return null;
+    const df = new Map(); for (const f of F) for (const t of toks(f.name)) df.set(t, (df.get(t) || 0) + 1); const idf = (t) => Math.log(1 + F.length / (df.get(t) || 1));
+    let best = null, sec = 0; for (const f of F) { const B = toks(f.name); if (!B.size) continue; let i = 0, a = 0, b = 0; for (const t of A) a += idf(t); for (const t of B) { b += idf(t); if (A.has(t) || [...A].some((u) => Math.min(u.length, t.length) >= 4 && (u.startsWith(t) || t.startsWith(u)))) i += idf(t); } /* "Info" ↔ "Informática" */ const sc = i / a >= 0.34 ? i / b : 0; /* o nome da pasta quase todo na matéria do TEC ("Português" ← "Língua Portuguesa"; "Direito Administrativo" ↛ "Direito Constitucional") */ if (!best || sc > best[1]) { sec = best ? best[1] : 0; best = [f, sc]; } else if (sc > sec) sec = sc; }
+    return best && best[1] >= 0.75 && best[1] > sec + 0.1 ? subjectOfNote('f:' + best[0].id) : null;
+  },
+  /* votos: matéria do TEC → pasta-matéria, pelas respostas dadas em cadernos que estão numa matéria */
+  votes() {
+    const QA = (StudyTimer.log && StudyTimer.log.qa) || []; if (this._vt && this._vt.len === QA.length && this._vt.qi === this._qi) return this._vt.v; const v = new Map();
+    for (const x of QA) { if (x[6] !== 'tec' || !x[8]) continue; const i = this.qi(x[8]); if (!i || !i.mat) continue; const sb = StudyTimer.ansSubj(x); if (!this.real(sb)) continue; const k = this.nm(i.mat); let o = v.get(k); if (!o) v.set(k, (o = new Map())); o.set(sb.key, (o.get(sb.key) || 0) + 1); }
+    this._vt = { len: QA.length, qi: this._qi, v }; return v;
+  },
+  /* matéria de uma questão em revisão (L = respostas dela, a última no fim) */
+  subjFor(id, L) {
+    for (let i = L.length - 1; i >= 0; i--) { const sb = StudyTimer.ansSubj(L[i]); if (this.real(sb)) return sb; }
+    for (let i = L.length - 1; i >= 0; i--) { const f = Store.folders.find((x) => x.qNote === L[i][2] && x.subject); if (f) return subjectOfNote('f:' + f.id); }
+    const q = this.qi(id); if (q && q.mat) { const sb = this.matSubj(q.mat, this.votes()); if (sb) return sb; }
+    return StudyTimer.ansSubj(L[L.length - 1]);
+  },
+  setMatSubj(mat, fid) { const S = Store.settings, M = S.revSubj || (S.revSubj = {}); if (fid) M[this.nm(mat)] = fid; else delete M[this.nm(mat)]; Store.saveSettings(); if (typeof Tec !== 'undefined') Tec._rev = null; },
+  /* card "Sem matéria": matérias do TEC dessas questões, cada uma com "Atribuir à matéria…" */
+  assignBox(act, rerender) {
+    const by = new Map(); for (const x of act) { const q = this.qi(x.id), k = (q && q.mat) || ''; (by.get(k) || by.set(k, []).get(k)).push(x); }
+    const F = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt'));
+    const pop = (anchor, mat) => openPop(anchor, el('div', { class: 'nmenu rt-move' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, `"${mat}" é de qual matéria?`), el('small', {}, 'vale para todas as questões dessa matéria do TEC'))),
+      el('div', { class: 'nm-list' }, ...F.map((f) => el('button', { class: 'nm-item', onclick: () => { closePop(); this.setMatSubj(mat, f.id); rerender(); } }, el('span', {}, el('i', { class: 'sr-dot', style: { background: f.color || FOLDER_COLORS[0] } }), ' ', f.name))),
+        F.length ? null : el('p', { class: 'tm-hint' }, 'Nenhuma pasta marcada como matéria.'))));
+    const rows = [...by.entries()].sort((a, b) => b[1].length - a[1].length).map(([mat, L]) => el('div', { class: 'rt-asg' }, el('span', {}, el('b', {}, mat || 'Matéria não informada'), el('small', {}, ` ${L.length} ${L.length === 1 ? 'questão' : 'questões'}`)),
+      mat ? el('button', { class: 'btn', onclick: (e) => pop(e.currentTarget, mat) }, 'Atribuir à matéria…') : el('small', {}, 'abra o caderno e mova a nota para a pasta da matéria')));
+    return el('div', { class: 'rt-asgbox' }, el('p', { class: 'tm-hint' }, this.qiReady() ? 'Estas questões estão em cadernos fora das pastas de matéria. Diga de qual matéria é cada matéria do TEC (uma vez só):' : 'Procurando a matéria dessas questões…'), ...rows);
+  },
+  /* motivo da dúvida (caderno de erros antigo guarda o "porquê") */
+  whyOf(id) { const E = (StudyTimer.log && StudyTimer.log.errs) || []; for (let i = E.length - 1; i >= 0; i--) { const y = E[i]; if (y.tec && y.tec.id === id && y.why) return y.why; } return ''; },
+  /* recorte da questão no caderno (só o PDF) */
+  async qImg(id, maxW) {
+    const q = this.qi(id); if (!q || !q.ref || !(q.r[1] > q.r[0])) return null; const cv = await PdfCache.render(q.ref.alt != null ? { blobId: q.ref.blobId, index: q.ref.alt } : q.ref, 2);
+    const fy = cv.height / q.ph, sy = q.r[0] * fy, sh = (q.r[1] - q.r[0]) * fy, k = Math.min(1, maxW / cv.width), o = document.createElement('canvas');
+    o.width = Math.round(cv.width * k); o.height = Math.max(1, Math.round(sh * k)); o.getContext('2d').drawImage(cv, 0, sy, cv.width, sh, 0, 0, o.width, o.height); return o;
+  },
+  /* texto da questão (enunciado), lido do PDF do caderno → radicais */
+  _qt: new Map(),
+  async qToks(id) {
+    if (this._qt.has(id)) return this._qt.get(id); const q = this.qi(id); let out = [];
+    if (q && q.ref) { try { const L = (await PdfFind.readPage(q.ref)) || []; const t = L.filter((l) => l[1] + l[2] / 2 >= q.r[0] && l[1] + l[2] / 2 <= q.r[1]).map((l) => l[0]).join(' '); out = this.toks(t.replace(/\b(certo|errado|gabarito|quest[aã]o|banca|ano|[oó]rg[aã]o|cargo|prova)\b/gi, ' ')); } catch (_) {} }
+    this._qt.set(id, out); return out;
+  },
+  async loadToks(items) { let n = 0; for (const x of items) if (!this._qt.has(x.id)) { await this.qToks(x.id); n++; } return n; },
+
+  /* v1.86: o material é só o SEU caderno da matéria — a nota com o nome da matéria (na pasta dela); sem nome igual, as notas
+     cujo título contém o nome da matéria */
+  nm(s) { return this.nrm(s).replace(/[^a-z0-9]+/g, ' ').trim(); },
   materialIds(sk) {
-    const S = Store.settings, F = Store.folders.find((x) => x.id === sk), qb = F && F.qNote, out = [];
-    for (const id of Object.keys(Store.heads)) { const h = Store.heads[id]; if (id === qb || id === S.tecErrNote || h.qb) continue; if (subjectOfNote(id).key === sk) out.push(id); }
-    return out;
+    const S = Store.settings, F = Store.folders.find((x) => x.id === sk); if (!F) return []; const qb = F.qNote, fn = this.nm(F.name), same = [], part = [];
+    for (const id of Object.keys(Store.heads)) { const h = Store.heads[id]; if (id === qb || id === S.tecErrNote || h.qb || subjectOfNote(id).key !== sk) continue; const t = this.nm(h.title); if (!fn) continue; if (t === fn) same.push(id); else if ((' ' + t + ' ').includes(' ' + fn + ' ')) part.push(id); }
+    return same.length ? same : part;
   },
   _idx: new Map(), /* matéria → {sig, notes, df, N, avg, mc: Map assunto→match} */
   _bld: new Map(), /* matéria → promessa */
@@ -48,7 +125,7 @@ const RevPlan = {
   },
   async _build(sk, onProg) {
     const ids = this.materialIds(sk), sig = this.sig(ids), metas = [];
-    for (const id of ids) { try { const m = await DB.get('notes', id); if (m && !m.tec && !m.bank) metas.push(m); } catch (_) {} }
+    for (const id of ids) { try { const m = await Store.getNote(id); if (m && !m.tec && !m.bank) metas.push(m); } catch (_) {} } /* nota inteira: também as caixas de texto */
     const total = metas.reduce((a, m) => a + m.pages.length, 0); let done = 0; this.prog[sk] = [0, total];
     const notes = [], blobs = new Set();
     for (const m of metas) {
@@ -57,11 +134,14 @@ const RevPlan = {
         const lines = [];
         if (p.pdf) { blobs.add(p.pdf.blobId); let L = []; try { L = (await PdfFind.readPage(p.pdf)) || []; } catch (_) {}
           for (const [t, y, h, sg] of L) { if (!t || !sg || !sg.length) continue; const x = sg[0][1], last = sg[sg.length - 1]; let tbl = false; for (let i = 1; i < sg.length; i++) if (sg[i][1] - (sg[i - 1][1] + sg[i - 1][2]) > h * 1.5) tbl = true; lines.push({ t, x, y, w: last[1] + last[2] - x, h, pdf: 1, tbl }); } }
-        for (const L of (p.ocr && p.ocr.lines) || []) if (L && L.t) lines.push({ t: L.t + (L.a && L.a.length ? ' ' + L.a.join(' ') : ''), x: L.x, y: L.y, w: L.w, h: L.h });
+        for (const L of (p.ocr && p.ocr.lines) || []) if (L && L.t) lines.push({ t: L.t + (L.a && L.a.length ? ' ' + L.a.join(' ') : ''), x: L.x, y: L.y, w: L.w, h: L.h, ocr: 1 });
+        for (const e of p.elements || []) if (e.type === 'text' && e.text) { const t = String(e.text).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); if (t) lines.push({ t, x: e.x, y: e.y, w: e.w || 200, h: e.h || 24 }); }
         pages.push({ pid: p.id, lines });
         if (++done % 8 === 0) { this.prog[sk] = [done, total]; onProg && onProg(done, total); await new Promise((r) => setTimeout(r, 0)); }
       }
-      const toc = (m.toc || []).filter((x) => x && x.t).map((x) => ({ pi: m.pages.findIndex((p) => p.id === x.pg), y: x.r ? x.r[1] : 0, t: x.t, lv: x.lv || 1 })).filter((x) => x.pi >= 0);
+      /* Meu sumário: título escrito ou, sem texto, o que o OCR leu dentro do recorte */
+      const tocT = (x) => { if (x.t) return x.t; const pg = m.pages.find((p) => p.id === x.pg), r = x.r; if (!pg || !r) return ''; return ((pg.ocr && pg.ocr.lines) || []).filter((L) => L.y + L.h / 2 >= r[1] - 4 && L.y + L.h / 2 <= r[1] + r[3] + 4).map((L) => L.t).join(' ').trim(); };
+      const toc = (typeof Outline !== 'undefined' && Outline.items ? Outline.items(m) : m.toc || []).map((x) => ({ pi: m.pages.findIndex((p) => p.id === x.pg), y: x.r ? x.r[1] : 0, t: tocT(x), lv: x.lv || 1 })).filter((x) => x.pi >= 0 && x.t);
       notes.push(this.docIndex(m.id, m.title || 'Sem título', pages, toc));
     }
     for (const b of blobs) try { await PdfFind.save(b); } catch (_) {}
@@ -127,15 +207,29 @@ const RevPlan = {
       if (cov >= 0.5 && (c.pc >= 0.6 || tc >= 0.3) && (!best || sc > best.sc)) best = { ...c, sc }; } /* os termos juntos numa página, ou no título do capítulo */
     pages.sort((a, b) => b.s - a.s); const top = pages[0];
     if (best) { const ch = best.n.chs[best.ci]; res.theme = { k: best.n.id + '|' + this.key(ch.t), n: this.pretty(ch.t), note: best.n.id, nt: best.n.title }; }
-    else if (top && top.cov >= 0.5 && !top.n.chs.length) res.theme = { k: top.n.id + '|*', n: top.n.title, note: top.n.id, nt: top.n.title }; /* nota sem capítulos (resumo à mão): o tema é a nota */
-    if (top) res.pages = pages.filter((o) => !o.n.pages[o.pi].q && o.s >= top.s * 0.4 && o.cov >= 0.4).slice(0, 6).map((o) => ({ note: o.n.id, nt: o.n.title, pi: o.pi, pid: o.n.pages[o.pi].pid, s: o.s, sub: o.n.pages[o.pi].sub, q }));
+    /* v1.86: caderno sem "Meu sumário" nem títulos: cada assunto é um tema (antes a nota inteira virava um tema só) */
+    if (top) res.pages = pages.filter((o) => !o.n.pages[o.pi].q && o.s >= top.s * 0.6 && o.cov >= 0.5).slice(0, 4).map((o) => ({ note: o.n.id, nt: o.n.title, pi: o.pi, pid: o.n.pages[o.pi].pid, s: o.s, sub: o.n.pages[o.pi].sub, q }));
     return res;
+  },
+  /* v1.86: páginas do caderno para um tema = termos dos assuntos (peso 1) + palavras mais raras dos enunciados das questões erradas (peso 0,5) */
+  rank(I, ass, items) {
+    const q = new Map(); for (const a of ass) for (const [t, w] of this.query(a)) q.set(t, Math.max(q.get(t) || 0, w));
+    const idf = (t) => { const d = I.df.get(t) || 0; return d ? Math.log(1 + (I.N - d + 0.5) / (d + 0.5)) : 0; }, cnt = new Map();
+    for (const x of items) for (const t of new Set(this._qt.get(x.id) || [])) if (!q.has(t) && I.df.has(t)) cnt.set(t, (cnt.get(t) || 0) + 1);
+    const st = [...cnt].filter(([t]) => (I.df.get(t) || 0) <= Math.max(2, I.N * 0.25)).sort((a, b) => b[1] * idf(b[0]) - a[1] * idf(a[0])).slice(0, 14); for (const [t] of st) q.set(t, 0.5);
+    if (!q.size || !I.N) return []; const Q = [...q].map(([t, w]) => [t, w, idf(t)]), Wa = Q.reduce((a, [, w, f]) => a + (w === 1 ? f : 0), 0), k1 = 1.2, b = 0.5, out = [];
+    for (const n of I.notes) n.pages.forEach((P, pi) => {
+      if (P.toc || !P.len || P.q) return; let s = 0, ca = 0, cs = 0;
+      for (const [t, w, f] of Q) { const c = P.tf.get(t) || 0; if (c) { s += (w * f * c * (k1 + 1)) / (c + k1 * (1 - b + (b * P.len) / I.avg)); if (w === 1) ca += f; else cs++; } if (P.hs.has(t)) s += 1.5 * w * f; }
+      if (s && ((Wa && ca / Wa >= 0.5) || cs >= 3)) out.push({ note: n.id, nt: n.title, pi, pid: P.pid, s, sub: P.sub, q });
+    });
+    out.sort((a, b) => b.s - a.s); return out.length ? out.filter((o) => o.s >= out[0].s * 0.6).slice(0, 4) : [];
   },
   /* linhas da página com os termos (para destacar ao abrir) e um trecho */
   hits(I, pg) {
     const n = I.notes.find((x) => x.id === pg.note), P = n && n.pages[pg.pi]; if (!P) return { rects: [], snip: '' };
     const L = P.lines.map((L) => { let s = 0; const st = new Set(this.toks(L.t)); for (const [t, w] of pg.q) if (st.has(t)) s += w * Math.log(1 + I.N / (1 + (I.df.get(t) || 0))); return [L, s]; }).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    return { rects: L.map(([l]) => ({ x: l.x - 3, y: l.y - 2, w: l.w + 6, h: l.h + 4 })), snip: L.length ? L.sort((a, b) => a[0].y - b[0].y)[0][0].t.trim().slice(0, 90) : '' };
+    return { rects: L.map(([l]) => ({ x: l.x - 3, y: l.y - 2, w: l.w + 6, h: l.h + 4 })), snip: L.length ? L[0][0].t.trim().slice(0, 90) : '' /* v1.86: o trecho com mais termos */ };
   },
 
   /* ---------- temas de uma matéria ---------- */
@@ -145,16 +239,15 @@ const RevPlan = {
     for (const x of act) { const a = x.ass || 'Sem assunto'; (byA.get(a) || byA.set(a, []).get(a)).push(x); }
     const qa = (StudyTimer.log.qa || []).filter((x) => x[6] === 'tec' && x[4] && StudyTimer.ansSubj(x).key === sk);
     for (const [a, L] of byA) {
-      const m = I ? this.match(I, a) : { pages: [], theme: null }, ov = map[a], au = S.revBy === 'aula'; let th = ov ? { k: ov.k, n: ov.n, note: ov.note || null, nt: ov.nt || '', man: 1 } : m.theme || { k: 'a|' + a, n: a, solo: 1 };
+      const m = I ? this.match(I, a) : { pages: [], theme: null }, ov = map[a], au = false; /* v1.86: material = só o caderno da matéria → "por aula" não se aplica */ let th = ov ? { k: ov.k, n: ov.n, note: ov.note || null, nt: ov.nt || '', man: 1 } : m.theme || { k: 'a|' + a, n: a, solo: 1 };
       if (au && !ov && th.note) th = { k: 'n|' + th.note, n: th.nt, note: th.note, nt: '', aula: 1 }; /* visão mais ampla: a aula inteira */
       let o = T.get(th.k); if (!o) T.set(th.k, (o = { ...th, ass: new Map(), items: [], pages: [], due: 0, w: 0 })); o.ass.set(a, L); o.items.push(...L);
-      for (const p of m.pages) if (!o.pages.some((y) => y.note === p.note && y.pi === p.pi)) o.pages.push(p);
     }
+    if (I) for (const o of T.values()) o.pages = this.rank(I, [...o.ass.keys()], o.items);
     const now = Date.now(), done = S.revDone || {};
     for (const o of T.values()) {
       o.items.sort((x, y) => x.due - y.due); o.due = o.items.filter((x) => x.due <= now).length; o.w = o.items.reduce((a, x) => a + (x.st === 'err' ? 2 : 1), 0) + o.due;
-      o.pages.sort((a, b) => b.s - a.s); o.pages = o.pages.slice(0, 8);
-      let ok = 0, n = 0, last = 0; for (const x of qa) if (o.ass.has(x[4])) { n++; if (x[1] && !x[5]) ok++; else last = Math.max(last, x[0]); } o.rate = n ? ok / n : null; o.nq = n; o.last = last;
+            let ok = 0, n = 0, last = 0; for (const x of qa) if (o.ass.has(x[4])) { n++; if (x[1] && !x[5]) ok++; else last = Math.max(last, x[0]); } o.rate = n ? ok / n : null; o.nq = n; o.last = last;
       const d = done[sk + '|' + o.k]; o.done = d && d > last ? d : 0;
     }
     return [...T.values()].sort((a, b) => (!!a.done - !!b.done) || b.w - a.w || (a.rate ?? 1) - (b.rate ?? 1));
@@ -191,14 +284,19 @@ const RevPlan = {
   card(sb, act, o) {
     const sk = sb.key, has = sk[0] !== '_' && sk !== '~' && sk !== '?' && this.materialIds(sk).length, rd = this.ready(sk), I = rd ? this._idx.get(sk) : null;
     if (has && !rd && !this._bld.has(sk)) this.build(sk).then(() => o.render()).catch((e) => logError(e, 'material da revisão'));
+    if (!this.qiReady()) this.loadQ().then((ch) => ch && o.render()).catch((e) => logError(e, 'revisão: questões'));
+    else if (rd && act.some((x) => !this._qt.has(x.id)) && !this._ldT) { this._ldT = 1; this.loadToks(act).then((n) => { this._ldT = 0; if (n) o.render(); }).catch(() => { this._ldT = 0; }); }
+    if (!this.real(sb) && sk !== '_r' && sk !== '_v') return el('div', { class: 'rp-card rt-card' }, el('div', { class: 'rp-h' }, el('span', {}, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name), el('span', { class: 'rp-hs' }, `${act.length} em revisão`)), this.assignBox(act, o.render), el('div', { class: 'rv-ql' }, ...act.slice(0, 30).map(o.qRow)));
     const th = this.themes(sk, act), now = Date.now(), pr = this.prog[sk];
     const head = el('div', { class: 'rp-h' }, el('span', {}, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name), el('span', { class: 'rp-hs' }, `${act.length} em revisão · ${th.length} ${th.length === 1 ? 'tema' : 'temas'}`), o.plan && Store.folders.some((f) => f.id === sk) ? el('button', { class: 'btn ghost rt-plan', onclick: () => this.open(sk) }, 'Plano ›') : null);
-    const info = has && !rd ? el('p', { class: 'tm-hint rt-load' }, pr && pr[1] ? `Lendo o material da matéria para juntar os assuntos em temas… ${pr[0]} de ${pr[1]} páginas (só demora na 1ª vez)` : 'Lendo o material da matéria…')
-      : !has && Store.folders.some((f) => f.id === sk) ? el('p', { class: 'tm-hint' }, 'Sem notas de material nesta matéria: os temas são os próprios assuntos. Ponha os PDFs das aulas ou resumos na pasta da matéria para o app achar as páginas.') : null;
+    const cad = has ? this.materialIds(sk).map((id) => Store.heads[id].title).join(', ') : '';
+    const info = has && !rd ? el('p', { class: 'tm-hint rt-load' }, pr && pr[1] ? `Lendo o seu caderno (${cad})… ${pr[0]} de ${pr[1]} páginas (só demora na 1ª vez)` : 'Lendo o seu caderno…')
+      : !has && Store.folders.some((f) => f.id === sk) ? el('p', { class: 'tm-hint' }, `Não achei o seu caderno de ${sb.name}: crie (ou renomeie) na pasta da matéria uma nota chamada "${sb.name}". O app procura nela (escrita lida pelo OCR, caixas de texto e PDF) onde está explicado o que você errou.`)
+      : has && rd ? el('p', { class: 'tm-hint' }, `Procurando no seu caderno: ${cad}${I && I.notes.some((n) => n.chs.length) ? '' : ' · dica: com o "Meu sumário" preenchido, os assuntos se juntam pelos seus títulos'}`) : null;
     const rows = th.map((t, i) => {
       const k = sk + '|' + t.k, open = o.open.has(k) || (o.first && i === 0 && !o.open.size), due = t.due, p = t.rate == null ? null : Math.round(t.rate * 100);
       const hdr = el('button', { class: 'rv-ah rt-h', onclick: () => { open ? o.open.delete(k) : o.open.add(k); if (o.first && i === 0 && !o.open.has(k)) o.open.add('_none'); o.render(); } },
-        el('span', { class: 'rt-n' }, el('b', {}, t.n), el('small', {}, [t.done ? `✓ revisado em ${new Date(t.done).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : null, t.nt && t.nt !== t.n ? t.nt : null, t.ass.size > 1 || !t.solo ? `${t.ass.size} ${t.ass.size === 1 ? 'assunto' : 'assuntos'}` : null].filter(Boolean).join(' · '))),
+        el('span', { class: 'rt-n' }, el('b', {}, t.n), el('small', {}, [t.done ? `✓ revisado em ${new Date(t.done).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : null, t.nt && t.nt !== t.n && t.nt !== sb.name ? t.nt : null, t.ass.size > 1 || !t.solo ? `${t.ass.size} ${t.ass.size === 1 ? 'assunto' : 'assuntos'}` : null].filter(Boolean).join(' · '))),
         el('span', { class: 'rv-ac' }, el('b', {}, String(t.items.length)), due ? el('small', { class: 'now' }, ` · ${due} hoje`) : null),
         p != null ? el('span', { class: 'rv-ap' + (p < 60 ? ' bad' : p >= 80 ? ' good' : '') }, `${p}%`) : el('span'), el('span', { class: 'rv-ch' }, open ? '▴' : '▾'));
       if (!open) return el('div', { class: 'rv-ass rt' + (t.done ? ' done' : '') }, hdr);
@@ -207,8 +305,8 @@ const RevPlan = {
         return el('button', { class: 'rt-pg' + (rd2 ? ' read' : ''), onclick: () => this.goPage(I, pg, o.leave) }, ck, el('span', { class: 'rt-pt' }, el('b', {}, `${pg.nt} · pág. ${pg.pi + 1}`), pg.sub ? el('small', {}, this.pretty(pg.sub)) : null, h.snip ? el('i', {}, '“' + h.snip + '…”') : null), el('span', { class: 'rt-go' }, 'abrir ›')); });
       const chips = [...t.ass.entries()].sort((a, b) => b[1].length - a[1].length).map(([a, L]) => el('button', { class: 'rt-chip', title: 'Mover para outro tema', onclick: (e) => this.movePop(e.currentTarget, sk, [a], t, th, o.render) }, a, el('b', {}, String(L.length))));
       const body = el('div', { class: 'rt-body' },
-        el('div', { class: 'rt-sec' }, '📖 Reler no material', el('small', {}, pages.length ? 'toque para abrir com os trechos marcados · ✓ = já reli' : '')),
-        pages.length ? el('div', { class: 'rt-pgs' }, ...pages) : el('p', { class: 'tm-hint' }, has ? (rd ? 'Não achei este tema no material. Use "Mover" num assunto para juntar com um tema que o app achou.' : 'Procurando…') : 'Sem material na pasta da matéria.'),
+        el('div', { class: 'rt-sec' }, '📖 No seu caderno', el('small', {}, pages.length ? 'onde o assunto e o texto das questões aparecem · toque para abrir com os trechos marcados · ✓ = já reli' : '')),
+        pages.length ? el('div', { class: 'rt-pgs' }, ...pages) : el('p', { class: 'tm-hint' }, has ? (rd ? 'Não achei este assunto no seu caderno (a escrita precisa ter sido lida pelo OCR). Vale anotar o que errou nele.' : 'Procurando…') : 'Sem o caderno da matéria.'),
         el('div', { class: 'rt-sec' }, `✍️ Refazer (${t.items.length})`, el('small', {}, due ? `${due} para hoje` : 'nenhuma vence hoje')),
         el('div', { class: 'rv-ql' }, ...t.items.slice(0, 30).map(o.qRow)),
         el('div', { class: 'rt-sec' }, 'Assuntos do TEC neste tema', el('small', {}, 'toque num assunto para mudar de tema')),
@@ -217,8 +315,27 @@ const RevPlan = {
           th.length > 1 ? el('button', { class: 'btn ghost', onclick: (e) => this.movePop(e.currentTarget, sk, [...t.ass.keys()], t, th, o.render) }, 'Juntar com outro tema…') : null));
       return el('div', { class: 'rv-ass rt open' + (t.done ? ' done' : '') }, hdr, body);
     });
-    const by = el('div', { class: 'rt-by' }, el('small', {}, 'Juntar por'), UI.seg([['ch', 'Capítulo'], ['aula', 'Aula']], Store.settings.revBy === 'aula' ? 'aula' : 'ch', (v) => { Store.settings.revBy = v; Store.saveSettings(); o.render(); }));
-    return el('div', { class: 'rp-card rt-card' }, head, has ? by : null, info, ...rows);
+    return el('div', { class: 'rp-card rt-card' }, head, info, ...rows);
+  },
+  /* ---------- v1.86: filtro e dúvidas com a questão à vista ---------- */
+  filtSeg(cur, act, on) { const nE = act.filter((x) => x.st === 'err').length, nD = act.length - nE; return el('div', { class: 'rt-filt' }, UI.seg([['all', `Todas · ${act.length}`], ['err', `✗ Erradas · ${nE}`], ['duv', `? Dúvidas · ${nD}`]], cur, on)); },
+  /* cartão de uma questão: assunto, caderno, motivo, recorte da questão (carregado quando aparece) e abrir */
+  qCard(x, o) {
+    const q = this.qi(x.id), why = this.whyOf(x.id), now = Date.now(), img = el('div', { class: 'rt-qimg' }, el('small', {}, this.qiReady() ? (q && q.ref ? 'carregando a questão…' : 'questão não encontrada no caderno') : 'procurando…'));
+    const load = () => { this.qImg(x.id, 1100).then((cv) => { img.innerHTML = ''; if (cv) img.append(cv); else img.append(el('small', {}, 'sem imagem desta questão')); }).catch(() => { img.innerHTML = ''; img.append(el('small', {}, 'não consegui mostrar a questão')); }); };
+    if (q && q.ref) { if (typeof IntersectionObserver !== 'undefined') { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '300px' }); requestAnimationFrame(() => io.observe(img)); } else load(); }
+    const fd = x.out ? 'fixada ✓' : x.due <= now ? 'para hoje' : 'volta ' + new Date(x.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    return el('div', { class: 'rt-qc ' + x.st },
+      el('div', { class: 'rt-qh' }, el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `${x.ass || (q && q.ass) || 'Questão'}`), el('small', {}, [`questão ${x.num || ''}`, (Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada', x.nD ? `dúvida ${x.nD}×` : null, x.nE ? `errou ${x.nE}×` : null].filter(Boolean).join(' · '))), el('span', { class: 'rv-due' + (x.due <= now && !x.out ? ' now' : '') }, fd)),
+      why ? el('div', { class: 'rt-why' }, '💭 ', why) : null, img,
+      el('div', { class: 'rt-acts' }, el('button', { class: 'btn primary', onclick: () => { o.leave(); Tec.openQ(x.note, x.id).then(() => this.backPill()); } }, 'Abrir no caderno ›')));
+  },
+  doubts(items, o) {
+    if (!this.qiReady()) this.loadQ().then((ch) => ch && o.render()).catch(() => {});
+    const L = [...items].sort((a, b) => b.t - a.t), by = new Map(); for (const x of L) { const k = x.subj.key; (by.get(k) || by.set(k, { sb: x.subj, L: [] }).get(k)).L.push(x); }
+    if (!L.length) return [el('div', { class: 'rp-card' }, el('p', { class: 'tm-hint' }, 'Nenhuma questão aqui agora.'))];
+    return [...by.values()].map((g) => el('div', { class: 'rp-card rt-card' }, el('div', { class: 'rp-h' }, el('span', {}, el('i', { class: 'sr-dot', style: { background: g.sb.color } }), ' ', g.sb.name), el('span', { class: 'rp-hs' }, `${g.L.length}`)),
+      !this.real(g.sb) ? this.assignBox(g.L, o.render) : null, ...g.L.slice(0, 40).map((x) => this.qCard(x, o))));
   },
   /* sugestão para o tempo de revisão: temas em ordem até encher os minutos (páginas não relidas ~3 min, questão para hoje ~2 min) */
   suggest(th, min) {
@@ -237,7 +354,10 @@ const RevPlan = {
       el('span', { class: 'rv-due' + (x.due <= Date.now() ? ' now' : '') }, x.due <= Date.now() ? 'hoje' : new Date(x.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })));
     const render = () => {
       if (!page || !page.isConnected) return; body.innerHTML = '';
-      const act = [...Tec.rev().values()].filter((x) => !x.out && x.subj.key === sk);
+      const all = [...Tec.rev().values()].filter((x) => !x.out && x.subj.key === sk), f = this._pf || 'all', act = f === 'all' ? all : all.filter((x) => x.st === f);
+      if (!this.qiReady()) this.loadQ().then((ch) => ch && render()).catch(() => {});
+      if (all.length) body.append(this.filtSeg(f, all, (v) => { this._pf = v; render(); }));
+      if (f === 'duv') { body.append(...this.doubts(act, { leave, render })); return; }
       if (!act.length) { body.append(el('div', { class: 'rp-card' }, el('p', { class: 'tm-hint' }, `Nenhuma questão de ${sb.name} está em revisão agora. As que você errar ou marcar dúvida nos cadernos aparecem aqui, juntadas por tema, com as páginas do material para reler.`))); return; }
       const th = this.themes(sk, act), sg = this.suggest(th, opt.min || 0);
       if (sg.length) body.append(el('div', { class: 'rp-card rt-sug' }, el('div', { class: 'rp-h' }, opt.min ? `Sugestão para hoje · ${opt.min} min` : 'Por onde começar', el('span', { class: 'rp-hs' }, 'temas onde mais erra, em ordem')),

@@ -97,8 +97,8 @@ const StudyReport = {
   viewRev(r, render) {
     if (typeof Tec === 'undefined') return el('p', { class: 'tm-hint' }, 'Indisponível.');
     const T = StudyTimer, now = Date.now(), tm = new Date(); tm.setHours(24, 0, 0, 0); const R = [...Tec.rev().values()], act = R.filter((x) => !x.out), today = act.filter((x) => x.due <= now), tom = act.filter((x) => x.due > now && x.due <= tm.getTime());
-    const tile = (lab, val, sub, cls = '') => el('div', { class: 'rp-tile ' + cls }, el('small', {}, lab), el('b', {}, val), sub ? el('span', {}, sub) : null);
-    const tiles = el('div', { class: 'rp-tiles' }, tile('Para revisar hoje', String(today.length), tom.length ? `+${tom.length} amanhã` : 'nenhuma amanhã', today.length ? 'down' : 'up'), tile('Erradas', String(act.filter((x) => x.st === 'err').length), 'última vez que errou'), tile('Com dúvida', String(act.filter((x) => x.st === 'duv').length), 'acertou, mas marcou dúvida'), tile('Fixadas', String(R.filter((x) => x.out).length), 'acertou em 1, 3, 7 e 15 dias', 'up'));
+    const tile = (lab, val, sub, cls = '') => el('div', { class: 'rp-tile ' + cls, onclick: cls === 'rv-dtile' ? () => { this._rvF = 'duv'; render(); } : null }, el('small', {}, lab), el('b', {}, val), sub ? el('span', {}, sub) : null);
+    const tiles = el('div', { class: 'rp-tiles' }, tile('Para revisar hoje', String(today.length), tom.length ? `+${tom.length} amanhã` : 'nenhuma amanhã', today.length ? 'down' : 'up'), tile('Erradas', String(act.filter((x) => x.st === 'err').length), 'última vez que errou'), tile('Com dúvida', String(act.filter((x) => x.st === 'duv').length), 'toque para ver as questões', 'rv-dtile'), tile('Fixadas', String(R.filter((x) => x.out).length), 'acertou em 1, 3, 7 e 15 dias', 'up'));
     const bank = el('div', { class: 'rp-goalrow' }, el('button', { class: 'btn primary', onclick: () => { const pg = this._page; Tec.bankCreate(); if (pg) pg.remove(); } }, '📕 Abrir o caderno de erros'), el('small', {}, 'Errou ou ficou com dúvida → volta amanhã · acertou → volta em 3, 7 e 15 dias, depois sai da revisão.'));
     if (!R.length) return el('div', { class: 'rp-quest' }, tiles, el('div', { class: 'rp-card' }, el('p', { class: 'tm-hint' }, 'Nada para revisar ainda. Responda questões nos cadernos (TEC ou Estratégia): as que você errar ou marcar dúvida aparecem aqui.')));
     const fd = (t) => { const d = Math.round((StudyReport.dayStart(t) - StudyReport.dayStart(now)) / 864e5); return d <= 0 ? 'para hoje' : d === 1 ? 'amanhã' : `em ${d} dias`; };
@@ -107,10 +107,14 @@ const StudyReport = {
       el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `Questão ${x.num || ''}`), el('small', {}, `${x.nE ? `errou ${x.nE}×` : ''}${x.nE && x.nD ? ' · ' : ''}${x.nD ? `dúvida ${x.nD}×` : ''} · ${(Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada'}`)),
       el('span', { class: 'rv-due' + (x.due <= now ? ' now' : '') }, x.out ? 'fixada ✓' : fd(x.due)));
     /* v1.85: por matéria, os assuntos juntados em TEMAS pelo material (RevPlan): páginas para reler + questões para refazer */
-    const by = new Map(); for (const x of act) { const k = x.subj.key; let g = by.get(k); if (!g) by.set(k, (g = { sb: x.subj, L: [] })); g.L.push(x); }
+    /* v1.86: filtro Todas / Erradas / Dúvidas — nas dúvidas, cada questão aparece com o recorte dela */
+    const f = this._rvF || 'all', sel = f === 'all' ? act : act.filter((x) => x.st === f), seg = RevPlan.filtSeg(f, act, (v) => { this._rvF = v; render(); });
+    if (!RevPlan.qiReady()) RevPlan.loadQ().then((ch) => ch && render()).catch(() => {});
+    if (f === 'duv') return el('div', { class: 'rp-quest' }, tiles, bank, seg, ...RevPlan.doubts(sel, { leave, render }));
+    const by = new Map(); for (const x of sel) { const k = x.subj.key; let g = by.get(k); if (!g) by.set(k, (g = { sb: x.subj, L: [] })); g.L.push(x); }
     this._rvOpen = this._rvOpen || new Set();
     const cards = [...by.values()].sort((a, b) => b.L.length - a.L.length).map((g) => RevPlan.card(g.sb, g.L, { qRow, leave, render, open: this._rvOpen, plan: true }));
-    return el('div', { class: 'rp-quest' }, tiles, bank, el('div', { class: 'rp-h rv-top' }, 'Onde mais erro', el('span', { class: 'rp-hs' }, 'por tema do material · toque num tema para ver o que reler e refazer')), ...cards);
+    return el('div', { class: 'rp-quest' }, tiles, bank, seg, el('div', { class: 'rp-h rv-top' }, 'Onde mais erro', el('span', { class: 'rp-hs' }, 'por tema · toque num tema para ver onde está no seu caderno e o que refazer')), ...cards);
   },
   /* v1.21: acertos por assunto (respostas dos cadernos do TEC guardam o assunto em qa[4] e a dúvida em qa[5]) — piores primeiro */
   assCard(a, b) {

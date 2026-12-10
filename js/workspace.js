@@ -119,29 +119,99 @@ const Outline = {
       for (const [t, lv, pi] of rows) pdfBox.append(el('div', { class: 'ol-item' + (pi < 0 ? ' off' : ''), style: { paddingLeft: 10 + lv * 16 + 'px' }, onclick: () => pi >= 0 && go(pi) }, el('span', { class: 'ol-t' }, t), el('span', { class: 'ol-pg' }, pi >= 0 ? String(pi + 1) : '—')));
     } catch (e) { pdfBox.lastChild.textContent = 'Não consegui ler o índice do PDF.'; logError(e, 'sumário'); }
   },
-  /* ===== v1.84: sumário manual — note.toc = [{id, pg (id da página), r: [x, y, w, h], t (texto; vazio = mostra o recorte da escrita), lv 1–3}];
-     note.tocFold = ids recolhidos. Adicionar: barra da seleção → "Sumário" (addPop). Ordem: página, depois altura. */
-  items(n) { const idx = new Map(n.pages.map((p, i) => [p.id, i])); return (n.toc || []).filter((x) => idx.has(x.pg)).map((x) => ({ ...x, pi: idx.get(x.pg) })).sort((a, b) => a.pi - b.pi || a.r[1] - b.r[1] || a.r[0] - b.r[0]); },
+  /* ===== v1.84: sumário manual — note.toc = [{id, pg (id da página), r: [x, y, w, h], t (texto; vazio = mostra o recorte da escrita), lv}];
+     note.tocFold = ids recolhidos. Adicionar: barra da seleção → "Sumário" (addPop).
+     v1.86: árvore — níveis 1 a note.tocLvN (2–6, padrão 3; + e − no topo da seção; tirar um nível sobe os itens dele), um item só
+     fica 1 nível abaixo do anterior; arrastar pela alça ⠿ (com os filhos): soltar entre dois itens (a distância da esquerda escolhe
+     o nível) ou no MEIO de um item = vai para dentro dele. Depois de arrastar, vale a ordem da lista (note.tocMan); antes disso,
+     a ordem é a da nota (página, altura). Itens novos entram no lugar pela posição na nota. */
+  LVN: ['Título', 'Subtítulo', 'Item', 'Nível 4', 'Nível 5', 'Nível 6'],
+  lvName(v) { return this.LVN[v - 1] || 'Nível ' + v; },
+  lvN(n) { const m = Math.max(0, ...(n.toc || []).map((x) => x.lv || 1)); return Math.max(1, Math.min(6, n.tocLvN || Math.max(3, m))); },
+  items(n) {
+    const idx = new Map(n.pages.map((p, i) => [p.id, i])), N = this.lvN(n); const L = (n.toc || []).filter((x) => idx.has(x.pg)).map((x) => ({ ...x, pi: idx.get(x.pg) }));
+    if (!n.tocMan) L.sort((a, b) => a.pi - b.pi || a.r[1] - b.r[1] || a.r[0] - b.r[0]);
+    let prev = 0; for (const x of L) { x.lv = Math.max(1, Math.min(x.lv || 1, prev + 1, N)); prev = x.lv; } return L;
+  },
+  /* passa a ordem/níveis mostrados para note.toc (itens de páginas apagadas ficam no fim) e liga a ordem manual */
+  mat(n) {
+    const L = this.items(n), by = new Map((n.toc || []).map((x) => [x.id, x])), seen = new Set(), out = [];
+    for (const x of L) { const o = by.get(x.id); o.lv = x.lv; out.push(o); seen.add(x.id); }
+    for (const o of n.toc || []) if (!seen.has(o.id)) out.push(o);
+    n.toc = out; n.tocMan = 1; return out;
+  },
+  sub(L, i) { let j = i + 1; while (j < L.length && L[j].lv > L[i].lv) j++; return j; }, /* fim (exclusivo) do item i com os filhos */
+  moveTo(n, id, beforeId, lv) {
+    const L = this.mat(n), i = L.findIndex((x) => x.id === id); if (i < 0) return; const part = L.splice(i, this.sub(L, i) - i), d = lv - part[0].lv, N = this.lvN(n);
+    for (const x of part) x.lv = Math.max(1, Math.min(N, x.lv + d));
+    let k = beforeId ? L.findIndex((x) => x.id === beforeId) : L.length; if (k < 0) k = L.length; L.splice(k, 0, ...part); Editor.markChanged();
+  },
+  /* muda o nível de um item (os filhos vão junto) */
+  setLv(n, id, lv) { const L = this.mat(n), i = L.findIndex((x) => x.id === id); if (i < 0) return; const N = this.lvN(n), max = i ? L[i - 1].lv + 1 : 1; lv = Math.max(1, Math.min(lv, max, N)); const d = lv - L[i].lv, e = this.sub(L, i); for (let k = i; k < e; k++) L[k].lv = Math.max(1, Math.min(N, L[k].lv + d)); Editor.markChanged(); },
+  remove(n, id) { const L = this.mat(n), i = L.findIndex((x) => x.id === id); if (i < 0) return; const e = this.sub(L, i); for (let k = i + 1; k < e; k++) L[k].lv = Math.max(1, L[k].lv - 1); L.splice(i, 1); Editor.markChanged(); }, /* os filhos sobem um nível */
+  async setLvN(n, v, after) {
+    v = Math.max(1, Math.min(6, v)); const cut = (n.toc || []).filter((x) => (x.lv || 1) > v).length;
+    if (cut && !(await confirmBox(`Tirar o nível ${v + 1}?`, `${cut} ${cut === 1 ? 'item sobe' : 'itens sobem'} para o nível ${v} (${this.lvName(v).toLowerCase()}).`, 'Tirar nível'))) return;
+    this.mat(n); for (const x of n.toc) if ((x.lv || 1) > v) x.lv = v; n.tocLvN = v; Editor.markChanged(); after();
+  },
   mySection(n, done) {
     const L = this.items(n); if (!L.length) return el('div', {}, el('div', { class: 'qs-sec' }, 'Meu sumário'), el('p', { class: 'qs-empty' }, 'Selecione palavras (laço ou segurar o dedo) e toque em "Sumário" na barra da seleção para montar o seu, com títulos e subtítulos.'));
     const fold = new Set(n.tocFold || []), box = el('div', { class: 'toc-my' }), render = () => {
-      box.innerHTML = ''; box.append(el('div', { class: 'qs-sec' }, 'Meu sumário'));
+      box.innerHTML = ''; const N = this.lvN(n);
+      const lvc = el('span', { class: 'toc-lvc' }, el('small', {}, 'Níveis'), el('button', { class: 'toc-lb', title: 'Tirar o nível mais baixo', disabled: N <= 1, onclick: (e) => { e.stopPropagation(); this.setLvN(n, N - 1, render0); } }, '−'), el('b', {}, String(N)), el('button', { class: 'toc-lb', title: 'Acrescentar um nível', disabled: N >= 6, onclick: (e) => { e.stopPropagation(); n.tocLvN = N + 1; Editor.markChanged(); render0(); } }, '+'));
+      box.append(el('div', { class: 'qs-sec toc-head' }, el('span', {}, 'Meu sumário'), n.tocMan ? el('button', { class: 'toc-reset', title: 'Voltar à ordem das páginas', onclick: async (e) => { e.stopPropagation(); if (!(await confirmBox('Voltar à ordem das páginas?', 'O sumário volta a seguir a ordem das páginas da nota. Os níveis ficam como estão.', 'Voltar'))) return; delete n.tocMan; Editor.markChanged(); render0(); } }, '↺ ordem da nota') : null, lvc));
       let hide = 99;
       L.forEach((x, i) => {
         if (x.lv > hide) return; hide = 99; const kids = L[i + 1] && L[i + 1].lv > x.lv, shut = kids && fold.has(x.id); if (shut) hide = x.lv;
         const tw = el('button', { class: 'toc-tw' + (kids ? '' : ' none'), onclick: (e) => { e.stopPropagation(); if (!kids) return; shut ? fold.delete(x.id) : fold.add(x.id); n.tocFold = [...fold]; Editor.markChanged(); render(); } }, kids ? (shut ? '▸' : '▾') : '');
         const name = el('span', { class: 'ol-t' }); if (x.t) name.textContent = x.t; else { const img = el('img', { class: 'ol-crop', alt: '' }); name.append(img); AutoToc.crop(n, { pi: x.pi, rect: { x: x.r[0], y: x.r[1], w: x.r[2], h: x.r[3] } }).then((u) => u && (img.src = u)); }
         const more = el('button', { class: 'cbtn', title: 'Editar' }); more.innerHTML = icon('pen'); more.onclick = (e) => { e.stopPropagation(); this.editPop(n, x.id, more, render0); };
-        box.append(el('div', { class: `ol-item toc-it lv${x.lv}`, style: { paddingLeft: 4 + (x.lv - 1) * 18 + 'px' }, onclick: () => { done && done(); Editor.flashRects(x.pi, [{ x: x.r[0] - 4, y: x.r[1] - 4, w: x.r[2] + 8, h: x.r[3] + 8 }], true); } }, tw, name, el('span', { class: 'ol-pg' }, String(x.pi + 1)), more));
+        const hd = el('span', { class: 'toc-hd', title: 'Arraste para mudar o lugar ou pôr dentro de outro item' }, '⠿'); hd.addEventListener('pointerdown', (e) => this.drag(e, n, L, x.id, box, render0)); hd.addEventListener('click', (e) => e.stopPropagation());
+        box.append(el('div', { class: `ol-item toc-it lv${Math.min(x.lv, 3)}`, 'data-id': x.id, 'data-lv': x.lv, style: { paddingLeft: 2 + (x.lv - 1) * 20 + 'px' }, onclick: () => { done && done(); Editor.flashRects(x.pi, [{ x: x.r[0] - 4, y: x.r[1] - 4, w: x.r[2] + 8, h: x.r[3] + 8 }], true); } }, hd, tw, name, el('span', { class: 'ol-pg' }, String(x.pi + 1)), more));
       });
+      box.append(el('small', { class: 'toc-tip' }, 'Arraste pela alça ⠿: entre dois itens (mais à direita = nível abaixo) ou no meio de um item para pôr dentro dele.'));
     }, render0 = () => { const N = this.items(n); L.length = 0; L.push(...N); render(); };
     render(); return box;
+  },
+  /* arrastar um item (com os filhos) — alvo: entre linhas (nível pela posição x) ou "dentro" (meio da linha) */
+  drag(e, n, L, id, box, after) {
+    e.preventDefault(); e.stopPropagation(); const hd = e.currentTarget; try { hd.setPointerCapture(e.pointerId); } catch (_) {}
+    const i0 = L.findIndex((x) => x.id === id); if (i0 < 0) return; const e0 = this.sub(L, i0), moving = new Set(L.slice(i0, e0).map((x) => x.id)), N = this.lvN(n), lvOf = new Map(L.map((x) => [x.id, x.lv]));
+    const rows = [...box.querySelectorAll('.toc-it')], src = rows.filter((r) => moving.has(r.dataset.id)); src.forEach((r) => r.classList.add('toc-src'));
+    const srow = src[0], sr = srow.getBoundingClientRect(), ghost = srow.cloneNode(true); ghost.classList.add('toc-ghost'); Object.assign(ghost.style, { width: sr.width + 'px', left: sr.left + 'px', top: sr.top + 'px' }); document.body.append(ghost);
+    const line = el('div', { class: 'toc-line' }); box.append(line); line.hidden = true;
+    let scr = box.parentElement; while (scr && !(scr.scrollHeight > scr.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(scr).overflowY))) scr = scr.parentElement;
+    const dy = e.clientY - sr.top, cand = rows.filter((r) => !moving.has(r.dataset.id)); let tgt = null, lastE = e, raf = 0, into = null;
+    const pick = (ev) => {
+      ghost.style.top = ev.clientY - dy + 'px'; const br = box.getBoundingClientRect(); if (into) into.classList.remove('toc-into'); into = null; line.hidden = true; tgt = null; if (!cand.length) return;
+      let k = cand.findIndex((r) => { const q = r.getBoundingClientRect(); return ev.clientY < q.bottom; }); if (k < 0) k = cand.length;
+      const R = cand[k], q = R && R.getBoundingClientRect(), f = R ? (ev.clientY - q.top) / q.height : 1, Rlv = R ? +R.dataset.lv : 0;
+      if (R && f > 0.3 && f < 0.7 && Rlv < N) { into = R; R.classList.add('toc-into'); tgt = { into: R.dataset.id, lv: Rlv + 1 }; return; } /* dentro do item */
+      const after = R && f >= 0.7 ? k + 1 : k, prev = cand[after - 1], next = cand[after], pl = prev ? +prev.dataset.lv : 0, nl = next ? +next.dataset.lv : 1;
+      const min = Math.min(nl, pl + 1) || 1, max = Math.min(N, pl + 1), want = 1 + Math.floor((ev.clientX - br.left - 22) / 20), lv = Math.max(min, Math.min(max, want));
+      const y = prev ? prev.getBoundingClientRect().bottom : next.getBoundingClientRect().top; line.hidden = false; Object.assign(line.style, { top: y - br.top - 1 + 'px', left: 2 + (lv - 1) * 20 + 'px' });
+      tgt = { before: next ? next.dataset.id : null, lv };
+    };
+    const tick = () => { raf = 0; if (!scr) return; const r = scr.getBoundingClientRect(), y = lastE.clientY, v = y < r.top + 44 ? -10 : y > r.bottom - 44 ? 10 : 0; if (v) { scr.scrollTop += v; pick(lastE); raf = requestAnimationFrame(tick); } };
+    const mv = (ev) => { if (ev.pointerId !== e.pointerId) return; lastE = ev; pick(ev); if (!raf) raf = requestAnimationFrame(tick); };
+    const up = (ev) => {
+      if (ev.pointerId !== e.pointerId) return; hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); cancelAnimationFrame(raf);
+      ghost.remove(); line.remove(); if (into) into.classList.remove('toc-into'); src.forEach((r) => r.classList.remove('toc-src')); if (!tgt || ev.type === 'pointercancel') return;
+      let before = tgt.before; if (tgt.into) { const j = L.findIndex((x) => x.id === tgt.into); let k = this.sub(L, j); while (k < L.length && moving.has(L[k].id)) k++; before = k < L.length ? L[k].id : null; const fd = new Set(n.tocFold || []); if (fd.delete(tgt.into)) n.tocFold = [...fd]; }
+      if (before === id) before = L[e0] ? L[e0].id : null; if (!tgt.into && before === (L[e0] && L[e0].id) && tgt.lv === lvOf.get(id)) return; /* não mudou */
+      this.moveTo(n, id, before, tgt.lv); after();
+    };
+    hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up); pick(e);
   },
   editPop(n, id, anchor, after) {
     const x = (n.toc || []).find((y) => y.id === id); if (!x) return; const inp = el('input', { class: 'rp-in toc-in', value: x.t || '', placeholder: 'Texto (vazio = mostra a escrita)' });
     const save = () => { x.t = inp.value.trim(); Editor.markChanged(); after(); };
-    const lvs = el('div', { class: 'pl-chips' }, ...[[1, 'Título'], [2, 'Subtítulo'], [3, 'Item']].map(([v, l]) => el('button', { class: 'tm-chip' + (x.lv === v ? ' on' : ''), onclick: () => { x.lv = v; Store.settings.tocLv = v; Store.saveSettings(); save(); closePop(); } }, l)));
-    const box = el('div', { class: 'toc-pop' }, el('b', {}, 'Item do sumário'), inp, lvs, el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost danger', onclick: () => { n.toc = n.toc.filter((y) => y.id !== id); Editor.markChanged(); closePop(); after(); } }, 'Remover'), el('button', { class: 'btn primary', onclick: () => { save(); closePop(); } }, 'Salvar')));
+    const L = this.items(n), i = L.findIndex((y) => y.id === id), cur = L[i] ? L[i].lv : x.lv || 1, max = Math.min(this.lvN(n), i > 0 ? L[i - 1].lv + 1 : 1);
+    const set = (v) => { x.t = inp.value.trim(); this.setLv(n, id, v); Store.settings.tocLv = v; Store.saveSettings(); closePop(); after(); };
+    const lvs = el('div', { class: 'pl-chips' }, ...Array.from({ length: this.lvN(n) }, (_, k) => k + 1).map((v) => el('button', { class: 'tm-chip' + (cur === v ? ' on' : ''), disabled: v > max, onclick: () => set(v) }, this.lvName(v))));
+    const mv = el('div', { class: 'pl-chips' }, el('button', { class: 'tm-chip', disabled: cur <= 1, onclick: () => set(cur - 1) }, '← Subir nível'), el('button', { class: 'tm-chip', disabled: cur >= max, onclick: () => set(cur + 1) }, 'Descer nível →'));
+    const box = el('div', { class: 'toc-pop' }, el('b', {}, 'Item do sumário'), inp, lvs, mv, el('small', { class: 'tm-hint' }, 'Os itens de dentro vão junto. Um item só pode ficar um nível abaixo do de cima.'),
+      el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost danger', onclick: () => { this.remove(n, id); closePop(); after(); } }, 'Remover'), el('button', { class: 'btn primary', onclick: () => { save(); closePop(); } }, 'Salvar')));
     openPop(anchor, box);
   },
   /* barra da seleção → "Sumário": texto (caixa de texto selecionada, texto do PDF embaixo, ou ler a escrita) + nível */
@@ -154,8 +224,10 @@ const Outline = {
     const inp = el('input', { class: 'rp-in toc-in', value: guess, placeholder: 'Texto (vazio = mostra a sua escrita)' }); let lv = Store.settings.tocLv || 1;
     const strokes = els.filter((e) => e.type === 'stroke' && e.tool === 'pen');
     const ocr = strokes.length ? el('button', { class: 'btn ghost', onclick: async () => { if (!navigator.onLine) return toast('Ler a escrita precisa de internet', 2000); ocr.disabled = true; ocr.textContent = 'Lendo…'; try { inp.value = (await OCR.recognize(strokes)).replace(/\s+/g, ' ').trim(); } catch (e) { toast('Não consegui ler: ' + e.message, 3000); } ocr.disabled = false; ocr.textContent = '✍️ Ler a escrita'; } }, '✍️ Ler a escrita') : null;
-    const lvs = el('div', { class: 'pl-chips' }), paint = () => { lvs.innerHTML = ''; for (const [v, l] of [[1, 'Título'], [2, 'Subtítulo'], [3, 'Item']]) lvs.append(el('button', { class: 'tm-chip' + (lv === v ? ' on' : ''), onclick: () => { lv = v; paint(); } }, l)); }; paint();
-    const add = () => { (n.toc = n.toc || []).push({ id: uid(), pg: page.id, r, t: inp.value.trim(), lv }); Store.settings.tocLv = lv; Store.saveSettings(); Editor.markChanged(); closePop(); toast(`Adicionado ao sumário (${lv === 1 ? 'título' : lv === 2 ? 'subtítulo' : 'item'})`, 1600); };
+    const N = this.lvN(n); lv = Math.min(lv, N); const lvs = el('div', { class: 'pl-chips' }), paint = () => { lvs.innerHTML = ''; for (let v = 1; v <= N; v++) lvs.append(el('button', { class: 'tm-chip' + (lv === v ? ' on' : ''), onclick: () => { lv = v; paint(); } }, this.lvName(v))); }; paint();
+    const add = () => { const it = { id: uid(), pg: page.id, r, t: inp.value.trim(), lv }, T = n.toc = n.toc || [];
+      if (n.tocMan) { const pi = n.pages.indexOf(page), L = this.items(n), k = L.findIndex((x) => x.pi > pi || (x.pi === pi && (x.r[1] > r[1] || (x.r[1] === r[1] && x.r[0] > r[0])))); this.mat(n); if (k < 0) n.toc.push(it); else n.toc.splice(n.toc.findIndex((x) => x.id === L[k].id), 0, it); } else T.push(it); /* v1.86: na ordem manual, entra no lugar pela posição na nota */
+      Store.settings.tocLv = lv; Store.saveSettings(); Editor.markChanged(); closePop(); toast(`Adicionado ao sumário (${this.lvName(lv).toLowerCase()})`, 1600); };
     openPop(anchor, el('div', { class: 'toc-pop' }, el('b', {}, 'Adicionar ao sumário'), el('div', { class: 'toc-row' }, inp, ocr), lvs, el('small', { class: 'tm-hint' }, 'Sem texto, o sumário mostra a sua escrita. Abra em ⋯ → Sumário.'), el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost', onclick: () => closePop() }, 'Cancelar'), el('button', { class: 'btn primary', onclick: add }, 'Adicionar'))));
   },
 };

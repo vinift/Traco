@@ -3,7 +3,14 @@
 const GAP = 28;
 /* v1.84: etiquetas e botões do caderno de questões (Certo/Errado marcados, pílulas, comentário) não são selecionáveis nem apagáveis */
 function uiTag(e) { return typeof Tec !== 'undefined' && Tec.isTag(e) && e.tqg == null; }
-function pageGap(n) { return n && n.tec && n.tec.roll ? 0 : GAP; }
+/* v1.86: páginas coladas (S.pageJoin, padrão ligado) — sem o vão; uma linha pontilhada cinza no alto de cada página (menos a 1ª)
+   mostra onde o PDF exportado quebra a página. Só na tela: desenhada por drawPageSep nos blocos e miniaturas, não no exportar. */
+function pageJoined(n) { return !!n && n.mode !== 'infinite' && !(n.tec && n.tec.roll) && Store.settings.pageJoin !== false; }
+function pageGap(n) { return n && n.tec && n.tec.roll ? 0 : pageJoined(n) ? 0 : GAP; }
+function drawPageSep(c, n, page, pi, k) {
+  if (!(pi > 0) || !pageJoined(n)) return; const lw = 1.3 / k; c.save(); c.strokeStyle = 'rgba(110,110,110,.8)'; c.lineWidth = lw; c.setLineDash([7 / k, 5 / k]);
+  c.beginPath(); c.moveTo(0, lw / 2); c.lineTo(page.w, lw / 2); c.stroke(); c.restore();
+}
 const Editor = {
   note: null, cam: { x: 0, y: 0, z: 1 }, W: 0, H: 0, dpr: 1, layout: [], maxW: 0, totalH: 0,
   tool: 'pen', undoStack: [], redoStack: [], curOp: null,

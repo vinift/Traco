@@ -306,7 +306,7 @@ const Tec = {
       L.sort((a, b) => a[0] - b[0]); let lb = -1; for (let i = 0; i < L.length; i++) if (!L[i][1] || L[i][5]) lb = i; if (lb < 0) continue;
       const B = L[lb]; let s = 0, due = add(B[0], this.REV[0]), out = false;
       for (let i = lb + 1; i < L.length && !out; i++) if (L[i][0] >= due) { s++; if (s >= this.REV.length) out = true; else due = add(L[i][0], this.REV[s]); }
-      const last = L[L.length - 1]; m.set(id, { id, st: B[1] ? 'duv' : 'err', s, due, out, nE: L.filter((x) => !x[1]).length, nD: L.filter((x) => x[1] && x[5]).length, n: L.length, t: last[0], note: last[2], num: last[7], ass: last[4] || B[4] || '', subj: StudyTimer.ansSubj(last), fixed: s > 0 });
+      const last = L[L.length - 1]; m.set(id, { id, st: B[1] ? 'duv' : 'err', s, due, out, nE: L.filter((x) => !x[1]).length, nD: L.filter((x) => x[1] && x[5]).length, n: L.length, t: last[0], note: last[2], num: last[7], ass: last[4] || B[4] || '', subj: typeof RevPlan !== 'undefined' ? RevPlan.subjFor(id, L) : StudyTimer.ansSubj(last), fixed: s > 0 }); /* v1.86: matéria também pelo caderno / matéria do TEC */
     }
     this._rev = { len: QA.length, day, m }; return m;
   },

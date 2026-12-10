@@ -153,6 +153,15 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.86.0
+
+- **Meu sumário em árvore:** até 6 níveis (botões − e + no topo do "Meu sumário"; tirar um nível sobe os itens dele). Arraste um item pela alça ⠿: solto entre dois itens, quanto mais à direita, mais para dentro fica; solto no meio de um item, vai para dentro dele (com os filhos junto). No lápis de cada item: subir/descer nível e remover (os filhos sobem). Depois de arrastar, vale a sua ordem; "↺ ordem da nota" volta à ordem das páginas.
+- **Páginas coladas com linha pontilhada:** nas notas com páginas, elas ficam juntas, com uma linha pontilhada cinza onde uma página acaba, mostrando como vai ficar no PDF exportado (a linha não sai no PDF). Dá para voltar ao espaço entre páginas em Configurações → Zoom → "Páginas coladas".
+- **Plano de revisão refeito:**
+  - **Matéria das questões:** questões de cadernos fora das pastas de matéria agora entram na matéria certa: pela pasta do caderno, pela matéria do TEC ("Informática" → pasta "Info"; "Língua Portuguesa" → "Português") e pelo que você já respondeu em outros cadernos. O que sobrar em "Sem matéria" tem o botão "Atribuir à matéria…" (uma vez por matéria do TEC).
+  - **Só o seu caderno:** o app procura só na nota com o nome da matéria (na pasta dela), na escrita lida pelo OCR, nas caixas de texto e no PDF dela, usando o assunto E o texto das questões que você errou. Mostra poucas páginas, as mais ligadas, com os trechos marcados. Os temas seguem os títulos do seu "Meu sumário".
+  - **Dúvidas à vista:** filtro "Todas / ✗ Erradas / ? Dúvidas" na aba Revisão e no Plano. Em Dúvidas, cada questão aparece com a própria imagem dela, o motivo da dúvida e "Abrir no caderno". O quadro "Com dúvida" também abre essa lista.
+
 ## Novidades da v1.85.0
 
 - **Revisão por temas:** os assuntos do TEC, que são muito picados, agora são juntados em temas pelo material da própria matéria. O app lê as notas da pasta da matéria (PDFs das aulas, resumos, sua escrita) e acha em que capítulo cada assunto é tratado. Na aba Revisão do relatório, cada matéria mostra os temas onde você mais erra, com quantas questões estão em revisão, quantas vencem hoje e o % de acerto.
