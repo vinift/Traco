@@ -288,18 +288,24 @@ const RevPlan = {
     else if (rd && act.some((x) => !this._qt.has(x.id)) && !this._ldT) { this._ldT = 1; this.loadToks(act).then((n) => { this._ldT = 0; if (n) o.render(); }).catch(() => { this._ldT = 0; }); }
     if (!this.real(sb) && sk !== '_r' && sk !== '_v') return el('div', { class: 'rp-card rt-card' }, el('div', { class: 'rp-h' }, el('span', {}, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name), el('span', { class: 'rp-hs' }, `${act.length} em revisão`)), this.assignBox(act, o.render), el('div', { class: 'rv-ql' }, ...act.slice(0, 30).map(o.qRow)));
     const th = this.themes(sk, act), now = Date.now(), pr = this.prog[sk];
-    const head = el('div', { class: 'rp-h' }, el('span', {}, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name), el('span', { class: 'rp-hs' }, `${act.length} em revisão · ${th.length} ${th.length === 1 ? 'tema' : 'temas'}`), o.plan && Store.folders.some((f) => f.id === sk) ? el('button', { class: 'btn ghost rt-plan', onclick: () => this.open(sk) }, 'Plano ›') : null);
+    const head = el('div', { class: 'rp-h' }, el('span', {}, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name), el('span', { class: 'rp-hs' }, (() => { const d = act.filter((x) => x.due <= now).length; return `${d ? d + ' para hoje · ' : ''}${act.length} em revisão · ${th.length} ${th.length === 1 ? 'tema' : 'temas'}`; })()), o.plan && Store.folders.some((f) => f.id === sk) ? el('button', { class: 'btn ghost rt-plan', onclick: () => this.open(sk) }, 'Plano ›') : null);
     const cad = has ? this.materialIds(sk).map((id) => Store.heads[id].title).join(', ') : '';
     const info = has && !rd ? el('p', { class: 'tm-hint rt-load' }, pr && pr[1] ? `Lendo o seu caderno (${cad})… ${pr[0]} de ${pr[1]} páginas (só demora na 1ª vez)` : 'Lendo o seu caderno…')
       : !has && Store.folders.some((f) => f.id === sk) ? el('p', { class: 'tm-hint' }, `Não achei o seu caderno de ${sb.name}: crie (ou renomeie) na pasta da matéria uma nota chamada "${sb.name}". O app procura nela (escrita lida pelo OCR, caixas de texto e PDF) onde está explicado o que você errou.`)
       : has && rd ? el('p', { class: 'tm-hint' }, `Procurando no seu caderno: ${cad}${I && I.notes.some((n) => n.chs.length) ? '' : ' · dica: com o "Meu sumário" preenchido, os assuntos se juntam pelos seus títulos'}`) : null;
     const rows = th.map((t, i) => {
       const k = sk + '|' + t.k, open = o.open.has(k) || (o.first && i === 0 && !o.open.size), due = t.due, p = t.rate == null ? null : Math.round(t.rate * 100);
-      const hdr = el('button', { class: 'rv-ah rt-h', onclick: () => { open ? o.open.delete(k) : o.open.add(k); if (o.first && i === 0 && !o.open.has(k)) o.open.add('_none'); o.render(); } },
-        el('span', { class: 'rt-n' }, el('b', {}, t.n), el('small', {}, [t.done ? `✓ revisado em ${new Date(t.done).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : null, t.nt && t.nt !== t.n && t.nt !== sb.name ? t.nt : null, t.ass.size > 1 || !t.solo ? `${t.ass.size} ${t.ass.size === 1 ? 'assunto' : 'assuntos'}` : null].filter(Boolean).join(' · '))),
-        el('span', { class: 'rv-ac' }, el('b', {}, String(t.items.length)), due ? el('small', { class: 'now' }, ` · ${due} hoje`) : null),
-        p != null ? el('span', { class: 'rv-ap' + (p < 60 ? ' bad' : p >= 80 ? ' good' : '') }, `${p}%`) : el('span'), el('span', { class: 'rv-ch' }, open ? '▴' : '▾'));
-      if (!open) return el('div', { class: 'rv-ass rt' + (t.done ? ' done' : '') }, hdr);
+      /* v1.89.2: tema em cartão — nome em até 2 linhas, números com legenda ao lado do nome e barra de acerto (antes: números soltos na ponta direita) */
+      const nE = t.items.filter((x) => x.st === 'err').length, nD = t.items.length - nE, sub = [t.done ? `✓ revisado em ${new Date(t.done).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : null, t.nt && t.nt !== t.n && t.nt !== sb.name ? t.nt : null, t.ass.size > 1 || !t.solo ? `${t.ass.size} ${t.ass.size === 1 ? 'assunto' : 'assuntos'}` : null].filter(Boolean).join(' · ');
+      const lvl = p == null ? '' : p < 60 ? ' bad' : p >= 80 ? ' good' : ' mid';
+      const hdr = el('button', { class: 'rt-h2' + (due && !t.done ? ' due' : ''), onclick: () => { open ? o.open.delete(k) : o.open.add(k); if (o.first && i === 0 && !o.open.has(k)) o.open.add('_none'); o.render(); } },
+        el('span', { class: 'rt-n2' }, el('b', {}, t.n), sub ? el('small', {}, sub) : null),
+        el('span', { class: 'rt-st2' },
+          due && !t.done ? el('span', { class: 'rt-chip2 now' }, `${due} para hoje`) : el('span', { class: 'rt-chip2 ok' }, t.done ? 'revisado' : 'em dia'),
+          el('span', { class: 'rt-chip2' }, [nE ? `${nE} ${nE === 1 ? 'errada' : 'erradas'}` : null, nD ? `${nD} ${nD === 1 ? 'dúvida' : 'dúvidas'}` : null].filter(Boolean).join(' · ') || `${t.items.length} questões`),
+          p != null ? el('span', { class: 'rt-acc' + lvl, title: `acertou ${p}% das questões deste tema` }, el('small', {}, 'acerto'), el('i', {}, el('em', { style: { width: Math.max(4, p) + '%' } })), el('b', {}, p + '%')) : null),
+        el('span', { class: 'rv-ch' }, open ? '▴' : '▾'));
+      if (!open) return el('div', { class: 'rv-ass rt rt-tile' + (t.done ? ' done' : '') }, hdr);
       const pages = t.pages.map((pg) => { const h = this.hits(I, pg), rd2 = this.isRead(pg);
         const ck = el('span', { class: 'rt-ck' + (rd2 ? ' on' : ''), title: 'Marcar como relida', onclick: (e) => { e.stopPropagation(); this.toggleRead(pg); o.render(); } }, rd2 ? '✓' : '');
         return el('button', { class: 'rt-pg' + (rd2 ? ' read' : ''), onclick: () => this.goPage(I, pg, o.leave) }, ck, el('span', { class: 'rt-pt' }, el('b', {}, `${pg.nt} · pág. ${pg.pi + 1}`), pg.sub ? el('small', {}, this.pretty(pg.sub)) : null, h.snip ? el('i', {}, '“' + h.snip + '…”') : null), el('span', { class: 'rt-go' }, 'abrir ›')); });
@@ -313,9 +319,9 @@ const RevPlan = {
         el('div', { class: 'rt-chips' }, ...chips),
         el('div', { class: 'rt-acts' }, el('button', { class: 'btn' + (t.done ? '' : ' primary'), onclick: () => { this.setDone(sk, t.k, !t.done); o.render(); } }, t.done ? 'Desmarcar revisado' : '✓ Revisei este tema'),
           th.length > 1 ? el('button', { class: 'btn ghost', onclick: (e) => this.movePop(e.currentTarget, sk, [...t.ass.keys()], t, th, o.render) }, 'Juntar com outro tema…') : null));
-      return el('div', { class: 'rv-ass rt open' + (t.done ? ' done' : '') }, hdr, body);
+      return el('div', { class: 'rv-ass rt rt-tile open' + (t.done ? ' done' : '') }, hdr, body);
     });
-    return el('div', { class: 'rp-card rt-card' }, head, info, ...rows);
+    return el('div', { class: 'rp-card rt-card' }, head, info, el('div', { class: 'rt-grid' }, ...rows));
   },
   /* ---------- v1.86: filtro e dúvidas com a questão à vista ---------- */
   filtSeg(cur, act, on) { const nE = act.filter((x) => x.st === 'err').length, nD = act.length - nE; return el('div', { class: 'rt-filt' }, UI.seg([['all', `Todas · ${act.length}`], ['err', `✗ Erradas · ${nE}`], ['duv', `? Dúvidas · ${nD}`]], cur, on)); },

@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.89.2
+- **Revisão mais fácil de ler.** Na aba Revisão do relatório (e no Plano de revisão da matéria), cada tema virou um cartão, em colunas lado a lado. Os números ficam junto do nome e com legenda: "6 para hoje" em âmbar (ou "em dia" em verde), quantas erradas e quantas dúvidas, e uma barrinha de **acerto** colorida (vermelho abaixo de 60%, laranja até 80%, verde acima). Temas com questões para hoje têm uma faixa âmbar na borda. O nome do tema aparece em até 2 linhas, sem cortar. O cabeçalho da matéria também diz quantas são para hoje.
+
 ## Novidades da v1.89.1
 - **Ícone novo no Traço Nativo:** a mesma folha com o traço, agora nas cores novas (azul-petróleo). Para ver, instale o APK novo pela pílula "APK" da tela inicial. A abertura do app no tema escuro também ficou na cor nova.
 - O Traço antigo (o app do PWABuilder) continua com o ícone de antes: ele só mudaria se o APK fosse gerado de novo no PWABuilder.
