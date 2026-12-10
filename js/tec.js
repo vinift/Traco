@@ -148,7 +148,7 @@ const Tec = {
     const T = note.tec, q = T.q[num], g = T.gab[num], v = tqa.a, ok = tqa.ok;
     const c = q.c, e2 = q.e, RS = q.alts ? Object.values(q.alts) : [c, e2], gl = q.md === 'ae' ? g : g === 'C' ? 'Certo' : 'Errado', lab = ok == null ? 'sem gabarito' : ok ? '✓' : `✗ ${gl}`, top0 = Math.min(...RS.map((r) => r[2])), bot0 = Math.max(...RS.map((r) => r[2] + r[4])), px = Math.max(...RS.map((r) => r[1] + r[3])) + (q.btn || q.alts ? 10 : 16), py = top0 + (bot0 - top0) / 2 - 7; /* v1.25: só ✓ / ✗ + o gabarito; v1.79: A–E */
     const R0 = q.alts ? q.alts[v] || RS[0] : v === 'C' ? c : e2;
-    const sel = q.btn || q.alts ? (() => { const lab2 = q.alts ? v : v === 'C' ? 'Certo' : 'Errado', base = { type: 'text', text: lab2, size: 12, bold: true, auto: true, w: 200, x: 0, y: 0 }, L = layoutText(base); return { ...base, id: uid(), x: R0[1] + (R0[3] - L.w) / 2, y: R0[2] + (R0[4] - L.h) / 2, color: '#ffffff', bg: '#7c3aed', pbox: [R0[1], R0[2], R0[3], R0[4]], tq: num, tqa }; })() : this.ring(R0, '#7c3aed', num, { tq: num, width: 2.2, tqa }); /* v1.27: botão vira roxo cheio */
+    const sel = q.btn || q.alts ? (() => { const lab2 = q.alts ? v : v === 'C' ? 'Certo' : 'Errado', base = { type: 'text', text: lab2, size: 12, bold: true, auto: true, w: 200, x: 0, y: 0 }, L = layoutText(base); return { ...base, id: uid(), x: R0[1] + (R0[3] - L.w) / 2, y: R0[2] + (R0[4] - L.h) / 2, color: '#ffffff', bg: UI_ACC, pbox: [R0[1], R0[2], R0[3], R0[4]], tq: num, tqa }; })() : this.ring(R0, UI_ACC, num, { tq: num, width: 2.2, tqa }); /* v1.27: botão vira roxo cheio */
     const out = [sel, this.pill(px, py, lab, ok == null ? 'gray' : ok ? 'ok' : 'no', { tq: num }), this.pill(px + this.pillW(lab) + 8, py, '↺', 'gray', { tq: num, tqx: num })];
     if (q.cm) { const on = typeof Estr !== 'undefined' && Estr.cmEls(note, num).length > 0; out.push(this.pill(px + this.pillW(lab) + this.pillW('↺') + 16, py, on ? this.CM_ON.text : '💬 Comentário', 'amber', { tq: num, tqc: num, ...(on ? this.cmLook(true) : {}) })); } /* v1.79: comentário do professor (aula do Estratégia) */
     return out;
@@ -159,7 +159,7 @@ const Tec = {
   gCur(T, gid) { const B = T.gbx && T.gbx[gid]; return B ? String((T.gcur && T.gcur[gid] && B.items.includes(String(T.gcur[gid])) ? T.gcur[gid] : B.items[0])) : null; },
   gHidden(T) { const H = new Set(); if (!T || !T.gbx) return H; for (const [gid, B] of Object.entries(T.gbx)) { const c = this.gCur(T, gid); for (const n of B.items) if (n !== c) H.add(n); } return H; },
   gboxEls(note, gid) { /* v1.70.1: o resto do quadro (número, setas, texto do item) é o PDF; aqui só as etiquetas dos itens */
-    const T = note.tec, B = T.gbx[gid], cur = this.gCur(T, gid), [, x, y, w, h] = B.box, ACC = '#7c3aed', els = []; let xr = x + w - 12; const cy = y + h - 12 - 20;
+    const T = note.tec, B = T.gbx[gid], cur = this.gCur(T, gid), [, x, y, w, h] = B.box, ACC = UI_ACC, els = []; let xr = x + w - 12; const cy = y + h - 12 - 20;
     const M = this.seen();
     for (const n of [...B.items].reverse()) { const A = T.ans[n], sw = !A && M.get(T.q[n].id), was = sw && sw.n !== note.id, lab = n + (A ? (A.ok === false ? ' ✗' : A.ok ? ' ✓' : ' •') : was ? ' ↺' : ''), kind = A ? (A.ok === false ? 'no' : A.ok ? 'ok' : 'gray') : was ? 'warn' : 'gray', pw = this.pillW(lab); /* ↺ = já feita em outro caderno */
       xr -= pw; els.push(this.pill(xr, cy + 3, lab, kind, { tqb: gid, act: { go: n }, lock: true, ...(n === cur ? { frame: { color: ACC, w: 1.4, r: 7, pad: 3 } } : {}) })); xr -= 6; }
@@ -211,7 +211,7 @@ const Tec = {
       const old = (have[num] || []).find((o) => o.e.tqa); const tqa = old ? { ...old.e.tqa, ok: A.ok, x: old.e.tqa.x || A._x || null, er: old.e.tqa.er || A._er || null } : { a: A.a, ok: A.ok, d: A.d || 0, t: A.t, x: A._x || null, er: A._er || null };
       for (const e of this.ansEls(note, num, tqa)) add(want, num, pg, e); }
     for (const num of Object.keys(T.d || {})) { const q = T.q[num]; if (!q || !q.nr || HID.has(num)) continue; const pg = pageOf(q.nr); if (!pg) continue; const old = (have[num] || []).find((o) => o.e.tqd != null); add(want, num, pg, this.dMark(note, num, old && old.e.why)); }
-    const sig = (L) => (L || []).map((o) => `${o.p.id}:${o.e.tqd != null ? 'd' : ''}${o.e.type}:${o.e.text || ''}:${Math.round(o.e.x ?? o.e.x1)}:${Math.round(o.e.y ?? o.e.y1)}`).sort().join('|');
+    const sig = (L) => (L || []).map((o) => `${o.p.id}:${o.e.tqd != null ? 'd' : ''}${o.e.type}:${o.e.text || ''}:${o.e.bg || ''}:${o.e.color || ''}:${Math.round(o.e.x ?? o.e.x1)}:${Math.round(o.e.y ?? o.e.y1)}`).sort().join('|');
     let n = 0; const ops = [];
     for (const num of new Set([...Object.keys(have), ...Object.keys(want)])) { if (sig(have[num]) === sig(want[num])) continue; n++; for (const o of have[num] || []) ops.push(['rm', o.p, o.e]); for (const o of want[num] || []) ops.push(['add', o.p, o.e]); }
     if (!n) return 0;
@@ -352,8 +352,8 @@ const Tec = {
       const page = this.pageOf(note, q.e[0]); if (!page) continue; touched.add(page);
       if (hide && s.ok && !s.d && q.top && q.top[0] === q.e[0] && !(T.shown && T.shown[num])) {
         const pw = page.pdfW || page.w, x1 = Math.max(4, q.nr ? q.nr[1] - 10 : 20), y1 = q.top[1] - 6, y2 = q.e[2] + q.e[4] + 6;
-        Editor.recAdd(page, { id: uid(), type: 'shape', kind: 'rect', x1, y1, x2: pw - x1, y2, color: '#ddd6fe', width: 1, fill: '#faf8ff', tqh: num });
-        Editor.recAdd(page, { id: uid(), type: 'text', x: x1 + 12, y: (y1 + y2) / 2 - 10, w: pw - 2 * x1 - 24, text: `✓ Questão ${num} já acertada em ${fd(s.t)} — toque para mostrar`, size: 13, color: '#6d28d9', bold: false, tqh: num });
+        Editor.recAdd(page, { id: uid(), type: 'shape', kind: 'rect', x1, y1, x2: pw - x1, y2, color: '#c7e0e6', width: 1, fill: '#f5fafb', tqh: num });
+        Editor.recAdd(page, { id: uid(), type: 'text', x: x1 + 12, y: (y1 + y2) / 2 - 10, w: pw - 2 * x1 - 24, text: `✓ Questão ${num} já acertada em ${fd(s.t)} — toque para mostrar`, size: 13, color: '#155e70', bold: false, tqh: num });
         nh++;
       } else {
         const c = q.c, txt = `já feita ${fd(s.t)} · ${s.ok ? (s.d ? 'certa c/ dúvida' : 'certa') : 'errada'}`;
@@ -462,7 +462,7 @@ const Tec = {
       const HBq = 44, cardH = HBq + 8 + stemH + 8, HDR = 26, bh = 15, boxH = HDR + 6 + itH + 8 + bh + 12;
       if (!roll && cardH + 6 + boxH + 110 > H0 - 24 - TOP) return null; /* não cabe numa página: fica com os cartões da v1.68 */
       const gH = roll ? TOP + cardH + 6 + boxH + 8 + 22 : 0; /* v1.84: + linha do "Rascunho" embaixo do quadro */ if (roll) newPage(gH); else if (!page || y > TOP) newPage();
-      const cx = M - 8, cw = cwPt + 16, ACC = PL.rgb(0.486, 0.227, 0.929), GR = PL.rgb(0.78, 0.8, 0.85), pf = this.isPF(q0.banca), GOLD = PL.rgb(0.79, 0.6, 0.11), NAVY = PL.rgb(0.07, 0.19, 0.42), gid = nums[0];
+      const cx = M - 8, cw = cwPt + 16, ACC = PL.rgb(0.11, 0.42, 0.502), GR = PL.rgb(0.78, 0.8, 0.85), pf = this.isPF(q0.banca), GOLD = PL.rgb(0.79, 0.6, 0.11), NAVY = PL.rgb(0.07, 0.19, 0.42), gid = nums[0];
       const clip = async (it, P, yy, cover) => { const left = Math.max(8, lxOf(it.q) - 8); for (const [pg, u, v] of P) { const sp0 = it.pdl.getPage(pg), Hs = sp0.getSize().height, emb = await embOf(it.pdl, pg), hp = (v - u) * K, by = H - yy - hp;
         page.pushOperators(PL.pushGraphicsState(), PL.rectangle(M, by, cwPt, hp), PL.clip(), PL.endPath()); page.drawPage(emb, { x: M - left * K, y: by - (Hs - v * K) }); page.pushOperators(PL.popGraphicsState());
         if (cover && pg === cover[0] && cover[2] >= u && cover[2] <= v) page.drawRectangle({ x: (M / K + cover[1] - left) * K - 1, y: H - (yy / K + cover[2] - u + cover[4]) * K, width: cover[3] * K + (it.q.est ? 0.8 : 3), height: cover[4] * K, color: PL.rgb(1, 1, 1) });
@@ -471,16 +471,16 @@ const Tec = {
       const draw = async (i) => {
         const yTop = TOP, hdY = yTop + 5, it = mem[i];
         page.drawSvgPath(RR(0, 0, cw, cardH, 10), { x: cx, y: H - yTop, color: PL.rgb(1, 1, 1), borderColor: pf ? GOLD : PL.rgb(0.88, 0.89, 0.92), borderWidth: pf ? 1.6 : 0.8 });
-        page.drawSvgPath(RR(0, 0, cw - 10, HBq - 2, 7), { x: cx + 5, y: H - hdY, color: pf ? PL.rgb(0.996, 0.957, 0.85) : PL.rgb(0.953, 0.937, 0.992) });
+        page.drawSvgPath(RR(0, 0, cw - 10, HBq - 2, 7), { x: cx + 5, y: H - hdY, color: pf ? PL.rgb(0.996, 0.957, 0.85) : PL.rgb(0.914, 0.945, 0.953) });
         page.drawText(fit(`${mem.length} itens com o mesmo enunciado  ·  questões ${nums[0]} a ${nums[nums.length - 1]}`, bold, 9, cw - 30), { x: cx + 14, y: H - hdY - 13, size: 9, font: bold, color: pf ? NAVY : ACC });
         page.drawText(fit(q0.ass || q0.mat || '', font, 8.5, cw - 30), { x: cx + 14, y: H - hdY - 25, size: 8.5, font, color: PL.rgb(0.22, 0.25, 0.31) });
         page.drawText(fit((pf ? pf + '  ·  ' : '') + this.bancaShort(q0.banca), pf ? bold : font, 8, cw - 30), { x: cx + 14, y: H - hdY - 36, size: 8, font: pf ? bold : font, color: pf ? NAVY : PL.rgb(0.42, 0.45, 0.5) });
         await clip(f0, stemP, yTop + HBq + 8, q0.nr);
         const by0 = yTop + cardH + 6, rowY = by0 + boxH - 12 - bh;
-        page.drawSvgPath(RR(0, 0, cw, boxH, 12), { x: cx, y: H - by0, color: PL.rgb(1, 1, 1), borderColor: PL.rgb(0.76, 0.69, 0.98), borderWidth: 1.1 });
-        page.drawSvgPath(RR(0, 0, cw - 8, HDR - 4, 9), { x: cx + 4, y: H - by0 - 4, color: PL.rgb(0.965, 0.953, 0.996) });
+        page.drawSvgPath(RR(0, 0, cw, boxH, 12), { x: cx, y: H - by0, color: PL.rgb(1, 1, 1), borderColor: PL.rgb(0.612, 0.776, 0.816), borderWidth: 1.1 });
+        page.drawSvgPath(RR(0, 0, cw - 8, HDR - 4, 9), { x: cx + 4, y: H - by0 - 4, color: PL.rgb(0.937, 0.961, 0.965) });
         const n = nums[i], nW = bold.widthOfTextAtSize(n, 9) + 14, bxN = cx + 10, byN = by0 + 7.5; page.drawSvgPath(RR(0, 0, Math.max(26, nW), 15, 7.5), { x: bxN, y: H - byN, color: pf ? NAVY : ACC }); page.drawText(n, { x: bxN + (Math.max(26, nW) - nW) / 2 + 7, y: H - byN - 11.4, size: 9, font: bold, color: PL.rgb(1, 1, 1) });
-        const arw = (x0, dir, on) => { page.drawSvgPath(RR(0, 0, 24, 15, 7.5), { x: x0, y: H - byN, color: on ? PL.rgb(0.93, 0.91, 0.996) : PL.rgb(0.96, 0.96, 0.97) }); page.drawSvgPath(dir < 0 ? 'M 14 3.5 L 9 7.5 L 14 11.5' : 'M 10 3.5 L 15 7.5 L 10 11.5', { x: x0, y: H - byN, borderColor: on ? ACC : GR, borderWidth: 1.6 }); return [U(x0), U(byN), U(24), U(15)]; };
+        const arw = (x0, dir, on) => { page.drawSvgPath(RR(0, 0, 24, 15, 7.5), { x: x0, y: H - byN, color: on ? PL.rgb(0.863, 0.925, 0.937) : PL.rgb(0.96, 0.96, 0.97) }); page.drawSvgPath(dir < 0 ? 'M 14 3.5 L 9 7.5 L 14 11.5' : 'M 10 3.5 L 15 7.5 L 10 11.5', { x: x0, y: H - byN, borderColor: on ? ACC : GR, borderWidth: 1.6 }); return [U(x0), U(byN), U(24), U(15)]; };
         const xA = bxN + Math.max(26, nW) + 10, prev = arw(xA, -1, i > 0), next = arw(xA + 30, 1, i < mem.length - 1);
         page.drawText(`item ${i + 1} de ${mem.length}`, { x: xA + 64, y: H - byN - 11, size: 8.5, font, color: PL.rgb(0.42, 0.45, 0.5) });
         const tecT = it.q.est ? 'Estratégia' : `TEC nº ${it.num}  >`, tw = bold.widthOfTextAtSize(tecT, 8), tx = cx + cw - 14 - tw; page.drawText(tecT, { x: tx, y: H - byN - 10.8, size: 8, font: bold, color: ACC });
@@ -515,12 +515,12 @@ const Tec = {
       const gSp = roll ? 0 : gr ? (gLast ? this.groupSpace(spPt, gr.m.length) : 0) : spPt; if (roll) newPage(TOP + HBq + 10 + (noteH ? noteH + 6 : 0) + ROW + parts.reduce((s2, [, u, v]) => s2 + (v - u) * K, 0) + 8 + 6); else if (!page || (y + hTot + 18 + (gSp ? Math.min(gSp, H * 0.4) + 6 : 0) > H - 24 && y > TOP)) newPage();
       /* v1.23: cartão no estilo do app — borda suave arredondada, cabeçalho em pílula lilás, número em etiqueta roxa
          (tocar nela = dúvida), assunto · banca e "abrir no TEC ›" em roxo */
-      const yTop = y, cx = M - 8, cw = cwPt + 16, hdY = yTop + 5, hdH = HBq - 2, ACC = PL.rgb(0.486, 0.227, 0.929);
+      const yTop = y, cx = M - 8, cw = cwPt + 16, hdY = yTop + 5, hdH = HBq - 2, ACC = PL.rgb(0.11, 0.42, 0.502);
       const rr = (x0, y0, w, h, r) => `M ${x0 + r} ${y0} H ${x0 + w - r} Q ${x0 + w} ${y0} ${x0 + w} ${y0 + r} V ${y0 + h - r} Q ${x0 + w} ${y0 + h} ${x0 + w - r} ${y0 + h} H ${x0 + r} Q ${x0} ${y0 + h} ${x0} ${y0 + h - r} V ${y0 + r} Q ${x0} ${y0} ${x0 + r} ${y0} Z`;
       const cardH = HBq + 10 + (noteH ? noteH + 6 : 0) + ROW + parts.reduce((s2, [, u, v]) => s2 + (v - u) * K, 0) + 8;
       const GOLD = PL.rgb(0.79, 0.6, 0.11), NAVY = PL.rgb(0.07, 0.19, 0.42);
       page.drawSvgPath(rr(0, 0, cw, cardH, 10), { x: cx, y: H - yTop, color: PL.rgb(1, 1, 1), borderColor: pf ? GOLD : PL.rgb(0.88, 0.89, 0.92), borderWidth: pf ? 1.6 : 0.8 });
-      page.drawSvgPath(rr(0, 0, cw - 10, hdH, 7), { x: cx + 5, y: H - hdY, color: pf ? PL.rgb(0.996, 0.957, 0.85) : PL.rgb(0.953, 0.937, 0.992) });
+      page.drawSvgPath(rr(0, 0, cw - 10, hdH, 7), { x: cx + 5, y: H - hdY, color: pf ? PL.rgb(0.996, 0.957, 0.85) : PL.rgb(0.914, 0.945, 0.953) });
       const nT = n, nW = bold.widthOfTextAtSize(nT, 9), bW = nW + 14, bx = cx + 10, by = hdY + 3.5, bH = 15;
       page.drawSvgPath(rr(0, 0, bW, bH, bH / 2), { x: bx, y: H - by, color: pf ? NAVY : ACC });
       page.drawText(nT, { x: bx + 7, y: H - by - bH + 3.6, size: 9, font: bold, color: PL.rgb(1, 1, 1) });
@@ -883,7 +883,7 @@ const Tec = {
   /* v1.38.2: cabeçalho "banca · órgão ano · cargo (área)". Ex.: "CEBRASPE (CESPE) - PCF/PF/Área 1/2018" → "CEBRASPE · PF 2018 · PCF (Área 1)".
      Antes só as 2 últimas partes ("Área 1/2018") — o órgão e o cargo sumiam. Áreas genéricas ("Sem Área", "Qualquer Área de Formação") saem. */
   /* v1.45.3: versão do cabeçalho (cadernos mais antigos são remontados uma vez, mesmos números) */
-  HV: 5, /* v1.84: rolo contínuo (todos os cadernos montados são refeitos uma vez) */
+  HV: 6, /* v1.84: rolo contínuo (todos os cadernos montados são refeitos uma vez); v1.89.5: cores do app (petróleo) — refeitos de novo uma vez */
   /* v1.45.3: questão da Polícia Federal (carreira do usuário) — destaque no cabeçalho */
   /* v1.45.4: devolve 'PF' | 'PRF' | '' (PRF também em destaque, a pedido) */
   /* v1.49: embaralhado com as questões em destaque (PF/PRF) espalhadas por igual: cada uma cai numa faixa do caderno (faixas de N/m),

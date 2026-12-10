@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.89.5
+- **Cadernos de questões nas cores do app.** O número da questão, a faixa do cabeçalho, o "TEC nº"/"Estratégia", as setas e a borda da página do grupo, o botão Certo/Errado marcado e o aviso de questão já acertada saem do roxo para o azul-petróleo. A pílula de PF/PRF continua dourada.
+- **Cada caderno é remontado uma vez, sozinho**, na primeira vez que você abri-lo depois de atualizar. Leva alguns segundos. Respostas, dúvidas, escrita e rascunhos continuam no lugar (é o mesmo processo da v1.84). O PDF exportado também sai na cor nova.
+
 ## Novidades da v1.89.4
 - **Acerto que não engana.** Com menos de 5 questões feitas num tema, a barra de acerto fica cinza e mostra "1 de 2 · poucas questões" em vez de "50%" em vermelho. A partir de 5 questões aparece a porcentagem colorida, com o total ao lado (ex.: "58% · 7/12").
 - **Ordem dos temas pelo que mais importa.** Os temas agora sobem pela **proporção de erro** junto com quantas questões estão em revisão. Poucas questões não puxam um tema para o topo. Um tema com 60% de acerto em 20 questões fica na frente de um com 85% em 36. Um "1 de 2" vai para o fim.
