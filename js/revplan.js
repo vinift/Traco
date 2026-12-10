@@ -236,6 +236,7 @@ const RevPlan = {
   /* act = itens de Tec.rev() desta matéria (em revisão). Devolve temas ordenados (os marcados "revisei" vão para o fim). */
   /* v1.89.3: "assunto" que é só o nome da aula (Estratégia: "02 Lingua portuguesa", "Aula 01: …") ou um número romano solto ("LXXIX") — vão juntos para um tema só */
   lessonAss(a) { const s = String(a || '').trim(); return /^\d{1,3}\s*[-–.:]?\s+\S/.test(s) || /^aula\s*\d+/i.test(s) || (s.length < 9 && /^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(s) && s !== ''); },
+  PRIOR_OK: 0.75, PRIOR_N: 4, FEW: 5, /* v1.89.4: média de acerto suposta e quantas questões ela "vale"; com menos de FEW questões a % fica neutra */
   themes(sk, act) {
     const S = Store.settings, I = this.ready(sk) ? this._idx.get(sk) : null, map = (S.revMap || {})[sk] || {}, T = new Map(), byA = new Map();
     for (const x of act) { const a = x.ass || 'Sem assunto'; (byA.get(a) || byA.set(a, []).get(a)).push(x); }
@@ -249,10 +250,12 @@ const RevPlan = {
     const now = Date.now(), done = S.revDone || {};
     for (const o of T.values()) {
       o.items.sort((x, y) => x.due - y.due); o.due = o.items.filter((x) => x.due <= now).length; o.w = o.items.reduce((a, x) => a + (x.st === 'err' ? 2 : 1), 0) + o.due;
-            let ok = 0, n = 0, last = 0; for (const x of qa) if (o.ass.has(x[4])) { n++; if (x[1] && !x[5]) ok++; else last = Math.max(last, x[0]); } o.rate = n ? ok / n : null; o.nq = n; o.last = last;
+            let ok = 0, n = 0, last = 0; for (const x of qa) if (o.ass.has(x[4])) { n++; if (x[1] && !x[5]) ok++; else last = Math.max(last, x[0]); } o.rate = n ? ok / n : null; o.nq = n; o.ok = ok; o.last = last;
+      /* v1.89.4: importância = taxa de erro "suavizada" (poucas questões puxam para a média: 1 de 2 não vira 50%) × quantas estão em revisão */
+      o.rs = (ok + this.PRIOR_OK * this.PRIOR_N) / (n + this.PRIOR_N); o.score = (1 - o.rs) * Math.log2(1 + o.items.length) * (o.due ? 1 : 0.7);
       const d = done[sk + '|' + o.k]; o.done = d && d > last ? d : 0;
     }
-    return [...T.values()].sort((a, b) => (!!a.done - !!b.done) || b.w - a.w || (a.rate ?? 1) - (b.rate ?? 1));
+    return [...T.values()].sort((a, b) => (!!a.done - !!b.done) || b.score - a.score || b.w - a.w);
   },
   setDone(sk, k, on) { const S = Store.settings, D = S.revDone || (S.revDone = {}); if (on) D[sk + '|' + k] = Date.now(); else delete D[sk + '|' + k]; Store.saveSettings(); },
   readKey(p) { return p.note + ':' + p.pid; },
@@ -300,13 +303,13 @@ const RevPlan = {
       const k = sk + '|' + t.k, open = o.open.has(k) || (o.first && i === 0 && !o.open.size), due = t.due, p = t.rate == null ? null : Math.round(t.rate * 100);
       /* v1.89.2: tema em cartão — nome em até 2 linhas, números com legenda ao lado do nome e barra de acerto (antes: números soltos na ponta direita) */
       const nE = t.items.filter((x) => x.st === 'err').length, nD = t.items.length - nE, sub = [t.done ? `✓ revisado em ${new Date(t.done).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : null, t.nt && t.nt !== t.n && t.nt !== sb.name ? t.nt : null, t.aulas ? [...t.ass.keys()].slice(0, 3).join(' · ') + (t.ass.size > 3 ? ` +${t.ass.size - 3}` : '') : t.ass.size > 1 || !t.solo ? `${t.ass.size} ${t.ass.size === 1 ? 'assunto' : 'assuntos'}` : null].filter(Boolean).join(' · ');
-      const lvl = p == null ? '' : p < 60 ? ' bad' : p >= 80 ? ' good' : ' mid';
+      const few = p != null && t.nq < this.FEW, lvl = p == null || few ? ' few' : p < 60 ? ' bad' : p >= 80 ? ' good' : ' mid';
       const hdr = el('button', { class: 'rt-h2' + (due && !t.done ? ' due' : ''), onclick: () => { open ? o.open.delete(k) : o.open.add(k); if (o.first && i === 0 && !o.open.has(k)) o.open.add('_none'); o.render(); } },
         el('span', { class: 'rt-n2' }, el('b', {}, t.n), sub ? el('small', {}, sub) : null),
         el('span', { class: 'rt-st2' },
           due && !t.done ? el('span', { class: 'rt-chip2 now' }, `${due} para hoje`) : el('span', { class: 'rt-chip2 ok' }, t.done ? 'revisado' : 'em dia'),
           el('span', { class: 'rt-chip2' }, [nE ? `${nE} ${nE === 1 ? 'errada' : 'erradas'}` : null, nD ? `${nD} ${nD === 1 ? 'dúvida' : 'dúvidas'}` : null].filter(Boolean).join(' · ') || `${t.items.length} questões`),
-          p != null ? el('span', { class: 'rt-acc' + lvl, title: `acertou ${p}% das questões deste tema` }, el('small', {}, 'acerto'), el('i', {}, el('em', { style: { width: Math.max(4, p) + '%' } })), el('b', {}, p + '%')) : null),
+          p != null ? el('span', { class: 'rt-acc' + lvl, title: few ? `só ${t.nq} ${t.nq === 1 ? 'questão feita' : 'questões feitas'} neste tema: ainda pouco para dizer se vai bem ou mal` : `acertou ${t.ok} de ${t.nq} questões deste tema` }, el('small', {}, 'acerto'), el('i', {}, el('em', { style: { width: Math.max(4, p) + '%' } })), el('b', {}, few ? `${t.ok} de ${t.nq}` : p + '%'), el('small', { class: 'rt-accn' }, few ? 'poucas questões' : `${t.ok}/${t.nq}`)) : null),
         el('span', { class: 'rv-ch' }, open ? '▴' : '▾'));
       if (!open) return el('div', { class: 'rv-ass rt rt-tile' + (t.done ? ' done' : '') }, hdr);
       const pages = t.pages.map((pg) => { const h = this.hits(I, pg), rd2 = this.isRead(pg);

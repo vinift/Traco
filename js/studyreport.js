@@ -125,9 +125,9 @@ const StudyReport = {
   assCard(a, b) {
     const by = new Map(); for (const x of StudyTimer.log.qa || []) { if (x[0] < a || x[0] >= b || !x[4]) continue; const sb = StudyTimer.ansSubj(x), k = sb.key + '|' + x[4], o = by.get(k) || { sb, ass: x[4], ok: 0, n: 0, d: 0 }; o.n++; if (x[1]) o.ok++; if (x[5]) o.d++; by.set(k, o); }
     if (!by.size) return null;
-    const L = [...by.values()].sort((p, q) => p.ok / p.n - q.ok / q.n || q.n - p.n).slice(0, 40);
+    const sm = (o) => (o.ok + 3) / (o.n + 4), L = [...by.values()].sort((p, q) => sm(p) - sm(q) || q.n - p.n).slice(0, 40); /* v1.89.4: poucas questões não vão para o topo */
     return el('div', { class: 'rp-card' }, el('div', { class: 'rp-h' }, 'Por assunto', el('span', { class: 'rp-hs' }, 'cadernos do TEC · piores primeiro')),
-      el('div', { class: 'tec-ass' }, ...L.map((o) => { const p = o.ok / o.n; return el('div', { class: 'tec-arow' }, el('i', { class: 'sr-dot', style: { background: o.sb.color } }), el('span', {}, o.ass, el('small', {}, ` ${o.sb.name}${o.d ? ` · ${o.d} com dúvida` : ''}`)), el('b', { class: p < 0.6 ? 'bad' : p >= 0.8 ? 'good' : '' }, `${o.ok}/${o.n} · ${Math.round(p * 100)}%`)); })));
+      el('div', { class: 'tec-ass' }, ...L.map((o) => { const p = o.ok / o.n; return el('div', { class: 'tec-arow' }, el('i', { class: 'sr-dot', style: { background: o.sb.color } }), el('span', {}, o.ass, el('small', {}, ` ${o.sb.name}${o.d ? ` · ${o.d} com dúvida` : ''}`)), el('b', { class: o.n < 5 ? '' : p < 0.6 ? 'bad' : p >= 0.8 ? 'good' : '' }, o.n < 5 ? `${o.ok}/${o.n}` : `${o.ok}/${o.n} · ${Math.round(p * 100)}%`)); })));
   },
   /* v1.13.2: tom mais escuro da matéria para o tempo de questões */
   kindTag(q, r, v) { return el('span', { class: 'rp-kind' + (v ? ' v' : r ? ' r' : q ? ' q' : '') }, v ? '🔄 Revisão' : r ? '🔁 Erros' : q ? '✍️ Questões' : '📖 Estudo'); },

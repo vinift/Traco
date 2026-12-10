@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.89.4
+- **Acerto que não engana.** Com menos de 5 questões feitas num tema, a barra de acerto fica cinza e mostra "1 de 2 · poucas questões" em vez de "50%" em vermelho. A partir de 5 questões aparece a porcentagem colorida, com o total ao lado (ex.: "58% · 7/12").
+- **Ordem dos temas pelo que mais importa.** Os temas agora sobem pela **proporção de erro** junto com quantas questões estão em revisão. Poucas questões não puxam um tema para o topo. Um tema com 60% de acerto em 20 questões fica na frente de um com 85% em 36. Um "1 de 2" vai para o fim.
+- Na aba Questões, a lista "Por assunto" segue a mesma regra: assunto com 1 ou 2 questões não vai mais para o topo como "pior".
+
 ## Novidades da v1.89.3
 - **Revisão: resumo por matéria no alto.** Antes da lista de temas aparece um cartão por matéria com quantas questões são para hoje, quantas estão em revisão e quantas são erradas ou dúvidas. Tocar num cartão desce direto até a matéria.
 - **Menos rolagem.** Cada matéria mostra os 6 temas principais. O resto fica em "Ver mais N temas", que também diz quantas desses são para hoje. No Plano de revisão da matéria continuam aparecendo todos.

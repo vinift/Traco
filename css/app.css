@@ -2220,3 +2220,6 @@ html.booting,html.booting body{background:var(--home)}
 .rt-more{display:block;width:100%;margin-top:10px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:transparent;color:var(--accent);font-weight:650;cursor:pointer}
 .rt-more small{color:var(--muted);font-weight:400}
 .rt-cad{font-size:12.5px}
+/* v1.89.4: acerto com poucas questões fica neutro (cinza), com "x de n" */
+.rt-acc.few em{background:var(--muted);opacity:.55}.rt-acc.few b{color:var(--muted);font-weight:600}
+.rt-acc .rt-accn{font-size:11px;color:var(--muted);min-width:0}
