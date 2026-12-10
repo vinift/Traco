@@ -462,13 +462,15 @@ const PdfFind = {
     const out = lines.map((L) => { L.its.sort((a, b) => a.x - b.x); let t = '', segs = [], end = -Infinity; for (const it of L.its) { if (t && it.x - end > L.h * 0.2 && !t.endsWith(' ')) t += ' '; segs.push([t.length, Math.round(it.x * 10) / 10, Math.round(it.w * 10) / 10, it.s.length]); t += it.s; end = it.x + it.w; } return [t, Math.round(L.y * 10) / 10, Math.round(L.h * 10) / 10, segs]; });
     return out;
   },
+  /* v1.88.1: largura de um texto numa fonte comum (só a proporção dentro do pedaço importa) */
+  mw(str) { if (!str) return 0; if (!this._mc) { const c = document.createElement('canvas').getContext('2d'); c.font = '100px Arial, Helvetica, sans-serif'; this._mc = c; } return this._mc.measureText(str).width; },
   /* ocorrências de q numa página lida: [{rect, line}] */
   findIn(lines, q) {
     const nq = [...q].map(normCh).join(''), out = []; if (!nq.trim()) return out;
     for (const [t, y, h, segs] of lines) {
       const nt = [...t].map(normCh).join(''); let k = nt.indexOf(nq);
       while (k >= 0 && out.length < 30) {
-        const at = (i) => { let sg = segs[0]; for (const s of segs) if (s[0] <= i) sg = s; const f = Math.min(1, Math.max(0, (i - sg[0]) / Math.max(1, sg[3]))); return sg[1] + sg[2] * f; };
+        const at = (i) => { let sg = segs[0]; for (const s of segs) if (s[0] <= i) sg = s; const st = t.slice(sg[0], sg[0] + sg[3]), W = this.mw(st), f = Math.min(1, Math.max(0, W > 0 ? this.mw(st.slice(0, i - sg[0])) / W : (i - sg[0]) / Math.max(1, sg[3]))); return sg[1] + sg[2] * f; }; /* v1.88.1: posição pela LARGURA das letras (antes pela contagem: o destaque saía deslocado) */
         const x1 = at(k), x2 = at(k + nq.length); out.push({ rect: { x: x1 - 2, y: y - 1, w: Math.max(6, x2 - x1 + 4), h: h + 2 }, line: t, at: k }); k = nt.indexOf(nq, k + 1);
       }
     }

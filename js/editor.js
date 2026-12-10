@@ -1235,6 +1235,7 @@ const Editor = {
   },
   /* destaque amarelo da busca: flashRects(página, [retângulos], ir até lá) ou flashRects([[página, ret], …]) para vários */
   flashRects(pi, rects, go = false, hold = false) {
+    const oldT = this.flash && this.flash.terms; if (oldT && typeof Tec !== 'undefined') setTimeout(() => Tec.termsPill(this.note, oldT.pg), 0); /* v1.88.1: o 🔎 Termos apaga quando a marca dele sai */
     if (pi == null) { this.flash = null; return this.requestRender(); }
     const items = Array.isArray(pi) ? pi : rects.map((r) => [pi, r]);
     this.flash = { items, t0: performance.now(), hold };
@@ -1248,7 +1249,7 @@ const Editor = {
   },
   drawFlash(ctx) {
     const f = this.flash; if (!f) return;
-    const age = performance.now() - f.t0, life = f.hold === 'keep' ? Infinity : f.hold ? 8000 : 4500; if (age > life) { this.flash = null; return; } /* v0.28: 'keep' = resultado do PDF fica marcado até tocar na página */
+    const age = performance.now() - f.t0, life = f.hold === 'keep' || f.hold === 'terms' ? Infinity : f.hold ? 8000 : 4500; if (age > life) { this.flash = null; return; } /* v0.28: 'keep' = resultado do PDF fica marcado até tocar na página */
     const a = age < life - 1200 ? 1 : (life - age) / 1200, pulse = age < 900 ? 0.5 + 0.5 * Math.abs(Math.sin(age / 150)) : 1;
     ctx.save();
     for (const [pi, r] of f.items) {

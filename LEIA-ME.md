@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.88.1
+
+- **🔎 Termos no lugar certo:** a marca amarela agora cai exatamente sobre o trecho citado (antes saía deslocada algumas letras para a esquerda, como "consis**te, isto**" no lugar de "isto é").
+- **🔎 Termos liga/desliga como o 💬:** tocar acende o botão (âmbar cheio, com ▴) e marca os trechos; tocar de novo apaga as marcas e o botão. As marcas não somem mais quando a caneta toca a folha, só pelo botão (ou ao fazer outra busca).
+
 ## Novidades da v1.88.0
 
 - **Abertura mais limpa:** o app abre direto no tema certo (sem o quadro claro antes do escuro) e aparece de uma vez, já com os cartões "Estudo de hoje" e "Hoje no plano" no lugar. Antes, eles chegavam ~1 s depois e empurravam as pastas para baixo. Se a última nota estava aberta, ela aparece direto, sem passar pela biblioteca. No app nativo (depois de instalar o APK novo), a tela branca da abertura virou o fundo escuro com o ícone do Traço.

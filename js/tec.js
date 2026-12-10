@@ -1159,7 +1159,7 @@ const Tec = {
     const lab = page.xs ? '✏️ Rascunho  ▴' : inked ? '✏️ Rascunho (escrito)  ▾' : '✏️ Rascunho  ▾', x = pw - 30 - this.pillW(lab), out = [this.pill(x, y, lab, page.xs || inked ? 'amber' : 'gray', { tqs: num, act: 'sp' })];
     if (page.xs) { const m = '＋ espaço'; out.push(this.pill(pw - 30 - this.pillW(m), page.h - 30, m, 'gray', { tqs: num, act: 'more' })); }
     let xl = x; if (note.bank && this._oink && this._oink.has(q.id)) { const o = '🕘 Anterior'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'warn', { tqs: num, act: 'old' })); }
-    if (q.qt && q.qt.length) { const o = '🔎 Termos'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'gray', { tqs: num, act: 'find' })); }
+    if (q.qt && q.qt.length) { const on = this.termsOn(page), o = on ? '🔎 Termos  ▴' : '🔎 Termos'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'gray', { tqs: num, act: 'find', ...(on ? this.LIT : {}) })); } /* v1.88.1: aceso com as marcas na tela */
     return out;
   },
   /* muda o tamanho do comentário/rascunho de uma folha: o que está no rascunho anda junto; sem passo no desfazer */
@@ -1188,7 +1188,7 @@ const Tec = {
   },
   rollTap(note, page, x, y) {
     const sp = page.elements.find((e) => e.tqs != null && (() => { const b = elBBox(e); return b && x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6; })()); if (!sp) return false;
-    if (sp.act === 'find') this.findTerms(note, page, String(sp.tqs)); else if (sp.act === 'old') this.oldInk(note, String(sp.tqs)); else if (sp.act === 'more') this.rollSet(note, page, page.xc || 0, (page.xs || 0) + 320); else this.spToggle(note, page);
+    if (sp.act === 'find') { if (this.termsOn(page)) Editor.flashRects(null); else this.findTerms(note, page, String(sp.tqs)); } else if (sp.act === 'old') this.oldInk(note, String(sp.tqs)); else if (sp.act === 'more') this.rollSet(note, page, page.xc || 0, (page.xs || 0) + 320); else this.spToggle(note, page);
     return true;
   },
   /* depois de remontar: rascunho aberto onde há escrita embaixo do cartão; escrita dos itens de grupo que não estão na tela vai para T.gink */
@@ -1218,6 +1218,15 @@ const Tec = {
     for (const re of [/[“"]([^”"“]{1,90})[”"]/g, /‘([^’‘]{1,70})’/g, /(?:^|[\s(])'([^']{1,60})'(?=[\s.,;:)?!]|$)/g]) { let m; while ((m = re.exec(t))) add(m[1]); }
     return out.length ? out : null;
   },
+  /* v1.88.1: 🔎 Termos liga/desliga — aceso (âmbar cheio, ▴) enquanto as marcas dele estão na folha */
+  LIT: { bg: '#f59e0b', color: '#ffffff', frame: { color: '#d97706', w: 0.8, r: 7, pad: 3 } },
+  termsOn(page) { const f = typeof Editor !== 'undefined' && Editor.flash; return !!(f && f.terms && page && f.terms.pg === page.id); },
+  termsPill(note, pgId) {
+    if (!note || Editor.note !== note) return; const page = note.pages.find((p) => p.id === pgId); if (!page) return; const e = page.elements.find((x) => x.tqs != null && x.act === 'find'); if (!e) return;
+    const on = this.termsOn(page), [bg, fg, bd] = this.PILL.gray, lab = on ? '🔎 Termos  ▴' : '🔎 Termos'; if (e.text === lab) return;
+    const n2 = { ...e, text: lab, ...(on ? this.LIT : { bg, color: fg, frame: { ...e.frame, color: bd } }), x: e.x + this.pillW(e.text) - this.pillW(lab) };
+    Editor.recReplace(page, e, n2); const op = Editor.curOp; Editor.opCommit(); const U = Editor.undoStack; if (op && U[U.length - 1] === op) U.pop(); Editor.markChanged(); Editor.requestRender();
+  },
   async findTerms(note, page, num) {
     const q = note.tec.q[num], pi = note.pages.indexOf(page); if (!q || !q.qt || pi < 0) return; let lines = [];
     try { lines = (await PdfFind.readPage(page.pdf)) || []; } catch (e) { return toast('Não consegui ler o texto desta folha', 2200); }
@@ -1234,7 +1243,7 @@ const Tec = {
       }
       if (!got) miss.push(term);
     }
-    if (rects.length) { Editor.flashRects(pi, rects, false, 'keep'); hint('tecterms', 'Os trechos citados entre aspas ficam marcados em amarelo no texto. A marca sai quando a caneta toca a folha.'); }
+    if (rects.length) { Editor.flashRects(pi, rects, false, 'terms'); Editor.flash.terms = { pg: page.id, num }; this.termsPill(note, page.id); hint('tecterms', 'Os trechos citados entre aspas ficam marcados em amarelo no texto. Toque em 🔎 Termos de novo para tirar.'); } /* v1.88.1: liga/desliga como o 💬 */
     if (miss.length) toast(`Não achei no texto desta folha: ${miss.map((s) => `“${s}”`).join(', ')}`, 3200);
   },
   async loadOink() { try { this._oink = new Set(Object.keys((await DB.get('meta', 'errInkIdx')) || {})); } catch (_) { this._oink = new Set(); } },
