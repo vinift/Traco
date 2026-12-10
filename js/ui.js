@@ -70,7 +70,7 @@ const Instruments = {
         if (g % 10 === 0) c.fillText(String(g), R + (R - 26) * Math.cos(t), R - (R - 26) * Math.sin(t));
       }
       c.stroke(); c.beginPath(); c.moveTo(R - 8, R); c.lineTo(R + 8, R); c.moveTo(R, R - 8); c.lineTo(R, R + 8); c.stroke();
-      const t = o.meas * Math.PI / 180; c.strokeStyle = '#7c3aed'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(R, R); c.lineTo(R + R * Math.cos(t), R - R * Math.sin(t)); c.stroke();
+      const t = o.meas * Math.PI / 180; c.strokeStyle = UI_ACC; c.lineWidth = 1.5; c.beginPath(); c.moveTo(R, R); c.lineTo(R + R * Math.cos(t), R - R * Math.sin(t)); c.stroke();
       c.beginPath(); c.arc(R, R, 30, 0, -t, true); c.stroke();
     }
   },

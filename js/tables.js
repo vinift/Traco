@@ -496,15 +496,15 @@ Object.assign(Editor, {
     const ctx = this.ctx, S = this.tableScreen(e), xs = S.xs, ys = S.ys, x0 = xs[0], y0 = ys[0], x1 = xs[xs.length - 1], y1 = ys[ys.length - 1];
     ctx.save();
     // faixas de seleção de colunas (em cima) e linhas (à esquerda)
-    ctx.fillStyle = 'rgba(124,58,237,.16)'; ctx.strokeStyle = 'rgba(124,58,237,.55)'; ctx.lineWidth = 1;
-    for (let c = 0; c < e.cols; c++) { const on = this.tsel && this.tsel.mode === 'col' && c >= this.tsel.c1 && c <= this.tsel.c2; ctx.fillStyle = on ? 'rgba(124,58,237,.55)' : 'rgba(124,58,237,.16)'; ctx.fillRect(xs[c] + 1.5, y0 - 18, xs[c + 1] - xs[c] - 3, 12); }
-    for (let r = 0; r < e.rows; r++) { const on = this.tsel && this.tsel.mode === 'row' && r >= this.tsel.r1 && r <= this.tsel.r2; ctx.fillStyle = on ? 'rgba(124,58,237,.55)' : 'rgba(124,58,237,.16)'; ctx.fillRect(x0 - 18, ys[r] + 1.5, 12, ys[r + 1] - ys[r] - 3); }
+    ctx.fillStyle = UI_ACCA(.16); ctx.strokeStyle = UI_ACCA(.55); ctx.lineWidth = 1;
+    for (let c = 0; c < e.cols; c++) { const on = this.tsel && this.tsel.mode === 'col' && c >= this.tsel.c1 && c <= this.tsel.c2; ctx.fillStyle = on ? UI_ACCA(.55) : UI_ACCA(.16); ctx.fillRect(xs[c] + 1.5, y0 - 18, xs[c + 1] - xs[c] - 3, 12); }
+    for (let r = 0; r < e.rows; r++) { const on = this.tsel && this.tsel.mode === 'row' && r >= this.tsel.r1 && r <= this.tsel.r2; ctx.fillStyle = on ? UI_ACCA(.55) : UI_ACCA(.16); ctx.fillRect(x0 - 18, ys[r] + 1.5, 12, ys[r + 1] - ys[r] - 3); }
     // alça de mover
-    ctx.fillStyle = '#7c3aed'; ctx.beginPath(); ctx.arc(x0 - 16, y0 - 16, 12, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff';
+    ctx.fillStyle = UI_ACC; ctx.beginPath(); ctx.arc(x0 - 16, y0 - 16, 12, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff';
     for (const [dx, dy] of [[-4, -4], [0, -4], [4, -4], [-4, 0], [0, 0], [4, 0], [-4, 4], [0, 4], [4, 4]]) { ctx.beginPath(); ctx.arc(x0 - 16 + dx, y0 - 16 + dy, 1.3, 0, Math.PI * 2); ctx.fill(); }
     { /* v1.5: alças de baixo e da direita (todas as linhas / todas as colunas); com "igualar" ligado ficam com um "=" */
       const eq = !!Store.settings.tableEqual, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-      const pill = (x, y, w, h, vert) => { ctx.fillStyle = '#7c3aed'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, Math.min(w, h) / 2); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
+      const pill = (x, y, w, h, vert) => { ctx.fillStyle = UI_ACC; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, Math.min(w, h) / 2); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
         if (eq) { if (!vert) { ctx.moveTo(x - 2.5, y - 4); ctx.lineTo(x - 2.5, y + 4); ctx.moveTo(x + 2.5, y - 4); ctx.lineTo(x + 2.5, y + 4); } else { ctx.moveTo(x - 4, y - 2.5); ctx.lineTo(x + 4, y - 2.5); ctx.moveTo(x - 4, y + 2.5); ctx.lineTo(x + 4, y + 2.5); } }
         else if (vert) { ctx.moveTo(x, y - 6); ctx.lineTo(x, y + 6); ctx.moveTo(x - 3, y - 3); ctx.lineTo(x, y - 6); ctx.lineTo(x + 3, y - 3); ctx.moveTo(x - 3, y + 3); ctx.lineTo(x, y + 6); ctx.lineTo(x + 3, y + 3); }
         else { ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); ctx.moveTo(x - 3, y - 3); ctx.lineTo(x - 6, y); ctx.lineTo(x - 3, y + 3); ctx.moveTo(x + 3, y - 3); ctx.lineTo(x + 6, y); ctx.lineTo(x + 3, y + 3); }
@@ -512,7 +512,7 @@ Object.assign(Editor, {
       pill(mx, y1 + 14, 34, 18, true); pill(x1 + 14, my, 18, 34, false); /* vert = arrasta na vertical */
     }
     // células selecionadas
-    if (this.tsel) { const t = this.tsel; ctx.fillStyle = 'rgba(124,58,237,.18)'; ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 2; ctx.fillRect(xs[t.c1], ys[t.r1], xs[t.c2 + 1] - xs[t.c1], ys[t.r2 + 1] - ys[t.r1]); ctx.strokeRect(xs[t.c1], ys[t.r1], xs[t.c2 + 1] - xs[t.c1], ys[t.r2 + 1] - ys[t.r1]); }
+    if (this.tsel) { const t = this.tsel; ctx.fillStyle = UI_ACCA(.18); ctx.strokeStyle = UI_ACC; ctx.lineWidth = 2; ctx.fillRect(xs[t.c1], ys[t.r1], xs[t.c2 + 1] - xs[t.c1], ys[t.r2 + 1] - ys[t.r1]); ctx.strokeRect(xs[t.c1], ys[t.r1], xs[t.c2 + 1] - xs[t.c1], ys[t.r2 + 1] - ys[t.r1]); }
     ctx.restore();
   },
 });

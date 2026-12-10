@@ -360,7 +360,7 @@ const Editor = {
     const ctx = this.ctx, z = this.cam.z, path = new Path2D(); let w = 0, tot = 0; for (const e of els) tot += e.pts.length / 3; const st = Math.max(1, Math.ceil(tot / 5000));
     for (const e of els) { const P = e.pts, n = P.length / 3; w = Math.max(w, e.width || 2); path.moveTo(P[0], P[1]); for (let k = st; k < n; k += st) path.lineTo(P[k * 3], P[k * 3 + 1]); if (n > 1) path.lineTo(P[(n - 1) * 3], P[(n - 1) * 3 + 1]); else path.lineTo(P[0] + 0.01, P[1]); }
     for (const e of shs.slice(0, 60)) { const q = Fades.shapeOutline(e); if (!q || !q.length) continue; w = Math.max(w, e.width || 2); path.moveTo(q[0][0], q[0][1]); for (let k = 1; k < q.length; k++) path.lineTo(q[k][0], q[k][1]); }
-    ctx.save(); this.pageTf(ctx, pi); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(124,58,237,.2)'; ctx.lineWidth = w + 7 / z; ctx.stroke(path); ctx.restore();
+    ctx.save(); this.pageTf(ctx, pi); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = UI_ACCA(.2); ctx.lineWidth = w + 7 / z; ctx.stroke(path); ctx.restore();
   },
   drawSelection() {
     const bar = $('#selBar'), pad = $('#selPad'); if (pad) pad.classList.add('hidden');
@@ -378,18 +378,18 @@ const Editor = {
     } else {
     if (!this.selTf) this.drawSelGlow(); /* v1.42.11: halo leve, só na seleção de palavras */
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    ctx.save(); ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.strokeRect(box.x, box.y, box.w, box.h); ctx.setLineDash([]);
+    ctx.save(); ctx.strokeStyle = UI_ACC; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.strokeRect(box.x, box.y, box.w, box.h); ctx.setLineDash([]);
     for (const [h, x, y] of this.selHandles(box)) { /* v0.22: alças em todos os cantos e lados */
       /* v0.26.1: alças menores (a área de toque continua a mesma) */
       ctx.fillStyle = '#fff'; ctx.beginPath(); if (h.length === 2) ctx.arc(x, y, 5.5, 0, Math.PI * 2); else ctx.roundRect(x - 4, y - 4, 8, 8, 2); ctx.fill(); ctx.stroke();
-      if (h === 'se') { ctx.fillStyle = '#7c3aed'; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill(); }
+      if (h === 'se') { ctx.fillStyle = UI_ACC; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill(); }
     }
     const rx = box.x + box.w / 2, ry = box.y - 34; // alça de rotação
     ctx.beginPath(); ctx.moveTo(rx, box.y); ctx.lineTo(rx, ry + 8); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(rx, ry, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.arc(rx, ry, 3.5, -Math.PI * 0.9, Math.PI * 0.4); ctx.stroke();
     if (this.ratioLabel) { ctx.fillStyle = '#ec4899'; ctx.font = '600 12px system-ui'; ctx.textAlign = 'right'; ctx.fillText(this.ratioLabel, box.x + box.w - 14, box.y + box.h + 22); }
-    if (this.selTf && this.selTf.rot != null) { ctx.fillStyle = '#7c3aed'; ctx.font = '600 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText(Math.round(this.selTf.rot * 180 / Math.PI) + '°', rx, ry - 18); }
+    if (this.selTf && this.selTf.rot != null) { ctx.fillStyle = UI_ACC; ctx.font = '600 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText(Math.round(this.selTf.rot * 180 / Math.PI) + '°', rx, ry - 18); }
     ctx.restore();
     }
     if (this.selTf || this.tPreview) { bar.classList.add('hidden'); return; } /* v1.78: as setinhas também somem enquanto move */
@@ -1027,7 +1027,7 @@ const Editor = {
     c.beginPath(); this.lassoPoly(a).forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath();
     if (a.mode === 'shot') { c.fillStyle = 'rgba(236,72,153,.08)'; c.fill(); c.setLineDash([7, 4]); c.strokeStyle = '#ec4899'; c.lineWidth = 2; c.stroke(); c.setLineDash([]); return; }
 
-    c.fillStyle = 'rgba(124,58,237,.08)'; c.fill(); c.setLineDash([5, 5]); c.strokeStyle = '#7c3aed'; c.lineWidth = 1.5; c.stroke(); c.setLineDash([]);
+    c.fillStyle = UI_ACCA(.08); c.fill(); c.setLineDash([5, 5]); c.strokeStyle = UI_ACC; c.lineWidth = 1.5; c.stroke(); c.setLineDash([]);
   },
   endLasso(a) {
     this.clearLive(); const page = this.note.pages[a.pi]; if (!page) return;

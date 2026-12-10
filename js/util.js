@@ -260,6 +260,8 @@ function menu(anchor, items) {
   }
   openPop(anchor, m);
 }
+/* v1.89: cor de destaque do app (azul-petróleo) para o que é desenhado em canvas por cima da folha: laço, alças, régua, tabela em edição */
+const UI_ACC = '#1c6b80', UI_ACCA = (a) => `rgba(28,107,128,${a})`;
 const PALETTE = ['#111827', '#4b5563', '#9ca3af', '#ffffff', '#dc2626', '#ea580c', '#d97706', '#facc15', '#16a34a', '#0d9488', '#0284c7', '#2563eb', '#4f46e5', '#7c3aed', '#c026d3', '#db2777', '#92400e', '#065f46'];
 const HL_PALETTE = ['#fde047', '#fdba74', '#f9a8d4', '#86efac', '#7dd3fc', '#c4b5fd', '#fca5a5', '#d4d4d8'];
 /* colorPop fica em colorpicker.js */

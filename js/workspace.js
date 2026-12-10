@@ -264,7 +264,7 @@ const Outline = {
       const x = L.find((y) => y.id === id); if (!x) return; const tk = ++ptk, page = n.pages[x.pi]; if (!page) return;
       const W = Math.max(200, prev.clientWidth - 16), d = Math.min(2, devicePixelRatio || 1), H = Math.min(page.h, Math.max(300, page.w * 0.75)), y0 = Math.max(0, Math.min(page.h - H, x.r[1] + x.r[3] / 2 - H / 2)), sc = (W * d) / page.w;
       try { const cv = await renderPageCanvas(n, page, sc, { area: { x: 0, y: y0, w: page.w, h: H } }); if (tk !== ptk) { cv.width = cv.height = 0; return; }
-        const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.strokeStyle = '#7c3aed'; c.lineWidth = 2.5 * d; c.setLineDash([]); const p = 5; c.strokeRect((x.r[0] - p) * sc, (x.r[1] - y0 - p) * sc, (x.r[2] + 2 * p) * sc, (x.r[3] + 2 * p) * sc);
+        const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.strokeStyle = UI_ACC; c.lineWidth = 2.5 * d; c.setLineDash([]); const p = 5; c.strokeRect((x.r[0] - p) * sc, (x.r[1] - y0 - p) * sc, (x.r[2] + 2 * p) * sc, (x.r[3] + 2 * p) * sc);
         cv.className = 'tg-cv'; prev.innerHTML = ''; prev.append(el('div', { class: 'tg-ph' }, el('b', {}, 'Página ' + (x.pi + 1)), el('button', { class: 'toc-reset', onclick: () => go(x) }, 'Ir para lá ↗')), cv);
       } catch (e) { if (tk === ptk) prev.innerHTML = '<p class="qs-empty">Não deu para mostrar a página.</p>'; }
     };

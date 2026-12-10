@@ -32,7 +32,7 @@ const Library = {
     try { localStorage.setItem('traco-lib-place', JSON.stringify({ folder: this.folder, view: this.view, t: Date.now() })); } catch (_) {} /* v0.29: lembra a pasta/visão sempre (o app volta para ela ao reabrir) */
     const S = this.S, q = this.query.trim();
     HomeTop.render(this.view === 'home' && !this.folder && !q); /* v0.37: data + frase do dia + Continuar + painel de estudo (no lugar do "Olá") */
-    const ver = $('#libVersion'); if (ver) ver.textContent = 'Versão ' + App.version; const uv = $('#updVer'); if (uv) uv.textContent = 'v' + App.version; ApkPill.paint();
+    const ver = $('#libVersion'); if (ver) ver.textContent = 'Versão ' + App.version; const uv = $('#updVer'); if (uv && !$('#btnUpdate.has-upd')) uv.textContent = 'v' + App.version; ApkPill.paint(); App.peekUpdate(); /* v1.89 */
     $('#library').classList.toggle('side-closed', !!S.sideClosed);
     $$('.side-item[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === this.view && !q && (this.view !== 'home' || !this.folder)));
     // pastas na barra lateral
@@ -97,7 +97,17 @@ const Library = {
     const mb = el('button', { class: 'icon-btn more', title: 'Opções', onclick: (e) => { e.stopPropagation(); this.folderMenu(mb, f); } }); mb.innerHTML = icon('more');
     const ic = el('div', { class: 'ficon', html: folderSvg(f.color || FOLDER_COLORS[0]) });
     return el('div', { class: 'item' + (sel ? ' sel' : ''), onclick: () => this.selecting ? this.toggleSel('f:' + f.id) : this.openFolder(f.id) }, ic,
-      el('div', { class: 'meta' }, el('div', { class: 'dt' }, st.latest ? fmtDate(st.latest) : ''), el('div', { class: 'nm' }, f.name), el('div', { class: 'cnt' }, f.subject ? el('span', { class: 'subj-chip' }, 'matéria') : null, st.n === 1 ? '1 item' : `${st.n} itens`)), this.selecting ? el('span', { class: 'chk-dot' }, sel ? '✓' : '') : mb);
+      el('div', { class: 'meta' }, el('div', { class: 'dt' }, st.latest ? fmtDate(st.latest) : ''), el('div', { class: 'nm' }, f.name), el('div', { class: 'cnt' }, f.subject ? el('span', { class: 'subj-chip' }, 'matéria') : null, st.n === 1 ? '1 item' : `${st.n} itens`), f.subject ? this.subjWeek(f.id) : null), this.selecting ? el('span', { class: 'chk-dot' }, sel ? '✓' : '') : mb);
+  },
+  /* v1.89: tempo de estudo da matéria nos últimos 7 dias, no cartão da pasta-matéria (mapa calculado uma vez por render) */
+  subjWeek(fid) {
+    try {
+      if (typeof StudyReport === 'undefined' || typeof StudyTimer === 'undefined' || !StudyTimer.st || !StudyTimer.log) return null;
+      if (!this._wk || Date.now() - this._wk.t > 5000) { const map = StudyReport.dayMap(), m = new Map(), x = new Date(); x.setHours(12, 0, 0, 0);
+        for (let i = 0; i < 7; i++) { for (const [nid, ms] of Object.entries(map[StudyTimer.dayKey(x.getTime())] || {})) { const k = subjectOfNote(nid).key; m.set(k, (m.get(k) || 0) + ms); } x.setDate(x.getDate() - 1); }
+        this._wk = { t: Date.now(), m }; }
+      const ms = this._wk.m.get(fid) || 0; return ms >= 60000 ? el('div', { class: 'cnt subj-wk' }, '⏱ ' + (StudyReport.shortDur(ms) || '') + ' em 7 dias') : null;
+    } catch (_) { return null; }
   },
   noteItem(h, hit, q) {
     const sel = this.selected.has('n:' + h.id);
@@ -707,12 +717,12 @@ const HomeTop = {
       const L = typeof Library !== 'undefined' ? Library : null; let mini = null; try { mini = L && L.folder && L.view === 'home' && !L.query.trim() ? this.mini(L.folder) : null; } catch (e) { logError(e, 'painel da meta'); }
       box.innerHTML = ''; if (mini) box.append(mini); box.classList.toggle('hidden', !mini); box.classList.toggle('mini', !!mini); return; }
     box.classList.remove('hidden', 'mini');
-    box.innerHTML = ''; try { const c = this.cont(); if (c) box.append(c); const st = this.study(); if (st) box.append(st); const pl = this.plan(); if (pl) box.append(pl); } catch (e) { logError(e, 'tela inicial'); }
+    box.innerHTML = ''; try { const pl = this.plan(); if (pl) box.append(pl); const c = this.cont(); if (c) box.append(c); const st = this.study(); if (st) box.append(st); } /* v1.89: o plano de hoje vem primeiro */ catch (e) { logError(e, 'tela inicial'); }
     if (!box.children.length) box.classList.add('hidden');
     clearInterval(this._t); this._t = setInterval(() => { if ($('#library') && !$('#library').classList.contains('hidden') && document.visibilityState === 'visible' && !$('#homeCards').classList.contains('hidden')) { const s2 = this.study(), old = $('#homeCards .hc-study'); if (s2 && old) old.replaceWith(s2); this.refreshPlan(); } }, 60000);
   },
   /* v1.15: "Hoje no plano" — o que fazer hoje pelo plano de estudos; tocar num item escolhe a matéria e o modo no cronômetro e começa */
-  refreshPlan() { const box = $('#homeCards'); if (!box || box.classList.contains('hidden')) return; try { const s2 = StudyTimer.st && this.study(), os = $('#homeCards .hc-study'); if (s2 && os) os.replaceWith(s2); } catch (e) {} /* v1.62: a meta do dia muda com Encerrar/Adiar */ const p2 = this.plan(), old = $('#homeCards .hc-plan'); if (old && p2) old.replaceWith(p2); else if (old) old.remove(); else if (p2) box.append(p2); },
+  refreshPlan() { const box = $('#homeCards'); if (!box || box.classList.contains('hidden')) return; try { const s2 = StudyTimer.st && this.study(), os = $('#homeCards .hc-study'); if (s2 && os) os.replaceWith(s2); } catch (e) {} /* v1.62: a meta do dia muda com Encerrar/Adiar */ const p2 = this.plan(), old = $('#homeCards .hc-plan'); if (old && p2) old.replaceWith(p2); else if (old) old.remove(); else if (p2) box.prepend(p2); },
   plan() {
     if (typeof StudyPlan === 'undefined' || typeof StudyTimer === 'undefined' || !StudyTimer.st || !StudyTimer.log) return null;
     const P = StudyPlan, T = StudyTimer, now = Date.now(), items = P.dayItems(now); if (!items) return null;
@@ -732,12 +742,13 @@ const HomeTop = {
         ...(o.f && 'eqv'.includes(o.k) && !o.dfr ? P.endBtns(now, o.f, o.k, done, goal, o.end, o.def, () => this.refreshPlan()) : []), /* v1.59: acabaram as questões; v1.60: encerrar estudo/revisão por hoje; v1.62: adiar */
         el('span', { class: 'hc-pc' }, hit ? '✓' : '▶'));
     });
-    const pend = P.pending().length, w = P.week(now);
+    const pend = P.pending().length, w = P.week(now); let due = 0; try { if (typeof Tec !== 'undefined') for (const r of Tec.rev().values()) if (!r.out && r.due <= now) due++; } catch (_) {} /* v1.89: questões com revisão vencida */
     return el('div', { class: 'hc-card hc-plan' },
       el('div', { class: 'hc-ph' }, el('small', {}, '📅 Hoje no plano'), el('b', {}, P.label(w)), tg ? el('span', { class: 'hc-meta' }, `${sd(td)} de ${sd(tg)} · ${rows.filter((r) => r.classList.contains('hit')).length} de ${rows.length} feitos`) : null,
         el('button', { class: 'hc-plink', onclick: () => P.open(() => this.refreshPlan()) }, 'Ver plano')),
       rows.length ? el('div', { class: 'hc-plist' }, ...rows) : el('p', { class: 'hc-meta' }, w && w.name === 'Descanso' ? 'Semana de descanso 😌' : 'Nada planejado para hoje.'),
-      pend ? el('button', { class: 'hc-prv', onclick: () => P.redoPop() }, `🔁 ${pend} ${pend === 1 ? 'erro' : 'erros'} para refazer`) : null);
+      pend || due ? el('div', { class: 'hc-foot' }, pend ? el('button', { class: 'hc-prv', onclick: () => P.redoPop() }, `🔁 ${pend} ${pend === 1 ? 'erro' : 'erros'} para refazer`) : null,
+        due ? el('button', { class: 'hc-rev', onclick: () => StudyReport.open({ tab: 'rev' }) }, `🔄 ${due} ${due === 1 ? 'questão' : 'questões'} para revisar hoje`) : null) : null);
   },
   go(o, btn) {
     const T = StudyTimer, cur = () => `${T.st.subj || ''}|${T.st.q}`, was = cur(); T.setSubj(o.f || T.st.subj); T.setQ(o.k === 'r' ? 'r' : o.k === 'v' ? 'v' : o.k === 'q');

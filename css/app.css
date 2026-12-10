@@ -2125,3 +2125,58 @@ html.booting,html.booting body{background:var(--home)}
 .tg-alts small{color:var(--muted)}
 .tg-ilist{max-height:55vh;overflow:auto;display:flex;flex-direction:column}
 .tg-ilist .ol-item{border:0;background:transparent;text-align:left;width:100%;color:inherit}
+
+/* ===== v1.89: identidade própria do Traço — tinta azul-petróleo sobre papel (substitui o roxo/lilás do visual "Notewise").
+   Só tokens e aparência: o mesmo layout. Cores com significado continuam: verde certo, vermelho errado, âmbar comentário/rascunho, azul termos. ===== */
+:root{
+  --bg:#f5f3ee; --panel:#fffdf9; --panel2:#f1eee7; --line:#e4dfd5; --text:#22262b; --muted:#6c6860;
+  --accent:#1c6b80; --accent-soft:#dcecef; --accent-ink:#ffffff;
+  --shadow:0 1px 2px rgba(40,35,25,.06),0 4px 16px rgba(40,35,25,.08);
+  --ch:#fcfbf7; --ch2:#efece5; --chfg:#2a2c30; --chmuted:#86827a; --chline:#e3ded4; --chacc:#1c6b80; --chacc-soft:#dcecef; --desk:#e8e4db;
+  --home:#f5f3ee; --side:#ece9e1; --side-on:#dcecef; --hero1:#f5f3ee; --hero2:#f5f3ee; --tile:#fffdf9; --tile-line:#e6e1d7; --fab:#1c6b80;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --bg:#171614; --panel:#211f1c; --panel2:#2a2825; --line:#38352f; --text:#ebe7df; --muted:#a39d92;
+  --accent:#4ba3b8; --accent-soft:#1e383f;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.35);
+  --ch:#25231f; --ch2:#302e29; --chfg:#ebe7df; --chmuted:#a09a8f; --chline:#3b3833; --chacc:#4ba3b8; --chacc-soft:#1e383f; --desk:#121110;
+  --home:#171614; --side:#1e1c19; --side-on:#1e383f; --hero1:#171614; --hero2:#171614; --tile:#211f1c; --tile-line:#302d28; --fab:#2f8aa0 } }
+:root[data-theme="dark"]{
+  --bg:#171614; --panel:#211f1c; --panel2:#2a2825; --line:#38352f; --text:#ebe7df; --muted:#a39d92;
+  --accent:#4ba3b8; --accent-soft:#1e383f;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.35);
+  --ch:#25231f; --ch2:#302e29; --chfg:#ebe7df; --chmuted:#a09a8f; --chline:#3b3833; --chacc:#4ba3b8; --chacc-soft:#1e383f; --desk:#121110;
+  --home:#171614; --side:#1e1c19; --side-on:#1e383f; --hero1:#171614; --hero2:#171614; --tile:#211f1c; --tile-line:#302d28; --fab:#2f8aa0 }
+/* tela inicial: fundo liso de papel (sem degradê lilás nem pontilhado), data em sans mais compacta */
+.lib-hero{background:var(--home)}
+.lib-hero::before{display:none}
+.lib-hero h1,.lib-hero h1#hello{font-family:inherit;font-size:clamp(24px,2.6vw,32px);font-weight:700;letter-spacing:-.02em;margin:14px 0 2px}
+.hero-sub{font-size:14.5px;font-style:italic}
+.side-top .brand{font-size:21px;letter-spacing:-.01em}
+.logo{background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='M7 19.5c3-6.5 5.5-9 7.2-7.6 1.8 1.5-2.6 7.2-.6 8.2 1.7.9 4.4-4.8 8.4-8.1' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+.hc-card{box-shadow:0 1px 2px rgba(40,35,25,.05),0 2px 10px rgba(40,35,25,.06);border:1px solid var(--tile-line)}
+/* números sem "dançar" */
+.hc-card b,.hm-txt b,.tm-time,.note-timer,.timer-pill,.hc-meta,#hudPage,#hudZoom{font-variant-numeric:tabular-nums}
+/* botões de adicionar questões da matéria: secundários (contorno), não blocos cheios */
+.add-q-split .bar-btn,.add-q-split button{background:var(--accent-soft)!important;color:var(--accent)!important;box-shadow:none!important}
+/* "Verificar atualização" discreto; destaque só quando há versão nova (App.peekUpdate) */
+.upd-pill .txt{display:none}
+.upd-pill.has-upd{background:var(--accent)!important;color:var(--accent-ink,#fff)!important;border-color:var(--accent)!important}
+.upd-pill.has-upd .txt{display:inline}
+.upd-pill.has-upd small{color:inherit;opacity:.85}
+/* minutos da semana nos cartões das matérias */
+
+/* setas do ajuste fino da seleção e alarme do cronômetro na cor nova */
+.sel-pad button:active{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.sel-pad .sp-u::before{border-bottom-color:var(--accent)}
+.sel-pad .sp-d::before{border-top-color:var(--accent)}
+.sel-pad .sp-l::before{border-right-color:var(--accent)}
+.sel-pad .sp-r::before{border-left-color:var(--accent)}
+.tm-alarm{background:rgba(28,107,128,.55)}
+@keyframes tma-flash{0%,100%{background:rgba(28,107,128,.35)}50%{background:rgba(220,38,38,.7)}}
+.hc-foot{display:flex;flex-wrap:wrap;gap:8px}
+.hc-rev{align-self:flex-start;border:0;border-radius:999px;padding:7px 14px;background:var(--accent-soft);color:var(--accent);font-weight:700;cursor:pointer}
+/* v1.89: barra lateral — Início e Relatório no alto; marcadores, lixeira e configurações embaixo, menores */
+.side-bottom .side-item.small{font-size:15px;padding:8px 16px}
+.side-bottom .side-item.small svg.ic{width:20px;height:20px}
+.item .cnt.subj-wk{font-size:13px;color:var(--accent);font-weight:600}

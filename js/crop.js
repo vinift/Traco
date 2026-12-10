@@ -142,7 +142,7 @@ Object.assign(Editor, {
     const K = this.crop, ctx = this.ctx, d = this.dpr, c = K.c; ctx.save(); ctx.setTransform(d, 0, 0, d, 0, 0);
     const P = (u, v) => { const s = this.cropScr(u, v); return [s.x, s.y]; };
     const poly = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
-    poly([P(0, 0), P(1, 0), P(1, 1), P(0, 1)]); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(124,58,237,.55)'; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
+    poly([P(0, 0), P(1, 0), P(1, 1), P(0, 1)]); ctx.setLineDash([4, 4]); ctx.strokeStyle = UI_ACCA(.55); ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
     const x1 = c.x, y1 = c.y, x2 = c.x + c.w, y2 = c.y + c.h;
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1;
     for (const t of [1 / 3, 2 / 3]) {
@@ -152,7 +152,7 @@ Object.assign(Editor, {
     poly([P(x1, y1), P(x2, y1), P(x2, y2), P(x1, y2)]); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 3.5; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
     for (const [h, x, y] of this.cropHandles()) {
       ctx.beginPath(); if (h.length === 2) ctx.arc(x, y, 8, 0, Math.PI * 2); else ctx.roundRect(x - 6, y - 6, 12, 12, 3);
-      ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = UI_ACC; ctx.lineWidth = 2; ctx.stroke();
     }
     ctx.restore();
     /* barra do recorte perto da imagem (em cima, ou embaixo se não couber) */
@@ -525,7 +525,7 @@ Object.assign(Editor, {
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PW, PH); ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1; const x0 = 18, y0 = 10;
       for (let x = x0 - sq; x < PW; x += sq) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, PH); ctx.stroke(); }
       for (let y = y0; y < PH; y += sq) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(PW, y + 0.5); ctx.stroke(); }
-      ctx.fillStyle = 'rgba(124,58,237,.08)'; ctx.fillRect(x0, y0, sq, sq);
+      ctx.fillStyle = UI_ACCA(.08); ctx.fillRect(x0, y0, sq, sq);
       const c = { s: sq, cx: x0 + sq / 2, cy: y0 + sq / 2, left: x0, rows: true, cols: true }, k2 = sq / 40;
       const n = this.SEQ[k] ? this.seqNext(k) : 0, els = this.quickEls(k, c, n); let y1 = Infinity, y2 = -Infinity;
       for (const e of els) { const bb = elBBox(e); y1 = Math.min(y1, bb.y); y2 = Math.max(y2, bb.y + bb.h); }
@@ -813,8 +813,8 @@ Object.assign(Editor, {
   drawSpace() {
     this.liveOn(); const a = this.action, c = this.lctx, d = this.dpr; this.clearLive(); c.setTransform(d, 0, 0, d, 0, 0);
     const o = this.layout[a.pi], page = this.note.pages[a.pi], s0 = this.toScreen(o.x, o.y + a.y0), x1 = s0.x, x2 = this.toScreen(o.x + page.w, 0).x, dy = this.spaceDy(a), h = dy * this.cam.z;
-    c.fillStyle = dy >= 0 ? 'rgba(124,58,237,.12)' : 'rgba(239,68,68,.12)'; c.fillRect(x1, Math.min(s0.y, s0.y + h), x2 - x1, Math.abs(h));
-    c.strokeStyle = '#7c3aed'; c.lineWidth = 2; c.setLineDash([8, 5]); c.beginPath(); c.moveTo(x1, s0.y); c.lineTo(x2, s0.y); c.stroke(); c.setLineDash([]);
+    c.fillStyle = dy >= 0 ? UI_ACCA(.12) : 'rgba(239,68,68,.12)'; c.fillRect(x1, Math.min(s0.y, s0.y + h), x2 - x1, Math.abs(h));
+    c.strokeStyle = UI_ACC; c.lineWidth = 2; c.setLineDash([8, 5]); c.beginPath(); c.moveTo(x1, s0.y); c.lineTo(x2, s0.y); c.stroke(); c.setLineDash([]);
     if (dy) { c.beginPath(); c.moveTo(x1, s0.y + h); c.lineTo(x2, s0.y + h); c.stroke(); }
     const G = this.flowGrid(page), t = dy === 0 ? 'arraste para baixo para abrir espaço' : (dy > 0 ? '+ ' : '− ') + (G ? Math.round(Math.abs(dy) / G.s) + ' linha(s)' : Math.round(Math.abs(dy)) + ' de espaço');
     c.font = '600 13px system-ui, sans-serif'; const tw = c.measureText(t).width, lx = Math.max(8, Math.min(this.W - tw - 20, (x1 + x2) / 2 - tw / 2)), ly = s0.y - 12;
@@ -836,7 +836,7 @@ Object.assign(Editor, {
     if (!this.msel) return; if (this.tool !== 'lasso' || !this.note) return this.mselClear();
     const bx = this.mselBoxes(); if (!bx.length) return this.mselClear();
     const a = this.action && this.action.kind === 'mmove' ? this.action : null, ox = a && a.p1 ? a.p1.x - a.p0.x : 0, oy = a && a.p1 ? a.p1.y - a.p0.y : 0, d = this.dpr;
-    ctx.save(); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.strokeStyle = '#7c3aed'; ctx.fillStyle = 'rgba(124,58,237,.07)';
+    ctx.save(); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.strokeStyle = UI_ACC; ctx.fillStyle = UI_ACCA(.07);
     for (const b of bx) { ctx.fillRect(b.x - 6 + ox, b.y - 6 + oy, b.w + 12, b.h + 12); ctx.strokeRect(b.x - 6 + ox, b.y - 6 + oy, b.w + 12, b.h + 12); }
     ctx.restore(); this.mselBar(bx);
   },

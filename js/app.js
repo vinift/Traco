@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '1.88.1',
+  version: '1.89.0',
   async init() {
     hydrateIcons();
     await Store.init();
@@ -55,6 +55,14 @@ const App = {
     if (!p) return; Library.view = p.view && p.view !== 'recent' ? p.view : 'home';
     Library.folder = p.folder && Store.folderChain(p.folder).length ? p.folder : null;
   },
+  /* v1.89: confere em silêncio se há versão nova (ao abrir e a cada 30 min) — a pílula só fica em destaque quando há */
+  async peekUpdate() {
+    if (!navigator.onLine || Date.now() - (this._peekT || 0) < 30 * 60000) return; this._peekT = Date.now();
+    try { const r = await fetch('js/app.js?check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const m = (await r.text()).match(/version:\s*'([^']+)'/), v = m && m[1];
+      const b = $('#btnUpdate'); if (!b || !v) return; const nw = cmpVersion(v, this.version) > 0; b.classList.toggle('has-upd', nw);
+      const t = b.querySelector('.txt'); if (t) t.textContent = nw ? 'Atualizar' : 'Verificar atualização'; const u = $('#updVer'); if (u) u.textContent = 'v' + (nw ? v : this.version);
+    } catch (_) {}
+  },
   /* procura uma versão nova no GitHub; se houver, salva a nota, atualiza e reinicia */
   async checkUpdate(btn) {
     if (!navigator.onLine) return toast('Sem internet para verificar');
@@ -100,6 +108,7 @@ const App = {
   wire() {
     on(['btnNewNote2'], async () => { const n = await newNoteDialog(Library.folder); if (n) this.openNote(n.id); });
     on(['btnSettings'], () => openSettings());
+    on(['btnSideReport'], () => { if (typeof StudyReport !== 'undefined') StudyReport.open(); }); /* v1.89: relatório na barra lateral */
     /* v0.38.1: botões "Recentes" e "Estudo" saíram da barra lateral (Notas recentes + cartão Estudo de hoje) */
     on(['btnEdSettings'], (e) => NoteMenu.open(e.currentTarget));
     on(['btnUpdate'], (e) => this.checkUpdate(e.currentTarget));
