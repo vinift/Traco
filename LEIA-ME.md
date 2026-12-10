@@ -153,6 +153,15 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.87.0
+
+- **Botão de avançar a escrita:** agora o FIM da última palavra vai para a borda esquerda (antes era o começo), sobrando mais espaço para continuar.
+- **Degradê nas formas:** as cores em degradê da caneta também valem na ferramenta de Formas (na linha do retângulo, círculo, seta…). Basta escolher a bolinha do degradê com a ferramenta de formas.
+- **Formas voltam a alinhar:** ao mover ou redimensionar uma forma, ela gruda nas bordas e centros de outras formas, imagens e caixas de texto, nas bordas e no meio da página e na grade — se "Outros objetos" e "Diretrizes da página" estiverem ligados em Configurações → Ajustes automáticos. A escrita continua sem grudar.
+- **Palma não seleciona mais formas:** com o dedo, uma forma só é selecionada tocando na linha dela (com uma folga de uns 18 px). Apoiar a mão dentro de um retângulo não o seleciona.
+- **Linha pontilhada das páginas:** não some mais enquanto você move algo, e acompanha o zoom (fica maior ao aproximar).
+- **Atalhos no sumário:** no "Meu sumário" → ⚡ Atalhos, ligue um tipo de atalho rápido a um nível (ex.: Romano → Título, Número → Subtítulo). Cada atalho desse tipo, também os já colocados, entra no sumário com o que você escrever na linha dele, na ordem da nota — um título posto entre eles já os organiza embaixo. Apagar o atalho tira o item; "Remover" no item tira só do sumário.
+
 ## Novidades da v1.86.0
 
 - **Meu sumário em árvore:** até 6 níveis (botões − e + no topo do "Meu sumário"; tirar um nível sobe os itens dele). Arraste um item pela alça ⠿: solto entre dois itens, quanto mais à direita, mais para dentro fica; solto no meio de um item, vai para dentro dele (com os filhos junto). No lápis de cada item: subir/descer nível e remover (os filhos sobem). Depois de arrastar, vale a sua ordem; "↺ ordem da nota" volta à ordem das páginas.

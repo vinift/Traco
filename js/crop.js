@@ -377,7 +377,7 @@ Object.assign(Editor, {
   quickPlace(kind, p) {
     this.qkSync();
     const c = this.quickCell(p); if (!c) return false; const seq = !!this.SEQ[kind], els = this.quickEls(kind, c, seq ? this.seqNext(kind) : 0);
-    const g = uid(), gr = seq && els.length > 1; for (const e of els) { e.qg = g; e.qk = kind; if (gr) e.grp = g; /* v1.83: número = um grupo só */ this.recAdd(c.page, e); } this.opCommit(); if (seq) this.setSeqNext(kind, this.seqNext(kind) + 1);
+    const g = uid(), gr = seq && els.length > 1; for (const e of els) { e.qg = g; e.qk = kind; if (gr) e.grp = g; /* v1.83: número = um grupo só */ this.recAdd(c.page, e); } this.opCommit(); if (seq) this.setSeqNext(kind, this.seqNext(kind) + 1); if ((Store.settings.qkToc || {})[kind] && typeof Outline !== 'undefined') Outline.syncQk(this.note); /* v1.87: atalho ligado ao sumário */
     if (this.tool !== 'pen' && typeof UI !== 'undefined' && UI.setTool) UI.setTool('pen'); /* v1.76: depois do atalho, já na caneta para escrever */
     { const np = this.qkPen(kind); if (np && np.pen) this.penTo(np.after > 0 ? np.after : np.w); } /* v1.41: a caneta fica com a espessura do hífen (título); v1.52: ou do tópico */
     return true;

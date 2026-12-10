@@ -106,9 +106,11 @@ const AutoToc = {
   },
   async crop(note, it) {
     try {
-      const pad = Math.max(4, it.rect.h * 0.15), r = { x: it.rect.x - pad, y: it.rect.y - pad, w: it.rect.w + 2 * pad, h: it.rect.h + 2 * pad };
+      const pg0 = note.pages[it.pi], rc = { ...it.rect }; /* v1.87: sem a pauta/grade do modelo e só até onde vai a escrita da linha */
+      { let mx = -1; for (const e of pg0.elements || []) { const b = elBBox(e); if (!b || b.x > rc.x + rc.w || b.x + b.w < rc.x) continue; const cy = b.y + b.h / 2; if (cy < rc.y || cy > rc.y + rc.h) continue; mx = Math.max(mx, b.x + b.w); } if (mx > rc.x) rc.w = Math.min(rc.w, mx - rc.x + 6); }
+      const pad = Math.max(4, rc.h * 0.15), r = { x: rc.x - pad, y: rc.y - pad, w: rc.w + 2 * pad, h: rc.h + 2 * pad };
       const dpr = Math.min(2, devicePixelRatio || 1), sc = Math.min((26 * dpr) / r.h, (230 * dpr) / r.w);
-      const cv = await renderPageCanvas(note, note.pages[it.pi], sc, { area: r, annot: true }); const u = cv.toDataURL('image/png'); cv.width = cv.height = 0; return u;
+      const cv = await renderPageCanvas(note, { ...pg0, template: { type: 'blank' } }, sc, { area: r, annot: true }); const u = cv.toDataURL('image/png'); cv.width = cv.height = 0; return u;
     } catch (e) { return null; }
   },
 };

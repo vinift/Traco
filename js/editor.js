@@ -7,8 +7,8 @@ function uiTag(e) { return typeof Tec !== 'undefined' && Tec.isTag(e) && e.tqg =
    mostra onde o PDF exportado quebra a página. Só na tela: desenhada por drawPageSep nos blocos e miniaturas, não no exportar. */
 function pageJoined(n) { return !!n && n.mode !== 'infinite' && !(n.tec && n.tec.roll) && Store.settings.pageJoin !== false; }
 function pageGap(n) { return n && n.tec && n.tec.roll ? 0 : pageJoined(n) ? 0 : GAP; }
-function drawPageSep(c, n, page, pi, k) {
-  if (!(pi > 0) || !pageJoined(n)) return; const lw = 1.3 / k; c.save(); c.strokeStyle = 'rgba(110,110,110,.8)'; c.lineWidth = lw; c.setLineDash([7 / k, 5 / k]);
+function drawPageSep(c, n, page, pi, k) { /* k = pixels do aparelho por unidade da página. v1.87: espessura e traços crescem com o zoom (mín. 1 px) */
+  if (!(pi > 0) || !pageJoined(n)) return; const lw = Math.max(1.1, 1 / k); c.save(); c.strokeStyle = 'rgba(110,110,110,.8)'; c.lineWidth = lw; c.setLineDash([Math.max(9, 5 / k), Math.max(6, 3.5 / k)]);
   c.beginPath(); c.moveTo(0, lw / 2); c.lineTo(page.w, lw / 2); c.stroke(); c.restore();
 }
 const Editor = {
@@ -294,7 +294,7 @@ const Editor = {
         const x1 = Math.max(0, lv.x), y1 = Math.max(0, lv.y); lv = { x: x1, y: y1, w: Math.min(page.w, lv.x + lv.w) - x1, h: Math.min(page.h, lv.y + lv.h) - y1 };
       }
       const direct = dom || this.noTiles || (skip.size && page.elements.some((e) => skip.has(e.id))); // item sendo movido/editado nesta página: desenho direto
-      if (direct) drawPageContent(ctx, note, page, lv, z, { dpr: d, skip });
+      if (direct) { drawPageContent(ctx, note, page, lv, z, { dpr: d, skip }); drawPageSep(ctx, note, page, i, z * d); } /* v1.87: a linha não some ao mover */
       else if (!this.drawPageTiled(ctx, page, i, o, vis, st)) allDone = false;
       if (this.textEl && this.textCtx && this.textCtx.page === page && this.textCtx.el.sticky) { const te = this.textCtx.el, h = layoutText(te).h; drawElement(ctx, { ...te, text: '', spans: undefined, minH: Math.max(te.minH || te.w, h) }); } // post-it em edição
       /* v0.58: só MOVER (sem girar/escalar/editar pontos) — desenha por último e sem o recorte da página, para o item aparecer ao passar para a página vizinha */
@@ -1139,6 +1139,8 @@ const Editor = {
     const pi = this.pageIndexAt(w.x, w.y, this.note.mode === 'infinite'); if (pi < 0) return;
     const st = Store.settings.tools.shape, l = this.local(pi, w.x, w.y);
     this.action = { ...base, kind: 'shape', pi, el: { id: uid(), type: 'shape', kind: st.kind, x1: l.x, y1: l.y, x2: l.x, y2: l.y, color: st.color, width: st.width, fill: st.fill ? st.fillColor : null, ...(st.fill && st.fillA != null && st.fillA < 1 ? { fillA: st.fillA } : {}), dash: st.dash || 'solid' } };
+    /* v1.87: cor em degradê também na ferramenta de formas (na linha) */
+    if (typeof Fades !== 'undefined' && Fades.active(st)) { const f0 = { tool: 'pen' }; Fades.begin(f0, st); const e = this.action.el; e.color = f0.color || e.color; if (f0.fade) { e.fade = { c: f0.fade.c, p: f0.fade.p, o: f0.fade.o }; this.action.fade = f0.fade; this.action.fadeDef = f0.fadeDef; } }
   },
   moveShape(w) {
     const a = this.action, l = this.local(a.pi, w.x, w.y); let { x, y } = l; const e = a.el;
@@ -1154,6 +1156,7 @@ const Editor = {
   endShape(a) {
     this.clearLive(); const e = a.el;
     if (Math.hypot(e.x2 - e.x1, e.y2 - e.y1) * this.cam.z < 4) return;
+    if (a.fade && a.fadeDef) { const cyc = a.fade.p * a.fade.c.length; a.fadeDef.o = (a.fade.o + Fades.shapeLen(e)) % cyc; Store.saveSettings(); } /* v1.87 */
     this.recAdd(this.note.pages[a.pi], e); this.opCommit();
   },
 

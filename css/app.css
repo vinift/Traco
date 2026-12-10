@@ -2086,3 +2086,6 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .rt-qimg small{color:#64748b;padding:10px}
 .rt-asgbox{margin:6px 0 10px}
 .rt-asg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+/* v1.87: atalhos no sumário */
+.toc-qk{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-bottom:1px solid var(--line)}
+.toc-qk>span{font-size:.9em;font-weight:600}

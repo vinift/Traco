@@ -450,20 +450,22 @@ Object.assign(Editor, {
     const ch = e.text[ci], n = { ...e, text: e.text.slice(0, ci) + (ch === '☐' ? '☑' : '☐') + e.text.slice(ci + 1) };
     this.recReplace(page, e, n); this.opCommit(); if (navigator.vibrate) navigator.vibrate(8);
   },
-  hitAt(p, noTable) { // página e item (não-traço) sob um ponto da tela (v1.4.1: noTable = pula tabelas)
+  hitAt(p, noTable, finger) { // página e item (não-traço) sob um ponto da tela (v1.4.1: noTable = pula tabelas)
     const w = this.toWorld(p.x, p.y), pi = this.pageIndexAt(w.x, w.y, true); if (pi < 0) return {};
     const page = this.note.pages[pi], l = this.local(pi, w.x, w.y), tol = 10 / this.cam.z;
     const canLocked = (Store.settings.tools.lasso || {}).locked;
     const els = [...page.elements].reverse().filter((e) => e.type !== 'stroke' && (!e.lock || canLocked) && !(noTable && e.type === 'table'));
-    let hit = els.find((e) => hitElement(e, l.x, l.y, tol));
-    if (!hit) hit = els.find((e) => { const b = elBBox(e); return l.x >= b.x && l.x <= b.x + b.w && l.y >= b.y && l.y <= b.y + b.h; });
+    /* v1.87: com o dedo, forma só pela LINHA (com folga de 18 px de tela) — a palma apoiada dentro de um retângulo não o seleciona mais */
+    const ftol = 18 / this.cam.z, hitF = (e) => (finger && e.type === 'shape' ? hitElement({ ...e, fill: null }, l.x, l.y, ftol) : hitElement(e, l.x, l.y, tol));
+    let hit = els.find(hitF);
+    if (!hit) hit = els.find((e) => { if (finger && e.type === 'shape') return false; const b = elBBox(e); return l.x >= b.x && l.x <= b.x + b.w && l.y >= b.y && l.y <= b.y + b.h; });
     return { page, l, hit };
   },
   checkAt(page, l) { for (const e of [...page.elements].reverse()) { const ci = rtCheckAt(e, l.x, l.y); if (ci >= 0) return { e, ci }; } return null; },
   fingerTap(p) {
     if (this.crop) return this.applyCrop(); // recorte na página: tocar fora da imagem aplica
     if (this.textEl) return this.commitText();
-    const { page, l, hit } = this.hitAt(p, this.tableFingerLock()); /* v1.4.1: no zoom alto o dedo não seleciona tabela */
+    const { page, l, hit } = this.hitAt(p, this.tableFingerLock(), true); /* v1.4.1: no zoom alto o dedo não seleciona tabela */
     if (!page) { this.sel = null; return this.requestRender(); }
     if (this.tapFolded(page, l.x, l.y)) { this.sel = null; return; } /* v1.8 */
     if (this.note && this.note.tec && typeof Tec !== 'undefined' && Tec.tap(this.note, page, l.x, l.y)) { this.sel = null; return; } /* v1.25: responder/dúvida/limpar com o dedo também */

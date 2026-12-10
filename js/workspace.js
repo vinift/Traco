@@ -154,12 +154,46 @@ const Outline = {
     if (cut && !(await confirmBox(`Tirar o nível ${v + 1}?`, `${cut} ${cut === 1 ? 'item sobe' : 'itens sobem'} para o nível ${v} (${this.lvName(v).toLowerCase()}).`, 'Tirar nível'))) return;
     this.mat(n); for (const x of n.toc) if ((x.lv || 1) > v) x.lv = v; n.tocLvN = v; Editor.markChanged(); after();
   },
+  /* ===== v1.87: atalho rápido ligado a um nível do sumário (S.qkToc = {tipo: nível}) =====
+     Cada atalho desse tipo na nota (também os já colocados) vira um item {qg, qk, qlv} com o recorte da linha à direita dele
+     (o que você escrever ali aparece no sumário). Fica na posição da nota: com a ordem manual, entra no lugar pela posição.
+     Atalho apagado → o item sai; "Remover" no item → não volta (note.tocQkOff). Mudar o nível do tipo muda os itens dele. */
+  QK: [['roman', 'IV Romano'], ['num', '1. Número'], ['alpha', 'a) Letra'], ['hyphen', '— Hífen'], ['bullet', '○ Tópico'], ['arrow', '→ Seta'], ['box', '☐ Caixa']],
+  qkRect(page, b) {
+    let top = b.y + b.h / 2 - b.h * 1.1, h = b.h * 2.2; const tpl = page.template || (Editor.note && Editor.note.template);
+    try { const g = tpl && tpl.type !== 'blank' && Editor.gridLines(tpl, page, 1); if (g && g.s) { const k = Math.floor((b.y + b.h / 2 - g.o) / g.s); top = g.o + k * g.s; h = g.s; } } catch (_) {}
+    const w = Math.max(60, Math.min(page.w - b.x - 6, 18 * h)); return [Math.round(b.x - 3), Math.round(top), Math.round(w), Math.round(h)];
+  },
+  syncQk(n) {
+    if (!n || n !== Editor.note || n.mode === 'infinite') return false; const M = Store.settings.qkToc || {}, off = new Set(n.tocQkOff || []), have = new Map(); let ch = false;
+    for (const x of n.toc || []) if (x.qg) have.set(x.qg, x);
+    const seen = new Set(), add = [];
+    for (const page of n.pages) { const G = new Map(); for (const e of page.elements) if (e.qk && e.qg && M[e.qk]) { const k = e.grp || e.qg; let g = G.get(k); if (!g) G.set(k, (g = { qk: e.qk, els: [] })); g.els.push(e); }
+      for (const [k, g] of G) { seen.add(k); if (off.has(k)) continue; const b = bboxUnion(g.els); if (!b) continue; const r = this.qkRect(page, b), lv = M[g.qk], x = have.get(k);
+        if (x) { if (x.pg !== page.id || x.r.join() !== r.join()) { x.pg = page.id; x.r = r; ch = true; } if (x.qlv !== lv) { x.lv = lv; x.qlv = lv; ch = true; } }
+        else add.push({ id: uid(), pg: page.id, r, t: '', lv, qg: k, qk: g.qk, qlv: lv }); } }
+    const keep = (n.toc || []).filter((x) => !x.qg || (seen.has(x.qg) && M[x.qk] && !off.has(x.qg))); if (n.toc && keep.length !== n.toc.length) { n.toc = keep; ch = true; }
+    if (add.length) { n.toc = n.toc || []; ch = true;
+      if (!n.tocMan) n.toc.push(...add);
+      else { const idx = new Map(n.pages.map((p, i) => [p.id, i])); for (const x of add) { this.mat(n); const pi = idx.get(x.pg), k = n.toc.findIndex((y) => { const yi = idx.get(y.pg); return yi > pi || (yi === pi && y.r[1] > x.r[1]); }); n.toc.splice(k < 0 ? n.toc.length : k, 0, x); } } }
+    if (ch) Editor.markChanged(); return ch;
+  },
+  qkPop(anchor, n, after) {
+    const M = Store.settings.qkToc || (Store.settings.qkToc = {}), N = Math.max(3, this.lvN(n)), box = el('div', { class: 'toc-pop' });
+    const draw = () => { box.innerHTML = ''; box.append(el('b', {}, 'Atalhos no sumário'), el('small', { class: 'tm-hint' }, 'Cada atalho deste tipo (também os que já estão nas notas) entra no Meu sumário no nível escolhido, com o que você escrever na linha dele.'),
+      ...this.QK.map(([k, lab]) => el('div', { class: 'toc-qk' }, el('span', {}, lab), el('div', { class: 'pl-chips' }, el('button', { class: 'tm-chip' + (!M[k] ? ' on' : ''), onclick: () => set(k, 0) }, 'Não'),
+        ...Array.from({ length: N }, (_, i) => i + 1).map((v) => el('button', { class: 'tm-chip' + (M[k] === v ? ' on' : ''), onclick: () => set(k, v) }, this.lvName(v))))))); };
+    const set = (k, v) => { if (v) M[k] = v; else delete M[k]; Store.saveSettings(); this.syncQk(n); draw(); after && after(); };
+    draw(); openPop(anchor, box);
+  },
   mySection(n, done) {
-    const L = this.items(n); if (!L.length) return el('div', {}, el('div', { class: 'qs-sec' }, 'Meu sumário'), el('p', { class: 'qs-empty' }, 'Selecione palavras (laço ou segurar o dedo) e toque em "Sumário" na barra da seleção para montar o seu, com títulos e subtítulos.'));
+    this.syncQk(n); /* v1.87 */
+    const qkb = (after) => el('button', { class: 'toc-reset', title: 'Ligar um tipo de atalho rápido a um nível do sumário', onclick: (e) => { e.stopPropagation(); this.qkPop(e.currentTarget, n, after); } }, '⚡ Atalhos');
+    const L = this.items(n); if (!L.length) { const w = el('div', {}); const fill = () => { const L2 = this.items(n); if (L2.length) { w.replaceWith(this.mySection(n, done)); return; } }; w.append(el('div', { class: 'qs-sec toc-head' }, el('span', {}, 'Meu sumário'), qkb(fill)), el('p', { class: 'qs-empty' }, 'Selecione palavras (laço ou segurar o dedo) e toque em "Sumário" na barra da seleção para montar o seu, com títulos e subtítulos. Ou ligue um atalho rápido (ex.: romano) a um nível em ⚡ Atalhos.')); return w; }
     const fold = new Set(n.tocFold || []), box = el('div', { class: 'toc-my' }), render = () => {
       box.innerHTML = ''; const N = this.lvN(n);
       const lvc = el('span', { class: 'toc-lvc' }, el('small', {}, 'Níveis'), el('button', { class: 'toc-lb', title: 'Tirar o nível mais baixo', disabled: N <= 1, onclick: (e) => { e.stopPropagation(); this.setLvN(n, N - 1, render0); } }, '−'), el('b', {}, String(N)), el('button', { class: 'toc-lb', title: 'Acrescentar um nível', disabled: N >= 6, onclick: (e) => { e.stopPropagation(); n.tocLvN = N + 1; Editor.markChanged(); render0(); } }, '+'));
-      box.append(el('div', { class: 'qs-sec toc-head' }, el('span', {}, 'Meu sumário'), n.tocMan ? el('button', { class: 'toc-reset', title: 'Voltar à ordem das páginas', onclick: async (e) => { e.stopPropagation(); if (!(await confirmBox('Voltar à ordem das páginas?', 'O sumário volta a seguir a ordem das páginas da nota. Os níveis ficam como estão.', 'Voltar'))) return; delete n.tocMan; Editor.markChanged(); render0(); } }, '↺ ordem da nota') : null, lvc));
+      box.append(el('div', { class: 'qs-sec toc-head' }, el('span', {}, 'Meu sumário'), qkb(() => render0()), n.tocMan ? el('button', { class: 'toc-reset', title: 'Voltar à ordem das páginas', onclick: async (e) => { e.stopPropagation(); if (!(await confirmBox('Voltar à ordem das páginas?', 'O sumário volta a seguir a ordem das páginas da nota. Os níveis ficam como estão.', 'Voltar'))) return; delete n.tocMan; Editor.markChanged(); render0(); } }, '↺ ordem da nota') : null, lvc));
       let hide = 99;
       L.forEach((x, i) => {
         if (x.lv > hide) return; hide = 99; const kids = L[i + 1] && L[i + 1].lv > x.lv, shut = kids && fold.has(x.id); if (shut) hide = x.lv;
@@ -211,7 +245,7 @@ const Outline = {
     const lvs = el('div', { class: 'pl-chips' }, ...Array.from({ length: this.lvN(n) }, (_, k) => k + 1).map((v) => el('button', { class: 'tm-chip' + (cur === v ? ' on' : ''), disabled: v > max, onclick: () => set(v) }, this.lvName(v))));
     const mv = el('div', { class: 'pl-chips' }, el('button', { class: 'tm-chip', disabled: cur <= 1, onclick: () => set(cur - 1) }, '← Subir nível'), el('button', { class: 'tm-chip', disabled: cur >= max, onclick: () => set(cur + 1) }, 'Descer nível →'));
     const box = el('div', { class: 'toc-pop' }, el('b', {}, 'Item do sumário'), inp, lvs, mv, el('small', { class: 'tm-hint' }, 'Os itens de dentro vão junto. Um item só pode ficar um nível abaixo do de cima.'),
-      el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost danger', onclick: () => { this.remove(n, id); closePop(); after(); } }, 'Remover'), el('button', { class: 'btn primary', onclick: () => { save(); closePop(); } }, 'Salvar')));
+      el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost danger', onclick: () => { if (x.qg) { const o = new Set(n.tocQkOff || []); o.add(x.qg); n.tocQkOff = [...o]; } this.remove(n, id); closePop(); after(); } }, 'Remover'), el('button', { class: 'btn primary', onclick: () => { save(); closePop(); } }, 'Salvar')));
     openPop(anchor, box);
   },
   /* barra da seleção → "Sumário": texto (caixa de texto selecionada, texto do PDF embaixo, ou ler a escrita) + nível */
@@ -437,14 +471,14 @@ Object.assign(Editor, {
     const L = this._lastInk, page = L && this.pageById(L.pg); let strokes, idx;
     if (page) { strokes = page.elements.filter((e) => e.type === 'stroke' && e.tool === 'pen'); idx = strokes.findIndex((e) => e.id === L.id); }
     if (!page || idx < 0) return null;
-    const b0 = elBBox(strokes[idx]); let left = b0.x, top = b0.y, bot = b0.y + b0.h;
+    const b0 = elBBox(strokes[idx]); let left = b0.x, top = b0.y, bot = b0.y + b0.h, right = b0.x + b0.w;
     for (let i = idx - 1; i >= 0 && idx - i < 80; i--) { const c = elBBox(strokes[i]); if (!c) continue; const h = Math.max(8, bot - top), ov = Math.min(bot, c.y + c.h) - Math.max(top, c.y); if (ov < -0.15 * h) break;
-      const gap = left - (c.x + c.w); if (gap > Math.max(5, 0.32 * h)) break; if (c.x > left + 2 * h) break; left = Math.min(left, c.x); top = Math.min(top, c.y); bot = Math.max(bot, c.y + c.h); }
-    return { page, left };
+      const gap = left - (c.x + c.w); if (gap > Math.max(5, 0.32 * h)) break; if (c.x > left + 2 * h) break; left = Math.min(left, c.x); right = Math.max(right, c.x + c.w); top = Math.min(top, c.y); bot = Math.max(bot, c.y + c.h); }
+    return { page, left, right };
   },
   advanceWrite(auto) {
     const w = this.lastWordLeft(); if (!w) { if (!auto) toast('Escreva algo com a caneta primeiro', 1600); return; }
-    const i = this.note.pages.indexOf(w.page), o = this.layout[i]; if (!o) return; const m = this.barMargins(), z = this.cam.z, x1 = o.x + w.left - (m.mL + 14) / z, x0 = this.cam.x;
+    const i = this.note.pages.indexOf(w.page), o = this.layout[i]; if (!o) return; const m = this.barMargins(), z = this.cam.z, x1 = o.x + w.right - (m.mL + 18) / z, x0 = this.cam.x; /* v1.87: o FIM da última palavra fica na borda esquerda (antes o começo) */
     if (Math.abs(x1 - x0) * z < 3) return; const t0 = performance.now(), D = 220, ease = (t) => 1 - Math.pow(1 - t, 3);
     if (this.stopInertia) this.stopInertia(); const step = (t) => { const k = Math.min(1, (t - t0) / D); this.cam.x = x0 + (x1 - x0) * ease(k); this.clampCam(); this.requestRender(); if (k < 1) requestAnimationFrame(step); else this.updateHud && this.updateHud(); }; requestAnimationFrame(step);
   },
