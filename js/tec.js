@@ -1159,7 +1159,7 @@ const Tec = {
     const lab = page.xs ? '✏️ Rascunho  ▴' : inked ? '✏️ Rascunho (escrito)  ▾' : '✏️ Rascunho  ▾', x = pw - 30 - this.pillW(lab), out = [this.pill(x, y, lab, page.xs || inked ? 'amber' : 'gray', { tqs: num, act: 'sp' })];
     if (page.xs) { const m = '＋ espaço'; out.push(this.pill(pw - 30 - this.pillW(m), page.h - 30, m, 'gray', { tqs: num, act: 'more' })); }
     let xl = x; if (note.bank && this._oink && this._oink.has(q.id)) { const o = '🕘 Anterior'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'warn', { tqs: num, act: 'old' })); }
-    if (q.qt && q.qt.length) { const on = this.termsOn(page), o = on ? '🔎 Termos  ▴' : '🔎 Termos'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'gray', { tqs: num, act: 'find', ...(on ? this.LIT : {}) })); } /* v1.88.1: aceso com as marcas na tela */
+    if (q.qt && q.qt.length) { const on = this.termsOn(page), o = '🔎 Termos'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'gray', { tqs: num, act: 'find', ...(on ? this.LIT : {}) })); } /* v1.88.1: aceso com as marcas na tela; v1.88.2: azul, sem ▴ */
     return out;
   },
   /* muda o tamanho do comentário/rascunho de uma folha: o que está no rascunho anda junto; sem passo no desfazer */
@@ -1218,12 +1218,12 @@ const Tec = {
     for (const re of [/[“"]([^”"“]{1,90})[”"]/g, /‘([^’‘]{1,70})’/g, /(?:^|[\s(])'([^']{1,60})'(?=[\s.,;:)?!]|$)/g]) { let m; while ((m = re.exec(t))) add(m[1]); }
     return out.length ? out : null;
   },
-  /* v1.88.1: 🔎 Termos liga/desliga — aceso (âmbar cheio, ▴) enquanto as marcas dele estão na folha */
-  LIT: { bg: '#f59e0b', color: '#ffffff', frame: { color: '#d97706', w: 0.8, r: 7, pad: 3 } },
+  /* v1.88.1: 🔎 Termos liga/desliga — aceso enquanto as marcas dele estão na folha; v1.88.2: azul (o âmbar fica só no 💬) e sem ▴ */
+  LIT: { bg: '#dbeafe', color: '#1d4ed8', frame: { color: '#3b82f6', w: 0.8, r: 7, pad: 3 } },
   termsOn(page) { const f = typeof Editor !== 'undefined' && Editor.flash; return !!(f && f.terms && page && f.terms.pg === page.id); },
   termsPill(note, pgId) {
     if (!note || Editor.note !== note) return; const page = note.pages.find((p) => p.id === pgId); if (!page) return; const e = page.elements.find((x) => x.tqs != null && x.act === 'find'); if (!e) return;
-    const on = this.termsOn(page), [bg, fg, bd] = this.PILL.gray, lab = on ? '🔎 Termos  ▴' : '🔎 Termos'; if (e.text === lab) return;
+    const on = this.termsOn(page), [bg, fg, bd] = this.PILL.gray, lab = '🔎 Termos'; if (e.text === lab && e.bg === (on ? this.LIT.bg : bg)) return;
     const n2 = { ...e, text: lab, ...(on ? this.LIT : { bg, color: fg, frame: { ...e.frame, color: bd } }), x: e.x + this.pillW(e.text) - this.pillW(lab) };
     Editor.recReplace(page, e, n2); const op = Editor.curOp; Editor.opCommit(); const U = Editor.undoStack; if (op && U[U.length - 1] === op) U.pop(); Editor.markChanged(); Editor.requestRender();
   },
