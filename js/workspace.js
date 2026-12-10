@@ -193,7 +193,7 @@ const Outline = {
     const fold = new Set(n.tocFold || []), box = el('div', { class: 'toc-my' }), render = () => {
       box.innerHTML = ''; const N = this.lvN(n);
       const lvc = el('span', { class: 'toc-lvc' }, el('small', {}, 'Níveis'), el('button', { class: 'toc-lb', title: 'Tirar o nível mais baixo', disabled: N <= 1, onclick: (e) => { e.stopPropagation(); this.setLvN(n, N - 1, render0); } }, '−'), el('b', {}, String(N)), el('button', { class: 'toc-lb', title: 'Acrescentar um nível', disabled: N >= 6, onclick: (e) => { e.stopPropagation(); n.tocLvN = N + 1; Editor.markChanged(); render0(); } }, '+'));
-      box.append(el('div', { class: 'qs-sec toc-head' }, el('span', {}, 'Meu sumário'), qkb(() => render0()), n.tocMan ? el('button', { class: 'toc-reset', title: 'Voltar à ordem das páginas', onclick: async (e) => { e.stopPropagation(); if (!(await confirmBox('Voltar à ordem das páginas?', 'O sumário volta a seguir a ordem das páginas da nota. Os níveis ficam como estão.', 'Voltar'))) return; delete n.tocMan; Editor.markChanged(); render0(); } }, '↺ ordem da nota') : null, lvc));
+      box.append(el('div', { class: 'qs-sec toc-head' }, el('span', {}, 'Meu sumário'), el('button', { class: 'toc-reset', title: 'Abrir o sumário numa janela grande, com mais funções', onclick: (e) => { e.stopPropagation(); done && done(); setTimeout(() => this.manage(n), 0); } }, '⤢ Gerenciar'), qkb(() => render0()), n.tocMan ? el('button', { class: 'toc-reset', title: 'Voltar à ordem das páginas', onclick: async (e) => { e.stopPropagation(); if (!(await confirmBox('Voltar à ordem das páginas?', 'O sumário volta a seguir a ordem das páginas da nota. Os níveis ficam como estão.', 'Voltar'))) return; delete n.tocMan; Editor.markChanged(); render0(); } }, '↺ ordem da nota') : null, lvc));
       let hide = 99;
       L.forEach((x, i) => {
         if (x.lv > hide) return; hide = 99; const kids = L[i + 1] && L[i + 1].lv > x.lv, shut = kids && fold.has(x.id); if (shut) hide = x.lv;
@@ -208,8 +208,8 @@ const Outline = {
     render(); return box;
   },
   /* arrastar um item (com os filhos) — alvo: entre linhas (nível pela posição x) ou "dentro" (meio da linha) */
-  drag(e, n, L, id, box, after) {
-    e.preventDefault(); e.stopPropagation(); const hd = e.currentTarget; try { hd.setPointerCapture(e.pointerId); } catch (_) {}
+  drag(e, n, L, id, box, after, hov) {
+    this._hovL = null; e.preventDefault(); e.stopPropagation(); const hd = e.currentTarget; try { hd.setPointerCapture(e.pointerId); } catch (_) {}
     const i0 = L.findIndex((x) => x.id === id); if (i0 < 0) return; const e0 = this.sub(L, i0), moving = new Set(L.slice(i0, e0).map((x) => x.id)), N = this.lvN(n), lvOf = new Map(L.map((x) => [x.id, x.lv]));
     const rows = [...box.querySelectorAll('.toc-it')], src = rows.filter((r) => moving.has(r.dataset.id)); src.forEach((r) => r.classList.add('toc-src'));
     const srow = src[0], sr = srow.getBoundingClientRect(), ghost = srow.cloneNode(true); ghost.classList.add('toc-ghost'); Object.assign(ghost.style, { width: sr.width + 'px', left: sr.left + 'px', top: sr.top + 'px' }); document.body.append(ghost);
@@ -220,11 +220,11 @@ const Outline = {
       ghost.style.top = ev.clientY - dy + 'px'; const br = box.getBoundingClientRect(); if (into) into.classList.remove('toc-into'); into = null; line.hidden = true; tgt = null; if (!cand.length) return;
       let k = cand.findIndex((r) => { const q = r.getBoundingClientRect(); return ev.clientY < q.bottom; }); if (k < 0) k = cand.length;
       const R = cand[k], q = R && R.getBoundingClientRect(), f = R ? (ev.clientY - q.top) / q.height : 1, Rlv = R ? +R.dataset.lv : 0;
-      if (R && f > 0.3 && f < 0.7 && Rlv < N) { into = R; R.classList.add('toc-into'); tgt = { into: R.dataset.id, lv: Rlv + 1 }; return; } /* dentro do item */
+      if (R && f > 0.3 && f < 0.7 && Rlv < N) { into = R; R.classList.add('toc-into'); tgt = { into: R.dataset.id, lv: Rlv + 1 }; if (hov) hov(R.dataset.id); return; } /* dentro do item */
       const after = R && f >= 0.7 ? k + 1 : k, prev = cand[after - 1], next = cand[after], pl = prev ? +prev.dataset.lv : 0, nl = next ? +next.dataset.lv : 1;
       const min = Math.min(nl, pl + 1) || 1, max = Math.min(N, pl + 1), want = 1 + Math.floor((ev.clientX - br.left - 22) / 20), lv = Math.max(min, Math.min(max, want));
       const y = prev ? prev.getBoundingClientRect().bottom : next.getBoundingClientRect().top; line.hidden = false; Object.assign(line.style, { top: y - br.top - 1 + 'px', left: 2 + (lv - 1) * 20 + 'px' });
-      tgt = { before: next ? next.dataset.id : null, lv };
+      tgt = { before: next ? next.dataset.id : null, lv }; if (hov) { const h = prev || next; if (h && h.dataset.id !== this._hovL) { this._hovL = h.dataset.id; hov(h.dataset.id); } } /* v1.88: prévia da página onde vai cair */
     };
     const tick = () => { raf = 0; if (!scr) return; const r = scr.getBoundingClientRect(), y = lastE.clientY, v = y < r.top + 44 ? -10 : y > r.bottom - 44 ? 10 : 0; if (v) { scr.scrollTop += v; pick(lastE); raf = requestAnimationFrame(tick); } };
     const mv = (ev) => { if (ev.pointerId !== e.pointerId) return; lastE = ev; pick(ev); if (!raf) raf = requestAnimationFrame(tick); };
@@ -247,6 +247,113 @@ const Outline = {
     const box = el('div', { class: 'toc-pop' }, el('b', {}, 'Item do sumário'), inp, lvs, mv, el('small', { class: 'tm-hint' }, 'Os itens de dentro vão junto. Um item só pode ficar um nível abaixo do de cima.'),
       el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost danger', onclick: () => { if (x.qg) { const o = new Set(n.tocQkOff || []); o.add(x.qg); n.tocQkOff = [...o]; } this.remove(n, id); closePop(); after(); } }, 'Remover'), el('button', { class: 'btn primary', onclick: () => { save(); closePop(); } }, 'Salvar')));
     openPop(anchor, box);
+  },
+  /* ===== v1.88: Gerenciar sumário — janela grande no centro (⋯ → Gerenciar sumário, ou "⤢ Gerenciar" no Meu sumário):
+     renomear digitando, ✍️ ler a escrita do item (OCR, com as outras leituras para escolher), Aa corrigir a ortografia
+     (dicionário do OCR + palavras das suas notas e dos PDFs), selecionar vários (subir/descer nível, pôr dentro de um título,
+     ler, corrigir, excluir), arrastar pela alça ⠿ e prévia da página à direita (no arrasto, a do lugar onde vai cair). */
+  manage(n) {
+    n = n || Editor.note; if (!n || n.mode === 'infinite') return; closePop(); this.syncQk(n);
+    const sel = new Set(), alts = new Map(), fold = new Set(n.tocFold || []); let multi = false, foc = null, L = this.items(n), ptk = 0;
+    const bar = el('div', { class: 'tg-bar' }), acts = el('div', { class: 'tg-acts hidden' }), list = el('div', { class: 'toc-my tg-list' }), prev = el('div', { class: 'tg-prev' }, el('p', { class: 'qs-empty' }, 'Toque num item para ver a página.'));
+    const body = el('div', { class: 'tg-mgr' }, bar, acts, el('div', { class: 'tg-cols' }, list, prev));
+    const real = (id) => (n.toc || []).find((y) => y.id === id), reload = () => { L = this.items(n); for (const id of [...sel]) if (!L.some((x) => x.id === id)) sel.delete(id); draw(); };
+    const tops = () => { const out = []; let cut = 0; for (const x of L) { if (cut && x.lv > cut) continue; cut = 0; if (sel.has(x.id)) { out.push(x.id); cut = x.lv; } } return out; };
+    const busy = (b, on, txt) => { b.disabled = on; if (txt) b.textContent = txt; };
+    const showPrev = async (id) => {
+      const x = L.find((y) => y.id === id); if (!x) return; const tk = ++ptk, page = n.pages[x.pi]; if (!page) return;
+      const W = Math.max(200, prev.clientWidth - 16), d = Math.min(2, devicePixelRatio || 1), H = Math.min(page.h, Math.max(300, page.w * 0.75)), y0 = Math.max(0, Math.min(page.h - H, x.r[1] + x.r[3] / 2 - H / 2)), sc = (W * d) / page.w;
+      try { const cv = await renderPageCanvas(n, page, sc, { area: { x: 0, y: y0, w: page.w, h: H } }); if (tk !== ptk) { cv.width = cv.height = 0; return; }
+        const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.strokeStyle = '#7c3aed'; c.lineWidth = 2.5 * d; c.setLineDash([]); const p = 5; c.strokeRect((x.r[0] - p) * sc, (x.r[1] - y0 - p) * sc, (x.r[2] + 2 * p) * sc, (x.r[3] + 2 * p) * sc);
+        cv.className = 'tg-cv'; prev.innerHTML = ''; prev.append(el('div', { class: 'tg-ph' }, el('b', {}, 'Página ' + (x.pi + 1)), el('button', { class: 'toc-reset', onclick: () => go(x) }, 'Ir para lá ↗')), cv);
+      } catch (e) { if (tk === ptk) prev.innerHTML = '<p class="qs-empty">Não deu para mostrar a página.</p>'; }
+    };
+    const go = (x) => { done(); Editor.flashRects(x.pi, [{ x: x.r[0] - 4, y: x.r[1] - 4, w: x.r[2] + 8, h: x.r[3] + 8 }], true); };
+    const setT = (id, t) => { const o = real(id); if (!o) return; o.t = String(t || '').replace(/\s+/g, ' ').trim(); Editor.markChanged(); };
+    const readOne = async (x) => { const r = await this.readItem(n, x); if (!r) return false; if (r.t) setT(x.id, r.t); if (r.a.length) alts.set(x.id, r.a); else alts.delete(x.id); return !!r.t; };
+    const readMany = async (ids, b) => { if (!navigator.onLine) return toast('Ler a escrita precisa de internet', 2000); const lab = b.textContent; let k = 0, ok = 0;
+      for (const id of ids) { const x = L.find((y) => y.id === id); if (!x) continue; busy(b, true, `Lendo ${++k}/${ids.length}…`); try { if (await readOne(x)) ok++; } catch (e) { toast('Não consegui ler: ' + e.message, 3000); break; } }
+      busy(b, false, lab); draw(); toast(ok ? `${ok} ${ok === 1 ? 'item lido' : 'itens lidos'} — confira e corrija se precisar` : 'Nada para ler (sem escrita da caneta nesses itens)', 2200); };
+    const fixMany = async (ids, b) => { const lab = b.textContent; busy(b, true, 'Corrigindo…'); let all = [];
+      try { for (const id of ids) { const o = real(id); if (!o || !o.t) continue; const r = await this.spellFix(o.t, n); if (r.t !== o.t) { setT(id, r.t); all = all.concat(r.fixes); } } } catch (e) { logError(e, 'ortografia'); }
+      busy(b, false, lab); draw(); toast(all.length ? 'Corrigido: ' + all.slice(0, 4).map(([a, c]) => `${a} → ${c}`).join(', ') + (all.length > 4 ? ` (+${all.length - 4})` : '') : 'Não achei erros (palavras do dicionário e das suas notas)', 3200); };
+    const shift = (dv) => { for (const id of tops()) { const x = this.items(n).find((y) => y.id === id); if (x) this.setLv(n, id, x.lv + dv); } reload(); };
+    const into = (anchor) => { const T = tops(), mv = new Set(); { let cut = 0; for (const x of L) { if (cut && x.lv > cut) { mv.add(x.id); continue; } cut = 0; if (sel.has(x.id)) { mv.add(x.id); cut = x.lv; } } }
+      const N = this.lvN(n), opts = L.filter((x) => !mv.has(x.id) && x.lv < N);
+      if (!opts.length) return toast('Não há título para pôr dentro', 1800);
+      const pick = (t) => { closePop(); for (const id of T) { const L2 = this.items(n), j = L2.findIndex((y) => y.id === t.id), i = L2.findIndex((y) => y.id === id); if (j < 0 || i < 0) continue; const part = new Set(L2.slice(i, this.sub(L2, i)).map((y) => y.id)); let k = this.sub(L2, j); while (k < L2.length && part.has(L2[k].id)) k++; this.moveTo(n, id, k < L2.length ? L2[k].id : null, L2[j].lv + 1); } fold.delete(t.id); n.tocFold = [...fold]; reload(); };
+      openPop(anchor, el('div', { class: 'toc-pop tg-into' }, el('b', {}, 'Pôr dentro de…'), el('div', { class: 'tg-ilist' }, ...opts.map((t) => { const b = el('button', { class: 'ol-item toc-it lv' + Math.min(t.lv, 3), style: { paddingLeft: 6 + (t.lv - 1) * 16 + 'px' }, onclick: () => pick(t) }); const nm = el('span', { class: 'ol-t' }); if (t.t) nm.textContent = t.t; else { const im = el('img', { class: 'ol-crop', alt: '' }); nm.append(im); AutoToc.crop(n, { pi: t.pi, rect: { x: t.r[0], y: t.r[1], w: t.r[2], h: t.r[3] } }).then((u) => u && (im.src = u)); } b.append(nm, el('span', { class: 'ol-pg' }, String(t.pi + 1))); return b; })))); };
+    const del = async () => { const T = tops(); if (!T.length) return; if (!(await confirmBox(`Excluir ${T.length} ${T.length === 1 ? 'item' : 'itens'} do sumário?`, 'Só sai do sumário (a escrita na nota fica). Os itens de dentro sobem um nível.', 'Excluir', true))) return;
+      for (const id of T) { const o = real(id); if (o && o.qg) { const s = new Set(n.tocQkOff || []); s.add(o.qg); n.tocQkOff = [...s]; } this.remove(n, id); } sel.clear(); reload(); };
+    const drawBar = () => { const N = this.lvN(n); bar.innerHTML = '';
+      const mb = el('button', { class: 'tm-chip' + (multi ? ' on' : ''), onclick: () => { multi = !multi; if (!multi) sel.clear(); draw(); } }, multi ? '☑ Selecionando' : '☐ Selecionar vários');
+      const rb = el('button', { class: 'tm-chip', title: 'Lê a escrita de todos os itens que ainda não têm texto', onclick: () => readMany(L.filter((x) => !x.t).map((x) => x.id), rb) }, '✍️ Ler as escritas');
+      const fb = el('button', { class: 'tm-chip', title: 'Corrige a ortografia de todos os textos', onclick: () => fixMany(L.filter((x) => x.t).map((x) => x.id), fb) }, 'Aa Corrigir todos');
+      bar.append(...[mb, rb, fb, el('button', { class: 'tm-chip', onclick: (e) => this.qkPop(e.currentTarget, n, reload) }, '⚡ Atalhos'),
+        n.tocMan ? el('button', { class: 'tm-chip', onclick: async () => { if (!(await confirmBox('Voltar à ordem das páginas?', 'O sumário volta a seguir a ordem das páginas da nota. Os níveis ficam como estão.', 'Voltar'))) return; delete n.tocMan; Editor.markChanged(); reload(); } }, '↺ Ordem da nota') : null,
+        el('span', { class: 'sp' }), el('span', { class: 'toc-lvc' }, el('small', {}, 'Níveis'), el('button', { class: 'toc-lb', disabled: N <= 1, onclick: () => this.setLvN(n, N - 1, reload) }, '−'), el('b', {}, String(N)), el('button', { class: 'toc-lb', disabled: N >= 6, onclick: () => { n.tocLvN = N + 1; Editor.markChanged(); reload(); } }, '+'))].filter(Boolean));
+      acts.classList.toggle('hidden', !multi); acts.innerHTML = ''; if (!multi) return; const c = sel.size, T = c ? tops() : [];
+      const ab = (t, fn, dis, cls) => el('button', { class: 'tm-chip' + (cls ? ' ' + cls : ''), disabled: dis || !c, onclick: (e) => fn(e.currentTarget) }, t);
+      acts.append(el('b', {}, c ? `${c} ${c === 1 ? 'selecionado' : 'selecionados'}` : 'Toque nos itens para selecionar'), ab('← Subir nível', () => shift(-1)), ab('Descer nível →', () => shift(1)), ab('Pôr dentro de…', (b) => into(b)),
+        ab('✍️ Ler', (b) => readMany(T, b)), ab('Aa Corrigir', (b) => fixMany(T, b)), ab('Excluir', () => del(), false, 'tg-del'), el('span', { class: 'sp' }),
+        el('button', { class: 'tm-chip', onclick: () => { if (sel.size === L.length) sel.clear(); else for (const x of L) sel.add(x.id); draw(); } }, sel.size === L.length ? 'Nenhum' : 'Todos')); };
+    const draw = () => { drawBar(); list.innerHTML = '';
+      if (!L.length) { list.append(el('p', { class: 'qs-empty' }, 'O sumário está vazio. Selecione palavras na nota (laço ou segurar o dedo) e toque em "Sumário" na barra da seleção, ou ligue um atalho rápido a um nível em ⚡ Atalhos.')); return; }
+      let hide = 99;
+      L.forEach((x, i) => {
+        if (x.lv > hide) return; hide = 99; const kids = L[i + 1] && L[i + 1].lv > x.lv, shut = kids && fold.has(x.id); if (shut) hide = x.lv;
+        const tw = el('button', { class: 'toc-tw' + (kids ? '' : ' none'), onclick: (e) => { e.stopPropagation(); if (!kids) return; shut ? fold.delete(x.id) : fold.add(x.id); n.tocFold = [...fold]; Editor.markChanged(); draw(); } }, kids ? (shut ? '▸' : '▾') : '');
+        const ck = multi ? el('span', { class: 'tg-ck' + (sel.has(x.id) ? ' on' : '') }, sel.has(x.id) ? '✓' : '') : null;
+        const hd = el('span', { class: 'toc-hd', title: 'Arraste para mudar o lugar ou pôr dentro de outro item' }, '⠿'); hd.addEventListener('pointerdown', (e) => this.drag(e, n, L, x.id, list, reload, (id) => id && showPrev(id))); hd.addEventListener('click', (e) => e.stopPropagation());
+        const im = el('img', { class: 'ol-crop tg-crop', alt: '' }); AutoToc.crop(n, { pi: x.pi, rect: { x: x.r[0], y: x.r[1], w: x.r[2], h: x.r[3] } }).then((u) => { if (u) im.src = u; else im.remove(); });
+        const inp = el('input', { class: 'rp-in tg-in', value: x.t || '', placeholder: 'Nome (vazio = mostra a escrita)', spellcheck: 'true', lang: 'pt-BR' });
+        inp.addEventListener('pointerdown', (e) => e.stopPropagation()); inp.addEventListener('click', (e) => e.stopPropagation());
+        inp.addEventListener('change', () => { setT(x.id, inp.value); x.t = real(x.id).t; alts.delete(x.id); }); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+        const rb = el('button', { class: 'cbtn tg-b', title: 'Ler a escrita (OCR)' }, '✍️'); rb.onclick = async (e) => { e.stopPropagation(); if (!navigator.onLine) return toast('Ler a escrita precisa de internet', 2000); busy(rb, true, '…'); try { if (!(await readOne(x))) toast('Sem escrita da caneta neste item', 1800); } catch (er) { toast('Não consegui ler: ' + er.message, 3000); } busy(rb, false, '✍️'); draw(); };
+        const fb = el('button', { class: 'cbtn tg-b', title: 'Corrigir a ortografia' }, 'Aa'); fb.onclick = async (e) => { e.stopPropagation(); const v = inp.value.trim(); if (!v) return toast('Leia a escrita (✍️) ou digite um nome antes', 1800); busy(fb, true, '…'); const r = await this.spellFix(v, n); busy(fb, false, 'Aa'); if (r.t === v) return toast('Não achei erros', 1500); setT(x.id, r.t); inp.value = r.t; x.t = r.t; toast('Corrigido: ' + r.fixes.map(([a, c]) => `${a} → ${c}`).join(', '), 2600); };
+        const row = el('div', { class: `ol-item toc-it tg-row lv${Math.min(x.lv, 3)}` + (sel.has(x.id) ? ' sel' : '') + (foc === x.id ? ' foc' : ''), 'data-id': x.id, 'data-lv': x.lv, style: { paddingLeft: 2 + (x.lv - 1) * 20 + 'px' },
+          onclick: () => { if (multi) { sel.has(x.id) ? sel.delete(x.id) : sel.add(x.id); } foc = x.id; draw(); showPrev(x.id); } },
+          hd, tw, ck, el('span', { class: 'tg-name' }, im, inp), rb, fb, el('button', { class: 'ol-pg tg-pg', title: 'Ir para a página', onclick: (e) => { e.stopPropagation(); go(x); } }, String(x.pi + 1)));
+        list.append(row);
+        const A = alts.get(x.id); if (A && A.length) list.append(el('div', { class: 'tg-alts', style: { paddingLeft: 48 + (x.lv - 1) * 20 + 'px' } }, el('small', {}, 'Outras leituras:'), ...A.map((a) => el('button', { class: 'tm-chip', onclick: () => { setT(x.id, a); alts.delete(x.id); reload(); } }, a))));
+      });
+      list.append(el('small', { class: 'toc-tip' }, 'Arraste pela alça ⠿: entre dois itens (mais à direita = nível abaixo) ou no meio de um item para pôr dentro dele. Toque num item para ver a página.'));
+    };
+    let done = () => {};
+    const pr = openModal({ title: 'Gerenciar sumário', body, buttons: [{ label: 'Fechar', cls: 'primary' }] }); const m = body.closest('.modal'); if (m) m.classList.add('tg-modal');
+    done = () => { const b = m && m.parentElement; if (b) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); };
+    draw(); if (L.length) { foc = L[0].id; draw(); requestAnimationFrame(() => showPrev(foc)); }
+    return pr;
+  },
+  /* escrita da caneta dentro do retângulo do item (sem as peças do atalho) → texto + outras leituras */
+  async readItem(n, x) {
+    const page = n.pages[x.pi]; if (!page) return null; const [rx, ry, rw, rh] = x.r;
+    const S = page.elements.filter((e) => e.type === 'stroke' && e.tool === 'pen' && !e.qg && (() => { const b = elBBox(e); if (!b) return false; const cx = b.x + b.w / 2, cy = b.y + b.h / 2; return cx >= rx - 4 && cx <= rx + rw + 4 && cy >= ry - 2 && cy <= ry + rh + 2; })());
+    if (!S.length) return null; const R = await OCR.recognizeLines(S);
+    return { t: R.text.replace(/\s+/g, ' ').trim(), a: R.lines.length === 1 && R.lines[0].a ? R.lines[0].a.map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean) : [] };
+  },
+  /* corrige palavras desconhecidas pela mais parecida (só acento → a acentuada; senão até 1 letra de diferença em palavras curtas
+     e 2 nas longas). Preferência: palavras das suas notas e dos PDFs, depois as mais comuns do dicionário. Siglas ficam. */
+  async spellFix(text, n) {
+    await OCR.loadDict(); if (n) await OCR.addPdfVocab(n); OCR.refreshVocab();
+    const strip = (w) => w.normalize('NFD').replace(/[̀-ͯ]/g, ''), sz = OCR.dict.size + OCR.vocab.size;
+    if (!this._sp || this._sp.sz !== sz) { const len = new Map(), acc = new Map(); let r = 0;
+      const put = (w, rk) => { const s = strip(w); if (s.length < 2) return; const o = { w, s, r: rk }; if (!acc.has(s) || acc.get(s).r > rk) acc.set(s, o); let a = len.get(s.length); if (!a) len.set(s.length, (a = [])); a.push(o); };
+      for (const w of OCR.vocab) put(w, -1e6 + r++); r = 0; for (const w of OCR.dict) put(w, r++); this._sp = { sz, len, acc }; }
+    const { len, acc } = this._sp, fixes = [];
+    const osa = (a, b, lim) => { const m = a.length, k = b.length; if (Math.abs(m - k) > lim) return lim + 1; let p2 = null, p1 = Array.from({ length: k + 1 }, (_, j) => j);
+      for (let i = 1; i <= m; i++) { const cur = [i]; let mn = i; for (let j = 1; j <= k; j++) { let v = Math.min(p1[j] + 1, cur[j - 1] + 1, p1[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (p2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1); cur.push(v); if (v < mn) mn = v; } if (mn > lim) return lim + 1; p2 = p1; p1 = cur; }
+      return p1[k]; };
+    /* plural/feminino de uma palavra conhecida (navegadores, simétrica): devolve a forma com os acentos da palavra base, ou null */
+    const morph = (lw) => { const s = strip(lw); for (const [cut, add] of [['s', ''], ['es', ''], ['a', 'o'], ['as', 'o'], ['os', 'o'], ['as', 'a'], ['ns', 'm'], ['oes', 'ao'], ['ais', 'al']]) { if (s.length - cut.length < 3 || !s.endsWith(cut)) continue; const B = acc.get(s.slice(0, s.length - cut.length) + add); if (!B) continue;
+        const base = add ? B.w.slice(0, B.w.length - add.length) : B.w, tail = lw.slice(lw.length - cut.length); return cut === 'oes' ? base + 'ões' : base + tail; } return null; };
+    const out = String(text).replace(/[\p{L}][\p{L}'-]*/gu, (w) => {
+      if (w.length < 3 || OCR.wordScore(w) >= 0) return w; const lw = OCR.normW(w), s = strip(lw), lim = s.length <= 5 ? 1 : 2; let best = acc.get(s) || null, bd = best ? 0 : lim + 1;
+      if (!best) { const mf = morph(lw); if (mf) best = { w: mf, r: -2e6 }, bd = 0; }
+      if (!best) for (let l = s.length - lim; l <= s.length + lim; l++) for (const c of len.get(l) || []) { const dd = osa(s, c.s, Math.min(lim, bd)); if (dd < bd || (dd === bd && best && c.r < best.r)) { bd = dd; best = c; } }
+      if (!best || bd > lim) return w; let f = best.w; if (w.length > 1 && w === w.toUpperCase()) f = f.toUpperCase(); else if (w[0] !== w[0].toLowerCase()) f = f[0].toUpperCase() + f.slice(1);
+      if (f !== w) fixes.push([w, f]); return f; });
+    return { t: out, fixes };
   },
   /* barra da seleção → "Sumário": texto (caixa de texto selecionada, texto do PDF embaixo, ou ler a escrita) + nível */
   async addPop(anchor) {
@@ -478,7 +585,7 @@ Object.assign(Editor, {
   },
   advanceWrite(auto) {
     const w = this.lastWordLeft(); if (!w) { if (!auto) toast('Escreva algo com a caneta primeiro', 1600); return; }
-    const i = this.note.pages.indexOf(w.page), o = this.layout[i]; if (!o) return; const m = this.barMargins(), z = this.cam.z, x1 = o.x + w.right - (m.mL + 18) / z, x0 = this.cam.x; /* v1.87: o FIM da última palavra fica na borda esquerda (antes o começo) */
+    const i = this.note.pages.indexOf(w.page), o = this.layout[i]; if (!o) return; const m = this.barMargins(), z = this.cam.z, fr = Math.max(0, Math.min(0.8, (Store.settings.advTo ?? 25) / 100)), x1 = o.x + w.right - (m.mL + 18 + fr * Math.max(0, this.W - m.mL - m.mR - 18)) / z, x0 = this.cam.x; /* v1.87: o FIM da última palavra fica na borda esquerda; v1.88: a S.advTo % da área de escrita (padrão 25 = um quarto) */
     if (Math.abs(x1 - x0) * z < 3) return; const t0 = performance.now(), D = 220, ease = (t) => 1 - Math.pow(1 - t, 3);
     if (this.stopInertia) this.stopInertia(); const step = (t) => { const k = Math.min(1, (t - t0) / D); this.cam.x = x0 + (x1 - x0) * ease(k); this.clampCam(); this.requestRender(); if (k < 1) requestAnimationFrame(step); else this.updateHud && this.updateHud(); }; requestAnimationFrame(step);
   },

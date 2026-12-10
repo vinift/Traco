@@ -17,6 +17,8 @@ const Native = {
     document.documentElement.classList.add('native');
     this.polyfill();
   },
+  /* v1.88: cor do fundo da abertura — o Android guarda e usa na próxima vez que o app abre (sem tela branca) */
+  bootBg() { try { if (!TracoNative.bootBg) return; const c = getComputedStyle(document.documentElement).getPropertyValue('--home').trim(); if (/^#[0-9a-f]{6}$/i.test(c)) TracoNative.bootBg(c); } catch (_) {} },
   /* chamada com resposta: o Android responde com Native._cb(id, json) */
   ask(fn, ...args) { return new Promise((res) => { const id = ++this._n; this._wait.set(id, res); if (fn === 'driveAuth' && !args[0]) setTimeout(() => this._cb(id, { error: 'sem resposta do Android' }), 20000); /* renovação silenciosa não pode travar o backup */ try { TracoNative[fn](id, ...args); } catch (e) { this._wait.delete(id); res({ error: e.message }); } }); },
   _cb(id, s) { const w = this._wait.get(id); if (!w) return; this._wait.delete(id); let r; try { r = typeof s === 'string' ? JSON.parse(s) : s; } catch (_) { r = { error: String(s) }; } w(r || {}); },

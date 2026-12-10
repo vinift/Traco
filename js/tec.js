@@ -140,6 +140,9 @@ const Tec = {
     if (ok == null) toast(`Questão ${num} sem gabarito (anulada ou desatualizada)`, 2200); else if (!ok) toast(`✗ Questão ${num}: gabarito ${q.md === 'ae' ? 'letra ' + g : g === 'C' ? 'Certo' : 'Errado'} — foi para o caderno de erros`, 2400); else if (d) toast('✓ Acertou, mas com dúvida — foi para a revisão', 1800);
   },
   recAdd(page, e) { Editor.recAdd(page, e); },
+  /* v1.88: pílula 💬 com o comentário aberto = âmbar cheio, letra branca e ▴ (fechado = clarinha, como antes) */
+  CM_ON: { text: '💬 Comentário  ▴', bg: '#f59e0b', color: '#ffffff', fc: '#d97706' },
+  cmLook(on, e) { const [bg, fg, bd] = this.PILL.amber, L = on ? this.CM_ON : { text: '💬 Comentário', bg, color: fg, fc: bd }; return { text: L.text, bg: L.bg, color: L.color, frame: { ...((e && e.frame) || { w: 0.8, r: 7, pad: 3 }), color: L.fc } }; },
   /* marcas de uma resposta: seleção (botão roxo ou círculo) + pílula da correção + "↺" (tqa = {a, ok, d, t, x, er}) */
   ansEls(note, num, tqa) {
     const T = note.tec, q = T.q[num], g = T.gab[num], v = tqa.a, ok = tqa.ok;
@@ -147,7 +150,7 @@ const Tec = {
     const R0 = q.alts ? q.alts[v] || RS[0] : v === 'C' ? c : e2;
     const sel = q.btn || q.alts ? (() => { const lab2 = q.alts ? v : v === 'C' ? 'Certo' : 'Errado', base = { type: 'text', text: lab2, size: 12, bold: true, auto: true, w: 200, x: 0, y: 0 }, L = layoutText(base); return { ...base, id: uid(), x: R0[1] + (R0[3] - L.w) / 2, y: R0[2] + (R0[4] - L.h) / 2, color: '#ffffff', bg: '#7c3aed', pbox: [R0[1], R0[2], R0[3], R0[4]], tq: num, tqa }; })() : this.ring(R0, '#7c3aed', num, { tq: num, width: 2.2, tqa }); /* v1.27: botão vira roxo cheio */
     const out = [sel, this.pill(px, py, lab, ok == null ? 'gray' : ok ? 'ok' : 'no', { tq: num }), this.pill(px + this.pillW(lab) + 8, py, '↺', 'gray', { tq: num, tqx: num })];
-    if (q.cm) out.push(this.pill(px + this.pillW(lab) + this.pillW('↺') + 16, py, '💬 Comentário', 'amber', { tq: num, tqc: num })); /* v1.79: comentário do professor (aula do Estratégia) */
+    if (q.cm) { const on = typeof Estr !== 'undefined' && Estr.cmEls(note, num).length > 0; out.push(this.pill(px + this.pillW(lab) + this.pillW('↺') + 16, py, on ? this.CM_ON.text : '💬 Comentário', 'amber', { tq: num, tqc: num, ...(on ? this.cmLook(true) : {}) })); } /* v1.79: comentário do professor (aula do Estratégia) */
     return out;
   },
   /* ===== v1.69.2: página do grupo (enunciado igual) — T.gbx = {gid: {items: [nums], box: [pg, x, y, w, h]}}, T.gcur = {gid: num da vez}.
@@ -187,7 +190,15 @@ const Tec = {
     return 1;
   },
   gSyncAll(note, direct) { const T = note.tec; if (!T || !T.gbx) return; for (const gid of Object.keys(T.gbx)) this.gSync(note, gid, direct); },
-  gSwitch(note, gid, n) { const T = note.tec; if (!T.gbx || !T.gbx[gid] || this.gCur(T, gid) === String(n)) return; if (Editor.note === note && typeof NatPage !== 'undefined') NatPage.holdSwap(); /* v1.84.1: troca de item de uma vez */ { const o = this.gCur(T, gid); if (o && T.q[o] && T.q[o].est && typeof Estr !== 'undefined') try { Estr.closeCm(note, o); } catch (_) {} } /* v1.82: o comentário do item que sai fecha */ (T.gcur = T.gcur || {})[gid] = String(n); Editor.markChanged(); this.gSync(note, gid, false, true); },
+  /* v1.88: a página do PDF do item novo fica pronta ANTES da troca — senão os blocos saíam sem o PDF e eram refeitos um a um
+     quando ele chegava (os "quadrados" ao trocar de item do grupo) */
+  async gSwitch(note, gid, n) { const T = note.tec; if (!T.gbx || !T.gbx[gid] || this.gCur(T, gid) === String(n)) return;
+    { const B = T.gbx[gid], pg = note.pages.find((p) => p.pdf && p.pdf.blobId === T.blob && p.pdf.index === B.box[0]), alt = B.var && B.var[B.items.indexOf(String(n))];
+      if (pg && alt != null && Editor.note === note && typeof PdfCache !== 'undefined') { const tk = this._gsw = (this._gsw || 0) + 1, ref = { blobId: pg.pdf.blobId, index: alt }, d = Editor.dpr || devicePixelRatio || 1;
+        const pv = (Editor.ultraQ && Editor.ultraQ() ? Math.min(1.6, 1440 / Math.max(pg.w, pg.h)) : Math.min(1.2, 960 / Math.max(pg.w, pg.h)));
+        try { await Promise.race([Promise.all([PdfCache.render(ref, PdfCache.bucket(Editor.cam.z * d)), PdfCache.render(ref, PdfCache.bucket(pv))]), new Promise((r) => setTimeout(r, 1500))]); } catch (_) {}
+        if (tk !== this._gsw || Editor.note !== note || this.gCur(T, gid) === String(n)) return; } }
+    if (Editor.note === note && typeof NatPage !== 'undefined') NatPage.holdSwap(); /* v1.84.1: troca de item de uma vez */ { const o = this.gCur(T, gid); if (o && T.q[o] && T.q[o].est && typeof Estr !== 'undefined') try { Estr.closeCm(note, o); } catch (_) {} } /* v1.82: o comentário do item que sai fecha */ (T.gcur = T.gcur || {})[gid] = String(n); Editor.markChanged(); this.gSync(note, gid, false, true); },
   /* v1.38.4: refaz as marcas (resposta e dúvida) dos cadernos montados a partir dos dados (T.ans/T.d), na página e no lugar certos.
      Remontagens antigas espalharam marcas para outras questões (o pbox velho entrava na caixa do item e mudava a "dona" no inkPack).
      Só mexe nas questões cujas marcas não batem com o esperado. direct = nota fora do editor (mexe nas listas sem desfazer). */

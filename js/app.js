@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '1.87.0',
+  version: '1.88.0',
   async init() {
     hydrateIcons();
     await Store.init();
@@ -11,7 +11,7 @@ const App = {
     { const M = Store.settings.penMap || {}; let ch = false; for (const k in M) if (M[k] === 'bullet') { M[k] = 'hyphenDirect'; ch = true; } if (ch) Store.saveSettings(); } /* v0.47.1: o botão "só tópico" virou hífen direto */
     Store.purgeOldTrash().catch((e) => console.warn('lixeira', e)); // apaga de vez o que está na lixeira há mais de 30 dias
     this.applyTheme();
-    StableVH.init(); SafeArea.init(); SystemBar.init(); Editor.init(); Editor.initScroll(); Nav.init(); Palm.init(); ZoomGuard.init(); NoteClock.start(); StudyTimer.init().catch((e) => console.warn('cronômetro', e));
+    StableVH.init(); SafeArea.init(); SystemBar.init(); Editor.init(); Editor.initScroll(); Nav.init(); Palm.init(); ZoomGuard.init(); NoteClock.start(); const tmr = StudyTimer._initP = StudyTimer.init().catch((e) => console.warn('cronômetro', e));
     Plugins.init();
     setTimeout(() => Fonts.prewarm(), 4000); // baixa as fontes para funcionarem sem internet
     this.wire();
@@ -19,12 +19,14 @@ const App = {
     const back = await Drive.handleRedirect();
     await Drive.loadTok(); // login de até 1 h atrás continua valendo
     Drive.refreshStatus();
+    await Promise.race([tmr, new Promise((r) => setTimeout(r, 700))]); /* v1.88: os cartões da tela inicial (estudo, plano) já entram no 1º desenho, sem empurrar as pastas depois */
     this.restorePlace(); Library.show(); PdfOpen.init();
     setTimeout(async () => { /* v1.34: cadernos de questões/erros criados antes das capas ganham os dados da capa no índice */
       try { const ids = [...Store.folders.map((f) => f.qNote), Store.settings.tecErrNote].filter((id) => id && Store.heads[id] && Store.heads[id].qb === undefined); for (const id of ids) { const n = await Store.getNote(id); if (n) await Store.putNote(n, { sync: false }); } if (ids.length) Library.render(); } catch (e) { console.warn('capas', e); }
     }, 1500);
-    if (back && Store.heads[back]) this.openNote(back);
-    else this.reopenLast();
+    const op = back && Store.heads[back] ? this.openNote(back) : this.reopenLast();
+    { const show = () => requestAnimationFrame(() => document.documentElement.classList.remove('booting')); /* v1.88: aparece de uma vez (com a nota reaberta, sem passar pela biblioteca) */
+      if (op && op.then) Promise.race([op, new Promise((r) => setTimeout(r, 1500))]).then(show, show); else show(); }
     SplitView.restore();
     if (Drive.configured() && Drive.hasAuth()) Drive.schedule();
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
@@ -44,7 +46,7 @@ const App = {
     if (tried) { try { localStorage.removeItem('traco-reopen-try'); localStorage.removeItem('traco-last-note'); } catch (_) {} logError('A nota "' + ((Store.heads[tried] || {}).title || tried) + '" não pôde ser reaberta automaticamente', 'reabrir'); return; }
     if (!id || !Store.heads[id]) return;
     try { localStorage.setItem('traco-reopen-try', id); } catch (_) {}
-    this.openNote(id).finally(() => setTimeout(() => { try { localStorage.removeItem('traco-reopen-try'); } catch (_) {} }, 8000));
+    return this.openNote(id).finally(() => setTimeout(() => { try { localStorage.removeItem('traco-reopen-try'); } catch (_) {} }, 8000));
   },
   /* v0.24.7: lembra a pasta/visão da biblioteca antes de recarregar (atualização) e volta para ela depois */
   keepPlace() { try { sessionStorage.setItem('traco-lib-place', JSON.stringify({ folder: Library.folder, view: Library.view })); } catch (_) {} },
@@ -71,7 +73,7 @@ const App = {
     } catch (e) { toast('Não consegui verificar: ' + e.message, 3000); }
     finally { btn && btn.classList.remove('spin'); }
   },
-  applyTheme() { const t = Store.settings.theme; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; },
+  applyTheme() { const t = Store.settings.theme; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; try { localStorage.setItem('traco-theme', t || 'auto'); } catch (_) {} if (typeof Native !== 'undefined' && Native.on && Native.bootBg) Native.bootBg(); },
   async openNote(id, focus) {
     if (this._busy) return; this._busy = true;
     try {

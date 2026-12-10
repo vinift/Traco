@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.provider.MediaStore
 import android.util.Base64
@@ -33,6 +34,10 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun info(): String = JSONObject()
         .put("app", "nativo").put("ver", BuildConfigLite.version(a)).put("sdk", Build.VERSION.SDK_INT)
         .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).toString()
+
+    /* v1.88: cor do fundo da abertura (próxima vez que o app abrir) */
+    @JavascriptInterface fun bootBg(c: String) { try { val k = Color.parseColor(c); a.getSharedPreferences("traco", android.content.Context.MODE_PRIVATE).edit().putString("bootBg", c).apply()
+        a.runOnUiThread { a.bootColor = k; a.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(k)) } } catch (_: Exception) {} } /* a página já desenha: tira o ícone do fundo */
 
     /* ---- tinta ---- */
     /* v1.45.10: diagnóstico de memória para o relatório de bug — lido numa thread a cada 2,5 s (getMemoryInfo é lento); a web lê o último */

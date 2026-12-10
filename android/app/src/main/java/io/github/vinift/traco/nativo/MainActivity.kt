@@ -11,6 +11,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.webkit.ValueCallback
@@ -55,6 +58,7 @@ class MainActivity : ComponentActivity() {
     lateinit var bridge: Bridge
     lateinit var page: PageView
     var pageOk = false
+    var bootColor = Color.parseColor("#0b0a0f")
     private var pgPort: WebMessagePortCompat? = null
     private val pgThread by lazy { HandlerThread("traco-pg").apply { start() } }
     val pgHandler by lazy { Handler(pgThread.looper) } /* v1.46.15: mesma fila dos pixels da página (o Bridge.inkClear passa por ela) */
@@ -93,10 +97,20 @@ class MainActivity : ComponentActivity() {
         page = PageView(this)
         pageOk = WebViewFeature.isFeatureSupported(WebViewFeature.CREATE_WEB_MESSAGE_CHANNEL) && WebViewFeature.isFeatureSupported(WebViewFeature.POST_WEB_MESSAGE) &&
             WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER) && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_PORT_SET_MESSAGE_CALLBACK)
+        /* v1.88: abertura sem tela branca — fundo na cor da tela inicial (guardada pela página em bootBg) com o ícone no meio,
+           até a página desenhar; depois só a cor (o ícone não pode aparecer atrás da nota, que tem o WebView transparente) */
+        bootColor = try { Color.parseColor(getSharedPreferences("traco", MODE_PRIVATE).getString("bootBg", null) ?: "#0b0a0f") } catch (_: Exception) { Color.parseColor("#0b0a0f") }
+        try {
+            val ic = getDrawable(R.mipmap.ic_launcher)
+            if (ic != null) {
+                val ld = LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(ColorDrawable(bootColor), ic)); val sz = (96 * resources.displayMetrics.density).toInt()
+                ld.setLayerSize(1, sz, sz); ld.setLayerGravity(1, Gravity.CENTER); window.setBackgroundDrawable(ld)
+            } else window.setBackgroundDrawable(ColorDrawable(bootColor))
+        } catch (_: Exception) { window.setBackgroundDrawable(ColorDrawable(bootColor)) }
         val root = FrameLayout(this)
         root.addView(page, FrameLayout.LayoutParams(-1, -1)) // v1.46: a página da nota fica atrás do WebView (transparente com a nota aberta)
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
-        if (pageOk) web.setBackgroundColor(Color.TRANSPARENT)
+        if (pageOk) web.setBackgroundColor(Color.TRANSPARENT) else web.setBackgroundColor(bootColor)
         root.addView(ink, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
 
@@ -120,7 +134,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? = inbox.intercept(req.url)
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { pgFresh = true } /* v1.53.1: só documento novo (navegação do histórico não passa aqui) */
-            override fun onPageFinished(view: WebView, url: String) { loaded = true; if (pgFresh) { pgFresh = false; pgChannel() }; if (inbox.hasAny()) bridge.event("inbox", null) }
+            override fun onPageFinished(view: WebView, url: String) { if (!loaded) web.postDelayed({ window.setBackgroundDrawable(ColorDrawable(bootColor)) }, 1500); loaded = true; if (pgFresh) { pgFresh = false; pgChannel() }; if (inbox.hasAny()) bridge.event("inbox", null) }
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) {
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {

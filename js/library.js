@@ -390,7 +390,8 @@ async function openSettings(focus) {
     el('div', { class: 'field' }, el('label', {}, 'Tamanho das barras do editor (mais estreitas deixam mais espaço para escrever)'), bar),
     UI.check('Barras em vidro (transparentes)', S.glassBars !== false, (v) => { S.glassBars = v; Store.saveSettings(); const e = document.getElementById('editor'); if (e) e.classList.toggle('noglass', !v); }), /* v1.36 */
     el('div', { class: 'field' }, el('label', {}, 'Tom do vidro das barras'), UI.seg(GLASS_TONES.map((t) => [t[0], t[1]]), S.glassTone || 'light', (v) => { S.glassTone = v; Store.saveSettings(); glassTone(); })), /* v1.77.5 */
-    UI.check('Botão de avançar a escrita (rola de lado até a última palavra ficar à esquerda; arraste para mudar o lugar)', S.advBtn !== false, (v) => { S.advBtn = v; Store.saveSettings(); if (typeof AdvBtn !== 'undefined') AdvBtn.sync(); }), /* v1.84 */
+    UI.check('Botão de avançar a escrita (rola de lado até o fim da última palavra; arraste o botão para mudar o lugar dele)', S.advBtn !== false, (v) => { S.advBtn = v; Store.saveSettings(); if (typeof AdvBtn !== 'undefined') AdvBtn.sync(); }), /* v1.84 */
+    UI.slider('Onde o fim da palavra para ao avançar (0 = na borda esquerda, 50 = no meio)', 0, 60, 5, S.advTo ?? 25, (v) => { S.advTo = v; Store.saveSettings(); }, (v) => v + '%'), /* v1.88 */
     UI.check('Avançar sozinho ao levantar a caneta perto da borda direita', !!S.autoAdvance, (v) => { S.autoAdvance = v; Store.saveSettings(); }),
     UI.check('Esconder as barras do topo enquanto escrevo com a caneta', S.hideWhileWriting !== false, (v) => { S.hideWhileWriting = v; Store.saveSettings(); }),
     UI.slider('Barras voltam depois de parar de escrever', 1, 15, 0.5, +S.writeHideSec || 2.5, (v) => { S.writeHideSec = v; Store.saveSettings(); }, (v) => String(v).replace('.', ',') + ' s'),
@@ -804,7 +805,7 @@ const HomeTop = {
   },
   study() {
     if (typeof StudyReport === 'undefined' || typeof StudyTimer === 'undefined') return null;
-    if (!StudyTimer.st) { clearTimeout(this._w); this._w = setTimeout(() => { const s2 = this.study(), old = $('#homeCards .hc-study'); if (s2 && old) old.replaceWith(s2); this.refreshPlan(); }, 1200); return el('div', { class: 'hc-card hc-study' }); } /* cronômetro ainda carregando */
+    if (!StudyTimer.st) { clearTimeout(this._w); const upd = () => { const s2 = this.study(), old = $('#homeCards .hc-study'); if (s2 && old) old.replaceWith(s2); this.refreshPlan(); }; if (StudyTimer._initP && !this._wp) { this._wp = 1; StudyTimer._initP.then(() => { this._wp = 0; upd(); }); } else this._w = setTimeout(upd, 1200); /* v1.88: atualiza assim que o cronômetro carrega (antes esperava 1,2 s fixos) */ return el('div', { class: 'hc-card hc-study' }); } /* cronômetro ainda carregando */
     const R = StudyReport, T = StudyTimer, map = R.dayMap(), goal = R.goalMs(), day = (back) => { const x = new Date(); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - back); return T.dayKey(x.getTime()); };
     const today = R.sum(map[day(0)]), frac = goal ? Math.min(1, today / goal) : today > 0 ? 1 : 0;
     const streak = R.streaks(map).cur; /* v0.50: meta de dias úteis/fim de semana e dias de pausa */

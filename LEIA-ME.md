@@ -153,6 +153,21 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.88.0
+
+- **Abertura mais limpa:** o app abre direto no tema certo (sem o quadro claro antes do escuro) e aparece de uma vez, já com os cartões "Estudo de hoje" e "Hoje no plano" no lugar. Antes, eles chegavam ~1 s depois e empurravam as pastas para baixo. Se a última nota estava aberta, ela aparece direto, sem passar pela biblioteca. No app nativo (depois de instalar o APK novo), a tela branca da abertura virou o fundo escuro com o ícone do Traço.
+- **Botão 💬 Comentário:** fica aceso (âmbar cheio, com ▴) enquanto o comentário do professor está aberto. Fechado, volta ao clarinho.
+- **Botão de avançar a escrita:** rola um pouco menos. O fim da última palavra para a um quarto da tela (antes ia até a borda esquerda). Dá para mudar em Configurações → Aparência e barras → "Onde o fim da palavra para ao avançar" (0% = na borda, 50% = no meio).
+- **Trocar de item do grupo (enunciados iguais) sem quadrados:** a página do PDF do item novo é preparada antes da troca, então ela muda inteira de uma vez, sem pedaços aparecendo um a um.
+- **Sumário no tema escuro:** a escrita dos itens (atalhos e tópicos) aparece clara no fundo escuro, mantendo as cores.
+- **Gerenciar sumário:** janela grande no centro da tela (⋯ → Gerenciar sumário, ou "⤢ Gerenciar" no Meu sumário):
+  - renomear digitando direto na lista (vazio = mostra a escrita);
+  - ✍️ ler a escrita do item (precisa de internet), com as outras leituras para escolher;
+  - **Aa** corrigir a ortografia (acentos e letras trocadas, usando o dicionário e as palavras das suas notas e PDFs; siglas ficam como estão);
+  - "Selecionar vários": subir/descer nível, pôr dentro de um título, ler, corrigir ou excluir vários de uma vez;
+  - arrastar pela alça ⠿;
+  - prévia da página do item à direita (durante o arrasto, mostra a do lugar onde vai cair). Os botões "Ler as escritas" e "Corrigir todos" agem no sumário inteiro.
+
 ## Novidades da v1.87.0
 
 - **Botão de avançar a escrita:** agora o FIM da última palavra vai para a borda esquerda (antes era o começo), sobrando mais espaço para continuar.

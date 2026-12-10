@@ -2089,3 +2089,39 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 /* v1.87: atalhos no sumário */
 .toc-qk{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-bottom:1px solid var(--line)}
 .toc-qk>span{font-size:.9em;font-weight:600}
+/* v1.88: abertura — o app fica invisível (só o fundo) até a tela inicial ou a nota reaberta estarem prontas, e aparece de uma vez */
+#app{transition:opacity .18s ease-out}
+html.booting #app{opacity:0;transition:none}
+/* v1.88: recortes da escrita no sumário (atalhos, tópicos) legíveis no tema escuro — preto vira branco, as cores mantêm o tom */
+:root[data-theme="dark"] .ol-crop{filter:invert(1) hue-rotate(180deg)}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .ol-crop{filter:invert(1) hue-rotate(180deg)} }
+html.booting,html.booting body{background:var(--home)}
+/* v1.88: Gerenciar sumário (janela grande no centro) */
+.modal.tg-modal{width:min(1120px,96vw);height:min(880px,90vh)}
+.tg-modal .mb{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;padding-bottom:8px}
+.tg-mgr{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+.tg-bar,.tg-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tg-bar .sp,.tg-acts .sp{flex:1}
+.tg-acts{padding:6px 8px;border-radius:12px;background:var(--accent-soft)}
+.tg-acts>b{font-size:13px;margin-right:4px}
+.tg-acts .tg-del{color:var(--danger)}
+.tg-cols{display:flex;gap:14px;flex:1;min-height:0}
+.tg-list{flex:1.5;min-width:0;overflow:auto;padding-right:4px}
+.tg-prev{flex:1;min-width:0;overflow:auto;border-radius:14px;background:var(--panel2);padding:8px}
+.tg-ph{display:flex;align-items:center;justify-content:space-between;margin:0 2px 6px}
+.tg-cv{display:block;width:100%;height:auto;border-radius:8px;box-shadow:var(--shadow);background:#fff}
+@media (max-width:760px){ .tg-prev{display:none} }
+.tg-row{min-height:48px;border-radius:10px;gap:6px}
+.tg-row.sel{background:var(--accent-soft)}
+.tg-row.foc{box-shadow:inset 0 0 0 2px var(--accent)}
+.tg-name{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.tg-crop{height:30px;max-width:42%;flex:none}
+.tg-in{flex:1;min-width:70px;width:100%;font-size:14.5px;padding:7px 10px}
+.tg-b{font-size:13px;font-weight:700;min-width:34px}
+.tg-pg{border:0;background:var(--panel2);border-radius:8px;padding:4px 8px;cursor:pointer;color:var(--muted)}
+.tg-ck{flex:none;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--muted);display:grid;place-items:center;font-size:13px;color:#fff}
+.tg-ck.on{background:var(--accent);border-color:var(--accent)}
+.tg-alts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 6px}
+.tg-alts small{color:var(--muted)}
+.tg-ilist{max-height:55vh;overflow:auto;display:flex;flex-direction:column}
+.tg-ilist .ol-item{border:0;background:transparent;text-align:left;width:100%;color:inherit}
