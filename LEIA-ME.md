@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.5.0
+
+- Flashcards → "Todos os cartões" agora mostra uma pasta por matéria (quantos cartões, novos e suspensos). Toque na pasta para ver os cartões dela; "‹ Matérias" volta. A busca com uma pasta aberta procura só nela; sem pasta aberta, procura em todas.
+- Gerar cartões de novo manda só o que é novo: página que já virou cartão e em que você escreveu mais vai só com as linhas novas, junto com a lista dos cartões que já existem dela (para a IA não repetir). Página sem nada novo nem é enviada. Vale para a API, para o chat do Claude e para o arquivo do Drive (/flashcards).
+- Páginas que viraram cartão antes desta versão: na primeira vez vão inteiras, mas com a lista dos cartões já feitos; daí em diante, só o trecho novo.
+
 ## Novidades da v2.4.5
 
 - Caderno de questões: nos itens com o mesmo enunciado, a pílula ✏️ Rascunho não fica mais por cima do ✓/✗, do ↺ e do 💬 Comentário depois de responder — ela vai para depois delas, na mesma linha.

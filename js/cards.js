@@ -1,6 +1,6 @@
 'use strict';
 /* ===== v2.0 — Flashcards gerados pela IA (das suas notas e das questões que você erra) =====
-   Dados em meta 'cards' = {v, list:[card], src:{chave: assinatura}, batch, day:{d, n}} (vai no backup: Drive.configPack).
+   Dados em meta 'cards' = {v, list:[card], src:{chave: assinatura}, tx:{chave: linhas já feitas}, sent:{chave: [linhas, assinatura] enviadas pelo chat}, batch, day:{d, n}} (vai no backup: Drive.configPack).
    card = {id, f (frente), b (verso), src:{k:'n', n:nota, p:página} | {k:'q', q:id da questão, n:caderno, num}, sb (pasta-matéria|null),
            t (criado), due (ms), iv (dias), ef (facilidade), r (acertos seguidos), l (lapsos), sus?, ed? (editado à mão), u (alterado)}
    `src` guarda o que já foi enviado (página: assinatura da leitura da escrita; questão: 1) → nada é pago duas vezes.
@@ -12,6 +12,7 @@ const Cards = {
   D: null, NEW_DEF: 20,
   SYS_NOTES: 'Você cria flashcards em português do Brasil para um estudante de concursos públicos (por exemplo, Polícia Federal e PRF).\n' +
     'Você recebe o texto das anotações À MÃO dele, lido por reconhecimento de escrita: pode ter erros de leitura, palavras trocadas e abreviações. Corrija o que for óbvio pelo contexto e ignore trechos ilegíveis ou sem sentido.\n' +
+    'Página com trecho="novo": já houve cartões dela; veio só o que foi escrito depois. <ja_existem> = cartões que já existem da página: NÃO repita nem reescreva esses (sem nada novo = nenhum cartão).\n' +
     'Regras dos cartões:\n- Um fato ou conceito por cartão (atômico). Frente: pergunta direta e curta. Verso: resposta curta (até 2 frases), sem repetir a pergunta.\n' +
     '- Só o que está nas anotações: não acrescente fatos de fora. Se a anotação estiver incompleta, faça o cartão só do que dá para entender.\n' +
     '- Priorize o que costuma cair em prova: definições, exceções, prazos, números, listas curtas, diferenças entre conceitos parecidos.\n' +
@@ -70,6 +71,11 @@ const Cards = {
     for (const e of p.elements || []) if (e.type === 'text' && e.text && e.text.trim()) parts.push(e.text.trim());
     return parts.join('\n').replace(/\n{3,}/g, '\n\n');
   },
+  /* v2.5: linhas da página que já viraram cartão (D.tx[chave] = códigos curtos das linhas, separados por espaço) → página escrita depois manda só o trecho novo */
+  lineKey(l) { const t = l.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); if (t.length < 4) return null; let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); },
+  txKeys(tx) { return [...new Set(tx.split('\n').map((l) => this.lineKey(l)).filter(Boolean))].join(' '); },
+  newLines(tx, old) { const S = new Set(old.split(' ')); return tx.split('\n').filter((l) => { const k = this.lineKey(l); return k && !S.has(k); }).join('\n'); },
+  haveFronts(pid) { return this.D.list.filter((c) => c.src && c.src.p === pid).slice(0, 40).map((c) => c.f); },
   pageSig(p) { return (p.ocr ? p.ocr.sig : '') + '|' + this.pageText(p).length; },
   async readNote(id, onStep) {
     let n = await Store.getNote(id); if (!n || n.tec) return null; /* cadernos de questões ficam de fora (as questões vêm pelo caminho delas) */
@@ -84,10 +90,11 @@ const Cards = {
     for (const id of ids) {
       const n = await this.readNote(id, onStep); if (!n) continue; const sb = subjectOfNote(id), items = [];
       n.pages.forEach((p, i) => { if (p.pdf) return; /* v2.0.2: páginas de PDF (aulas do Estratégia etc.) ficam de fora, mesmo com anotação */ const tx = this.pageText(p), key = 'p:' + id + ':' + p.id, sig = this.pageSig(p); if (tx.length < 40) return; if (D.src[key] === sig) { skipped++; return; }
-        items.push({ key, sig, i: i + 1, text: tx.slice(0, 6000), src: { k: 'n', n: id, p: p.id }, sb: RevPlan.real(sb) ? sb.key : null, nt: n.title || 'Sem título', sn: RevPlan.real(sb) ? sb.name : '' }); });
+        let text = tx, part = 0, have = null; if (D.src[key] != null) { have = this.haveFronts(p.id); const old = D.tx && D.tx[key]; if (old != null) { text = this.newLines(tx, old); if (text.replace(/\s/g, '').length < 25) { skipped++; return; } part = 1; } } /* v2.5: já virou cartão e foi escrita depois → só as linhas novas (+ os cartões que já existem, para não repetir) */
+        items.push({ key, sig, i: i + 1, text: text.slice(0, 6000), full: this.txKeys(tx), part, have, src: { k: 'n', n: id, p: p.id }, sb: RevPlan.real(sb) ? sb.key : null, nt: n.title || 'Sem título', sn: RevPlan.real(sb) ? sb.name : '' }); });
       for (let k = 0; k < items.length;) { let len = 0, j = k; while (j < items.length && (j === k || len + items[j].text.length < 14000)) len += items[j++].text.length; /* até ~14 mil letras por pedido */
         const ch = items.slice(k, j); k = j;
-        const user = `Anotações da nota "${n.title || 'Sem título'}"${RevPlan.real(sb) ? ` (matéria: ${sb.name})` : ''}.\n\n` + ch.map((x) => `<pagina n="${x.i}">\n${x.text}\n</pagina>`).join('\n\n');
+        const user = `Anotações da nota "${n.title || 'Sem título'}"${RevPlan.real(sb) ? ` (matéria: ${sb.name})` : ''}.\n\n` + ch.map((x) => `<pagina n="${x.i}"${x.part ? ' trecho="novo"' : ''}>\n${x.text}${this.haveTxt(x)}\n</pagina>`).join('\n\n');
         out.push({ kind: 'n', label: n.title || 'Sem título', items: ch, est: ch.length * 4, p: AI.params(this.SYS_NOTES, user, this.SCHEMA, 8000) }); }
     }
     return { reqs: out, skipped };
@@ -119,7 +126,7 @@ const Cards = {
     const D = this.D, now = Date.now(), t0 = this.d0(now); let n = 0;
     for (const c of (res && res.cards) || []) { const it = req.items.find((x) => x.i === c.i); const f = (c.f || '').trim(), b = (c.b || '').trim(); if (!it || !f || !b) continue;
       D.list.push({ id: uid(), f, b, src: it.src, sb: it.sb, t: now + n, due: t0, iv: 0, ef: 2.5, r: 0, l: 0, ai: 1, u: now }); n++; }
-    for (const it of req.items) D.src[it.key] = it.sig; return n;
+    for (const it of req.items) { D.src[it.key] = it.sig; if (it.full != null) (D.tx || (D.tx = {}))[it.key] = it.full; } return n;
   },
 
   /* ---------- gerar: escolher → prévia do custo → agora ou em lote ---------- */
@@ -172,7 +179,7 @@ const Cards = {
     else toast(`${made} cartões novos · custou ${AI.usd(AI.ledger().spent - spent0)}`, 4000);
   },
   async runBatch(reqs) {
-    const map = {}, list = reqs.map((r, k) => { const id = 'r' + k; map[id] = { kind: r.kind, items: r.items.map((x) => ({ key: x.key, sig: x.sig, i: x.i, src: x.src, sb: x.sb })) }; return { custom_id: id, params: r.p }; });
+    const map = {}, list = reqs.map((r, k) => { const id = 'r' + k; map[id] = { kind: r.kind, items: r.items.map((x) => ({ key: x.key, sig: x.sig, i: x.i, src: x.src, sb: x.sb, full: x.full })) }; return { custom_id: id, params: r.p }; });
     const b = await AI.batchCreate(list); this.D.batch = { id: b.id, t: Date.now(), n: reqs.length, map }; await this.save();
     toast('Enviado em lote. Os cartões aparecem sozinhos quando ficarem prontos (o app confere a cada 2 minutos).', 5000); this.refresh(); this.pollSoon(60000);
   },
@@ -184,12 +191,14 @@ const Cards = {
     'Sou estudante de concursos públicos (ex.: Polícia Federal, PRF). Há dois tipos de item:\n' +
     '1) <pagina>: texto das minhas anotações À MÃO, lido por reconhecimento de escrita (pode ter erros de leitura; corrija o óbvio pelo contexto e ignore o ilegível). Faça até 6 cartões por página, só do que está escrito, priorizando definições, exceções, prazos, números, listas curtas e diferenças entre conceitos. Página sem conteúdo de estudo = nenhum cartão.\n' +
     '2) <questao>: questão que errei ou em que tive dúvida, com o gabarito oficial. Faça 1 cartão (2 se cobrar dois pontos diferentes) que ensine o ponto cobrado, mirando a pegadinha; siga o gabarito oficial.\n' +
+    'Página com trecho="novo": já fiz cartões dela antes; veio só o que escrevi depois. Página com <ja_existem>: são os cartões que já tenho dela, NÃO repita nem reescreva esses (faça só do que falta; se nada falta, nenhum cartão).\n' +
     'Cada cartão: um fato por cartão; frente = pergunta direta e curta; verso = resposta em até 2 frases (com o porquê, nas questões). Não invente fatos de fora do material.\n' +
     'RESPONDA SOMENTE com um bloco de código JSON neste formato, copiando em "k" o código do item de onde o cartão saiu:\n' +
     '```json\n{"traco_cards":1,"cards":[{"k":"código do item","f":"frente","b":"verso"}]}\n```\n',
+  haveTxt(x) { return x.have && x.have.length ? '\n<ja_existem>\n' + x.have.map((f) => '- ' + f).join('\n') + '\n</ja_existem>' : ''; },
   itemBlock(x) {
     if (x.src.k === 'q') return `<questao k="${x.key}">\nMatéria: ${x.mat || '—'}${x.ass ? ' · Assunto: ' + x.ass : ''}\nGabarito oficial: ${x.g === 'C' ? 'CERTO' : x.g === 'E' ? 'ERRADO' : x.g || 'não informado'}\nSituação: ${x.st === 'duv' ? 'acertei com dúvida' : 'errei' + (x.nE > 1 ? ` (${x.nE} vezes)` : '')}\nEnunciado:\n${x.text}\n</questao>`;
-    return `<pagina k="${x.key}" nota="${(x.nt || '').replace(/"/g, "'")}"${x.sn ? ` materia="${x.sn}"` : ''}>\n${x.text}\n</pagina>`;
+    return `<pagina k="${x.key}" nota="${(x.nt || '').replace(/"/g, "'")}"${x.sn ? ` materia="${x.sn}"` : ''}${x.part ? ' trecho="novo"' : ''}>\n${x.text}${this.haveTxt(x)}\n</pagina>`;
   },
   chatParts(reqs, max = 60000) {
     const items = reqs.flatMap((r) => r.items), parts = []; let cur = [];
@@ -199,6 +208,7 @@ const Cards = {
     return parts.map((L, i) => this.CHAT_HEAD + (parts.length > 1 ? `\n(Parte ${i + 1} de ${parts.length}: responda só sobre os itens desta parte.)\n` : '') + '\n' + L.join('\n\n'));
   },
   async chatExport(reqs) {
+    { const D = await this.load(), S = (D.sent = D.sent || {}); for (const r of reqs) for (const x of r.items) if (x.full != null) S[x.key] = [x.full, x.sig]; await this.save(); } /* v2.5: linhas enviadas, marcadas como feitas quando os cartões voltam */
     const parts = this.chatParts(reqs), n = reqs.reduce((a, r) => a + r.items.length, 0), stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-');
     const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copiado. Cole no chat do Claude.', 2200); } catch (_) { toast('Não deu para copiar; use Compartilhar', 2500); } };
     const share = async (t, i) => { const f = new File([t], `traco-flashcards-${stamp}${parts.length > 1 ? '-parte' + (i + 1) : ''}.txt`, { type: 'text/plain' }); try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Material para flashcards' }); else downloadBlob(f, f.name); } catch (_) {} };
@@ -260,7 +270,7 @@ const Cards = {
       else if (k.startsWith('p:')) { const [, nid, pid] = k.split(':'); if (Store.heads[nid]) { if (!notes.has(nid)) notes.set(nid, await Store.getNote(nid)); const nt = notes.get(nid), pg = nt && nt.pages.find((p) => p.id === pid); if (pg) { src = { k: 'n', n: nid, p: pid }; sig = this.pageSig(pg); const s2 = subjectOfNote(nid); if (RevPlan.real(s2)) sb = s2.key; } } }
       if (!src) { skip++; continue; }
       this.D.list.push({ id: uid(), f, b, src, sb, t: now + n, due: t0, iv: 0, ef: 2.5, r: 0, l: 0, ai: 2, u: now }); have.add(f + '\u0001' + b); n++;
-      if (!seen.has(k)) { seen.add(k); this.D.src[k] = sig; }
+      if (!seen.has(k)) { seen.add(k); this.D.src[k] = sig; if (k.startsWith('p:')) { const T = (this.D.tx = this.D.tx || {}), S = this.D.sent || {}; if (Array.isArray(S[k])) this.D.src[k] = S[k][1]; /* assinatura de quando foi enviado: o que foi escrito depois ainda vai na próxima */ T[k] = S[k] != null ? (Array.isArray(S[k]) ? S[k][0] : S[k]) : this.txKeys(this.pageText(notes.get(k.split(':')[1]).pages.find((p) => p.id === k.split(':')[2]))); delete S[k]; } }
     }
     await this.save(); return { n, skip };
   },
@@ -313,14 +323,21 @@ const Cards = {
   CTX_RE: /\b(n[oa]|d[oa]|a[o]?|pel[oa]|nest[ea]|dest[ea]|ness[ea]|dess[ea]|segundo o|conforme o|de acordo com o)\s+(texto|trecho|excerto|fragmento|par[aá]grafo|per[ií]odo|primeiro per[ií]odo|verso|estrofe|poema|charge|tirinha|quadrinho|enunciado)\b|\blinhas?\s*\d|\bl\.\s*\d|\b\d+[ºo°]?\s*(par[aá]grafo|per[ií]odo)|\bo autor\b|\ba autora\b|\bno contexto\b|\b(refere-se|retoma|faz refer[eê]ncia)\b/i,
   ctxDep(c) { return this.CTX_RE.test(c.f || ''); },
   viewAll(render) {
-    const D = this.D, out = el('div', { class: 'fc-all' }, this.tabs(render)), q = el('input', { class: 'rp-in fc-q', type: 'search', placeholder: 'Buscar nos cartões…', value: this._q || '' }), list = el('div', { class: 'fc-list' });
+    const D = this.D, out = el('div', { class: 'fc-all' }, this.tabs(render)), fn0 = this._fold != null && (D.list.map((c) => this.subj(c)).find((x) => x.key === this._fold) || {}).name, q = el('input', { class: 'rp-in fc-q', type: 'search', placeholder: fn0 ? 'Buscar em ' + fn0 + '…' : 'Buscar nos cartões…', value: this._q || '' }), list = el('div', { class: 'fc-list' });
     const paint = () => { this._q = q.value; const s = q.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); list.innerHTML = '';
       const cx = D.list.filter((c) => this.ctxDep(c)), cxOn = cx.filter((c) => !c.sus);
       if (this._ctx) list.append(el('div', { class: 'fc-ctx' }, el('span', {}, `${cx.length} ${cx.length === 1 ? 'cartão parece' : 'cartões parecem'} depender do texto da prova (${cxOn.length} ativos). Toque num cartão para editar ou suspender.`),
         cxOn.length ? el('button', { class: 'btn', onclick: async () => { if (!(await confirmBox('Suspender estes cartões', `${cxOn.length} cartões param de aparecer no estudo. Dá para reativar um por um tocando nele (desmarcar "Suspender").`, 'Suspender'))) return; for (const c of cxOn) c.sus = true; await this.save(); this.refresh(); paint(); } }, `Suspender ${cxOn.length}`) : null,
         el('button', { class: 'btn ghost', onclick: () => { this._ctx = false; paint(); } }, 'Mostrar todos')));
       else if (cxOn.length) list.append(el('button', { class: 'fc-ctx fc-ctxb', onclick: () => { this._ctx = true; paint(); } }, `🔎 ${cxOn.length} ${cxOn.length === 1 ? 'cartão parece' : 'cartões parecem'} depender do texto da prova (ex.: "no texto", "o trecho") — ver`));
-      const L = D.list.filter((c) => (!this._ctx || this.ctxDep(c)) && (!s || (c.f + ' ' + c.b).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(s))).sort((a, b) => b.t - a.t);
+      const fk = this._ctx ? null : this._fold; /* v2.5: pastas por matéria (busca sem pasta aberta = em todas) */
+      if (fk == null && !s && !this._ctx) { const by = new Map(); for (const c of D.list) { const sb = this.subj(c), o = by.get(sb.key) || { sb, n: 0, nw: 0, sus: 0 }; o.n++; if (c.sus) o.sus++; else if (c.r + c.l === 0) o.nw++; by.set(sb.key, o); }
+        const F = [...by.values()].sort((x, y) => (x.sb.key === '~') - (y.sb.key === '~') || x.sb.name.localeCompare(y.sb.name, 'pt-BR'));
+        for (const o of F) list.append(el('button', { class: 'fc-srow fc-fold', onclick: () => { this._fold = o.sb.key; q.placeholder = 'Buscar em ' + o.sb.name + '…'; paint(); } }, el('i', { class: 'sr-dot', style: { background: o.sb.color } }), el('span', {}, '📁 ' + o.sb.name), el('small', {}, `${o.n} ${o.n === 1 ? 'cartão' : 'cartões'}` + (o.nw ? ` · ${o.nw} ${o.nw === 1 ? 'novo' : 'novos'}` : '') + (o.sus ? ` · ${o.sus} ${o.sus === 1 ? 'suspenso' : 'suspensos'}` : '')), el('b', {}, '›')));
+        if (!F.length) list.append(el('p', { class: 'muted' }, 'Nenhum cartão.')); return; }
+      if (fk != null) { const sb0 = D.list.map((c) => this.subj(c)).find((x) => x.key === fk) || { name: 'Sem matéria', color: 'var(--muted)' };
+        list.append(el('div', { class: 'fc-fhead' }, el('button', { class: 'btn ghost', onclick: () => { this._fold = null; q.placeholder = 'Buscar nos cartões…'; paint(); } }, '‹ Matérias'), el('i', { class: 'sr-dot', style: { background: sb0.color } }), el('b', {}, sb0.name))); }
+      const L = D.list.filter((c) => (fk == null || this.subj(c).key === fk) && (!this._ctx || this.ctxDep(c)) && (!s || (c.f + ' ' + c.b).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(s))).sort((a, b) => b.t - a.t);
       for (const c of L.slice(0, 300)) { const sb = this.subj(c); list.append(el('button', { class: 'fc-row' + (c.sus ? ' sus' : ''), onclick: () => this.edit(c, paint) }, el('i', { class: 'sr-dot', style: { background: sb.color } }), el('span', { class: 'fc-rf' }, c.f), el('span', { class: 'fc-rb' }, c.b), el('small', {}, c.sus ? 'suspenso' : c.r + c.l === 0 ? 'novo' : 'volta ' + new Date(c.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })))); }
       if (L.length > 300) list.append(el('p', { class: 'muted' }, `Mostrando 300 de ${L.length}. Use a busca.`)); if (!L.length) list.append(el('p', { class: 'muted' }, 'Nenhum cartão.')); };
     q.oninput = debounce(paint, 200); paint(); out.append(q, list); return out;

@@ -566,7 +566,7 @@ const Drive = {
     if (j.cards && Array.isArray(j.cards.list)) { /* v2.0: junta os cartões pelo id (o mais alterado vence) e o que já foi enviado à IA */
       const C = (await DB.get('meta', 'cards')) || { v: 1, list: [], src: {}, batch: null, day: null }, by = new Map(C.list.map((c) => [c.id, c])); let ch = 0;
       for (const c of j.cards.list) { const o = by.get(c.id); if (!o) { C.list.push(c); ch++; } else if ((c.u || 0) > (o.u || 0)) { Object.assign(o, c); ch++; } }
-      for (const [k, v] of Object.entries(j.cards.src || {})) if (C.src[k] == null) { C.src[k] = v; ch++; }
+      for (const [k, v] of Object.entries(j.cards.src || {})) if (C.src[k] == null) { C.src[k] = v; ch++; } C.tx = C.tx || {}; for (const [k, v] of Object.entries(j.cards.tx || {})) if (C.tx[k] == null) { C.tx[k] = v; ch++; } /* v2.5 */
       if (ch) { await DB.put('meta', C, 'cards'); if (typeof Cards !== 'undefined') Cards.D = null; n++; } }
     if (j.aiLedger && !(await DB.get('meta', 'aiLedger'))) { await DB.put('meta', j.aiLedger, 'aiLedger'); n++; }
     if (j.coach && j.coach.at) { const c = await DB.get('meta', 'coach'); if (!c || (c.at || 0) < j.coach.at) { await DB.put('meta', j.coach, 'coach'); n++; } } /* v2.1: orientação da IA */
