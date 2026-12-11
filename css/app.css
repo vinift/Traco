@@ -2373,3 +2373,4 @@ html.booting,html.booting body{background:var(--home)}
 .aiq-b.c{color:#16a34a}.aiq-b.e{color:#dc2626}
 /* v2.3.1: páginas da IA e dos flashcards rolam (o conteúdo passava da tela e ficava preso) */
 .fc-page .fc-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;max-width:none;width:100%;box-sizing:border-box;padding:12px max(16px,calc((100% - 980px) / 2)) calc(40px + var(--sab,0px))}
+.ait-all{margin-left:auto;border:0;background:transparent;color:var(--accent);font-weight:600;font-size:12px;cursor:pointer}

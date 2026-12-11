@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.2
+
+- **Várias notas de uma vez** no **Resumo** e no **Sumário automático** (a Correção da escrita já aceitava): cada nota escolhida recebe o próprio resumo/sumário. Na lista de notas, cada matéria tem **"marcar todas"**.
+
 ## Novidades da v2.3.1
 
 - **A aba IA (e a tela de flashcards) voltou a rolar:** o conteúdo passava da tela e ficava preso.

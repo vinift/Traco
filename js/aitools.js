@@ -13,9 +13,9 @@ const AITools = {
   FILE: 'traco-pedido.txt',
   TASKS: [
     { k: 'ocr', ic: '✍️', t: 'Corrigir a leitura da escrita', d: 'A IA arruma os erros do reconhecimento da sua letra. Melhora flashcards, resumos e a orientação.', pick: 'notes' },
-    { k: 'resumo', ic: '📝', t: 'Resumo de uma nota', d: 'Resumo em tópicos que entra como página nova no fim da nota.', pick: 'note' },
+    { k: 'resumo', ic: '📝', t: 'Resumo das notas', d: 'Resumo em tópicos que entra como página nova no fim de cada nota escolhida.', pick: 'notes' },
     { k: 'simulado', ic: '🎯', t: 'Simulado sob medida', d: 'Itens Certo/Errado no estilo CEBRASPE, feitos das suas notas, nos assuntos em que você mais erra.', pick: 'subjects' },
-    { k: 'sumario', ic: '📑', t: 'Sumário automático', d: 'Títulos por página para o sumário de uma nota longa.', pick: 'note' },
+    { k: 'sumario', ic: '📑', t: 'Sumário automático', d: 'Títulos por página para o sumário das notas escolhidas.', pick: 'notes' },
     { k: 'plano', ic: '📅', t: 'Ajuste do plano de estudos', d: 'Sugere quanto tempo dar a cada matéria na semana, pelo seu desempenho.' },
     { k: 'semana', ic: '📊', t: 'Resumo da semana', d: 'O que melhorou, o que piorou e onde focar.' },
   ],
@@ -48,11 +48,12 @@ const AITools = {
       let body = '', left = 90000; for (const id of sel.notes) { if (left <= 0) break; say && say('Lendo ' + ((Store.heads[id] || {}).title || 'nota') + '…'); const b = await this.pagesBlock(id, left, 4000); left -= b.used; body += `\n### ${(Store.heads[id] || {}).title || 'Nota'}\n` + b.txt; }
       return this.HEAD('ocr', 'Corrija o texto de cada página: erros de leitura da letra, palavras trocadas, acentos e abreviações óbvias. NÃO resuma, NÃO acrescente conteúdo, mantenha a ordem e as quebras de linha. Termos técnicos (informática, direito, contabilidade, lógica) devem ficar com a grafia correta.\nFormato: ```json\n{"traco_ia":"ocr","paginas":[{"k":"p:...","texto":"texto corrigido"}]}\n```\nInclua só as páginas que você mudou.') + body;
     }
-    if (k === 'resumo' || k === 'sumario') {
-      const id = sel.note, b = await this.pagesBlock(id, 90000, 3000), title = (Store.heads[id] || {}).title || 'Nota';
-      const o = k === 'resumo' ? 'Faça um RESUMO desta nota para revisão: tópicos curtos e objetivos, agrupados por assunto, com as definições, exceções, prazos e números que caem em prova. Não invente nada que não esteja nas anotações.\nFormato: ```json\n{"traco_ia":"resumo","k_nota":"n:' + id + '","titulo":"título do resumo","secoes":[{"titulo":"assunto","topicos":["tópico curto"]}]}\n```'
-        : 'Monte o SUMÁRIO desta nota: para cada página que começa um assunto novo, um título curto (até 60 letras). Níveis: 1 = assunto principal, 2 = subtópico. Não repita títulos.\nFormato: ```json\n{"traco_ia":"sumario","k_nota":"n:' + id + '","itens":[{"k":"p:...","t":"título","lv":1}]}\n```';
-      return this.HEAD(k, o) + `\n## Nota: ${title}\n` + b.txt;
+    if (k === 'resumo' || k === 'sumario') { /* v2.3.2: várias notas por pedido (uma entrada por nota na resposta) */
+      const ids = sel.notes || [sel.note]; let body = '', left = 100000;
+      for (const id of ids) { if (left <= 0) break; say && say('Lendo ' + ((Store.heads[id] || {}).title || 'nota') + '…'); const b = await this.pagesBlock(id, Math.min(left, 40000), 3000); left -= b.used; if (b.txt) body += `\n## Nota: ${(Store.heads[id] || {}).title || 'Nota'} (k_nota "n:${id}")\n` + b.txt; }
+      const o = k === 'resumo' ? 'Faça um RESUMO de CADA nota abaixo, para revisão: tópicos curtos e objetivos, agrupados por assunto, com as definições, exceções, prazos e números que caem em prova. Não invente nada que não esteja nas anotações. Uma entrada por nota.\nFormato: ```json\n{"traco_ia":"resumo","notas":[{"k_nota":"n:...","titulo":"título do resumo","secoes":[{"titulo":"assunto","topicos":["tópico curto"]}]}]}\n```'
+        : 'Monte o SUMÁRIO de CADA nota abaixo: para cada página que começa um assunto novo, um título curto (até 60 letras). Níveis: 1 = assunto principal, 2 = subtópico. Não repita títulos. Uma entrada por nota.\nFormato: ```json\n{"traco_ia":"sumario","notas":[{"k_nota":"n:...","itens":[{"k":"p:...","t":"título","lv":1}]}]}\n```';
+      return this.HEAD(k, o) + body;
     }
     if (k === 'simulado') {
       const A = this.accBy(now - 60 * day, now), keys = sel.subjects, weak = A.ass.filter((o) => keys.includes(o.sb.key) && o.t >= 2).sort((x, y) => this.pc(x) - this.pc(y)).slice(0, 15);
@@ -85,8 +86,9 @@ const AITools = {
     const subs = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     if (t.pick === 'notes' || t.pick === 'note') {
       const one = t.pick === 'note', sel = new Set(), box = el('div', { class: 'fc-pick' });
-      for (const f of subs) { const ids = this.notesOf(f.id); if (!ids.length) continue; box.append(el('div', { class: 'ait-sub' }, el('i', { class: 'sr-dot', style: { background: f.color || 'var(--accent)' } }), f.name));
-        for (const id of ids) { const h = Store.heads[id], b = el('button', { class: 'fc-opt', onclick: () => { if (one) { sel.clear(); box.querySelectorAll('.fc-opt.on').forEach((x) => x.classList.remove('on')); } sel.has(id) ? sel.delete(id) : sel.add(id); b.classList.toggle('on', sel.has(id)); } }, el('b', {}, h.title || 'Sem título'), el('small', {}, `${h.pages || '?'} páginas · alterada ${new Date(h.updated || 0).toLocaleDateString('pt-BR')}`)); box.append(b); } }
+      for (const f of subs) { const ids = this.notesOf(f.id); if (!ids.length) continue; const btns = [];
+        box.append(el('div', { class: 'ait-sub' }, el('i', { class: 'sr-dot', style: { background: f.color || 'var(--accent)' } }), f.name, one ? null : el('button', { class: 'ait-all', onclick: () => { const all = ids.every((x) => sel.has(x)); ids.forEach((x) => all ? sel.delete(x) : sel.add(x)); btns.forEach(([x, b]) => b.classList.toggle('on', sel.has(x))); } }, 'marcar todas')));
+        for (const id of ids) { const h = Store.heads[id], b = el('button', { class: 'fc-opt', onclick: () => { if (one) { sel.clear(); box.querySelectorAll('.fc-opt.on').forEach((x) => x.classList.remove('on')); } sel.has(id) ? sel.delete(id) : sel.add(id); b.classList.toggle('on', sel.has(id)); } }, el('b', {}, h.title || 'Sem título'), el('small', {}, `${h.pages || '?'} páginas · alterada ${new Date(h.updated || 0).toLocaleDateString('pt-BR')}`)); btns.push([id, b]); box.append(b); } }
       if (!box.children.length) { toast('Nenhuma nota escrita (sem PDF) nas pastas-matéria', 3000); return null; }
       const ok = await openModal({ title: t.ic + ' ' + t.t, body: el('div', {}, el('p', { class: 'muted' }, one ? 'Escolha a nota.' : 'Escolha as notas (as aulas em PDF ficam de fora).'), box), buttons: [{ label: 'Cancelar', value: false }, { label: 'Continuar', cls: 'primary', value: true }] });
       if (!ok || !sel.size) return null; return one ? { note: [...sel][0] } : { notes: [...sel] };
@@ -155,18 +157,18 @@ const AITools = {
       let n = 0; for (const [nid, L] of by) { if (!Store.heads[nid]) continue; await this.withNote(nid, (note) => { for (const [pid, tx] of L) { const pg = note.pages.find((x) => x.id === pid); if (pg && pg.ocr) { pg.ocr.fix = { sig: pg.ocr.sig, text: tx, at: Date.now() }; n++; } } }); }
       await save(); return `Leitura corrigida em ${n} ${n === 1 ? 'página' : 'páginas'}`;
     }
+    const list = (Array.isArray(j.notas) ? j.notas : [j]).filter((x) => x && Store.heads[this.nid(x.k_nota)]); /* v2.3.2: uma ou várias notas */
+    if ((k === 'resumo' || k === 'sumario') && !list.length) throw new Error('As notas da resposta não existem mais');
     if (k === 'resumo') {
-      const id = this.nid(j.k_nota); if (!Store.heads[id]) throw new Error('A nota do resumo não existe mais');
-      const pages = await this.withNote(id, (note, open) => { const P = this.summaryPages(note, j); if (open) Editor.recPages(() => { note.pages.push(...P); }); else note.pages.push(...P); return P.length; });
-      await save(); return `Resumo colocado em ${pages} ${pages === 1 ? 'página nova' : 'páginas novas'} no fim de "${Store.heads[id].title}"`;
+      let pages = 0; for (const x of list) { const id = this.nid(x.k_nota); pages += await this.withNote(id, (note, open) => { const P = this.summaryPages(note, x); if (open) Editor.recPages(() => { note.pages.push(...P); }); else note.pages.push(...P); return P.length; }); }
+      await save(); return list.length === 1 ? `Resumo colocado em ${pages} ${pages === 1 ? 'página nova' : 'páginas novas'} no fim de "${Store.heads[this.nid(list[0].k_nota)].title}"` : `Resumos colocados em ${list.length} notas (${pages} páginas novas)`;
     }
-    if (k === 'sumario') {
-      const id = this.nid(j.k_nota); if (!Store.heads[id]) throw new Error('A nota do sumário não existe mais'); let c = 0;
-      await this.withNote(id, (note) => { note.toc = note.toc || []; const have = new Set(note.toc.map((x) => x.pg + '|' + (x.t || '').toLowerCase()));
+    if (k === 'sumario') { let c = 0;
+      for (const x of list) { const id = this.nid(x.k_nota), j = x; await this.withNote(id, (note) => { note.toc = note.toc || []; const have = new Set(note.toc.map((x) => x.pg + '|' + (x.t || '').toLowerCase()));
         for (const it of j.itens || []) { const pid = String(it.k || '').split(':')[2], pg = note.pages.find((x) => x.id === pid), t = String(it.t || '').trim().slice(0, 80); if (!pg || !t || have.has(pid + '|' + t.toLowerCase())) continue;
           note.toc.push({ id: uid(), pg: pid, r: [40, 30, Math.max(100, pg.w - 80), 60], t, lv: clamp(+it.lv || 1, 1, 3), ai: 1 }); have.add(pid + '|' + t.toLowerCase()); c++; }
-        if (!note.tocMan) { const idx = new Map(note.pages.map((p, i) => [p.id, i])); note.toc.sort((a, b) => (idx.get(a.pg) - idx.get(b.pg)) || (a.r[1] - b.r[1])); } });
-      await save(); return `${c} ${c === 1 ? 'item entrou' : 'itens entraram'} no sumário de "${Store.heads[id].title}"`;
+        if (!note.tocMan) { const idx = new Map(note.pages.map((p, i) => [p.id, i])); note.toc.sort((a, b) => (idx.get(a.pg) - idx.get(b.pg)) || (a.r[1] - b.r[1])); } }); }
+      await save(); return `${c} ${c === 1 ? 'item entrou' : 'itens entraram'} no sumário` + (list.length === 1 ? ` de "${Store.heads[this.nid(list[0].k_nota)].title}"` : ` de ${list.length} notas`);
     }
     if (k === 'simulado') { const it = (j.itens || []).filter((x) => x && x.afirmacao && /^[CE]/i.test(x.gabarito || '')); if (!it.length) throw new Error('O simulado veio sem itens válidos'); await DB.put('meta', { at: Date.now(), titulo: j.titulo || 'Simulado', itens: it, feitos: [] }, 'aiQuiz'); await save(); setTimeout(() => this.quiz(), 80); return `Simulado com ${it.length} itens pronto`; }
     if (k === 'plano' || k === 'semana') { await save(); setTimeout(() => this.view(k), 80); return k === 'plano' ? 'Sugestão de plano recebida' : 'Resumo da semana recebido'; }
