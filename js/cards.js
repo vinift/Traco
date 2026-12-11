@@ -16,12 +16,16 @@ const Cards = {
     '- Só o que está nas anotações: não acrescente fatos de fora. Se a anotação estiver incompleta, faça o cartão só do que dá para entender.\n' +
     '- Priorize o que costuma cair em prova: definições, exceções, prazos, números, listas curtas, diferenças entre conceitos parecidos.\n' +
     '- Nada de cartões triviais, sobre a organização da página ou sobre títulos soltos. Página sem conteúdo de estudo = nenhum cartão.\n' +
+'- O cartão precisa se sustentar SOZINHO, sem o texto da prova nem a questão: quem lê só a frente tem que conseguir responder. Nunca escreva "no texto", "o trecho", "o autor", "a linha 5", "o 2º parágrafo" nem cite palavras que só fazem sentido dentro do texto.\n' +
+    '- Questões que dependem de um texto (interpretação, sentido de palavra no texto, a que termo um pronome se refere, reescrita de trecho, ideia do autor): faça o cartão da REGRA geral cobrada (crase, regência, concordância, pontuação, função do "que"/"se", conectivos, colocação pronominal…) com um exemplo curto escrito no próprio cartão. Se for pura interpretação daquele texto, sem regra geral por trás, NÃO crie cartão.\n' +
     '- No máximo 6 cartões por página. Em "i" ponha o número da página de onde saiu o cartão.',
   SYS_Q: 'Você cria flashcards em português do Brasil para um estudante de concursos públicos (por exemplo, Polícia Federal e PRF).\n' +
     'Você recebe questões que ele ERROU ou em que teve DÚVIDA, com o gabarito oficial. O texto veio de um PDF e pode ter cabeçalhos e números soltos: ignore-os.\n' +
     'Para cada questão, crie 1 cartão (2 só se a questão cobrar dois pontos bem diferentes) que ensine o ponto cobrado, mirando a pegadinha que fez ele errar.\n' +
     '- Frente: uma pergunta direta sobre o conceito (não copie a questão inteira). Verso: a resposta correta em até 2 frases, com o porquê.\n' +
     '- Siga o gabarito oficial. Se o enunciado estiver ilegível ou incompleto, não crie cartão para ela.\n' +
+'- O cartão precisa se sustentar SOZINHO, sem o texto da prova nem a questão: quem lê só a frente tem que conseguir responder. Nunca escreva "no texto", "o trecho", "o autor", "a linha 5", "o 2º parágrafo" nem cite palavras que só fazem sentido dentro do texto.\n' +
+    '- Questões que dependem de um texto (interpretação, sentido de palavra no texto, a que termo um pronome se refere, reescrita de trecho, ideia do autor): faça o cartão da REGRA geral cobrada (crase, regência, concordância, pontuação, função do "que"/"se", conectivos, colocação pronominal…) com um exemplo curto escrito no próprio cartão. Se for pura interpretação daquele texto, sem regra geral por trás, NÃO crie cartão.\n' +
     '- Em "i" ponha o número da questão.',
   SCHEMA: { type: 'object', additionalProperties: false, required: ['cards'], properties: { cards: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['i', 'f', 'b'], properties: { i: { type: 'integer' }, f: { type: 'string' }, b: { type: 'string' } } } } } },
 
@@ -305,10 +309,18 @@ const Cards = {
     out.append(el('p', { class: 'muted fc-bal' }, `${AI.MODEL_NAME} · gasto até agora ${AI.usd(AI.spentAll())}` + (bal != null ? ` · saldo estimado ${AI.usd(bal)}` : ''), ' · ', el('a', { href: '#', onclick: (e) => { e.preventDefault(); Cards.toSettings(); } }, 'ajustes')));
     return out;
   },
+  /* v2.3.9: cartão que parece depender do texto da prova ("no texto", "o trecho", "linha 5"…) — para achar e suspender os antigos */
+  CTX_RE: /\b(n[oa]|d[oa]|a[o]?|pel[oa]|nest[ea]|dest[ea]|ness[ea]|dess[ea]|segundo o|conforme o|de acordo com o)\s+(texto|trecho|excerto|fragmento|par[aá]grafo|per[ií]odo|primeiro per[ií]odo|verso|estrofe|poema|charge|tirinha|quadrinho|enunciado)\b|\blinhas?\s*\d|\bl\.\s*\d|\b\d+[ºo°]?\s*(par[aá]grafo|per[ií]odo)|\bo autor\b|\ba autora\b|\bno contexto\b|\b(refere-se|retoma|faz refer[eê]ncia)\b/i,
+  ctxDep(c) { return this.CTX_RE.test(c.f || ''); },
   viewAll(render) {
     const D = this.D, out = el('div', { class: 'fc-all' }, this.tabs(render)), q = el('input', { class: 'rp-in fc-q', type: 'search', placeholder: 'Buscar nos cartões…', value: this._q || '' }), list = el('div', { class: 'fc-list' });
     const paint = () => { this._q = q.value; const s = q.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); list.innerHTML = '';
-      const L = D.list.filter((c) => !s || (c.f + ' ' + c.b).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(s)).sort((a, b) => b.t - a.t);
+      const cx = D.list.filter((c) => this.ctxDep(c)), cxOn = cx.filter((c) => !c.sus);
+      if (this._ctx) list.append(el('div', { class: 'fc-ctx' }, el('span', {}, `${cx.length} ${cx.length === 1 ? 'cartão parece' : 'cartões parecem'} depender do texto da prova (${cxOn.length} ativos). Toque num cartão para editar ou suspender.`),
+        cxOn.length ? el('button', { class: 'btn', onclick: async () => { if (!(await confirmBox('Suspender estes cartões', `${cxOn.length} cartões param de aparecer no estudo. Dá para reativar um por um tocando nele (desmarcar "Suspender").`, 'Suspender'))) return; for (const c of cxOn) c.sus = true; await this.save(); this.refresh(); paint(); } }, `Suspender ${cxOn.length}`) : null,
+        el('button', { class: 'btn ghost', onclick: () => { this._ctx = false; paint(); } }, 'Mostrar todos')));
+      else if (cxOn.length) list.append(el('button', { class: 'fc-ctx fc-ctxb', onclick: () => { this._ctx = true; paint(); } }, `🔎 ${cxOn.length} ${cxOn.length === 1 ? 'cartão parece' : 'cartões parecem'} depender do texto da prova (ex.: "no texto", "o trecho") — ver`));
+      const L = D.list.filter((c) => (!this._ctx || this.ctxDep(c)) && (!s || (c.f + ' ' + c.b).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(s))).sort((a, b) => b.t - a.t);
       for (const c of L.slice(0, 300)) { const sb = this.subj(c); list.append(el('button', { class: 'fc-row' + (c.sus ? ' sus' : ''), onclick: () => this.edit(c, paint) }, el('i', { class: 'sr-dot', style: { background: sb.color } }), el('span', { class: 'fc-rf' }, c.f), el('span', { class: 'fc-rb' }, c.b), el('small', {}, c.sus ? 'suspenso' : c.r + c.l === 0 ? 'novo' : 'volta ' + new Date(c.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })))); }
       if (L.length > 300) list.append(el('p', { class: 'muted' }, `Mostrando 300 de ${L.length}. Use a busca.`)); if (!L.length) list.append(el('p', { class: 'muted' }, 'Nenhum cartão.')); };
     q.oninput = debounce(paint, 200); paint(); out.append(q, list); return out;

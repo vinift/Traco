@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.9
+
+- **Flashcards que se sustentam sozinhos:** a IA (pela API e pelo chat, comando `/flashcards`) agora é instruída a não fazer cartões que dependem do texto da prova ("no texto", "o trecho", "o autor", "linha 5"…). Em questões de interpretação, ela faz o cartão da regra geral cobrada (crase, regência, concordância, função do "que"/"se"…) com um exemplo no próprio cartão. Se for só interpretação daquele texto, não faz cartão.
+- **Achar os cartões antigos assim:** em Flashcards → Todos os cartões aparece "🔎 N cartões parecem depender do texto da prova — ver". Ali dá para conferir, editar um por um ou suspender todos de uma vez.
+
 ## Novidades da v2.3.8
 
 - **Pular um flashcard (↑) agora deixa ele de fora pelo mesmo tempo do "Não lembrei"** (10 min, ajustável). Ele volta depois, sem contar como erro.

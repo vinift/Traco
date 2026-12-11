@@ -2408,3 +2408,6 @@ html.booting,html.booting body{background:var(--home)}
 .tm-wid .timer-pill{cursor:pointer}
 .timer-pill.idle{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);box-shadow:none}
 .fc-nsub{margin-left:auto;padding:5px 12px;font-size:13px}
+.fc-ctx{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;margin:0 0 8px;border-radius:12px;background:color-mix(in srgb,#f59e0b 14%,transparent);font-size:14px}
+.fc-ctx span{flex:1 1 260px}
+.fc-ctxb{width:100%;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit}
