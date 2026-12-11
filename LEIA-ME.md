@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.4.3
+
+- **Caderno de questões: pílula "Rascunho" dos itens em grupo dentro do quadro.** Nos itens com enunciado comum, ela ficava embaixo do quadro (ou em cima dos números dos itens). Agora fica na linha do Certo/Errado, logo depois do último botão. As outras pílulas (🔎 Termos, 🕘 Anterior, Dividir) vêm à direita dela.
+
 ## Novidades da v2.4.2
 
 - **Alinhamento com linhas retas da caneta:** traços retos feitos com a caneta (linhas endireitadas, finos e compridos) agora alinham e servem de referência, como as formas. A escrita à mão continua sem grudar.

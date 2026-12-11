@@ -1168,15 +1168,19 @@ const Tec = {
     const num = this.rollNum(note, page), q = num && note.tec.q[num]; if (!q) return [];
     const RS = q.alts ? Object.values(q.alts) : q.c && q.e ? [q.c, q.e] : [], pw = page.pdfW || page.w, T0roll = (n) => !!(n.tec && n.tec.roll); /* sem a linha do Certo/Errado: no pé do cartão */
     const gB = q.gid && note.tec.gbx && note.tec.gbx[q.gid], y = gB ? gB.box[2] + gB.box[4] + 5 : RS.length ? (Math.min(...RS.map((r) => r[2])) + Math.max(...RS.map((r) => r[2] + r[4]))) / 2 - 7 : page.pdfH - 20;
-    const lab = page.xs ? '✏️ Rascunho  ▴' : inked ? '✏️ Rascunho (escrito)  ▾' : '✏️ Rascunho  ▾', x = pw - 30 - this.pillW(lab), out = [this.pill(x, y, lab, page.xs || inked ? 'amber' : 'gray', { tqs: num, act: 'sp' })];
+    const lab = page.xs ? '✏️ Rascunho  ▴' : inked ? '✏️ Rascunho (escrito)  ▾' : '✏️ Rascunho  ▾';
+    let x = pw - 30 - this.pillW(lab), yy = y, gRow = false;
+    { /* v2.4.2: item de grupo — a pílula fica DENTRO do quadro, na linha do Certo/Errado, logo depois do último botão (o canto direito tem os números dos itens); antes ficava embaixo do quadro */
+      const RP = RS.filter((r) => r && r.length >= 5); /* cada item do grupo é desenhado igual na página dele: a altura do Certo/Errado vale para a página do grupo */ if (gB && RP.length) { yy = (Math.min(...RP.map((r) => r[2])) + Math.max(...RP.map((r) => r[2] + r[4]))) / 2 - 7; x = Math.min(x, Math.max(...RP.map((r) => r[1] + r[3])) + 16); gRow = true; } }
+    const out = [this.pill(x, yy, lab, page.xs || inked ? 'amber' : 'gray', { tqs: num, act: 'sp' })];
     if (page.xs) { const m = '＋ espaço'; out.push(this.pill(pw - 30 - this.pillW(m), page.h - 30, m, 'gray', { tqs: num, act: 'more' })); }
-    let xl = x; if (note.bank && this._oink && this._oink.has(q.id)) { const o = '🕘 Anterior'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'warn', { tqs: num, act: 'old' })); }
-    if (q.gid && page.xs && T0roll(note)) { const sh = +((note.tec.gsh || {})[q.gid]) || 0, o = sh ? '┄ Tirar linha' : '┄ Dividir'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, sh ? 'amber' : 'gray', { tqs: num, act: 'div' })); /* v1.92: linha que separa o que vai para os outros itens */
+    let xl = x, xr = x + this.pillW(lab) + 8; const nx = (o) => { if (gRow) { const v = xr; xr += this.pillW(o) + 8; return v; } xl -= 8 + this.pillW(o); return xl; }; /* v2.4.2: no grupo, as outras pílulas vão para a direita */ if (note.bank && this._oink && this._oink.has(q.id)) { const o = '🕘 Anterior'; out.push(this.pill(nx(o), yy, o, 'warn', { tqs: num, act: 'old' })); }
+    if (q.gid && page.xs && T0roll(note)) { const sh = +((note.tec.gsh || {})[q.gid]) || 0, o = sh ? '┄ Tirar linha' : '┄ Dividir'; out.push(this.pill(nx(o), yy, o, sh ? 'amber' : 'gray', { tqs: num, act: 'div' })); /* v1.92: linha que separa o que vai para os outros itens */
       if (sh) { const ly = page.pdfH + (page.xc || 0) + sh, x1 = 24, x2 = pw - 24;
         out.push({ id: uid(), type: 'shape', kind: 'line', x1, y1: ly, x2, y2: ly, color: '#64748b', width: 1.4, dash: 'dot', fill: null, tqs: num, act: 'divl' },
           { id: uid(), type: 'text', x: x1, y: ly - 20, w: 360, auto: true, text: '↑ vai para todos os itens do grupo', size: 10, color: '#64748b', bold: false, tqs: num, act: 'divt' },
           { id: uid(), type: 'text', x: x1, y: ly + 5, w: 360, auto: true, text: '↓ só deste item', size: 10, color: '#64748b', bold: false, tqs: num, act: 'divt' }); } }
-    if (q.qt && q.qt.length) { const on = this.termsOn(page), o = '🔎 Termos'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'gray', { tqs: num, act: 'find', ...(on ? this.LIT : {}) })); } /* v1.88.1: aceso com as marcas na tela; v1.88.2: azul, sem ▴ */
+    if (q.qt && q.qt.length) { const on = this.termsOn(page), o = '🔎 Termos'; out.push(this.pill(nx(o), yy, o, 'gray', { tqs: num, act: 'find', ...(on ? this.LIT : {}) })); } /* v1.88.1: aceso com as marcas na tela; v1.88.2: azul, sem ▴ */
     return out;
   },
   /* muda o tamanho do comentário/rascunho de uma folha: o que está no rascunho anda junto; sem passo no desfazer */
