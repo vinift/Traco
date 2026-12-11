@@ -8,7 +8,7 @@ const Drive = {
   redirectUri() { return location.origin + location.pathname; },
   canUse() { return location.protocol === 'https:' || location.hostname === 'localhost'; },
   native() { return typeof Native !== 'undefined' && Native.on; }, /* v1.0: app nativo — login pela conta do Android, sem Client ID */
-  configured() { return !!((this.cfg.clientId || this.native()) && this.cfg.enabled); },
+  configured() { return !!((this.cfg.clientId || this.native()) && this.cfg.enabled) && !(typeof DB !== 'undefined' && DB.mem); }, /* v1.89.6: sem o banco do aparelho (só memória), nada de backup */
   hasAuth() { return !!(this.cfg.refreshToken || (this.token && Date.now() < this.exp) || (this.native() && this.cfg.enabled && this.cfg.nativeAuth)); },
 
   setStatus(state, msg = '') {

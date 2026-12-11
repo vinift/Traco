@@ -2,19 +2,29 @@
 /* ===== Armazenamento local (IndexedDB com reserva em memória) ===== */
 const DB = {
   db: null, mem: null,
+  /* v1.89.6: relato "fechei e reabri, tudo zerado, até as configurações": se o banco não abria (erro passageiro, outro processo
+     ainda com ele, tablet sem espaço), o app seguia vazio "na memória" sem avisar. Agora tenta de novo e, se falhar, guarda o erro
+     (`failErr`): o app avisa e o backup no Drive não roda com a memória vazia. */
+  failErr: null,
   async open() {
-    try {
+    let err = null;
+    for (let i = 0; i < 5; i++) {
+      try { await this._open(); this.failErr = null; return; } catch (e) { err = e; console.warn('IndexedDB: tentativa', i + 1, e); await new Promise((r) => setTimeout(r, 300 + 400 * i)); }
+    }
+    console.warn('IndexedDB indisponível, usando memória', err);
+    this.failErr = err || new Error('desconhecido');
+    this.mem = { notes: new Map(), blobs: new Map(), meta: new Map(), pages: new Map() };
+  },
+  async _open() {
+    {
       this.db = await new Promise((res, rej) => {
         const r = indexedDB.open('traco-notas', 2);
         r.onupgradeneeded = () => { // v2: a escrita de cada página fica num registro separado (salvar só o que mudou)
           const d = r.result, has = (n) => d.objectStoreNames.contains(n);
           if (!has('notes')) d.createObjectStore('notes', { keyPath: 'id' }); if (!has('blobs')) d.createObjectStore('blobs'); if (!has('meta')) d.createObjectStore('meta'); if (!has('pages')) d.createObjectStore('pages');
         };
-        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('erro ao abrir')); r.onblocked = () => rej(new Error('banco ocupado por outra aba/processo'));
       });
-    } catch (e) {
-      console.warn('IndexedDB indisponível, usando memória', e);
-      this.mem = { notes: new Map(), blobs: new Map(), meta: new Map(), pages: new Map() };
     }
   },
   _req(store, mode, fn) {
@@ -114,7 +124,7 @@ const Store = {
   settings: null, heads: {}, folders: [], driveMap: {}, dirty: { notes: {}, blobs: {}, deleted: {} },
   async init() {
     await DB.open();
-    const s = await DB.get('meta', 'settings');
+    const s = await DB.get('meta', 'settings'); this.fresh = !s; /* v1.89.6: nada salvo neste aparelho (app novo ou dados apagados) */
     this.settings = mergeDeep(clone(DEFAULT_SETTINGS), s || {});
     this.heads = (await DB.get('meta', 'heads')) || {};
     this.folders = (await DB.get('meta', 'folders')) || [];

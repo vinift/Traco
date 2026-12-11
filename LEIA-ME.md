@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.89.6
+- **Proteção contra o "abriu tudo zerado".** Se, ao abrir, o app não conseguir ler os dados salvos no tablet, ele tenta de novo algumas vezes. Se ainda assim não der, aparece o aviso "Não consegui abrir suas notas", com o botão "Tentar de novo" e a explicação de que nada foi apagado. Antes, o app abria vazio e com as configurações de fábrica, sem avisar. Enquanto isso acontece, o backup no Drive fica parado, para não misturar o vazio com o seu backup.
+- **O app abriu vazio num tablet que já era usado?** Aparece o aviso "O app abriu vazio", com o botão que leva direto ao "Restaurar do Drive".
+
 ## Novidades da v1.89.5
 - **Cadernos de questões nas cores do app.** O número da questão, a faixa do cabeçalho, o "TEC nº"/"Estratégia", as setas e a borda da página do grupo, o botão Certo/Errado marcado e o aviso de questão já acertada saem do roxo para o azul-petróleo. A pílula de PF/PRF continua dourada.
 - **Cada caderno é remontado uma vez, sozinho**, na primeira vez que você abri-lo depois de atualizar. Leva alguns segundos. Respostas, dúvidas, escrita e rascunhos continuam no lugar (é o mesmo processo da v1.84). O PDF exportado também sai na cor nova.

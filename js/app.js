@@ -3,10 +3,12 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '1.89.5',
+  version: '1.89.6',
   async init() {
     hydrateIcons();
+    let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
     await Store.init();
+    setTimeout(() => this.storageCheck(wasUsed), 1200); /* v1.89.6 */
     if (Store.settings.ai) { delete Store.settings.ai; Store.saveSettings(); } /* v1.6.1: a IA (v1.6.0) saiu — apaga a chave de API guardada */
     { const M = Store.settings.penMap || {}; let ch = false; for (const k in M) if (M[k] === 'bullet') { M[k] = 'hyphenDirect'; ch = true; } if (ch) Store.saveSettings(); } /* v0.47.1: o botão "só tópico" virou hífen direto */
     Store.purgeOldTrash().catch((e) => console.warn('lixeira', e)); // apaga de vez o que está na lixeira há mais de 30 dias
@@ -38,6 +40,22 @@ const App = {
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch((e) => console.warn('SW', e));
     }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  },
+  /* v1.89.6: o banco não abriu → avisa (os dados NÃO foram apagados; reabrir costuma resolver). Abriu vazio num aparelho que já
+     tinha sido usado → oferece restaurar do Drive. */
+  async storageCheck(wasUsed) {
+    try {
+      if (DB.failErr) {
+        if (typeof BugRec !== 'undefined' && BugRec.push) try { BugRec.push('dbfail', String(DB.failErr && (DB.failErr.name + ': ' + DB.failErr.message))); } catch (_) {}
+        const ok = await confirmBox('Não consegui abrir suas notas', `O app não conseguiu ler os dados salvos neste tablet (${(DB.failErr && (DB.failErr.message || DB.failErr.name)) || 'erro'}). Eles NÃO foram apagados: nada do que aparece agora (vazio) é salvo, e o backup no Drive fica parado. Feche o app por completo (tire-o da lista de apps recentes) e abra de novo. Se continuar, veja se o armazenamento do tablet está cheio.`, 'Tentar de novo');
+        if (ok) location.reload();
+        return;
+      }
+      if (Store.fresh && wasUsed && !Object.keys(Store.heads).length && !Store.folders.length) {
+        const ok = await confirmBox('O app abriu vazio', 'Não achei notas neste tablet, mas ele já tinha sido usado antes. Se você tem backup no Google Drive, conecte o Drive e toque em "Restaurar do Drive" para trazer tudo de volta.', 'Abrir o backup');
+        if (ok) openSettings('drive');
+      }
+    } catch (e) { console.warn('storageCheck', e); }
   },
   /* voltou para o app (o Android pode ter fechado a página em segundo plano): reabre a nota em que você estava.
      Se a última tentativa de reabrir derrubou o app, não tenta de novo (evita ficar preso). */
