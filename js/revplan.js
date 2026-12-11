@@ -295,21 +295,21 @@ const RevPlan = {
     const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
     const S = this.recentSubjs(), keys = S.map((o) => o.sb.key), now = Date.now(), R = [...Tec.rev().values()].filter((x) => !x.out && x.subj && keys.includes(x.subj.key));
     const cardsOf = (k) => (typeof Cards !== 'undefined' && Cards.D ? Cards.D.list.filter((c) => !c.sus && c.sb === k) : []);
-    const qRow = (x) => el('button', { class: 'rv-q', onclick: () => { close(); Tec.openQ(x.note, x.id); } },
+    const qRow = (x) => el('button', { class: 'rv-q', onclick: () => { Tec.openQ(x.note, x.id); } },
       el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `Questão ${x.num || ''}`), el('small', {}, `${x.ass || ''} · ${(Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada'}`)),
       el('span', { class: 'rv-due' + (x.due <= now ? ' now' : '') }, x.due <= now ? 'hoje' : new Date(x.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })));
     if (!S.length) body.append(el('p', { class: 'tm-hint rp-empty' }, 'Nenhuma matéria estudada ontem nem hoje (com tempo no cronômetro ou questões respondidas).'));
     else {
       const nC = keys.reduce((t, k) => t + cardsOf(k).length, 0);
       body.append(el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `${S.length} ${S.length === 1 ? 'matéria' : 'matérias'} · ${R.length} ${R.length === 1 ? 'questão' : 'questões'} · ${nC} flashcards`), el('small', {}, 'Comece pelos flashcards dessas matérias; depois refaça as questões abaixo. O cronômetro entra em revisão.')),
-        nC ? el('button', { class: 'btn primary', onclick: () => { close(); Cards.study(keys, { rev: true, fill: 30, after: () => this.recent(), afterLabel: 'Ir para as questões' }); } }, '▶ Começar pelos flashcards') : null));
+        nC ? el('button', { class: 'btn primary', onclick: () => { Cards.study(keys, { rev: true, fill: 30, after: () => {}, afterLabel: 'Ir para as questões' }); } }, '▶ Começar pelos flashcards') : null));
       for (const o of S) {
         const L = R.filter((x) => x.subj.key === o.sb.key).sort((x, y) => (x.due > now) - (y.due > now) || x.due - y.due), C = cardsOf(o.sb.key), open = { n: 6 };
         const list = el('div', { class: 'rv-ql' }), paint = () => { list.innerHTML = ''; list.append(...L.slice(0, open.n).map(qRow)); if (L.length > open.n) list.append(el('button', { class: 'btn ghost', onclick: () => { open.n = L.length; paint(); } }, `Ver as ${L.length} questões`)); };
         paint();
         body.append(el('div', { class: 'rp-card rcv-s' }, el('div', { class: 'rcv-h' }, el('i', { class: 'sr-dot', style: { background: o.sb.color } }), el('b', {}, o.sb.name), el('small', {}, o.ms ? StudyReport.shortDur(o.ms) + ' estudados' : 'questões respondidas'),
-          C.length ? el('button', { class: 'btn', onclick: () => { close(); Cards.study(o.sb.key, { rev: true, fill: 20 }); } }, `🃏 ${C.length}`) : null,
-          el('button', { class: 'btn ghost', onclick: () => { close(); this.open(o.sb.key); } }, '🧭 O que revisar')),
+          C.length ? el('button', { class: 'btn', onclick: () => { Cards.study(o.sb.key, { rev: true, fill: 20 }); } }, `🃏 ${C.length}`) : null,
+          el('button', { class: 'btn ghost', onclick: () => { this.open(o.sb.key); } }, '🧭 O que revisar')),
           L.length ? list : el('p', { class: 'tm-hint' }, 'Nenhuma questão errada ou com dúvida nesta matéria.')));
       }
     }
@@ -317,7 +317,7 @@ const RevPlan = {
     document.body.append(page);
   },
   backPill() {
-    const ctx = this._ctx; if (!ctx) return; let b = $('#rtBack'); if (b) b.remove();
+    const ctx = this._ctx; if (!ctx || (typeof App !== 'undefined' && App._held && App._held.length)) return; let b = $('#rtBack'); /* v2.5.2: com a tela guardada, o voltar já leva de volta */ if (b) b.remove();
     b = el('div', { id: 'rtBack', class: 'rt-back' }, el('button', { class: 'rt-bk', onclick: () => { b.remove(); ctx.reopen(); } }, '‹ Plano de revisão'), el('button', { class: 'rt-bx', title: 'Fechar', onclick: () => b.remove() }, '×'));
     $('#editor').append(b);
   },
@@ -398,7 +398,7 @@ const RevPlan = {
   open(sk, opt = {}) {
     if (typeof Tec === 'undefined') return; const F = Store.folders.find((x) => x.id === sk); if (!F) return toast('Escolha uma matéria', 1800);
     const sb = subjectOfNote('f:' + sk), openS = new Set(); let page = null;
-    const close = () => { if (page) page.remove(); page = null; }, leave = () => { this._ctx = { reopen: () => this.open(sk, opt) }; close(); const R = typeof StudyReport !== 'undefined' && StudyReport._page; if (R) { clearInterval(StudyReport._iv); R.remove(); StudyReport._page = null; } };
+    const close = () => { if (page) page.remove(); page = null; }, leave = () => {}; /* v2.5.2: a tela fica guardada enquanto a nota está aberta (App.openNote) e volta ao fechar a nota */
     const body = el('div', { class: 'rp-body rt-page' }), back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: () => { this._ctx = null; close(); } }); back.innerHTML = icon('arrowLeft');
     const qRow = (x) => el('button', { class: 'rv-q', onclick: () => { leave(); Tec.openQ(x.note, x.id).then(() => this.backPill()); } },
       el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `Questão ${x.num || ''}`), el('small', {}, `${x.ass || ''} · ${(Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada'}`)),

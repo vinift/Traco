@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.5.1',
+  version: '2.5.2',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -112,16 +112,18 @@ const App = {
     if (this._busy) return; this._busy = true;
     try {
       if (Editor.note && Editor.note.id !== id) await Editor.close(); // trocar de nota direto: fecha a anterior direito
+      { const sp = $$('body > .settings-page'); if (sp.length) { this._held = (this._held || []).concat(sp); for (const x of sp) x.remove(); } } /* v2.5.2: telas abertas (aba IA, flashcards, revisão, relatório…) ficam guardadas e voltam ao fechar a nota */
       $('#library').classList.add('hidden'); $('#editor').classList.remove('hidden');
       await new Promise((r) => requestAnimationFrame(r));
-      if (!(await Editor.open(id))) return Library.show();
+      if (!(await Editor.open(id))) { Library.show(); return this.unhold(); }
       Nav.push('note'); QuickSwitch.touch(id); SplitView.visible(true);
       if (typeof Tec !== 'undefined') Tec.check(Editor.note); /* v1.21: reconhece caderno do TEC Concursos */
       try { localStorage.setItem('traco-last-note', id); } catch (_) {} // ao voltar para o app, reabre aqui
       if (focus) setTimeout(() => Editor.focusElement(focus[0], focus[1]), 60);
-    } catch (e) { logError(e, 'abrir nota'); toast('Erro ao abrir a nota: ' + e.message, 4000); Editor.note = null; Library.show(); }
+    } catch (e) { logError(e, 'abrir nota'); toast('Erro ao abrir a nota: ' + e.message, 4000); Editor.note = null; Library.show(); this.unhold(); }
     finally { this._busy = false; }
   },
+  unhold() { const H = this._held; this._held = null; if (!H) return; for (const x of H) document.body.append(x); try { if (typeof Cards !== 'undefined') Cards.refresh(); } catch (_) {} },
   async closeNote() {
     if (this._busy) return; this._busy = true;
     try { localStorage.removeItem('traco-last-note'); } catch (_) {}
@@ -129,7 +131,7 @@ const App = {
     try { await Editor.close(); } catch (e) { logError(e, 'fechar nota'); }
     finally { this._busy = false;
       if (fromPlan && nid && Store.heads[nid]) { const sb = subjectOfNote(nid), fid = sb && !'_~?'.includes(sb.key[0]) && Store.folders.some((f) => f.id === sb.key) ? sb.key : Store.heads[nid].folderId; if (fid) { Library.folder = fid; Library.view = 'home'; Library.query = ''; const ls = $('#libSearch'); if (ls) ls.value = ''; } } /* v1.84: nota aberta pelo plano da tela inicial → volta na pasta da matéria */
-      Library.show(); if (typeof Tec !== 'undefined') Tec.bankBar(null); /* v1.26 */ }
+      Library.show(); if (typeof Tec !== 'undefined') Tec.bankBar(null); /* v1.26 */ this.unhold(); }
   },
   wire() {
     on(['btnNewNote2'], async () => { const n = await newNoteDialog(Library.folder); if (n) this.openNote(n.id); });

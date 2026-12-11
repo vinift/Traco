@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.5.2
+
+- O voltar agora volta para a tela de onde você veio, como sair de uma subpasta: aba IA → Flashcards → voltar = aba IA (antes caía na tela inicial).
+- Abrir uma nota ou questão a partir de uma tela (flashcards, aba IA, Orientação da IA, "O que revisar", "Ontem e hoje", relatório de estudo, simulado, sugestão de plano) guarda essa tela: ao fechar a nota, você volta para ela, com as de baixo também (ex.: estudo → flashcards → aba IA).
+- Botões dentro dessas telas (Estudar, Flashcards, O que revisar, Ver a orientação…) abrem a próxima por cima, sem fechar a atual.
+
 ## Novidades da v2.5.1
 
 - Flashcards agora também servem para estudar quando você quiser, não só a revisão do dia:

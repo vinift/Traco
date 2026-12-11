@@ -14,7 +14,7 @@ Este arquivo é o "caderno de bordo" do projeto: qualquer sessão nova, de qualq
    Se o GitHub recusar o push, a conta da sessão precisa ter o GitHub conectado com acesso ao repositório `vinift/Traco` (o Vinicius conecta em claude.ai → Configurações → Conectores / app do Claude no GitHub).
 4. Projeto em andamento: **desenho nativo da nota** (seção 3d). Veja lá qual etapa está feita e o que falta antes de mexer em `tiles.js`/`natpage.js`/`android/`.
 5. O histórico de versões está em `HISTORICO.md` — NÃO leia inteiro (é grande); procure com `grep -n` pela versão/função quando for mexer numa parte. Várias decisões foram ida-e-volta (zoom, memória, palma, rolagem) e não devem ser desfeitas sem perguntar.
-6. **Pendências (última versão: v2.5.1, 11/12/2026):**
+6. **Pendências (última versão: v2.5.2, 11/12/2026):**
    - **Alinhamento novo (v2.4.0–v2.4.2, `js/align.js`):** em ajuste com o usuário ("vou informando e ajustando"). Antes de mexer, leia as linhas v2.4.0–v2.4.2 do `HISTORICO.md`. O antigo saiu inteiro a pedido — não trazer de volta.
    - **Caderno de questões do Estratégia (prints de 11/12):** enunciado comum cortado no 1º item da aula (v2.4.2) e pílula Rascunho dos itens de grupo dentro do quadro (v2.4.3; v2.4.5: depois das pílulas da resposta, não em cima) — esperando o usuário testar no tablet. Etiquetas dos itens do grupo ("7 8", `gboxEls`) aumentadas a pedido na v2.4.4 (ele GOSTA delas; não tirar). Os PDFs das aulas estão no Drive do usuário ("00/01/02/03 Contabilidade.pdf"); teste com `Estr.read` + `Tec.stemGroups`/`Tec.rollPills` no Playwright (scratchpad).
 
@@ -240,6 +240,7 @@ Não confirmado (não deu para ler a doc do PWABuilder daqui): se há uma opçã
 - `js/palmcal.js` — (v1.9) `PalmCal`: página de calibrar a palma (escrever com a mão apoiada → todo toque é palma; depois só dedo) que propõe `S.palmSize` e `S.palmZone` (`propose`, `judge`).
 - `js/import-notewise.js` — REMOVIDO na v1.35 (importador do Notewise, a pedido; seção 8 fica como referência do formato).
 - `sw.js` — cache offline (lista `FILES`), Background Sync, `notificationclick` do cronômetro.
+- **Voltar = tela anterior (v2.5.2):** telas em página inteira (`.settings-page`) se EMPILHAM; não feche a atual ao abrir outra (o voltar do `Nav.closeTop` fecha só a de cima). Abrir nota guarda as telas em `App._held` e `App.unhold()` devolve ao fechar a nota. Tela nova: não chame `page.remove()` antes de abrir outra tela ou nota.
 
 ## 5. Mapa de comportamentos (onde está cada coisa)
 

@@ -199,7 +199,7 @@ const Coach = {
     const C = await DB.get('meta', 'coach'); if (!C || !C.d) return this.ask();
     const d = C.d, close = () => page.remove(), body = el('div', { class: 'rp-body rt-page coach' });
     const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
-    const leave = (fn) => () => { close(); const R = typeof StudyReport !== 'undefined' && StudyReport._page; if (R) { clearInterval(StudyReport._iv); R.remove(); StudyReport._page = null; } fn(); };
+    const leave = (fn) => () => fn(); /* v2.5.2: as telas ficam empilhadas; o voltar fecha só a de cima */
     if (typeof RevPlan !== 'undefined') { try { await RevPlan.loadQ(); } catch (_) {} }
     const rev = typeof Tec !== 'undefined' ? Tec.rev() : new Map(), now = Date.now();
     const qBtn = (k) => { const id = String(k).replace(/^q:/, ''), r = rev.get(id), qi = typeof RevPlan !== 'undefined' ? RevPlan.qi(id) : null, note = (r && r.note) || (qi && qi.note);
@@ -241,7 +241,7 @@ const AIHub = {
     const body = el('div', { class: 'fc-body aih' }), close = () => { page.remove(); this._page = null; };
     const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
     const gear = el('button', { class: 'cbtn round', title: 'Ajustes da IA', onclick: () => this.settings() }); gear.innerHTML = icon('settings');
-    const go = (fn) => () => { close(); fn(); };
+    const go = (fn) => () => fn(); /* v2.5.2: a aba IA fica embaixo (antes fechava e o voltar caía na tela inicial) */
     const render = async () => {
       const C = await DB.get('meta', 'coach'), now = Date.now(), ago = (t) => { const m = Math.round((now - t) / 60000); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} dias`; };
       const parts = [];

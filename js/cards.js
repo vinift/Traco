@@ -292,10 +292,10 @@ const Cards = {
 
   /* ---------- tela ---------- */
   toSettings() { AIHub.settings(); }, /* v2.3: ajustes na aba IA (⚙️) */
-  refresh() { if (this._render && this._page && this._page.isConnected) this._render(); try { if (typeof HomeTop !== 'undefined' && HomeTop.refreshPlan) HomeTop.refreshPlan(); } catch (_) {} },
+  refresh() { if (this._render && this._page && this._page.isConnected) this._render(); try { if (typeof AIHub !== 'undefined') AIHub.refresh(); } catch (_) {} try { if (typeof HomeTop !== 'undefined' && HomeTop.refreshPlan) HomeTop.refreshPlan(); } catch (_) {} },
   async open() {
     await this.load(); await AI.init(); if (this._page && this._page.isConnected) this._page.remove();
-    const body = el('div', { class: 'fc-body' }), close = () => { page.remove(); this._page = null; };
+    const body = el('div', { class: 'fc-body' }), close = () => { page.remove(); this._page = null; this.refresh(); };
     const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
     const page = el('div', { class: 'settings-page fc-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, 'Flashcards'), typeof StudyTimer !== 'undefined' ? StudyTimer.widget() : null, el('button', { class: 'btn ghost fc-imp', title: 'Como fazer sem créditos', onclick: () => this.help() }, '❓'), el('button', { class: 'btn fc-imp', onclick: () => this.importPanel() }, '📋 Colar cartões'), el('button', { class: 'btn primary fc-gen', onclick: () => this.genPanel() }, '✨ Gerar cartões')), body);
     this.tab = this.tab || 'hoje';
@@ -344,7 +344,7 @@ const Cards = {
     q.oninput = debounce(paint, 200); paint(); out.append(q, list); return out;
   },
   async goSrc(c) {
-    const s = c.src || {}; if (this._page) { this._page.remove(); this._page = null; } if (this._study) this._study.hold(); /* v2.3.12: guarda a sessão; volta ao fechar */
+    const s = c.src || {}; if (this._study) this._study.hold(); /* v2.5.2: a página dos flashcards fica guardada (App._held) */ /* v2.3.12: guarda a sessão; volta ao fechar */
     if (s.k === 'q' && typeof Tec !== 'undefined') return Tec.openQ(s.n, s.q);
     if (s.k === 'n' && Store.heads[s.n]) { await App.openNote(s.n); const i = Editor.note ? Editor.note.pages.findIndex((p) => p.id === s.p) : -1; if (i >= 0) Editor.goToPage(i); return; }
     toast('A origem deste cartão não existe mais', 2500);

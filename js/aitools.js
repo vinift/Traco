@@ -197,7 +197,7 @@ const AITools = {
       card.append(el('div', { class: 'aiq-t' }, it.afirmacao));
       const g = /^C/i.test(it.gabarito) ? 'C' : 'E';
       if (shown) { const right = shown === g; card.append(el('div', { class: 'aiq-r ' + (right ? 'ok' : 'no') }, el('b', {}, (right ? '✓ Acertou' : '✗ Errou') + ` — gabarito: ${g === 'C' ? 'CERTO' : 'ERRADO'}`), el('p', {}, it.explicacao || '')),
-        it.k ? el('button', { class: 'btn ghost', onclick: () => { const [, nid, pid] = String(it.k).split(':'); if (!Store.heads[nid]) return toast('A nota não existe mais', 1800); wrap.remove(); App.openNote(nid).then(() => { const k2 = Editor.note ? Editor.note.pages.findIndex((p) => p.id === pid) : -1; if (k2 >= 0) Editor.goToPage(k2); }); } }, '📄 Ver na nota') : null);
+        it.k ? el('button', { class: 'btn ghost', onclick: () => { const [, nid, pid] = String(it.k).split(':'); if (!Store.heads[nid]) return toast('A nota não existe mais', 1800); App.openNote(nid).then(() => { const k2 = Editor.note ? Editor.note.pages.findIndex((p) => p.id === pid) : -1; if (k2 >= 0) Editor.goToPage(k2); }); } }, '📄 Ver na nota') : null);
         foot.append(el('button', { class: 'btn primary', onclick: () => { i++; paint(); } }, i + 1 < Q.itens.length ? 'Próximo →' : 'Ver resultado')); }
       else foot.append(el('button', { class: 'aiq-b c', onclick: () => { if (g === 'C') ok++; ans.push('C'); paint('C'); } }, 'Certo'), el('button', { class: 'aiq-b e', onclick: () => { if (g === 'E') ok++; ans.push('E'); paint('E'); } }, 'Errado'));
     };
@@ -214,7 +214,7 @@ const AITools = {
       if (d.resumo) body.append(el('div', { class: 'rp-card' }, el('p', { class: 'co-res' }, d.resumo)));
       if ((d.materias || []).length) body.append(el('div', { class: 'rp-card' }, el('b', {}, 'Minutos por semana'), ...d.materias.map((m) => { const sb = Coach.subjByName(m.materia), dif = (+m.sugerido || 0) - (+m.atual || 0);
         return el('div', { class: 'ait-pl' }, el('span', {}, sb ? el('i', { class: 'sr-dot', style: { background: sb.color } }) : null, ' ', m.materia), el('b', {}, `${m.atual ?? '?'} → ${m.sugerido ?? '?'} min`), el('em', { class: dif > 0 ? 'up' : dif < 0 ? 'down' : '' }, dif > 0 ? '+' + dif : dif < 0 ? String(dif) : '='), el('small', {}, m.por_que || '')); })));
-      body.append(list('Dicas', d.dicas), el('div', { class: 'aih-btns' }, typeof StudyPlan !== 'undefined' ? el('button', { class: 'btn', onclick: () => { page.remove(); StudyPlan.open(); } }, '📅 Abrir o plano de estudos para ajustar') : null), el('p', { class: 'muted' }, 'É só uma sugestão: o plano não muda sozinho.'));
+      body.append(list('Dicas', d.dicas), el('div', { class: 'aih-btns' }, typeof StudyPlan !== 'undefined' ? el('button', { class: 'btn', onclick: () => { StudyPlan.open(); } }, '📅 Abrir o plano de estudos para ajustar') : null), el('p', { class: 'muted' }, 'É só uma sugestão: o plano não muda sozinho.'));
     } else {
       if ((d.numeros || []).length) body.append(el('div', { class: 'aih-chips' }, ...d.numeros.map((s) => el('span', { class: 'aih-chip' }, s))));
       body.append(list('📈 Melhorou', d.melhorou, 'ait-up'), list('📉 Piorou', d.piorou, 'ait-down'), list('🎯 Foco na próxima semana', d.foco));
@@ -224,7 +224,7 @@ const AITools = {
   /* cartões da seção "Ferramentas" da aba IA */
   async section(close) {
     const R = (await DB.get('meta', 'aiRes')) || {}, Q = await DB.get('meta', 'aiQuiz'), now = Date.now(), ago = (t) => { const m = Math.round((now - t) / 60000); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
-    return el('div', { class: 'ait-grid' }, ...this.TASKS.map((t) => { const r = R[t.k], extra = t.k === 'simulado' && Q && Q.itens ? el('button', { class: 'btn', onclick: () => { close(); this.quiz(); } }, `▶ Fazer (${Q.itens.length})`) : (t.k === 'plano' || t.k === 'semana') && r ? el('button', { class: 'btn', onclick: () => { close(); this.view(t.k); } }, 'Ver') : null;
-      return el('div', { class: 'ait-c' }, el('div', { class: 'ait-ch' }, el('span', { class: 'aih-ic' }, t.ic), el('div', {}, el('b', {}, t.t), el('small', {}, r ? 'última resposta ' + ago(r.at) : 'ainda não usado'))), el('p', {}, t.d), el('div', { class: 'aih-btns' }, el('button', { class: 'btn primary', onclick: () => { close(); this.ask(t.k); } }, 'Pedir'), extra)); }));
+    return el('div', { class: 'ait-grid' }, ...this.TASKS.map((t) => { const r = R[t.k], extra = t.k === 'simulado' && Q && Q.itens ? el('button', { class: 'btn', onclick: () => { this.quiz(); } }, `▶ Fazer (${Q.itens.length})`) : (t.k === 'plano' || t.k === 'semana') && r ? el('button', { class: 'btn', onclick: () => { this.view(t.k); } }, 'Ver') : null;
+      return el('div', { class: 'ait-c' }, el('div', { class: 'ait-ch' }, el('span', { class: 'aih-ic' }, t.ic), el('div', {}, el('b', {}, t.t), el('small', {}, r ? 'última resposta ' + ago(r.at) : 'ainda não usado'))), el('p', {}, t.d), el('div', { class: 'aih-btns' }, el('button', { class: 'btn primary', onclick: () => { this.ask(t.k); } }, 'Pedir'), extra)); }));
   },
 };

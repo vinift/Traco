@@ -99,9 +99,9 @@ const StudyReport = {
     if (typeof Cards === 'undefined' || !Cards.D || !Cards.D.list.length) return null; const t = Cards.todo(null), n = t.rev.length + t.nw.length;
     const by = new Map(); for (const c of Cards.D.list) if (!c.sus) { const k = c.sb || '~'; by.set(k, (by.get(k) || 0) + 1); }
     return el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `🃏 Flashcards: ${n ? n + ' para hoje' : 'tudo em dia'}`), el('small', {}, 'Revisar com flashcards liga o cronômetro em revisão.')),
-      el('div', { class: 'rp-fcbs' }, ...[...by.keys()].filter((k) => k !== '~').map((k) => { const sb = subjectOfNote('f:' + k); return el('button', { class: 'btn', onclick: () => { clearInterval(this._iv); this._page && this._page.remove(); this._page = null; Cards.study(k, { rev: true }); } }, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name); }),
-        el('button', { class: 'btn primary', onclick: () => { clearInterval(this._iv); this._page && this._page.remove(); this._page = null; Cards.study(null, { rev: true }); } }, 'Todas'),
-        typeof RevPlan !== 'undefined' ? el('button', { class: 'btn', onclick: () => { clearInterval(this._iv); this._page && this._page.remove(); this._page = null; RevPlan.recent(); } }, '📅 Ontem e hoje') : null));
+      el('div', { class: 'rp-fcbs' }, ...[...by.keys()].filter((k) => k !== '~').map((k) => { const sb = subjectOfNote('f:' + k); return el('button', { class: 'btn', onclick: () => { Cards.study(k, { rev: true }); } }, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name); }),
+        el('button', { class: 'btn primary', onclick: () => { Cards.study(null, { rev: true }); } }, 'Todas'),
+        typeof RevPlan !== 'undefined' ? el('button', { class: 'btn', onclick: () => { RevPlan.recent(); } }, '📅 Ontem e hoje') : null));
   },
   viewRev(r, render) { const v = this.viewRev0(r, render), b = this.fcBanner(); if (b && v) v.prepend(b); if (v && typeof Coach !== 'undefined') v.prepend(el('div', { class: 'rp-fcb co-bar' }, el('div', {}, el('b', {}, '🤖 Orientação da IA'), el('small', {}, 'A IA olha seus erros, acertos, flashcards e notas e diz o que revisar primeiro.')), el('div', { class: 'rp-fcbs' }, Coach.button('btn primary')))); return v; },
   viewRev0(r, render) {
@@ -109,10 +109,10 @@ const StudyReport = {
     const T = StudyTimer, now = Date.now(), tm = new Date(); tm.setHours(24, 0, 0, 0); const R = [...Tec.rev().values()], act = R.filter((x) => !x.out), today = act.filter((x) => x.due <= now), tom = act.filter((x) => x.due > now && x.due <= tm.getTime());
     const tile = (lab, val, sub, cls = '') => el('div', { class: 'rp-tile ' + cls, onclick: cls === 'rv-dtile' ? () => { this._rvF = 'duv'; render(); } : null }, el('small', {}, lab), el('b', {}, val), sub ? el('span', {}, sub) : null);
     const tiles = el('div', { class: 'rp-tiles' }, tile('Para revisar hoje', String(today.length), tom.length ? `+${tom.length} amanhã` : 'nenhuma amanhã', today.length ? 'down' : 'up'), tile('Erradas', String(act.filter((x) => x.st === 'err').length), 'última vez que errou'), tile('Com dúvida', String(act.filter((x) => x.st === 'duv').length), 'toque para ver as questões', 'rv-dtile'), tile('Fixadas', String(R.filter((x) => x.out).length), 'acertou em 1, 3, 7 e 15 dias', 'up'));
-    const bank = el('div', { class: 'rp-goalrow' }, el('button', { class: 'btn primary', onclick: () => { const pg = this._page; Tec.bankCreate(); if (pg) pg.remove(); } }, '📕 Abrir o caderno de erros'), el('small', {}, 'Errou ou ficou com dúvida → volta amanhã · acertou → volta em 3, 7 e 15 dias, depois sai da revisão.'));
+    const bank = el('div', { class: 'rp-goalrow' }, el('button', { class: 'btn primary', onclick: () => { const pg = this._page; Tec.bankCreate(); } }, '📕 Abrir o caderno de erros'), el('small', {}, 'Errou ou ficou com dúvida → volta amanhã · acertou → volta em 3, 7 e 15 dias, depois sai da revisão.'));
     if (!R.length) return el('div', { class: 'rp-quest' }, tiles, el('div', { class: 'rp-card' }, el('p', { class: 'tm-hint' }, 'Nada para revisar ainda. Responda questões nos cadernos (TEC ou Estratégia): as que você errar ou marcar dúvida aparecem aqui.')));
     const fd = (t) => { const d = Math.round((StudyReport.dayStart(t) - StudyReport.dayStart(now)) / 864e5); return d <= 0 ? 'para hoje' : d === 1 ? 'amanhã' : `em ${d} dias`; };
-    const leave = () => { const pg = this._page; if (pg) pg.remove(); if (typeof RevPlan !== 'undefined') RevPlan._ctx = { reopen: () => this.open({ tab: 'rev' }) }; };
+    const leave = () => {}; /* v2.5.2: a tela fica guardada (App._held) */
     const qRow = (x) => el('button', { class: 'rv-q', onclick: () => { leave(); Tec.openQ(x.note, x.id).then(() => typeof RevPlan !== 'undefined' && RevPlan.backPill()); } },
       el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `Questão ${x.num || ''}`), el('small', {}, `${x.nE ? `errou ${x.nE}×` : ''}${x.nE && x.nD ? ' · ' : ''}${x.nD ? `dúvida ${x.nD}×` : ''} · ${(Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada'}`)),
       el('span', { class: 'rv-due' + (x.due <= now ? ' now' : '') }, x.out ? 'fixada ✓' : fd(x.due)));
@@ -400,7 +400,7 @@ const StudyReport = {
     return el('div', { class: 'rp-grid rp-subj' }, el('div', { class: 'rp-card rp-center' }, donut), el('div', { class: 'rp-card' }, el('div', { class: 'rp-h' }, 'Por matéria', el('span', { class: 'rp-hs' }, 'toque para ver as notas')), rows));
   },
   noteTitle(id) { const T = StudyTimer; return id === '_' ? 'Fora das notas / sem nota' : (Store.heads[id] && Store.heads[id].title) || (T.log.titles || {})[id] || 'Nota apagada'; },
-  noteRow(id, v) { const ok = !!Store.heads[id]; return el('div', { class: 'rp-nrow' + (ok ? ' link' : ''), onclick: () => { if (ok) { this._page && this._page.remove(); App.openNote(id); } } }, el('span', {}, this.noteTitle(id)), el('b', {}, StudyTimer.fmtDur(v))); },
+  noteRow(id, v) { const ok = !!Store.heads[id]; return el('div', { class: 'rp-nrow' + (ok ? ' link' : ''), onclick: () => { if (ok) { App.openNote(id); } } }, el('span', {}, this.noteTitle(id)), el('b', {}, StudyTimer.fmtDur(v))); },
 
   /* ---------- Horários ---------- */
   viewHours(r) {
@@ -518,7 +518,7 @@ const StudyReport = {
     const mx = L[0][1];
     return el('div', { class: 'rp-card' }, el('div', { class: 'rp-h' }, 'Notas mais estudadas', el('span', { class: 'rp-hs' }, 'toque para abrir')), el('div', { class: 'rp-list' }, ...L.slice(0, 40).map(([id, v]) => {
       const s = subjectOfNote(id), ok = !!Store.heads[id];
-      return el('div', { class: 'rp-row' + (ok ? ' link' : ''), onclick: () => { if (ok) { this._page && this._page.remove(); App.openNote(id); } } }, el('span', { class: 'rp-name' }, el('i', { class: 'sr-dot', style: { background: s.color } }), this.noteTitle(id)), el('span', { class: 'rp-track' }, el('i', { style: { width: (v / mx) * 100 + '%', background: s.color } })), el('b', {}, StudyTimer.fmtDur(v)), el('small', {}, s.name));
+      return el('div', { class: 'rp-row' + (ok ? ' link' : ''), onclick: () => { if (ok) { App.openNote(id); } } }, el('span', { class: 'rp-name' }, el('i', { class: 'sr-dot', style: { background: s.color } }), this.noteTitle(id)), el('span', { class: 'rp-track' }, el('i', { style: { width: (v / mx) * 100 + '%', background: s.color } })), el('b', {}, StudyTimer.fmtDur(v)), el('small', {}, s.name));
     })));
   },
 };
