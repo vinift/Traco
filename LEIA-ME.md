@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.5
+
+- **Cronômetro dentro dos flashcards:** na tela dos flashcards e durante o estudo dos cartões, o cronômetro aparece no canto de cima. Toque nele para abrir o painel completo (modo, matéria, Zerar…) e no botão ao lado para pausar/continuar (ou iniciar, se estiver parado).
+- **Pausar/continuar na tela inicial:** ao lado do cronômetro do topo da tela inicial agora há o botão ⏸/▶, como dentro da nota.
+
 ## Novidades da v2.3.4
 
 - **Título 1 e Título 2 por nota:** a cor e a espessura dos botões T1/T2 agora ficam guardadas em cada nota. Pode usar cores diferentes em cada caderno — mudar numa nota não mexe nas outras. A nota que já tinha títulos no sumário continua com o estilo de antes; as outras começam sem estilo (toque em T1/T2 para escolher).

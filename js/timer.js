@@ -18,12 +18,7 @@ const StudyTimer = {
     try { this.migrate(); this.cleanSess(); this.fillGaps1126(); this.fixStale(); } catch (e) { console.warn('histórico', e); }
     try { if (typeof StudyPlan !== 'undefined') StudyPlan.freezePast(); } catch (e) { console.warn('plano', e); } /* v1.84 */
     if (this._on) return this.tick(); this._on = true; // eventos só uma vez
-    { const pp = document.getElementById('noteTimerPP'); if (pp) { /* v1.76: age no pointerup (o click podia ser barrado pela proteção de palma ou se perder no meio de uma rolagem) */
-      let d = null, done = 0; const act = () => { done = performance.now(); if (this.st.running) this.pause(); else this.start(); };
-      pp.addEventListener('pointerdown', (e) => { e.stopPropagation(); d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; try { pp.setPointerCapture(e.pointerId); } catch (_) {} });
-      pp.addEventListener('pointerup', (e) => { e.stopPropagation(); const o = d; d = null; if (o && o.id === e.pointerId && Math.hypot(e.clientX - o.x, e.clientY - o.y) < 30 && performance.now() - o.t < 900) act(); });
-      pp.addEventListener('pointercancel', () => { d = null; });
-      pp.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (performance.now() - done > 700) act(); }); } }
+    { const pp = document.getElementById('noteTimerPP'); if (pp) this.bindPP(pp); const lp = document.getElementById('libTimerPP'); if (lp) this.bindPP(lp); }
     for (const id of ['noteClock', 'noteTimer', 'libTimer']) { const n = document.getElementById(id); if (n) { n.classList.add('tm-click'); n.addEventListener('click', (e) => { e.stopPropagation(); this.open(n); }); } }
     { const c = document.getElementById('noteClock'); if (c) c.title = 'Horário · toque para o cronômetro de estudo'; }
     /* v0.22: o histórico só soma o tempo com o app aberto na tela (fechado, em segundo plano ou com a tela apagada não conta) */
@@ -298,19 +293,38 @@ const StudyTimer = {
   phaseName() { const s = this.st; return s.mode === 'stopwatch' ? 'Cronômetro' : s.mode === 'countdown' ? 'Temporizador' : s.phase === 'focus' ? 'Foco' : s.phase === 'long' ? 'Pausa longa' : 'Pausa'; },
   /* v1.45.2: o botão fica sempre no canto de cima à direita, embaixo do lugar do botão de sair da tela cheia (posição pelo CSS) */
   placePP() {},
+  /* v1.76: age no pointerup (o click podia ser barrado pela proteção de palma ou se perder no meio de uma rolagem). v2.3.5: serve a
+     qualquer botão de pausar/continuar (nota, tela inicial #libTimerPP, flashcards .tm-pp) */
+  bindPP(pp) {
+    let d = null, done = 0; const act = () => { done = performance.now(); if (this.st.running) this.pause(); else this.start(); };
+      pp.addEventListener('pointerdown', (e) => { e.stopPropagation(); d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; try { pp.setPointerCapture(e.pointerId); } catch (_) {} });
+      pp.addEventListener('pointerup', (e) => { e.stopPropagation(); const o = d; d = null; if (o && o.id === e.pointerId && Math.hypot(e.clientX - o.x, e.clientY - o.y) < 30 && performance.now() - o.t < 900) act(); });
+      pp.addEventListener('pointercancel', () => { d = null; });
+      pp.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (performance.now() - done > 700) act(); });
+  },
+  /* v2.3.5: cronômetro + pausar/continuar para páginas inteiras (flashcards). Sempre visível: parado mostra "Cronômetro" e ▶ (iniciar). */
+  widget() {
+    const pill = el('span', { class: 'timer-pill tm-dyn tm-click' }), pp = el('button', { class: 'tm-pp tm-ppb', type: 'button' });
+    pill.addEventListener('click', (e) => { e.stopPropagation(); this.open(pill); }); this.bindPP(pp);
+    const w = el('span', { class: 'tm-wid' }, pill, pp); if (this.st) { pill._k = pp._k = null; setTimeout(() => this.paint(), 0); } return w;
+  },
+
   paint() {
     this.sysSync(); this.armEnd();
     const s = this.st, show = !this.idle(), txt = this.display(), brk = s.mode === 'pomodoro' && s.phase !== 'focus';
-    for (const id of ['noteTimer', 'libTimer']) {
-      const n = document.getElementById(id); if (!n) continue;
+    for (const n of [document.getElementById('noteTimer'), document.getElementById('libTimer'), ...document.querySelectorAll('.tm-dyn')]) {
+      if (!n) continue; const dyn = n.classList.contains('tm-dyn');
+      if (dyn && !show) { if (n._k !== 'idle') { n._k = 'idle'; n.className = 'timer-pill tm-dyn tm-click idle'; n.innerHTML = icon('timer') + '<b>Cronômetro</b>'; n.title = 'Toque para abrir o cronômetro'; } continue; }
+      if (dyn) n.classList.remove('idle');
       n.classList.toggle('hidden', !show); if (!show) continue;
       const gh = show && this.goalHit(), key = txt + '|' + s.running + '|' + brk + '|' + s.q + '|' + gh; if (n._k === key) continue; n._k = key; n.classList.toggle('goal', !!gh && !brk);
       const eq = s.running && s.segQ === 'r' ? 'r' : s.q; /* v1.29: no caderno de erros o chip mostra E */
       n.innerHTML = icon('timer') + (eq ? '<i class="tm-qtag">' + (eq === 'r' ? 'E' : eq === 'v' ? 'R' : 'Q') + '</i>' : '') + '<b>' + txt + '</b>'; n.classList.toggle('paused', !s.running); n.classList.toggle('brk', brk); n.classList.toggle('qmode', !!s.q);
       n.title = `${this.phaseName()}${s.running ? '' : ' (pausado)'}${gh ? ' · meta de hoje batida ✓' : ''} · toque para abrir`;
     }
-    const pp = document.getElementById('noteTimerPP'); /* v1.39.1: pausar/continuar com um toque; v1.45.1: sempre na nota, embaixo do botão de tela cheia */
-    if (pp) { pp.classList.toggle('hidden', !show); pp.classList.toggle('goal', !!(show && this.goalHit())); if (show) this.placePP(); const k = show ? (s.running ? 'r' : 'p') : ''; if (pp._k !== k) { pp._k = k; pp.classList.toggle('paused', !s.running);
+    for (const pp of [document.getElementById('noteTimerPP'), document.getElementById('libTimerPP'), ...document.querySelectorAll('.tm-pp')]) /* v1.39.1: pausar/continuar com um toque; v1.45.1: sempre na nota, embaixo do botão de tela cheia; v2.3.5: também na tela inicial e nos flashcards */
+    if (pp) { const always = pp.classList.contains('tm-pp'); if (always && !show) { pp.classList.remove('hidden', 'goal'); if (pp._k !== 'i') { pp._k = 'i'; pp.classList.add('paused'); pp.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l10.6-6.8a1 1 0 0 0 0-1.72L9.5 4.34A1 1 0 0 0 8 5.2Z" fill="currentColor"/></svg>'; pp.title = 'Iniciar o cronômetro'; } continue; }
+      pp.classList.toggle('hidden', !show); pp.classList.toggle('goal', !!(show && this.goalHit())); if (show) this.placePP(); const k = show ? (s.running ? 'r' : 'p') : ''; if (pp._k !== k) { pp._k = k; pp.classList.toggle('paused', !s.running);
       pp.innerHTML = s.running ? '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="5" width="4.2" height="14" rx="1.3" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3" fill="currentColor"/></svg>' : '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l10.6-6.8a1 1 0 0 0 0-1.72L9.5 4.34A1 1 0 0 0 8 5.2Z" fill="currentColor"/></svg>';
       pp.title = s.running ? 'Pausar' : 'Continuar'; } }
     const ct = document.querySelector('.ch-title'); if (ct) ct.classList.toggle('has-timer', show);
