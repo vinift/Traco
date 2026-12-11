@@ -153,6 +153,17 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.4.0
+
+- **Alinhamento novo, estilo Canva** (o antigo saiu inteiro):
+  - Linha-guia **fina e contínua, no azul do app**, só entre o item que você move e o objeto em que ele alinhou (não atravessa mais a página). O objeto de referência ganha um contorno leve. Meio da página: linha da página inteira, na mesma cor, com um pontinho quando fica no centro exato.
+  - Gruda em **bordas e centros dos objetos que estão na tela** (formas, imagens, textos, post-its, tabelas) e nas **bordas e meio da página**. A atração é a mesma em qualquer zoom e não fica "pulando".
+  - **Espaçamento igual:** ao deixar o mesmo espaço entre itens, aparecem réguas com a medida.
+  - **Tamanho igual:** ao redimensionar, gruda na largura/altura de outro objeto ("mesma largura"/"mesma altura").
+  - Escrita à mão selecionada só gruda no meio da página. Mover livre: 2º dedo na tela ou caneta, como antes.
+  - As guias aparecem e somem suavemente.
+- **Configurações → Formas e alinhamento → Alinhamento:** prévia e interruptores (objetos, página, espaçamento igual, tamanho igual, pauta/grade do modelo — esta desligada por padrão — ângulo, proporção…).
+
 ## Novidades da v2.3.16
 
 - **Editar pontos (seleção laranja): arrastar uma aresta não entorta mais a forma.** A aresta anda só para fora/dentro, mantendo os cantos como estavam: um retângulo continua retângulo ao aumentar a altura. Para mover a aresta livre (em qualquer direção), apoie um 2º dedo na tela enquanto arrasta, como já funciona nos vértices.

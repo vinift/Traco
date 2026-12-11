@@ -232,28 +232,7 @@ Object.assign(Editor, {
     const single = els.length === 1 ? els[0] : null; a.el1 = single;
     a.free = !!(single && single.type !== 'stroke' && !(single.type === 'shape' && (single.kind === 'poly' || single.kind === 'path' || single.kind === 'line' || single.kind === 'arrow')) && !single.rot);
     if (a.free) { a.rb = rawBox(single); a.ratio = a.rb.w / Math.max(a.rb.h, 0.01); a.el = single; }
-    // alvos: diretrizes da página e bordas/centros de outros objetos
-    const tx = [], ty = [];
-    /* v1.77: só o meio da página (as bordas da página e de outras coisas não grudam mais); imagens também grudam em outras imagens, mais fraco */
-    if (this.snapOn('snapPage') && this.note.mode !== 'infinite') { tx.push([page.w / 2, 'p']); ty.push([page.h / 2, 'p']); }
-    a.hasImg = els.some((e) => e.type === 'image');
-    if (a.hasImg && this.snapOn('snapObjects')) for (const x of page.elements) {
-      if (this.sel.ids.has(x.id) || attached.has(x.id) || x.type !== 'image') continue;
-      const b = elBBox(x); tx.push([b.x, 'i'], [b.x + b.w / 2, 'i'], [b.x + b.w, 'i']); ty.push([b.y, 'i'], [b.y + b.h / 2, 'i'], [b.y + b.h, 'i']);
-    }
-    /* v1.87: formas voltam a alinhar (bordas/centros de outras formas, imagens e caixas de texto + bordas da página e grade), se ligado nas Configurações */
-    a.hasShape = els.some((e) => e.type === 'shape');
-    if (a.hasShape) {
-      if (this.snapOn('snapPage') && this.note.mode !== 'infinite') { tx.push([0, 'p'], [page.w, 'p']); ty.push([0, 'p'], [page.h, 'p']); }
-      if (this.snapOn('snapObjects')) for (const x of page.elements) {
-        if (this.sel.ids.has(x.id) || attached.has(x.id) || x.type === 'stroke' || (typeof Tec !== 'undefined' && Tec.uiTag && Tec.uiTag(x))) continue;
-        const b = elBBox(x); if (!b) continue; tx.push([b.x, 'o'], [b.x + b.w / 2, 'o'], [b.x + b.w, 'o']); ty.push([b.y, 'o'], [b.y + b.h / 2, 'o'], [b.y + b.h, 'o']);
-      }
-    }
-    a.tx = tx; a.ty = ty;
-    const tpl = page.template || this.note.template;
-    a.grid = this.snapOn('snapPage') && tpl && tpl.type !== 'blank' && this.note.mode !== 'infinite' ? tpl : null;
-    a.gx = a.gy = null; if (a.hasShape && a.grid) { try { a.gx = this.gridLines(a.grid, page, 0); a.gy = this.gridLines(a.grid, page, 1); } catch (_) {} }
+    Align.prep(this, a); /* v2.4.0: alinhamento novo (js/align.js); o antigo (alvos tx/ty, grade, snap1/setGuides) saiu */
   },
   /* v1.78: setinhas da seleção — anda um quadrado da grade (direita/esquerda = coluna; cima/baixo = linha da pauta/grade).
      Sem colunas (pauta) o passo de lado é o da linha; folha lisa = 20 un. Passa para a página vizinha como o mover normal. Um passo do desfazer. */
@@ -280,48 +259,10 @@ Object.assign(Editor, {
     if (!axis && tpl.type === 'lines') return null; // pauta só tem linhas horizontais
     return { o, s };
   },
-  snap1(vals, targets, grid, tol) { // melhor ajuste de um eixo: vals = posições do objeto (borda, centro…)
-    if (this.action && (this.action.noSnap || this.action.penFree)) return null; // segundo dedo na tela: movimento livre
-    let best = null;
-    for (const v of vals) {
-      for (const [t, tg] of targets) { const d = t - v; if (Math.abs(d) < (tg === 'i' ? tol * 0.7 : tol) && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: t, vi: vals.indexOf(v), tg }; }
-      if (grid) { const k = Math.round((v - grid.o) / grid.s), t = grid.o + k * grid.s, d = t - v; if (Math.abs(d) < tol * 0.75 && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: t }; }
-    }
-    return best;
-  },
-  setGuides(a, gx, gy) {
-    const page = a.page, L = [];
-    const H = this.note.mode === 'infinite' ? 4000 : page.h, W = this.note.mode === 'infinite' ? 4000 : page.w;
-    /* v1.66: meio da forma no meio da página → linha marcada (c) e desenhada em destaque */
-    const mid = (s, half) => !!(s && a.kind === 'move' && this.note.mode !== 'infinite' && s.tg === 'p' && s.vi === 1 && Math.abs(s.at - half) < 1e-6);
-    const cx = mid(gx, page.w / 2), cy = mid(gy, page.h / 2);
-    if (gx) L.push([gx.at, 0, gx.at, H, cx]); if (gy) L.push([0, gy.at, W, gy.at, cy]);
-    const on = (cx ? 1 : 0) + (cy ? 2 : 0);
-    if (on && on !== a._midOn && navigator.vibrate) try { navigator.vibrate(on === 3 ? 14 : 8); } catch (_) {}
-    a._midOn = on;
-    this.guides = L.length ? { pi: a.pi, lines: L, mid: on ? { x: cx ? page.w / 2 : null, y: cy ? page.h / 2 : null } : null } : null;
-  },
-  drawGuides() {
-    const g = this.guides; if (!g || !this.note) return;
-    const ctx = this.ctx; this.pageTf(ctx, g.pi); ctx.save(); ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 1.2 / this.cam.z; ctx.setLineDash([6 / this.cam.z, 4 / this.cam.z]);
-    ctx.beginPath(); for (const [x1, y1, x2, y2, c] of g.lines) if (!c) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); } ctx.stroke();
-    if (g.mid) { /* v1.66: alinhado ao meio da página — linha cheia verde, mais grossa, com halo e marca no centro */
-      const z = this.cam.z, cl = g.lines.filter(l => l[4]); ctx.setLineDash([]); ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(16,185,129,.25)'; ctx.lineWidth = 7 / z; ctx.beginPath(); for (const [x1, y1, x2, y2] of cl) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); } ctx.stroke();
-      ctx.strokeStyle = '#059669'; ctx.lineWidth = 2.2 / z; ctx.stroke();
-      const mx = g.mid.x, my = g.mid.y;
-      if (mx != null && my != null) { ctx.fillStyle = '#059669'; ctx.beginPath(); ctx.arc(mx, my, 6 / z, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx, my, 2.5 / z, 0, Math.PI * 2); ctx.fill(); }
-      const lab = mx != null && my != null ? 'centro da página' : 'meio da página';
-      ctx.font = `600 ${12 / z}px system-ui, sans-serif`; const tw = ctx.measureText(lab).width, pd = 5 / z, hh = 18 / z;
-      const lx = (mx != null ? mx + 10 / z : 14 / z), ly = (my != null ? my - 10 / z - hh : 14 / z);
-      ctx.fillStyle = '#059669'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx, ly, tw + 2 * pd, hh, 9 / z); else ctx.rect(lx, ly, tw + 2 * pd, hh); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(lab, lx + pd, ly + hh / 2);
-    }
-    ctx.restore();
-  },
+  drawGuides() { if (this.guides && this.guides.align) Align.draw(this); }, /* v2.4.0 */
   /* mover / redimensionar / girar a seleção, com ajustes */
   moveSel(p) {
-    const a = this.action, z = this.cam.z, tol = 5 / z; /* v0.53.1: atração mais fraca (antes 9 px de tela) */
+    const a = this.action, z = this.cam.z;
     if (!a.prep) this.prepSel(a);
     const b = a.b0;
     if (a.kind === 'move') {
@@ -334,21 +275,12 @@ Object.assign(Editor, {
         if (a.axis === 'x') { if (ay > 20) a.axis = 'free'; else dy = 0; }
         else if (a.axis === 'y') { if (ax > 20) a.axis = 'free'; else dx = 0; }
       }
-      /* v0.25.1: movimento pequeno não gruda; v0.53.1: POR EIXO — arrastando para o lado, a altura só gruda depois de 14 px na vertical (e vice-versa) */
+      /* v0.25.1/v0.53.1: movimento pequeno não gruda — por eixo, só depois de 14 px de tela naquele eixo */
       const nearX = Math.abs(dx) * z < 14, nearY = Math.abs(dy) * z < 14;
-      const sx = nearX ? null : this.snap1([b.x + dx, b.x + b.w / 2 + dx, b.x + b.w + dx], a.tx, a.gx && a.gx.s ? a.gx : null, tol);
-      let sy = nearY ? null : this.snap1([b.y + dy, b.y + b.h / 2 + dy, b.y + b.h + dy], a.ty, a.gy && a.gy.s ? a.gy : null, tol);
-      /* v1.78: andar em quadrados saiu do arrasto (vai pelas setinhas da seleção, `nudgeSel`); dois dedos = livre */
-      if (sx) dx += sx.d;
-      if (sy) dy += sy.d;
-      const stepped = false;
+      ({ dx, dy } = Align.move(this, a, b, dx, dy, nearX, nearY)); /* v2.4.0 */
       const t1 = a.el1;
-      if (t1 && t1.type === 'text' && !a.noSnap && !a.penFree) { // texto: base da 1ª linha gruda na pauta; com "alinhar às linhas" sempre fica sobre elas
-        const g = this.ruledFor(a.page), L = layoutText(t1), pad = t1.sticky ? STICKY_PAD : 0;
-        if (g && t1.ruled) { const k = Math.round((b.y + dy - g.o) / g.s); dy = g.o + k * g.s - b.y; }
-        else if (g && this.snapOn('snapPage') && !nearY && !stepped) { const base = b.y + pad + L.lines[0].base + dy, k = Math.round((base - g.o) / g.s), d = g.o + k * g.s - base; if (Math.abs(d) < tol) { dy += d; sy = { d, at: g.o + k * g.s }; } }
-      }
-      this.setGuides(a, sx, sy); this.ratioLabel = a.noSnap ? 'livre' : null;
+      if (t1 && t1.type === 'text' && t1.ruled && !a.noSnap && !a.penFree) { const g = this.ruledFor(a.page); if (g) { const k = Math.round((b.y + dy - g.o) / g.s); dy = g.o + k * g.s - b.y; } } /* texto "alinhar às linhas": sempre sobre a pauta */
+      this.ratioLabel = a.noSnap ? 'livre' : null;
       this.selTf = { ox: b.x, oy: b.y, sx: 1, sy: 1, dx, dy };
     } else if (a.kind === 'rotate') {
       const c = { x: a.box.x + a.box.w / 2, y: a.box.y + a.box.h / 2 };
@@ -359,34 +291,41 @@ Object.assign(Editor, {
       const hh = a.hh || 'se', dX = hh.includes('e') ? 1 : hh.includes('w') ? -1 : 0, dY = hh.includes('s') ? 1 : hh.includes('n') ? -1 : 0;
       const rb = a.rb; let w = Math.max(8 / z, rb.w + dX * (p.x - a.start.x) / z), h = Math.max(8 / z, rb.h + dY * (p.y - a.start.y) / z);
       const ex = dX < 0 ? rb.x + rb.w - w : rb.x + w, ey = dY < 0 ? rb.y + rb.h - h : rb.y + h; /* borda que está andando */
-      const sx = dX && this.snap1([ex], a.tx, a.gx && a.gx.s ? a.gx : null, tol), sy = dY && this.snap1([ey], a.ty, a.gy && a.gy.s ? a.gy : null, tol); /* v1.77: sem grudar na grade; imagem gruda nas bordas de outras imagens */
-      if (sx) w += dX * sx.d; if (sy) h += dY * sy.d;
+      /* v2.4.0: a borda que anda gruda em bordas/centros visíveis ou deixa o tamanho igual ao de outro objeto */
+      const fxE = dX < 0 ? rb.x + rb.w : rb.x, fyE = dY < 0 ? rb.y + rb.h : rb.y; let rsX = null, rsY = null;
+      if (dX) { const r = Align.resize(this, a, 0, ex, fxE, [rb.y, rb.y + h]); w = Math.abs(r.edge - fxE); rsX = r.res; }
+      if (dY) { const r = Align.resize(this, a, 1, ey, fyE, [rb.x, rb.x + w]); h = Math.abs(r.edge - fyE); rsY = r.res; }
       let label = null;
       if (dX && dY && this.snapOn('snapRatio') && !a.noSnap && !a.penFree) {
         for (const [r, lab] of [[1, '1:1'], [a.ratio, 'proporção original']]) { if (Math.abs(w / h - r) / r < 0.06) { h = w / r; label = lab; break; } }
       }
-      this.setGuides(a, sx, label ? null : sy); this.ratioLabel = a.noSnap ? 'livre' : label;
+      Align.set(this, a, Align.join(rsX, label ? null : rsY)); this.ratioLabel = a.noSnap ? 'livre' : label;
       const t = { ox: dX < 0 ? rb.x + rb.w : rb.x, oy: dY < 0 ? rb.y + rb.h : rb.y, sx: w / rb.w, sy: h / rb.h, dx: 0, dy: 0, free: true };
       if (a.el.type === 'table' && dX && dY && !a.noSnap) { /* v1.44.2: canto = a tabela inteira na mesma proporção, com a escrita junto (letras e espessuras escalam) */
         const k = Math.max(0.05, (w / rb.w + h / rb.h) / 2), tu = { ox: t.ox, oy: t.oy, sx: k, sy: k, dx: 0, dy: 0 }, map = new Map();
         for (const x of a.page.elements) if (a.attached.has(x.id)) map.set(x.id, transformEl(x, tu));
-        map.set(a.el.id, transformEl(a.el, tu)); this.tPreview = { map, removed: [] }; this.selTf = null; this.ratioLabel = null; this.guides = null;
+        map.set(a.el.id, transformEl(a.el, tu)); this.tPreview = { map, removed: [] }; this.selTf = null; this.ratioLabel = null; Align.set(this, a, null);
       }
       else if (a.el.type === 'table') { const n = transformEl(a.el, t); this.tPreview = Tables.relayout(a.page, a.el, n, null, null, a.page.elements.filter((x) => a.attached.has(x.id))); this.selTf = null; }
       else this.selTf = t;
     } else { /* v0.22: cantos mantêm a proporção (ancorados no canto oposto); lados esticam só a largura ou só a altura */
       const hh = a.hh || 'se', dX = hh.includes('e') ? 1 : hh.includes('w') ? -1 : 0, dY = hh.includes('s') ? 1 : hh.includes('n') ? -1 : 0;
       const bw = Math.max(b.w, 1), bh = Math.max(b.h, 1), fx = (bw + dX * (p.x - a.start.x) / z) / bw, fy = (bh + dY * (p.y - a.start.y) / z) / bh;
-      let sx, sy;
+      let sx, sy, rs = null;
       if (dX && dY) sx = sy = Math.max(0.05, Math.max(fx, fy));
       else if (dX) { sx = Math.max(0.05, fx); sy = 1; } else { sy = Math.max(0.05, fy); sx = 1; }
+      { /* v2.4.0: a borda que anda (ou a borda de lado, no canto) gruda / fica com o tamanho de outro objeto */
+        const ax = dX ? 0 : 1, fixed = ax ? (dY < 0 ? b.y + b.h : b.y) : (dX < 0 ? b.x + b.w : b.x), sz = (ax ? bh : bw) * (ax ? sy : sx), dir = ax ? dY : dX;
+        const cross = ax ? [b.x, b.x + bw * sx] : [b.y, b.y + bh * sy], r = Align.resize(this, a, ax, fixed + dir * sz, fixed, cross);
+        if (r.res) { const k = Math.max(0.05, Math.abs(r.edge - fixed) / (ax ? bh : bw)); if (dX && dY) sx = sy = k; else if (ax) sy = k; else sx = k; rs = r.res; } }
+      Align.set(this, a, rs);
       this.selTf = { ox: dX < 0 ? b.x + b.w : b.x, oy: dY < 0 ? b.y + b.h : b.y, sx, sy, dx: 0, dy: 0, free: !!a.free };
       this.ratioLabel = dX && dY ? null : `${Math.round(sx * 100)}% × ${Math.round(sy * 100)}%`;
     }
     this.requestRender();
   },
   endMoveSel() {
-    const a = this.action || this._lastAction; this.guides = null; this.ratioLabel = null;
+    const a = this.action || this._lastAction; Align.clear(this); this.ratioLabel = null;
     if (this.tPreview) return this.commitTablePreview();
     const t = this.selTf; this.selTf = null; if (!t) return this.requestRender();
     const page = this.pageById(this.sel.pageId), att = (a && a.attached) || new Set();

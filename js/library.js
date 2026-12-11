@@ -407,15 +407,22 @@ async function openSettings(focus) {
     UI.slider('Barras voltam depois de parar de escrever', 1, 15, 0.5, +S.writeHideSec || 2.5, (v) => { S.writeHideSec = v; Store.saveSettings(); }, (v) => String(v).replace('.', ',') + ' s'),
     el('p', { class: 'muted' }, 'Tela cheia: toque duplo com o dedo numa área vazia da nota. Para trazer as barras de volta, toque no topo da tela.'),
     el('div', { class: 'field' }, el('label', {}, 'Tema do app'), th)));
-  body.append(el('div', { class: 'set-sec' }, el('h3', {}, 'Ajustes automáticos'),
-    el('p', {}, 'Ao mover, redimensionar ou girar formas, textos, post-its, imagens e tabelas, o app ajuda a alinhar e mostra uma linha-guia rosa.'),
-    el('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-      UI.check('Diretrizes da página: margens, centro e pauta/grade do modelo', S.snapPage !== false, (v) => { S.snapPage = v; Store.saveSettings(); }),
-      UI.check('Outros objetos: bordas e centros dos objetos próximos', S.snapObjects !== false, (v) => { S.snapObjects = v; Store.saveSettings(); }),
-      UI.check('Ângulo: girar grudando a cada 15° (0°, 45°, 90°…)', S.snapAngle !== false, (v) => { S.snapAngle = v; Store.saveSettings(); }),
-      UI.check('Proporção: ao redimensionar, grudar em 1:1 ou na proporção original', S.snapRatio !== false, (v) => { S.snapRatio = v; Store.saveSettings(); }),
-      UI.check('Linhas retas da caneta e do marca-texto grudam a cada 15°', S.angleSnap !== false, (v) => { S.angleSnap = v; Store.saveSettings(); }),
-      UI.check('Editar pontos das formas: o vértice gruda quando o lado fica a 0°, 45° ou 90° (um 2º dedo na tela solta)', S.vertexSnap !== false, (v) => { S.vertexSnap = v; Store.saveSettings(); }))));
+  { /* v2.4.0: alinhamento novo (js/align.js), estilo Canva */
+    const prev = el('div', { class: 'al-prev' }); prev.innerHTML = '<svg viewBox="0 0 240 92" width="240" height="92" aria-hidden="true"><rect x="16" y="14" width="56" height="40" rx="5" fill="none" stroke="var(--muted)" stroke-width="1.5"/><rect x="92" y="14" width="56" height="40" rx="5" fill="none" stroke="var(--accent)" stroke-width="2"/><rect x="168" y="14" width="56" height="40" rx="5" fill="none" stroke="var(--muted)" stroke-width="1.5"/><rect x="14" y="12" width="60" height="44" rx="6" fill="none" stroke="var(--accent)" stroke-opacity=".4"/><line x1="8" y1="14" x2="232" y2="14" stroke="var(--accent)" stroke-width="1"/><line x1="72" y1="72" x2="92" y2="72" stroke="var(--accent)"/><line x1="148" y1="72" x2="168" y2="72" stroke="var(--accent)"/><line x1="72" y1="68" x2="72" y2="76" stroke="var(--accent)"/><line x1="92" y1="68" x2="92" y2="76" stroke="var(--accent)"/><line x1="148" y1="68" x2="148" y2="76" stroke="var(--accent)"/><line x1="168" y1="68" x2="168" y2="76" stroke="var(--accent)"/><rect x="70" y="78" width="24" height="12" rx="6" fill="var(--accent)"/><text x="82" y="87" font-size="8" fill="#fff" text-anchor="middle" font-family="system-ui">20</text><rect x="146" y="78" width="24" height="12" rx="6" fill="var(--accent)"/><text x="158" y="87" font-size="8" fill="#fff" text-anchor="middle" font-family="system-ui">20</text></svg>';
+    const ck = (lab, k, def) => UI.check(lab, def ? S[k] !== false : !!S[k], (v) => { S[k] = v; Store.saveSettings(); });
+    body.append(el('div', { class: 'set-sec' }, el('h3', {}, 'Alinhamento'),
+      el('p', {}, 'Ao mover ou redimensionar formas, textos, post-its, imagens e tabelas, o item gruda em bordas e centros e aparece uma linha-guia fina azul, só entre ele e o objeto alinhado. Escrita à mão só gruda no meio da página. Para mover livre, apoie um 2º dedo na tela (ou use a caneta).'), prev,
+      el('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+        ck('Outros objetos: bordas e centros dos objetos que estão na tela', 'snapObjects', true),
+        ck('Página: bordas e meio da página', 'snapPage', true),
+        ck('Espaçamento igual: mostra e gruda quando o espaço entre os itens fica igual', 'alignGap', true),
+        ck('Tamanho igual: ao redimensionar, gruda na largura/altura de outro objeto', 'alignSize', true),
+        ck('Grudar na pauta/grade do modelo da página', 'alignGrid', false),
+        ck('Ângulo: girar grudando a cada 15° (0°, 45°, 90°…)', 'snapAngle', true),
+        ck('Proporção: ao redimensionar, grudar em 1:1 ou na proporção original', 'snapRatio', true),
+        ck('Linhas retas da caneta e do marca-texto grudam a cada 15°', 'angleSnap', true),
+        ck('Editar pontos das formas: o vértice gruda quando o lado fica a 0°, 45° ou 90° (um 2º dedo na tela solta)', 'vertexSnap', true))));
+  }
   const zApply = () => { if (Editor.note) { Editor.clampCam(); Editor.requestRender(); } };
   body.append(el('div', { class: 'set-sec' }, el('h3', {}, 'Zoom'),
     el('p', {}, 'Até onde o movimento de pinça pode afastar e aproximar a folha. O menu de zoom (porcentagem no canto) segue estes limites.'),
@@ -564,10 +571,10 @@ async function openSettings(focus) {
     for (const [t, sub] of parts) { const x = old.get(t); if (!x) continue; x.querySelector(':scope > h3').remove(); if (sub) g.append(el('h4', { class: 'set-sub' }, sub)); g.append(...x.childNodes); }
     return g;
   };
-  const SNAPS = ['snapPage', 'snapObjects', 'snapAngle', 'snapRatio', 'angleSnap', 'vertexSnap'];
+  const SNAPS = ['snapPage', 'snapObjects', 'snapAngle', 'snapRatio', 'angleSnap', 'vertexSnap', 'alignGap', 'alignSize', 'alignGrid'];
   const groups = [
     grp('Caneta e escrita', [['Escrita e caneta']], () => `Palma ${S.palmGuard ? (+S.palmSize || 40) + ' px' : 'desligada'} · pressão ${S.pressureSens === 0 ? 'sem' : Math.round((S.pressureSens ?? 0.6) * 100) + '%'} · melhorar escrita ${autoBeautifyLevel() || 'desligado'}`),
-    grp('Formas e alinhamento', [['Formas ao segurar', 'Segurar a caneta no fim do traço'], ['Ajustes automáticos', 'Guias ao mover, redimensionar e girar']], () => `Formas ao segurar ${S.shapeHold !== false ? 'ligadas' : 'desligadas'} · ${SNAPS.filter((k) => S[k] !== false).length} de ${SNAPS.length} guias`),
+    grp('Formas e alinhamento', [['Formas ao segurar', 'Segurar a caneta no fim do traço'], ['Alinhamento', 'Guias ao mover, redimensionar e girar']], () => `Formas ao segurar ${S.shapeHold !== false ? 'ligadas' : 'desligadas'} · ${SNAPS.filter((k) => (k === 'alignGrid' ? !!S[k] : S[k] !== false)).length} de ${SNAPS.length} guias`),
     grp('Botões da caneta', [['Botões da caneta (Focus Pen)']], () => { const n = Object.keys(S.penMap || {}).length, d = typeof PEN_DOUBLE_ACTIONS !== 'undefined' && PEN_DOUBLE_ACTIONS.find(([k]) => k === (S.penDouble || 'lassoToggle')); return `${n ? n + (n > 1 ? ' botões configurados' : ' botão configurado') : 'nenhum botão configurado'} · toque duplo: ${S.penTriple === false || S.penDouble === 'none' ? 'desligado' : d ? d[1] : 'padrão'}`; }),
     grp('Tela e zoom', [['Aparência e barras', 'Aparência e barras'], ['Zoom', 'Zoom']], () => `Barras ${{ normal: 'normais', compact: 'compactas', mini: 'bem compactas' }[S.barSize || 'compact'] || 'compactas'} · tema ${{ auto: 'automático', light: 'claro', dark: 'escuro' }[S.theme || 'auto']} · zoom ${+S.zoomMin || 20}–${+S.zoomMax || 800}%`),
     grp('Leitura da escrita (OCR)', [['Leitura da escrita à mão (OCR)']], () => `Leitura automática ${S.ocr.enabled !== false ? 'ligada' : 'desligada'} · ${ocrLang.selectedOptions[0] ? ocrLang.selectedOptions[0].textContent : ''}`),
