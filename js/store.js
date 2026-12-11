@@ -126,6 +126,7 @@ const Store = {
     await DB.open();
     const s = await DB.get('meta', 'settings'); this.fresh = !s; /* v1.89.6: nada salvo neste aparelho (app novo ou dados apagados) */
     this.settings = mergeDeep(clone(DEFAULT_SETTINGS), s || {});
+    if (this.fresh && !DB.mem) { this.settings.cfgFresh = Date.now(); DB.put('meta', this.settings, 'settings').catch(() => {}); } /* v1.90.5: configurações de app zerado não valem mais que as do backup */
     this.heads = (await DB.get('meta', 'heads')) || {};
     this.folders = (await DB.get('meta', 'folders')) || [];
     this.trash = mergeDeep({ notes: {}, folders: {} }, (await DB.get('meta', 'trash')) || {});

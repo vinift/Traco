@@ -50,7 +50,8 @@ const LocalBak = {
         n += await this.putJson('lib', 'biblioteca.json', { have, data: { folders: Store.folders, heads, groups: Store.settings.presetGroups, fades: Store.settings.fades || {}, trash: Store.trash }, wrap: (d) => d });
       }
       const L = await DB.get('meta', 'studyLog'); if (L && (L.sessions || L.days)) n += await this.putJson('study', 'estudo.json', { have, data: L, wrap: (d) => ({ log: d }) });
-      { const S = clone(Store.settings); if (S.drive) { delete S.drive.refreshToken; delete S.drive.clientSecret; } n += await this.putJson('set', 'configuracoes.json', { have, data: S, wrap: (d) => ({ settings: d }) }); }
+      { const P = await Drive.configPack(); n += await this.putJson('set', 'configuracoes.json', { have, data: P, wrap: (d) => d }); } /* v1.90.5: mesmo pacote do Drive (configurações, itens copiados, páginas, Lixeira) */
+      { const I = await Drive.inkPack(); if (Object.keys(I.ink).length) n += await this.putJson('ink', 'rascunhos-erros.json', { have, data: I, wrap: (d) => d }); }
       st.at = Date.now(); await this.save(); this.last = null;
       if (manual) toast(n ? `Cópia no tablet atualizada (${n} ${n === 1 ? 'arquivo' : 'arquivos'})` : 'Cópia no tablet já estava em dia', 2400);
     } catch (e) { console.warn('cópia no tablet', e); logError(e, 'cópia no tablet'); if (manual) toast('Erro na cópia do tablet: ' + e.message, 5000); }
@@ -63,7 +64,9 @@ const LocalBak = {
     const get = async (name) => { const r = await fetch('__native/bak/' + encodeURIComponent(name), { cache: 'no-store' }); if (!r.ok) throw new Error(name + ': ' + r.status); return r; };
     const names = new Set(files.map((f) => f.n)), out = { notes: 0, blobs: 0, fail: 0, study: 0, settings: false };
     const wasFresh = Store.fresh && !Object.keys(Store.heads).length;
-    if (wasFresh && names.has('configuracoes.json')) { try { const j = await (await get('configuracoes.json')).json(); if (j && j.settings) { Store.settings = mergeDeep(clone(DEFAULT_SETTINGS), j.settings); Store.saveSettings(); if (typeof App !== 'undefined') App.applyTheme(); out.settings = true; } } catch (e) { console.warn('configurações da cópia', e); } }
+    if (names.has('configuracoes.json')) { try { const j = await (await get('configuracoes.json')).json(); if (j) { const full = wasFresh || !!Store.settings.cfgFresh; await Drive.configApply(j, full); out.settings = full; } } catch (e) { console.warn('configurações da cópia', e); } }
+    if (names.has('rascunhos-erros.json')) { try { await Drive.inkApply(await (await get('rascunhos-erros.json')).json()); } catch (e) { console.warn('rascunhos da cópia', e); } }
+    if (Store.settings.cfgFresh) { delete Store.settings.cfgFresh; Store.saveSettings(); }
     if (names.has('biblioteca.json')) {
       try { const j = await (await get('biblioteca.json')).json();
         for (const f of j.folders || []) if (!Store.folders.find((x) => x.id === f.id)) Store.folders.push(f);

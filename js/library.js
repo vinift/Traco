@@ -911,7 +911,7 @@ const RestorePanel = {
   keep(on) { try { if (typeof Native !== 'undefined' && Native.on && TracoNative.keepScreen) TracoNative.keepScreen(on);
     else if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { this.wl = w; }).catch(() => {}); else if (!on && this.wl) { this.wl.release().catch(() => {}); this.wl = null; } } catch (_) {} },
   show() { if (!this.el) { this.el = el('div', { class: 'rst' }); document.body.append(this.el); } clearInterval(this.iv); this.iv = setInterval(() => this.paint(), 500); this.paint(); },
-  close() { clearInterval(this.iv); this.iv = 0; if (this.el) this.el.remove(); this.el = null; },
+  close() { clearInterval(this.iv); this.iv = 0; if (this.el) this.el.remove(); this.el = null; if (Drive.rp && Drive.rp.settings && !Drive.restoring) { Drive.rp.settings = false; try { Store.saveSettings.flush && Store.saveSettings.flush(); } catch (_) {} setTimeout(() => location.reload(), 400); } }, /* v1.90.5: configurações voltaram → recarrega para valerem em tudo */
   dur(ms) { if (!(ms >= 0) || !isFinite(ms)) return '—'; const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}h${String(m).padStart(2, '0')}` : m ? `${m} min ${String(x).padStart(2, '0')} s` : `${x} s`; },
   paint() {
     const r = Drive.rp, E = this.el; if (!E) return; if (!r) { E.innerHTML = ''; return; }
@@ -938,11 +938,11 @@ const RestorePanel = {
       cur.length ? el('div', { class: 'rst-cur' }, el('small', {}, 'Baixando agora'), ...cur.map((f) => el('div', {}, el('span', {}, f.name), el('em', {}, f.size ? fmtBytes(+f.size) : '')))) : null,
       status,
       r.err ? el('p', { class: 'rst-err' }, '⚠️ ' + r.err) : null,
-      !run && r.phase === 'Concluída' ? el('p', { class: 'rst-ok' }, `${nApp} ${nApp === 1 ? 'nota' : 'notas'} no app` + (r.notes ? ` (${r.notes} trazida(s) agora)` : '') + `, ${r.blobs} PDF(s)/imagem(ns) baixados agora` + (r.study ? `, ${r.study} sessão(ões) de estudo` : '') + (r.moved ? `, ${r.moved} nota(s) de volta à pasta certa` : '') + (r.trashed ? `, ${r.trashed} nota(s) que estavam apagadas foram para a Lixeira` : '') + (r.fail ? `. ${r.fail} arquivo(s) falharam — toque em "Tentar de novo os que falharam".` : '. Tudo certo.')) : null,
+      !run && r.phase === 'Concluída' ? el('p', { class: 'rst-ok' }, `${nApp} ${nApp === 1 ? 'nota' : 'notas'} no app` + (r.notes ? ` (${r.notes} trazida(s) agora)` : '') + `, ${r.blobs} PDF(s)/imagem(ns) baixados agora` + (r.study ? `, ${r.study} sessão(ões) de estudo` : '') + (r.settings ? ', configurações de volta (o app recarrega ao fechar)' : '') + (r.moved ? `, ${r.moved} nota(s) de volta à pasta certa` : '') + (r.trashed ? `, ${r.trashed} nota(s) que estavam apagadas foram para a Lixeira` : '') + (r.fail ? `. ${r.fail} arquivo(s) falharam — toque em "Tentar de novo os que falharam".` : '. Tudo certo.')) : null,
       el('div', { class: 'rst-acts' },
         run ? el('button', { class: 'btn ghost danger', onclick: async () => { if (await confirmBox('Parar a restauração?', 'O que já veio fica salvo. Tocar em "Restaurar do Drive" de novo continua de onde parou.', 'Parar')) Drive.stopRestore(); } }, 'Parar')
           : el('button', { class: 'btn' + (r.fail || r.phase !== 'Concluída' ? ' primary' : ''), onclick: () => this.start() }, r.phase === 'Concluída' && !r.fail ? 'Conferir de novo' : r.phase === 'Concluída' ? 'Tentar de novo os que falharam' : 'Continuar de onde parou'),
-        !run ? el('button', { class: 'btn ghost', onclick: () => this.close() }, 'Fechar') : null),
+        !run ? el('button', { class: 'btn ghost', onclick: () => this.close() }, r.settings ? 'Fechar e recarregar' : 'Fechar') : null),
       run ? el('p', { class: 'rst-tip' }, 'Deixe o app aberto e a tela ligada (ela fica acesa sozinha). Se fechar, tocar em Restaurar de novo continua de onde parou.') : null].filter(Boolean));
   },
 };

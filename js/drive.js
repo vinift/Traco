@@ -437,6 +437,11 @@ const Drive = {
         if (L && (L.sessions || L.days)) { const js = JSON.stringify(L); let h = 0; for (let i = 0; i < js.length; i++) h = (h * 31 + js.charCodeAt(i)) | 0; const sig = js.length + ':' + h;
           if (sig !== this.cfg.studySig) { at('Histórico de estudo'); await this.upsert('study', { name: 'estudo.json', mime: 'application/json', data: JSON.stringify({ v: 1, log: L, saved: Date.now() }), parent: data, props: { traco: 'study' } }); this.cfg.studySig = sig; } }
       } catch (e) { console.warn('backup do estudo', e); }
+      try { /* v1.90.5: configurações e o resto do app (só quando mudou) */
+        const sg = (o) => { const js = JSON.stringify(o); let h = 0; for (let i = 0; i < js.length; i++) h = (h * 31 + js.charCodeAt(i)) | 0; return js.length + ':' + h; };
+        const P = await this.configPack(), s1 = sg(P); if (s1 !== this.cfg.cfgSig) { at('Configurações'); await this.upsert('cfg', { name: 'configuracoes.json', mime: 'application/json', data: JSON.stringify({ v: 1, ...P, saved: Date.now() }), parent: data, props: { traco: 'cfg' } }); this.cfg.cfgSig = s1; }
+        const I = await this.inkPack(); if (Object.keys(I.ink).length) { const s2 = sg(I); if (s2 !== this.cfg.inkSig) { at('Rascunhos das questões erradas'); await this.upsert('ink', { name: 'rascunhos-erros.json', mime: 'application/json', data: JSON.stringify({ v: 1, ...I, saved: Date.now() }), parent: data, props: { traco: 'ink' } }); this.cfg.inkSig = s2; } }
+      } catch (e) { console.warn('backup das configurações', e); }
       this.cfg.lastSync = Date.now(); if (sw) this.cfg.lastBgSync = this.cfg.lastSync; Store.saveSettings(); this.pg = null;
       this.refreshStatus(); if (manual) toast(pg.total ? `Backup no Drive concluído (${pg.total} ${pg.total === 1 ? 'item' : 'itens'})` : 'Backup no Drive concluído');
       if (pdfWait) { clearTimeout(this._pdfT); this._pdfT = setTimeout(() => this.sync(), 60000); }
@@ -538,6 +543,37 @@ const Drive = {
     let n = 0;
     for (const f of await this.query(`name = 'biblioteca.json'`)) { try { n += this.mergeFades(await this.api('GET', `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)); } catch (e) { console.warn('degradês', e); } }
     if (n) { Store.saveSettings(); try { if (typeof UI !== 'undefined' && typeof Editor !== 'undefined' && Editor.note) UI.refresh(); } catch (_) {} }
+    return n;
+  },
+  /* v1.90.5: pedido "volte TUDO que eu tinha no app": além das notas, pastas, anexos e estudo, o backup leva as configurações
+     (tema, canetas, atalhos, plugins…, sem chaves de login), a biblioteca de itens copiados ('clips'), a página onde parou em cada
+     nota ('views'), a Lixeira ('trash') e os rascunhos de quando errou (meta 'errInk:<qid>' + 'errInkIdx').
+     `fresh` = app começou vazio e ainda não restaurou: a restauração prefere o arquivo de um app que NÃO estava zerado. */
+  cfgSettings() { const S = clone(Store.settings), D = S.drive || {}; S.drive = { pdf: D.pdf, pdfDpi: D.pdfDpi, auto: D.auto }; delete S.cfgFresh; return S; },
+  async configPack() {
+    return { settings: this.cfgSettings(), clips: (await DB.get('meta', 'clips')) || [], views: (await DB.get('meta', 'views')) || {}, trash: Store.trash || {}, fresh: !!Store.settings.cfgFresh };
+  },
+  async inkPack() {
+    const out = {}; for (const k of await DB.keys('meta')) if (typeof k === 'string' && k.startsWith('errInk:')) out[k] = await DB.get('meta', k);
+    return { idx: (await DB.get('meta', 'errInkIdx')) || {}, ink: out };
+  },
+  /* aplica um pacote de configurações: com o app zerado (`full`) as configurações voltam inteiras (a conexão do Drive daqui fica);
+     o resto sempre JUNTA (não apaga nada daqui) */
+  async configApply(j, full) {
+    let n = 0;
+    if (full && j.settings) { const cur = Store.settings, D = cur.drive; const S = mergeDeep(clone(DEFAULT_SETTINGS), j.settings); S.drive = { ...D, ...(j.settings.drive || {}), clientId: D.clientId, clientSecret: D.clientSecret, refreshToken: D.refreshToken, enabled: D.enabled, folderId: D.folderId, nativeAuth: D.nativeAuth, lastSync: D.lastSync, layout: D.layout };
+      for (const g of cur.presetGroups || []) if (!(S.presetGroups || []).find((x) => x.id === g.id)) (S.presetGroups = S.presetGroups || []).push(g);
+      S.fades = { ...(cur.fades || {}), ...(S.fades || {}) }; Store.settings = S; Store.saveSettings(); n++;
+      try { if (typeof App !== 'undefined') App.applyTheme(); } catch (_) {} }
+    if (Array.isArray(j.clips) && j.clips.length) { const L = (await DB.get('meta', 'clips')) || [], have = new Set(L.map((x) => x.id)); const add = j.clips.filter((x) => x && !have.has(x.id)); if (add.length) { await DB.put('meta', L.concat(add), 'clips'); n++; } }
+    if (j.views) { const V = (await DB.get('meta', 'views')) || {}; let ch = 0; for (const [k, v] of Object.entries(j.views)) if (!V[k]) { V[k] = v; ch++; } if (ch) { await DB.put('meta', V, 'views'); n++; } }
+    if (j.trash && (j.trash.notes || j.trash.folders)) { const T = Store.trash; let ch = 0; for (const k of ['notes', 'folders']) for (const [id, v] of Object.entries(j.trash[k] || {})) if (!T[k][id] && !(k === 'notes' ? Store.heads[id] : Store.folders.some((f) => f.id === id))) { T[k][id] = v; ch++; } if (ch) { await Store.saveTrash(); n++; } }
+    return n;
+  },
+  async inkApply(j) {
+    let n = 0; const idx = (await DB.get('meta', 'errInkIdx')) || {};
+    for (const [k, v] of Object.entries(j.ink || {})) { if ((await DB.get('meta', k)) == null) { await DB.put('meta', v, k); n++; } }
+    for (const [q, t] of Object.entries(j.idx || {})) if (!idx[q]) idx[q] = t; await DB.put('meta', idx, 'errInkIdx');
     return n;
   },
   /* junta um histórico de estudo salvo (Drive ou cópia do tablet) com o daqui — sessões pelo id; devolve quantas sessões entraram */
@@ -677,6 +713,15 @@ const Drive = {
           study += await this.mergeStudy(R);
         }
       } catch (e) { if (e.stopped) throw e; console.warn('restaurar estudo', e); }
+      /* v1.90.5: configurações (as de um app que não estava zerado, a mais recente) e rascunhos de quando errou */
+      r.phase = 'Configurações'; r.name = 'configuracoes.json'; tick();
+      try {
+        const cf = []; for (const f of uniq(await this.query(prop('cfg')), await this.query(`name = 'configuracoes.json'`))) { try { cf.push(await this.download(f, 'json')); } catch (e) { if (e.stopped) throw e; } }
+        cf.sort((a, b) => (!!a.fresh - !!b.fresh) || (b.saved || 0) - (a.saved || 0));
+        if (cf[0]) { const full = !!Store.settings.cfgFresh || !!Store.fresh; await this.configApply(cf[0], full); r.settings = full; }
+        for (const f of uniq(await this.query(prop('ink')), await this.query(`name = 'rascunhos-erros.json'`))) { try { r.ink = (r.ink || 0) + await this.inkApply(await this.download(f, 'json')); } catch (e) { if (e.stopped) throw e; } }
+      } catch (e) { if (e.stopped) throw e; console.warn('restaurar configurações', e); }
+      if (!r.fail && !this.rpStop && Store.settings.cfgFresh) { delete Store.settings.cfgFresh; Store.saveSettings(); }
       r.study = study; r.phase = 'Concluída'; r.name = ''; r.end = Date.now(); tick();
       this.lastRestore = { notes: noteFiles.length, blobs: blobs.length, fail: r.fail, lib: best, study }; /* v1.0.3: resumo para a mensagem */
       return r.notes;

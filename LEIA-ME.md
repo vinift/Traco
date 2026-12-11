@@ -153,6 +153,16 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.90.5
+- **O backup agora guarda tudo o que você tem no app, não só as notas.** Entram também, no Drive e na cópia do tablet:
+  - as **configurações**: tema, canetas, espessuras, estabilização, palma, atalhos (hífen, colchete, romanos…), barras, plugins, metas e o resto;
+  - a **biblioteca de itens copiados**;
+  - a **página onde você parou** em cada nota;
+  - a **Lixeira**;
+  - os **rascunhos de quando você errou** as questões (🕘 Anterior).
+- **Na restauração**, se o app tiver começado zerado, as configurações voltam inteiras (a conexão com o Drive continua a daqui) e o app recarrega ao fechar o painel. O resto sempre se junta ao que já está no tablet, sem apagar nada. As configurações de um app que acabou de zerar nunca passam por cima das suas.
+- Chaves de login não vão para o backup.
+
 ## Novidades da v1.90.4
 - **A restauração põe tudo como estava.** O Drive guarda o arquivo de toda nota que já existiu, inclusive as que estavam na Lixeira, e por isso voltavam cadernos antigos soltos fora das pastas. Agora a restauração segue a lista de pastas e notas do seu backup:
   - nota que estava na lista volta para a **pasta dela**;
