@@ -153,6 +153,20 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.0 — Ferramentas de IA
+
+- **Seis ferramentas novas na aba IA** (bloco "Ferramentas"), todas pelo chat do Claude, sem gastar créditos:
+  - **✍️ Corrigir a leitura da escrita** — a IA arruma os erros do reconhecimento da sua letra; flashcards, resumos e a orientação passam a usar o texto corrigido (enquanto a escrita da página não mudar).
+  - **📝 Resumo de uma nota** — resumo em tópicos que entra como página(s) nova(s) no fim da nota (dá para desfazer se a nota estiver aberta).
+  - **🎯 Simulado sob medida** — itens Certo/Errado no estilo CEBRASPE, das suas notas, nos assuntos em que você mais erra; responde no app e vê a explicação.
+  - **📑 Sumário automático** — títulos por página entram no sumário da nota (sem repetir).
+  - **📅 Ajuste do plano de estudos** — sugestão de minutos por semana por matéria, com o porquê (só sugestão: o plano não muda sozinho).
+  - **📊 Resumo da semana** — o que melhorou, o que piorou e onde focar.
+- **Um botão para todas as respostas:** "📋 Colar resposta da IA" no topo da aba reconhece sozinho o tipo (orientação, flashcards ou qualquer ferramenta).
+- **Drive sem acumular:** as ferramentas usam um só arquivo fixo, Traço Notas › IA › `traco-pedido.txt`, reescrito a cada pedido. Numa sessão do projeto, o comando é **/ia**.
+- **Ajustes da IA na engrenagem ⚙️** do topo da aba (chave da API, saldo, cartões novos por dia). Saíram das Configurações.
+- **Limpeza:** 122 regras de estilo e 11 funções que nada mais usava foram removidas (o visual das telas foi comparado pixel a pixel com a versão anterior).
+
 ## Novidades da v2.2.0
 
 - **Aba "IA" com tudo num lugar só** (barra lateral → "IA e flashcards"): **Orientação de revisão** (resumo e prioridades da última, "Atualizar a orientação", "Colar orientação", "Ver a orientação"), **Flashcards** (estudar os de hoje, gerar, colar, ver por matéria/todos), **Ponte com o Claude** (quando cada arquivo do Drive foi atualizado + passo a passo) e **API do Claude** (chave, saldo e cartões novos por dia). Os atalhos na revisão e no cronômetro continuam.

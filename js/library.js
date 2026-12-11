@@ -572,13 +572,12 @@ async function openSettings(focus) {
     grp('Tela e zoom', [['Aparência e barras', 'Aparência e barras'], ['Zoom', 'Zoom']], () => `Barras ${{ normal: 'normais', compact: 'compactas', mini: 'bem compactas' }[S.barSize || 'compact'] || 'compactas'} · tema ${{ auto: 'automático', light: 'claro', dark: 'escuro' }[S.theme || 'auto']} · zoom ${+S.zoomMin || 20}–${+S.zoomMax || 800}%`),
     grp('Leitura da escrita (OCR)', [['Leitura da escrita à mão (OCR)']], () => `Leitura automática ${S.ocr.enabled !== false ? 'ligada' : 'desligada'} · ${ocrLang.selectedOptions[0] ? ocrLang.selectedOptions[0].textContent : ''}`),
     grp('Backup e dados', [['Backup automático no Google Drive', 'Google Drive'], ['Cópia local', 'Cópia local'], ['Armazenamento', 'Armazenamento'], ['Modelo padrão para novas notas', 'Modelo padrão para novas notas']], () => !Drive.configured() ? 'Drive desligado' : (Drive.hasAuth() ? 'Drive conectado' : 'Drive precisa conectar') + (D.lastSync ? ' · último backup ' + new Date(D.lastSync).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '')),
-    typeof Cards !== 'undefined' ? Cards.settingsSection() : null, /* v2.0 */
     grp('Avançado', [['Ferramentas próprias (plugins)', 'Ferramentas próprias (plugins)'], ['Diagnóstico', 'Diagnóstico'], ['Sobre', 'Sobre']], () => { const n = readErrors().length; return `${S.plugins.length} plugin${S.plugins.length === 1 ? '' : 's'} · ${n ? n + ' erro' + (n > 1 ? 's' : '') + ' registrado' + (n > 1 ? 's' : '') : 'sem erros'} · versão ${App.version}`; }),
   ];
   body.innerHTML = ''; body.append(...groups.filter(Boolean));
   return settingsPage(body, focus, () => { saveDrive(); applyBarSize(); if (Editor.note) { UI.buildToolbar(); UI.renderOptions(); Editor.requestRender(); } });
 }
-const SET_ORDER = [['Caneta e escrita', 'pen'], ['Formas e alinhamento', 'fit'], ['Botões da caneta', 'hand'], ['Tela e zoom', 'palette'], ['Leitura da escrita (OCR)', 'ocr'], ['Backup e dados', 'cloud'], ['Inteligência artificial', 'sparkle'], ['Avançado', 'tune']];
+const SET_ORDER = [['Caneta e escrita', 'pen'], ['Formas e alinhamento', 'fit'], ['Botões da caneta', 'hand'], ['Tela e zoom', 'palette'], ['Leitura da escrita (OCR)', 'ocr'], ['Backup e dados', 'cloud'], ['Avançado', 'tune']];
 function settingsPage(body, focus, onClose) {
   return new Promise((resolve) => {
     const secs = [...body.querySelectorAll(':scope > .set-sec')];

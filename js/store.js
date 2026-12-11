@@ -252,10 +252,6 @@ const Store = {
     if (sync) { const t = Date.now(); this.dirty.notes[note.id] = t; this.dirty.pdfs[note.id] = t; this.dirty.lib = t; await this.saveDirty(); Drive.schedule(); } // horário (não "1"): o segundo plano sabe se mudou de novo enquanto enviava
   },
   async setThumb(id, thumb) { if (this.heads[id]) { this.heads[id].thumb = thumb; await this.saveHeads(); } },
-  async deleteNote(id) {
-    await DB.delNote(id); delete this.heads[id]; await this.saveHeads();
-    delete this.dirty.notes[id]; this.dirty.deleted[id] = 1; this.dirty.lib = Date.now(); await this.saveDirty(); Drive.schedule();
-  },
   async putBlob(blob, id = uid()) { await DB.put('blobs', blob, id); this.dirty.blobs[id] = 1; await this.saveDirty(); return id; },
   getBlob(id) { return DB.get('blobs', id); },
 };

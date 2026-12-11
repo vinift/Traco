@@ -1313,12 +1313,6 @@ const Editor = {
     const p = page || newPage(ref.pdf ? 794 : ref.w, ref.pdf ? 1123 : ref.h, ref.pdf ? null : ref.template ? clone(ref.template) : null);
     this.recPages(() => this.note.pages.splice(after + 1, 0, p)); this.afterPagesChanged(); this.goToPage(after + 1); return p;
   },
-  deletePage(i) {
-    if (this.note.pages.length <= 1) return toast('A nota precisa de pelo menos uma página');
-    this.sel = null; this.recPages(() => this.note.pages.splice(i, 1)); this.afterPagesChanged();
-  },
-  duplicatePage(i) { const p = clone(this.note.pages[i]); p.id = uid(); p.elements.forEach((e) => (e.id = uid())); this.addPage(i, p); },
-  movePage(i, d) { const j = i + d, P = this.note.pages; if (j < 0 || j >= P.length) return; this.recPages(() => { [P[i], P[j]] = [P[j], P[i]]; }); this.afterPagesChanged(); },
   afterPagesChanged() { this.computeLayout(); this.clampCam(); this.markChanged(); this.requestRender(); },
   goToPage(i) {
     if (this.note.mode === 'infinite') return; const o = this.layout[i]; if (!o) return;

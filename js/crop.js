@@ -343,7 +343,6 @@ Object.assign(Editor, {
   QKN: { hyphen: ['Hífen', 'do hífen', 'no hífen'], bullet: ['Bolinha', 'da bolinha', 'na bolinha'], roman: ['Romano', 'do romano', 'no romano'], num: ['Número', 'do número', 'no número'], alpha: ['Letra', 'da letra', 'na letra'], arrow: ['Seta', 'da seta', 'na seta'], box: ['Caixa', 'da caixa', 'na caixa'] }, /* v1.63: 4ª = espessura da escrita depois do atalho */
   qkPen(kind = 'hyphen') { const n = this.note, q = n && n.qkPen, K = this.QKP[kind]; return K && q && q[K[0]] ? { on: true, w: q[K[1]], br: q[K[2]], after: q[K[3]], pen: q.pen } : null; },
   setQkPen(patch) { if (!this.note) return; this.note.qkPen = { on: false, hy: null, br: null, pen: true, ...(this.note.qkPen || {}), ...patch }; this.markChanged(); },
-  penTo(w) { const t = Store.settings.tools.pen; if (!t || !(w > 0) || Math.abs((t.width || 0) - w) < 0.001) return; t.width = w; if (typeof UI !== 'undefined') { UI.save && UI.save(); UI.refresh && UI.refresh(); } },
   quickEls(kind, c, n) {
     const o = this.quickOpt(), st = { ...Store.settings.tools.pen }, els = [], s = c.s || 40;
     { const sty = this.qkStyle(kind); if (sty.a.c) { st.color = sty.a.c; st.fade = null; } if (sty.a.w > 0) st.width = sty.a.w; } /* v1.91: estilo do atalho (todas as notas ou só esta) */ /* v1.41: padrão da nota (v1.52: hífen e tópico) */ /* v0.55: espessura por tipo (null = a da caneta) */ /* v0.47: cor só do atalho (null = cor da caneta); v0.53: uma por tipo */
@@ -474,11 +473,8 @@ Object.assign(Editor, {
   /* v0.41 hífen rápido / v0.44 tópico rápido (chamados também pelo toque duplo) */
   placeHyphen(p) { return this.quickPlace('hyphen', p); },
   placeBullet(p) { return this.quickPlace('bullet', p); },
-  placeRoman(p) { return this.quickPlace('roman', p); },
   /* ===== v0.45: número romano (traços com serifa) — contagem por nota em note.romanN (1–89: I V X L) ===== */
   romanStr(n) { const T = [[50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let s = ''; for (const [v, c] of T) while (n >= v) { s += c; n -= v; } return s; },
-  romanNext() { return this.seqNext('roman'); },
-  setRomanNext(n) { this.setSeqNext('roman', n); },
   /* v0.47: contagens por nota — romano (note.romanN, até 89), números (note.numN, até 999), letras (note.alphaN, a–z) */
   SEQ: { roman: ['romanN', 89, 'romanSuffix', '.'], num: ['numN', 999, 'numSuffix', '.'], alpha: ['alphaN', 26, 'alphaSuffix', ')'] },
   seqNext(k) { const q = this.SEQ[k]; return clamp(Math.round((this.note && this.note[q[0]]) || 1), 1, q[1]); },

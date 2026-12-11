@@ -182,5 +182,4 @@ Object.assign(Editor, {
     addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
     show(e.clientX, e.clientY);
   },
-  takeEyedrop(p) { const c = this.readColorAt(p), cb = this._eyedrop; this._eyedrop = null; this.stage.classList.remove('eyedrop'); if (c && cb) cb(c); },
 });

@@ -177,33 +177,36 @@ const AIHub = {
     if (typeof Cards !== 'undefined') await Cards.load(); if (typeof AI !== 'undefined') await AI.init();
     const body = el('div', { class: 'fc-body aih' }), close = () => { page.remove(); this._page = null; };
     const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
+    const gear = el('button', { class: 'cbtn round', title: 'Ajustes da IA', onclick: () => this.settings() }); gear.innerHTML = icon('settings');
     const go = (fn) => () => { close(); fn(); };
     const render = async () => {
-      body.innerHTML = ''; const C = await DB.get('meta', 'coach'), now = Date.now(), ago = (t) => { const m = Math.round((now - t) / 60000); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} dias`; };
-      /* 1. Orientação de revisão */
+      const C = await DB.get('meta', 'coach'), now = Date.now(), ago = (t) => { const m = Math.round((now - t) / 60000); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} dias`; };
+      const parts = [];
+      parts.push(el('div', { class: 'aih-top' }, el('p', { class: 'muted' }, 'Tudo aqui usa o chat do Claude (sua assinatura, sem gastar créditos): o app manda o pedido ao Drive e copia o comando; você cola a resposta de volta.'), el('button', { class: 'btn primary', onclick: () => AITools.pastePanel() }, '📋 Colar resposta da IA')));
+      /* Orientação de revisão */
       const pr = C && C.d ? (C.d.prioridades || []) : [];
-      body.append(el('section', { class: 'aih-card' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '🧭'), el('div', {}, el('b', {}, 'Orientação de revisão'), el('small', {}, C && C.d ? `Última recebida ${ago(C.at)} · ${pr.length} prioridades` : 'A IA olha seus erros, acertos, flashcards e notas e diz o que revisar primeiro.'))),
+      parts.push(el('section', { class: 'aih-card' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '🧭'), el('div', {}, el('b', {}, 'Orientação de revisão'), el('small', {}, C && C.d ? `Última recebida ${ago(C.at)} · ${pr.length} prioridades` : 'A IA olha seus erros, acertos, flashcards e notas e diz o que revisar primeiro.'))),
         C && C.d && C.d.resumo ? el('p', { class: 'aih-res' }, C.d.resumo) : null,
         pr.length ? el('div', { class: 'aih-chips' }, ...pr.map((p, i) => { const sb = Coach.subjByName(p.materia); return el('span', { class: 'aih-chip' }, el('b', {}, String(i + 1)), sb ? el('i', { class: 'sr-dot', style: { background: sb.color } }) : null, p.materia); })) : null,
-        el('div', { class: 'aih-btns' }, el('button', { class: 'btn primary', onclick: go(() => Coach.ask()) }, '🔄 Atualizar a orientação'), el('button', { class: 'btn', onclick: go(() => Coach.pastePanel()) }, '📋 Colar orientação'), C && C.d ? el('button', { class: 'btn ghost', onclick: go(() => Coach.view()) }, 'Ver a orientação') : null)));
-      /* 2. Flashcards */
+        el('div', { class: 'aih-btns' }, el('button', { class: 'btn primary', onclick: go(() => Coach.ask()) }, '🔄 Atualizar a orientação'), C && C.d ? el('button', { class: 'btn', onclick: go(() => Coach.view()) }, 'Ver a orientação') : null, typeof RevPlan !== 'undefined' ? el('button', { class: 'btn ghost', onclick: go(() => RevPlan.recent()) }, '📅 Ontem e hoje') : null)));
+      /* Flashcards */
       if (typeof Cards !== 'undefined') { const D = Cards.D, t = Cards.todo(null), n = t.rev.length + t.nw.length, tot = D.list.filter((c) => !c.sus).length;
-        body.append(el('section', { class: 'aih-card' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '🃏'), el('div', {}, el('b', {}, 'Flashcards'), el('small', {}, tot ? `${tot} cartões · ${n ? n + ' para hoje' : 'tudo em dia'}` + (D.batch ? ' · ⏳ gerando em lote' : '') : 'Nenhum cartão ainda: gere das suas notas e das questões que você erra.'))),
-          el('div', { class: 'aih-btns' }, n ? el('button', { class: 'btn primary', onclick: go(() => Cards.study(null)) }, `▶ Estudar (${n})`) : null, el('button', { class: 'btn' + (n ? '' : ' primary'), onclick: go(() => Cards.genPanel()) }, '✨ Gerar cartões'), el('button', { class: 'btn', onclick: go(() => Cards.importPanel()) }, '📋 Colar cartões'), tot ? el('button', { class: 'btn ghost', onclick: go(() => { Cards.tab = 'hoje'; Cards.open(); }) }, 'Por matéria e todos os cartões') : null))); }
-      /* 3. Arquivos no Drive */
-      const f1 = typeof Drive !== 'undefined' && Drive.entry('aif:traco-revisao.txt'), f2 = typeof Drive !== 'undefined' && Drive.entry('aif:traco-flashcards.txt'), drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth();
-      const fr = (lab, f, what) => el('div', { class: 'stg-row' }, el('span', {}, lab, el('small', {}, what)), el('b', {}, f && f.at ? `${ago(f.at)} · ${Math.round((f.size || 0) / 1000)} mil letras` : f && f.id ? 'enviado' : 'ainda não enviado'));
-      body.append(el('section', { class: 'aih-card' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '☁️'), el('div', {}, el('b', {}, 'Ponte com o Claude (Drive)'), el('small', {}, drv ? 'Pasta Traço Notas › IA · os dois arquivos são reescritos a cada envio (não acumulam).' : 'Drive não conectado: use "Copiar o material" nas janelas de envio.'))),
-        el('div', { class: 'stg' }, fr('traco-revisao.txt', f1, 'retrato do estudo para a orientação'), fr('traco-flashcards.txt', f2, 'material para criar os flashcards')),
-        el('p', { class: 'muted aih-how' }, 'Numa conversa do Claude com o Drive ligado, cole o comando que o app copia. Numa sessão do projeto Traço também dá para digitar /revisao ou /flashcards.'),
+        parts.push(el('section', { class: 'aih-card' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '🃏'), el('div', {}, el('b', {}, 'Flashcards'), el('small', {}, tot ? `${tot} cartões · ${n ? n + ' para hoje' : 'tudo em dia'}` + (D.batch ? ' · ⏳ gerando em lote' : '') : 'Nenhum cartão ainda: gere das suas notas e das questões que você erra.'))),
+          el('div', { class: 'aih-btns' }, n ? el('button', { class: 'btn primary', onclick: go(() => Cards.study(null)) }, `▶ Estudar (${n})`) : null, el('button', { class: 'btn' + (n ? '' : ' primary'), onclick: go(() => Cards.genPanel()) }, '✨ Gerar cartões'), tot ? el('button', { class: 'btn ghost', onclick: go(() => { Cards.tab = 'hoje'; Cards.open(); }) }, 'Por matéria e todos os cartões') : null))); }
+      /* Ferramentas */
+      if (typeof AITools !== 'undefined') parts.push(el('section', { class: 'aih-card' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '🧰'), el('div', {}, el('b', {}, 'Ferramentas'), el('small', {}, 'Cada pedido usa o mesmo arquivo no Drive (traco-pedido.txt), reescrito.'))), await AITools.section(close)));
+      /* Ponte */
+      const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth(), fr = (n) => { const f = typeof Drive !== 'undefined' && Drive.entry('aif:' + n); return el('span', { class: 'aih-chip' }, n, ' · ', f && f.at ? ago(f.at) : 'nunca'); };
+      parts.push(el('section', { class: 'aih-card aih-bridge' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '☁️'), el('div', {}, el('b', {}, 'Ponte com o Claude'), el('small', {}, drv ? 'Drive › Traço Notas › IA: três arquivos fixos, reescritos a cada envio.' : 'Drive não conectado: use "Copiar o pedido inteiro" nas janelas de envio.'))),
+        el('div', { class: 'aih-chips' }, fr('traco-revisao.txt'), fr('traco-flashcards.txt'), fr('traco-pedido.txt')),
+        el('p', { class: 'muted aih-how' }, 'Conversa comum do Claude com o Drive ligado: cole o comando copiado. Sessão do projeto Traço: /revisao, /flashcards ou /ia.'),
         el('div', { class: 'aih-btns' }, el('button', { class: 'btn ghost', onclick: () => Cards.help() }, '❓ Passo a passo'))));
-      /* 4. Ajustes */
-      const bal = typeof AI !== 'undefined' ? AI.balance() : null;
-      body.append(el('section', { class: 'aih-card' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '⚙️'), el('div', {}, el('b', {}, 'API do Claude (opcional)'), el('small', {}, typeof AI !== 'undefined' && AI.hasKey() ? `Chave salva · ${AI.MODEL_NAME}` + (bal != null ? ` · saldo estimado ${AI.usd(bal)}` : '') : 'Sem chave: tudo funciona pelo chat do Claude, sem gastar créditos.'))),
-        el('div', { class: 'aih-btns' }, el('button', { class: 'btn ghost', onclick: go(() => openSettings('Inteligência artificial')) }, 'Chave, saldo e cartões novos por dia'))));
+      body.innerHTML = ''; body.append(...parts);
     };
-    const page = el('div', { class: 'settings-page fc-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, '🤖 IA')), body);
+    const page = el('div', { class: 'settings-page fc-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, '🤖 IA'), gear), body);
     this._page = page; this._render = render; document.body.append(page); render();
   },
   refresh() { if (this._page && this._page.isConnected && this._render) this._render(); },
+  /* ⚙️ ajustes da IA (antes em Configurações → Inteligência artificial) */
+  settings() { const sec = Cards.settingsSection(), h = sec.querySelector('h3'); if (h) h.remove(); openModal({ title: '⚙️ Ajustes da IA', wide: true, body: sec, buttons: [{ label: 'Fechar', cls: 'primary', action: () => { this.refresh(); } }] }); },
 };

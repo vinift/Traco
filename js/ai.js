@@ -22,7 +22,7 @@ const AI = {
     return this._lib;
   },
   async client() {
-    if (!this._key) throw new Error('Configure a chave da API em Configurações → Inteligência artificial.');
+    if (!this._key) throw new Error('Configure a chave da API na aba IA → ⚙️.');
     if (!this._cli) { const A = await this.lib(), nat = typeof Native !== 'undefined' && Native.on && typeof TracoNative !== 'undefined' && TracoNative.http; this._cli = new A({ apiKey: this._key, dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 180000, ...(nat ? { fetch: (u, i) => this.nfetch(u, i) } : {}) }); } /* a chave é sua e fica só neste aparelho */
     return this._cli;
   },
@@ -56,7 +56,7 @@ const AI = {
   why(e) {
     const st = e && e.status, msg = String((e && e.message) || e || '');
     if (/credit balance|billing/i.test(msg)) return 'Os créditos da sua conta acabaram. Confira e recarregue em platform.claude.com → Billing.';
-    if (st === 401) return 'A chave da API foi recusada. Confira em Configurações → Inteligência artificial.';
+    if (st === 401) return 'A chave da API foi recusada. Confira na aba IA → ⚙️.';
     if (st === 403) return 'Esta chave não tem permissão para este pedido.';
     if (st === 429) return 'Muitos pedidos seguidos (limite da conta). Tente de novo em um minuto.';
     if (st === 529 || st === 503) return 'A API está sobrecarregada agora. Tente de novo em alguns minutos.';

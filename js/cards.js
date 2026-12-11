@@ -51,7 +51,6 @@ const Cards = {
     if (g === 2) return { iv: iv === 0 ? 1 : iv === 1 ? 3 : Math.max(iv + 1, Math.round(iv * ef)), ef };
     return { iv: iv === 0 ? 3 : Math.max(iv + 2, Math.round(iv * ef * 1.3)), ef: ef + 0.15 };
   },
-  ivLabel(n) { return n === 0 ? '<10 min' : n < 31 ? n + ' d' : n < 365 ? Math.round(n / 30) + ' m' : (n / 365).toFixed(1).replace('.', ',') + ' a'; },
   grade(c, g) {
     const was = c.r + c.l === 0, n = this.next(c, g), now = Date.now();
     c.iv = n.iv; c.ef = n.ef; c.u = now; if (g === 0) { c.l = (c.l || 0) + 1; c.due = now + 10 * 60000; } else { c.r = (c.r || 0) + 1; c.due = this.d0(now) + n.iv * 864e5; }
@@ -61,7 +60,7 @@ const Cards = {
 
   /* ---------- juntar o que vai para a IA ---------- */
   pageText(p) {
-    const parts = []; if (p.ocr && p.ocr.text) parts.push(p.ocr.text.trim());
+    const parts = [], fx = p.ocr && p.ocr.fix && p.ocr.fix.sig === p.ocr.sig ? p.ocr.fix.text : null; /* v2.3: leitura corrigida pela IA */ if (fx || (p.ocr && p.ocr.text)) parts.push((fx || p.ocr.text).trim());
     for (const e of p.elements || []) if (e.type === 'text' && e.text && e.text.trim()) parts.push(e.text.trim());
     return parts.join('\n').replace(/\n{3,}/g, '\n\n');
   },
@@ -274,7 +273,7 @@ const Cards = {
   async boot() { await this.load(); if (this.D.batch) this.pollSoon(8000); },
 
   /* ---------- tela ---------- */
-  toSettings() { if (this._page) { this._page.remove(); this._page = null; } openSettings('Inteligência artificial'); },
+  toSettings() { AIHub.settings(); }, /* v2.3: ajustes na aba IA (⚙️) */
   refresh() { if (this._render && this._page && this._page.isConnected) this._render(); try { if (typeof HomeTop !== 'undefined' && HomeTop.refreshPlan) HomeTop.refreshPlan(); } catch (_) {} },
   async open() {
     await this.load(); await AI.init(); if (this._page && this._page.isConnected) this._page.remove();
