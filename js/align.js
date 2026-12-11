@@ -16,18 +16,26 @@ const Align = {
     const page = a.page, z = E.cam.z, o = E.layout && E.layout[a.pi] || { x: 0, y: 0 }, inf = E.note.mode === 'infinite';
     const vis = { x: E.cam.x - o.x, y: E.cam.y - o.y, w: E.W / z, h: E.H / z }, m = 0.15;
     const view = { x: vis.x - vis.w * m, y: vis.y - vis.h * m, w: vis.w * (1 + 2 * m), h: vis.h * (1 + 2 * m) };
-    const els = E.selElements(), lite = els.every((e) => e.type === 'stroke');
+    const els = E.selElements(), lite = els.every((e) => e.type === 'stroke' && !this.isLine(e));
     const objs = [];
     if (!lite && this.opt('snapObjects')) for (const x of page.elements) {
-      if (E.sel.ids.has(x.id) || (a.attached && a.attached.has(x.id)) || x.type === 'stroke') continue;
+      if (E.sel.ids.has(x.id) || (a.attached && a.attached.has(x.id)) || (x.type === 'stroke' && !this.isLine(x))) continue;
       if (typeof Tec !== 'undefined' && Tec.uiTag && Tec.uiTag(x)) continue;
       const b = elBBox(x); if (!b || !rectsHit(b, view)) continue; objs.push(b);
     }
     let grid = null;
     if (!lite && this.opt('alignGrid') && !inf) { const tpl = page.template || E.note.template; if (tpl && tpl.type !== 'blank') { try { grid = [E.gridLines(tpl, page, 0), E.gridLines(tpl, page, 1)]; } catch (_) {} } }
     /* v2.4.1: itens de DENTRO da seleção (formas, textos, imagens) também alinham com as bordas/centros deles — ex.: a linha de um "T" com a linha do outro */
-    const inner = lite || els.length < 2 ? [] : els.filter((e) => e.type !== 'stroke').map((e) => elBBox(e)).filter(Boolean).slice(0, 16);
+    const inner = lite || els.length < 2 ? [] : els.filter((e) => e.type !== 'stroke' || this.isLine(e)).map((e) => elBBox(e)).filter(Boolean).slice(0, 16);
     a.al = { objs, inner, lite, inf, pw: page.w, ph: page.h, grid, hold: [null, null] };
+  },
+  /* v2.4.2: traço da caneta RETO (linha endireitada: fino e comprido na horizontal ou vertical) conta como objeto — alinha e serve de referência */
+  isLine(e) {
+    if (!e || e.type !== 'stroke' || e.tool === 'highlighter') return false;
+    if (e._al !== undefined && e._alN === e.pts) return e._al; const b = elBBox(e); let v = false;
+    if (b) { const lo = Math.min(b.w, b.h), hi = Math.max(b.w, b.h), w = +e.width || 2; v = hi >= 24 && lo <= Math.max(6, 4 * w) && lo <= hi * 0.12; }
+    try { Object.defineProperty(e, '_al', { value: v, writable: true, configurable: true, enumerable: false }); Object.defineProperty(e, '_alN', { value: e.pts, writable: true, configurable: true, enumerable: false }); } catch (_) {}
+    return v;
   },
   free(a) { return !!(a && (a.noSnap || a.penFree)); },
   /* --- um eixo: ax 0 = x, 1 = y. B = caixa {x,y,w,h}; devolve {d, at, kind, refs, gap} ou null --- */

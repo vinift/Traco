@@ -476,7 +476,7 @@ const Tec = {
         const yTop = TOP, hdY = yTop + 5, it = mem[i];
         page.drawSvgPath(RR(0, 0, cw, cardH, 10), { x: cx, y: H - yTop, color: PL.rgb(1, 1, 1), borderColor: pf ? GOLD : PL.rgb(0.88, 0.89, 0.92), borderWidth: pf ? 1.6 : 0.8 });
         page.drawSvgPath(RR(0, 0, cw - 10, HBq - 2, 7), { x: cx + 5, y: H - hdY, color: pf ? PL.rgb(0.996, 0.957, 0.85) : PL.rgb(0.914, 0.945, 0.953) });
-        page.drawText(fit(`${mem.length} itens com o mesmo enunciado  ·  questões ${nums[0]} a ${nums[nums.length - 1]}`, bold, 9, cw - 30), { x: cx + 14, y: H - hdY - 13, size: 9, font: bold, color: pf ? NAVY : ACC });
+        page.drawText(fit(mem.length === 1 ? `Enunciado comum  ·  questão ${nums[0]}` : `${mem.length} itens com o mesmo enunciado  ·  questões ${nums[0]} a ${nums[nums.length - 1]}`, bold, 9, cw - 30), { x: cx + 14, y: H - hdY - 13, size: 9, font: bold, color: pf ? NAVY : ACC });
         page.drawText(fit(q0.ass || q0.mat || '', font, 8.5, cw - 30), { x: cx + 14, y: H - hdY - 25, size: 8.5, font, color: PL.rgb(0.22, 0.25, 0.31) });
         page.drawText(fit((pf ? pf + '  ·  ' : '') + this.bancaShort(q0.banca), pf ? bold : font, 8, cw - 30), { x: cx + 14, y: H - hdY - 36, size: 8, font: pf ? bold : font, color: pf ? NAVY : PL.rgb(0.42, 0.45, 0.5) });
         await clip(f0, stemP, yTop + HBq + 8, q0.nr);
@@ -890,7 +890,7 @@ const Tec = {
   /* v1.38.2: cabeçalho "banca · órgão ano · cargo (área)". Ex.: "CEBRASPE (CESPE) - PCF/PF/Área 1/2018" → "CEBRASPE · PF 2018 · PCF (Área 1)".
      Antes só as 2 últimas partes ("Área 1/2018") — o órgão e o cargo sumiam. Áreas genéricas ("Sem Área", "Qualquer Área de Formação") saem. */
   /* v1.45.3: versão do cabeçalho (cadernos mais antigos são remontados uma vez, mesmos números) */
-  HV: 6, /* v1.84: rolo contínuo (todos os cadernos montados são refeitos uma vez); v1.89.5: cores do app (petróleo) — refeitos de novo uma vez */
+  HV: 7, /* v2.4.2: enunciado comum da aula cortado no 1º item da aula (refaz os cadernos uma vez) */ /* v1.84: rolo contínuo (todos os cadernos montados são refeitos uma vez); v1.89.5: cores do app (petróleo) — refeitos de novo uma vez */
   /* v1.45.3: questão da Polícia Federal (carreira do usuário) — destaque no cabeçalho */
   /* v1.45.4: devolve 'PF' | 'PRF' | '' (PRF também em destaque, a pedido) */
   /* v1.49: embaralhado com as questões em destaque (PF/PRF) espalhadas por igual: cada uma cai numa faixa do caderno (faixas de N/m),
@@ -925,7 +925,12 @@ const Tec = {
     /* v1.82: aula do Estratégia — "Texto para as próximas questões" / "julgue os itens a seguir": o mesmo texto (q.pre) da mesma
        aula e da mesma prova vira um grupo; o enunciado é o texto até o 1º número, cada item começa no número dele */
     const P = new Map(); for (const it of list) { const q = it.q; if (!q.est || !q.pre || out.has(it) || !ceOk(q)) continue; const k = it.si + '|' + q.pre.join(',') + '|' + this.examKey(q); (P.get(k) || P.set(k, []).get(k)).push(it); }
-    for (const m of P.values()) { if (m.length < 2) continue; let z = null; for (const it of m) { const v = [it.q.nr[0], it.q.nr[2]]; if (!z || v[0] < z[0] || (v[0] === z[0] && v[1] < z[1])) z = v; }
+    for (const m of P.values()) { let z = null, nSrc = 0; const lt = (v) => !z || v[0] < z[0] || (v[0] === z[0] && v[1] < z[1]);
+      for (const it of m) { const v = [it.q.nr[0], it.q.nr[2]]; if (lt(v)) z = v; }
+      /* v2.4.2: o enunciado comum vai só até o 1º item DA AULA (não do caderno) — antes, sem o 1º item no caderno, o texto dele entrava no enunciado.
+         Também com um item só (os outros não estão no caderno): o enunciado comum sai separado do item. */
+      { const q0 = m[0].q, R0 = m[0].R, pk = q0.pre.join(','), ek = this.examKey(q0); if (R0 && R0.q) for (const q2 of Object.values(R0.q)) if (q2.pre && q2.nr && q2.pre.join(',') === pk && this.examKey(q2) === ek) { nSrc++; const v = [q2.nr[0], q2.nr[2]]; if (lt(v)) z = v; } }
+      if (m.length < 2 && nSrc < 2) continue;
       const p0 = m[0].q.pre; if (z[0] < p0[0] || (z[0] === p0[0] && z[1] - p0[1] < 12)) continue; /* sem texto entre o começo e o 1º número */
       const g = { m, pre: 1, p: 0, z }; for (const it of m) out.set(it, g); }
     return out;

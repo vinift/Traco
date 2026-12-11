@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.4.2
+
+- **Alinhamento com linhas retas da caneta:** traços retos feitos com a caneta (linhas endireitadas, finos e compridos) agora alinham e servem de referência, como as formas. A escrita à mão continua sem grudar.
+- **Caderno de questões (aulas do Estratégia):** quando vários itens usam o mesmo texto ou tabela, o enunciado comum agora vai só até o 1º item da aula. Antes, se esse 1º item não estava no seu caderno, o texto dele aparecia dentro do enunciado (ex.: "1. … há duas contas credoras…"). Um item sozinho com texto comum também mostra o enunciado separado ("Enunciado comum · questão N"), em vez de "1 itens com o mesmo enunciado". Os cadernos já montados são refeitos uma vez, sozinhos, ao abrir.
+
 ## Novidades da v2.4.1
 
 - **Alinhamento: as peças de dentro da seleção também alinham.** Ao mover uma seleção com várias coisas (ex.: um "T" de razonete com título, linhas e valores), cada forma, texto ou imagem dela gruda nas bordas e centros dos objetos da tela, não só a caixa inteira. Assim dá para deixar a linha horizontal de um "T" na mesma altura da do outro.
