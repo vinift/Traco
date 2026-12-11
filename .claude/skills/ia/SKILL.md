@@ -9,6 +9,7 @@ O app grava SEMPRE no mesmo arquivo: Google Drive → "Traço Notas" → "IA" �
 
 1. **Achar o pedido:** com o conector do Google Drive, procure `title = 'traco-pedido.txt'` (o mais recente). Baixe INTEIRO com `download_file_content`. Só LEIA (não altere nada no Drive). Sem conector e sem texto colado: peça ao usuário para tocar em "Copiar o pedido inteiro" no app e colar aqui.
 2. **Fazer:** a primeira linha diz o tipo (`ocr`, `resumo`, `simulado`, `sumario`, `plano`, `semana`) e o começo do arquivo traz as regras e o formato JSON — siga à risca. Só use códigos `k` que aparecem no material; em `k_nota` copie o `n:<id>` que o próprio pedido mostra. No `resumo` e no `sumario` o pedido pode ter VÁRIAS notas: responda com uma entrada por nota na lista `notas`. No `ocr`, NÃO resuma nem acrescente: só corrija. No `simulado`, metade certos e metade errados, gabarito "C" ou "E".
+   **Pedido grande (ex.: `ocr` com 100+ páginas):** trabalhe nota por nota, lendo trechos do `pedido.txt` com `sed -n` e gravando cada nota num script Python no scratchpad (`N` = id da nota, `P = {pageId: texto}`); no fim junte tudo no `resposta.json`. Assim, se o contexto acabar no meio, o que já foi feito fica salvo. No `ocr`, linhas muito embaralhadas podem ser reconstruídas pelo contexto da própria anotação (sem assunto novo); lixo da leitura ("bebbb") sai; avise no resumo.
 3. **Conferir** (material em `pedido.txt`, resposta em `resposta.json`, no scratchpad):
    ```bash
    python3 - <<'PY'
