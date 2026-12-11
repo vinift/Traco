@@ -424,9 +424,15 @@ const StudyReport = {
     const add = el('button', { class: 'btn primary', onclick: () => this.editSess(null, render, r) }, '+ Adicionar sessão');
     const cur = S.sessGap == null ? 10 : +S.sessGap;
     const gapRow = el('div', { class: 'rp-gap' }, el('span', { class: 'tm-hint' }, 'Juntar na mesma sessão pausas de até'), ...[0, 5, 10, 15, 30].map((m) => el('button', { class: 'seg-b' + (cur === m ? ' on' : ''), onclick: () => { S.sessGap = m; Store.saveSettings(); render(); } }, m ? m + ' min' : 'não juntar')));
-    const out = el('div', { class: 'rp-sess' }, el('div', { class: 'rp-shead' }, el('p', { class: 'tm-hint' }, 'Toque numa sessão para mudar a matéria, o horário ou excluir (sessões com pausas abrem os trechos). Use "Adicionar" para um estudo que não foi registrado. Só o tempo de matérias entra no relatório: sessões sem matéria aparecem apagadas.'), add), gapRow);
+    /* v1.92.1: modo Selecionar — tocar marca a sessão inteira (todos os trechos), "Selecionar o dia" marca o dia, e exclui tudo de uma vez (com Desfazer) */
+    const sm = this.sessSel, vis = new Set(list.filter((x) => !x.live).map((x) => x.id));
+    if (sm) for (const id of [...sm]) if (!vis.has(id)) sm.delete(id);
+    const tog = (xs) => { const ids = xs.filter((x) => !x.live).map((x) => x.id), all = ids.every((id) => sm.has(id)); ids.forEach((id) => all ? sm.delete(id) : sm.add(id)); render(); };
+    const selBtn = el('button', { class: 'btn' + (sm ? ' on' : ''), onclick: () => { this.sessSel = sm ? null : new Set(); render(); } }, sm ? 'Cancelar seleção' : 'Selecionar');
+    const out = el('div', { class: 'rp-sess' + (sm ? ' selmode' : '') }, el('div', { class: 'rp-shead' }, el('p', { class: 'tm-hint' }, sm ? 'Toque nas sessões que quer excluir (a sessão inteira, com todos os trechos) ou use "Selecionar o dia".' : 'Toque numa sessão para mudar a matéria, o horário ou excluir (sessões com pausas abrem os trechos). Use "Selecionar" para excluir várias de uma vez e "Adicionar" para um estudo que não foi registrado. Só o tempo de matérias entra no relatório: sessões sem matéria aparecem apagadas.'), el('div', { class: 'rp-sbtns' }, selBtn, sm ? null : add)), gapRow);
+    const U = this._sessUndo; if (U && Date.now() - U.t < 120000) out.insertBefore(el('div', { class: 'rp-undo' }, el('span', {}, `${U.n} ${U.n === 1 ? 'trecho excluído' : 'trechos excluídos'} (${T.fmtDur(U.ms)})`), el('button', { class: 'btn', onclick: () => { const L = T.log, have = new Set(L.sessions.map((x) => x.id)); L.sessions.push(...U.list.filter((x) => !have.has(x.id))); L.sessions.sort((p, q) => p.s - q.s); T.saveLog(); this._sessUndo = null; toast('Sessões de volta', 1500); render(); } }, 'Desfazer')), gapRow);
     if (!list.length) out.append(el('p', { class: 'tm-hint rp-empty' }, 'Nenhuma sessão neste período.'));
-    const row = (x, sub) => { const s = this.subj(x); return el('button', { class: 'rp-srow' + (sub ? ' sub' : '') + (x.q ? ' qs' : '') + (x.live ? ' live' : '') + (this.countable(x) ? '' : ' off'), disabled: !!x.live, onclick: () => this.editSess(x, render, r) },
+    const row = (x, sub) => { const s = this.subj(x); return el('button', { class: 'rp-srow' + (sm && sm.has(x.id) ? ' sel' : '') + (sub ? ' sub' : '') + (x.q ? ' qs' : '') + (x.live ? ' live' : '') + (this.countable(x) ? '' : ' off'), disabled: !!x.live, onclick: () => sm ? tog([x]) : this.editSess(x, render, r) },
       el('span', { class: 'rp-stime' }, x.lg ? 'sem horário' : `${hm(x.s)}–${x.live ? 'agora' : hm(x.e)}`), el('b', {}, T.fmtDur(x.e - x.s)),
       el('span', { class: 'rp-name' }, el('i', { class: 'sr-dot', style: { background: x.q ? this.qColor(s.color) : s.color } }), s.name, this.kindTag(x.q, x.r, x.v)), el('span', { class: 'rp-snote' }, (this.countable(x) ? '' : 'não conta (sem matéria) · ') + (x.n ? this.noteTitle(x.n) : x.m ? 'adicionada à mão' : x.lg ? 'registro antigo' : '—'))); };
     for (const [k, bs] of groups) {
@@ -436,13 +442,24 @@ const StudyReport = {
         if (b.parts.length === 1) { items.push(row(b.parts[0])); continue; }
         const x0 = b.parts[0], s = this.subj(x0), id = x0.id, open = this.openBlock === id, notes = new Set(b.parts.map((x) => x.n).filter(Boolean));
         const note = notes.size > 1 ? `${notes.size} notas` : notes.size ? this.noteTitle([...notes][0]) : x0.m ? 'adicionada à mão' : '';
-        items.push(el('button', { class: 'rp-srow blk' + (x0.q ? ' qs' : '') + (open ? ' open' : '') + (b.live ? ' live' : '') + (this.countable(x0) ? '' : ' off'), onclick: () => { this.openBlock = open ? null : id; render(); } },
+        const bsel = sm && b.parts.some((x) => sm.has(x.id)) ? (b.parts.every((x) => x.live || sm.has(x.id)) ? ' sel' : ' half') : '';
+        items.push(el('button', { class: 'rp-srow blk' + bsel + (x0.q ? ' qs' : '') + (open ? ' open' : '') + (b.live ? ' live' : '') + (this.countable(x0) ? '' : ' off'), onclick: () => { if (sm) return tog(b.parts); this.openBlock = open ? null : id; render(); } },
           el('span', { class: 'rp-stime' }, `${hm(b.s)}–${b.live ? 'agora' : hm(b.e)}`), el('b', {}, T.fmtDur(b.study)),
           el('span', { class: 'rp-name' }, el('i', { class: 'sr-dot', style: { background: x0.q ? this.qColor(s.color) : s.color } }), s.name, this.kindTag(x0.q, x0.r, x0.v)),
           el('span', { class: 'rp-snote' }, `${this.countable(x0) ? '' : 'não conta (sem matéria) · '}${note ? note + ' · ' : ''}${b.parts.length} trechos` + (b.pause >= 60000 ? ` · pausas ${T.fmtDur(b.pause)}` : ''))));
         if (open) b.parts.forEach((x, i) => { const g = i && this.gapRow(b.parts[i - 1].e, x.s, hm); if (g) items.push(g); items.push(row(x, true)); });
       }
-      out.append(el('div', { class: 'rp-sday' }, el('div', { class: 'rp-h' }, ((t) => t.charAt(0).toUpperCase() + t.slice(1))(d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })), el('span', { class: 'rp-hs' }, T.fmtDur(tot))), ...items));
+      const dayParts = bs.flatMap((b) => b.parts), dayAll = sm && dayParts.every((x) => x.live || sm.has(x.id));
+      out.append(el('div', { class: 'rp-sday' }, el('div', { class: 'rp-h' }, ((t) => t.charAt(0).toUpperCase() + t.slice(1))(d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })), sm ? el('button', { class: 'rp-dsel' + (dayAll ? ' on' : ''), onclick: () => tog(dayParts) }, dayAll ? '✓ Dia selecionado' : 'Selecionar o dia') : el('span', { class: 'rp-hs' }, T.fmtDur(tot))), ...items));
+    }
+    if (sm) { /* barra de baixo: quantos e quanto tempo, Excluir */
+      const xs = list.filter((x) => sm.has(x.id)), ms = xs.reduce((a, x) => a + (x.e - x.s), 0);
+      const del = async () => {
+        if (!xs.length) return; if (!(await confirmBox('Excluir sessões', `${xs.length} ${xs.length === 1 ? 'trecho' : 'trechos'} (${T.fmtDur(ms)}) saem do relatório. Dá para desfazer logo depois.`, 'Excluir', true))) return;
+        const L = T.log, ids = new Set(xs.map((x) => x.id)), gone = L.sessions.filter((x) => ids.has(x.id)); L.sessions = L.sessions.filter((x) => !ids.has(x.id)); T.saveLog();
+        this._sessUndo = { list: gone, n: gone.length, ms, t: Date.now() }; this.sessSel = null; render();
+      };
+      out.append(el('div', { class: 'rp-selbar' }, el('span', {}, xs.length ? `${xs.length} ${xs.length === 1 ? 'trecho' : 'trechos'} · ${T.fmtDur(ms)}` : 'Nada selecionado'), el('button', { class: 'btn', onclick: () => { this.sessSel = null; render(); } }, 'Cancelar'), el('button', { class: 'btn danger', disabled: !xs.length, onclick: del }, 'Excluir')));
     }
     return out;
   },

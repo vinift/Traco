@@ -2291,3 +2291,14 @@ html.booting,html.booting body{background:var(--home)}
 #editor .hbar .ttl-btn.unset{opacity:.55}
 .ttl-pop{width:min(360px,88vw);display:flex;flex-direction:column;gap:8px}
 .ttl-pop .qk-srow > small{width:64px}
+
+/* v1.92.1: excluir várias sessões de uma vez */
+.rp-sbtns{display:flex;gap:8px;align-items:center}
+.rp-sess.selmode .rp-srow{box-shadow:inset 0 0 0 1px transparent}
+.rp-srow.sel{background:color-mix(in srgb,var(--danger,#dc2626) 12%,transparent);box-shadow:inset 3px 0 0 var(--danger,#dc2626)}
+.rp-srow.half{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--danger,#dc2626) 55%,transparent)}
+.rp-dsel{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:999px;padding:4px 12px;font-size:13px;cursor:pointer}
+.rp-dsel.on{background:var(--danger,#dc2626);border-color:transparent;color:#fff}
+.rp-selbar{position:sticky;bottom:10px;z-index:3;display:flex;align-items:center;gap:10px;justify-content:flex-end;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.14)}
+.rp-selbar span{margin-right:auto;font-weight:600}
+.rp-undo{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);border-radius:14px;padding:8px 12px;font-size:14px}
