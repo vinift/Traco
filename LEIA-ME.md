@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.1
+
+- **A aba IA (e a tela de flashcards) voltou a rolar:** o conteúdo passava da tela e ficava preso.
+
 ## Novidades da v2.3.0 — Ferramentas de IA
 
 - **Seis ferramentas novas na aba IA** (bloco "Ferramentas"), todas pelo chat do Claude, sem gastar créditos:
