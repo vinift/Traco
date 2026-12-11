@@ -230,6 +230,10 @@ Object.assign(Editor, {
         Object.assign(f.style, { left: o.x + 'px', top: o.y + 'px', width: p.w + 'px', height: p.h + 'px', background: p.pdf ? '#fff' : (tpl && tpl.paper) || '#fff' });
         this.wFrames.append(f); this._frDivs.set(p.id, f);
       });
+      if (!this._natMode && !inf) { /* v1.92.1: uma sombra por bloco de páginas encostadas (antes cada página tinha a sua e os cantos escureciam a emenda) */
+        const g = []; n.pages.forEach((p, i) => { const o = this.layout[i], l = g[g.length - 1]; if (l && Math.abs(l.x - o.x) < 0.5 && Math.abs(l.w - p.w) < 0.5 && Math.abs(l.y + l.h - o.y) < 0.5) l.h = o.y + p.h - l.y; else g.push({ x: o.x, y: o.y, w: p.w, h: p.h }); });
+        this.wFrames.prepend(...g.map((r) => { const e = document.createElement('div'); e.className = 'pgsh'; Object.assign(e.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); return e; }));
+      }
       for (const t of this.tiles.values()) { const pi = n.pages.findIndex((p) => p.id === t.pid); if (pi >= 0) this.placeTile(t, pi); } // páginas mudaram de lugar
     }
   },

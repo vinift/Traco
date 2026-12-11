@@ -34,6 +34,7 @@ class PageView(ctx: Context) : View(ctx) {
     private val prevLast = HashMap<String, Int>() // miniatura anterior: fica na tela até a nova chegar
     private val freed = LinkedHashSet<Int>()
     private var frames: List<Frame> = emptyList()
+    private var shades: List<RectF> = emptyList() // v1.92.1: uma sombra por bloco de páginas coladas (antes uma por página: os cantos se somavam na emenda)
     private var scene: Scene? = null
     /* v1.46.11: níveis que saíram da cena continuam sendo desenhados (por baixo) enquanto algum bloco visível dos níveis novos ainda
        não chegou, no máximo LINGER_MS. A página tira a reserva assim que DESENHA os blocos novos, mas os pixels chegam aqui alguns
@@ -144,7 +145,9 @@ class PageView(ctx: Context) : View(ctx) {
     fun frames(json: String) {
         val list = ArrayList<Frame>()
         try { val a = JSONArray(json); for (k in 0 until a.length()) { val f = a.getJSONArray(k); list.add(Frame(f.getString(0), f.getDouble(1).toFloat(), f.getDouble(2).toFloat(), f.getDouble(3).toFloat(), f.getDouble(4).toFloat(), color(f.optString(5), Color.WHITE))) } } catch (_: Exception) {}
-        synchronized(lock) { frames = list; val keep = list.map { it.pid }.toSet(); prevOf.keys.retainAll(keep); prevLast.keys.retainAll(keep) }
+        val sh = ArrayList<RectF>() // páginas encostadas (mesma coluna, sem vão) → um retângulo só
+        for (f in list) { val l = sh.lastOrNull(); if (l != null && Math.abs(l.left - f.x) < 0.5f && Math.abs(l.right - (f.x + f.w)) < 0.5f && Math.abs(l.bottom - f.y) < 0.5f) l.bottom = f.y + f.h else sh.add(RectF(f.x, f.y, f.x + f.w, f.y + f.h)) }
+        synchronized(lock) { frames = list; shades = sh; val keep = list.map { it.pid }.toSet(); prevOf.keys.retainAll(keep); prevLast.keys.retainAll(keep) }
         postInvalidateOnAnimation()
     }
 
@@ -172,13 +175,13 @@ class PageView(ctx: Context) : View(ctx) {
     }
 
     fun clear() {
-        synchronized(lock) { places.clear(); prevOf.clear(); prevLast.clear(); frames = emptyList(); scene = null; linger = emptyList() } // os bitmaps saem pelo canal (tipo 2), na ordem dos pixels
+        synchronized(lock) { places.clear(); prevOf.clear(); prevLast.clear(); frames = emptyList(); shades = emptyList(); scene = null; linger = emptyList() } // os bitmaps saem pelo canal (tipo 2), na ordem dos pixels
         postInvalidateOnAnimation()
     }
 
     fun reset() {
         val olds: List<Bitmap>
-        synchronized(lock) { olds = bmps.values.toList(); bmps.clear(); freed.clear(); places.clear(); prevOf.clear(); prevLast.clear(); frames = emptyList(); scene = null; linger = emptyList() }
+        synchronized(lock) { olds = bmps.values.toList(); bmps.clear(); freed.clear(); places.clear(); prevOf.clear(); prevLast.clear(); frames = emptyList(); shades = emptyList(); scene = null; linger = emptyList() }
         for (b in olds) retire(b)
         postInvalidateOnAnimation()
     }
@@ -206,16 +209,18 @@ class PageView(ctx: Context) : View(ctx) {
             c.drawColor(s.desk)
             c.translate((s.sl + s.tx) * d, (s.st + s.ty) * d)
             val k = s.z * d
-            for (f in frames) { // papel + sombra (como o box-shadow do .pgf, que também escala com o zoom) + miniatura
-                r.set(f.x * k, f.y * k, (f.x + f.w) * k, (f.y + f.h) * k)
-                if (c.quickReject(r.left - 12f * k, r.top - 12f * k, r.right + 12f * k, r.bottom + 12f * k, Canvas.EdgeType.AA)) continue // fora da tela
-                /* v1.46.5: sombra em 4 contornos translúcidos (antes setShadowLayer com desfoque: a cada quadro de zoom o tamanho mudava
-                   e o Android refazia o desfoque da página inteira). Mesmo visual do box-shadow 0 1px 8px rgba(0,0,0,.16), sem desfoque. */
-                val sd = (2.2f * k).coerceIn(1f, 14f); pShadow.strokeWidth = sd
+            val sd = (2.2f * k).coerceIn(1f, 14f); pShadow.strokeWidth = sd
+            for (g in shades) { /* sombra em 4 contornos translúcidos (v1.46.5: sem desfoque; mesmo visual do box-shadow 0 1px 8px rgba(0,0,0,.16)). v1.92.1: por bloco de páginas coladas */
+                r.set(g.left * k, g.top * k, g.right * k, g.bottom * k)
+                if (c.quickReject(r.left - 12f * k, r.top - 12f * k, r.right + 12f * k, r.bottom + 12f * k, Canvas.EdgeType.AA)) continue
                 for (j in 4 downTo 1) {
                     val e = sd * (j - 0.5f); pShadow.color = Color.argb(8 + (4 - j) * 7, 0, 0, 0) // só anéis (contorno), sem preencher a página 4 vezes
                     sr.set(r.left - e, r.top - e + sd * 0.5f, r.right + e, r.bottom + e + sd * 0.5f); c.drawRoundRect(sr, e, e, pShadow)
                 }
+            }
+            for (f in frames) { // papel + miniatura (a sombra já foi, por baixo de todas)
+                r.set(f.x * k, f.y * k, (f.x + f.w) * k, (f.y + f.h) * k)
+                if (c.quickReject(r.left, r.top, r.right, r.bottom, Canvas.EdgeType.AA)) continue // fora da tela
                 pPaper.color = f.color; c.drawRect(r, pPaper)
                 val pb = prevOf[f.pid]?.let { bmps[it] } ?: prevLast[f.pid]?.let { bmps[it] }
                 if (pb != null && !pb.isRecycled) c.drawBitmap(pb, null, r, pBmp)
