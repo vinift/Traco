@@ -2407,3 +2407,4 @@ html.booting,html.booting body{background:var(--home)}
 .tm-wid{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}
 .tm-wid .timer-pill{cursor:pointer}
 .timer-pill.idle{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);box-shadow:none}
+.fc-nsub{margin-left:auto;padding:5px 12px;font-size:13px}

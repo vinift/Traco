@@ -14,7 +14,7 @@ Este arquivo é o "caderno de bordo" do projeto: qualquer sessão nova, de qualq
    Se o GitHub recusar o push, a conta da sessão precisa ter o GitHub conectado com acesso ao repositório `vinift/Traco` (o Vinicius conecta em claude.ai → Configurações → Conectores / app do Claude no GitHub).
 4. Projeto em andamento: **desenho nativo da nota** (seção 3d). Veja lá qual etapa está feita e o que falta antes de mexer em `tiles.js`/`natpage.js`/`android/`.
 5. O histórico de versões está em `HISTORICO.md` — NÃO leia inteiro (é grande); procure com `grep -n` pela versão/função quando for mexer numa parte. Várias decisões foram ida-e-volta (zoom, memória, palma, rolagem) e não devem ser desfeitas sem perguntar.
-6. **Pendências:** nenhuma aberta (última versão: v2.3.7, 11/12/2026; depois dela só foram atendidos pedidos de `/revisao` e `/ia`, sem mudar o app). As de 28/11/2026 (A: quadrados escuros ao tirar o zoom com o desenho nativo — resolvida na v1.46.11; B: palma — encerrada na v1.46.14 voltando à regra da v1.45.4) estão detalhadas no fim do `HISTORICO.md` (seção "Pendências antigas"). Não reintroduzir prazo longo da zona da mão nem "arrastou = dedo" sem perguntar.
+6. **Pendências:** nenhuma aberta (última versão: v2.3.8, 11/12/2026; depois dela só foram atendidos pedidos de `/revisao` e `/ia`, sem mudar o app). As de 28/11/2026 (A: quadrados escuros ao tirar o zoom com o desenho nativo — resolvida na v1.46.11; B: palma — encerrada na v1.46.14 voltando à regra da v1.45.4) estão detalhadas no fim do `HISTORICO.md` (seção "Pendências antigas"). Não reintroduzir prazo longo da zona da mão nem "arrastou = dedo" sem perguntar.
 
 ## 2. Como trabalhar com o Vinicius
 

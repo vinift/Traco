@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.8
+
+- **Pular um flashcard (↑) agora deixa ele de fora pelo mesmo tempo do "Não lembrei"** (10 min, ajustável). Ele volta depois, sem contar como erro.
+- **Revisão geral: botão "Próxima matéria ⏭"** no topo dos flashcards. Passa para a próxima matéria na hora, e o resto da matéria atual fica para depois. Dá para desfazer com ↶.
+
 ## Novidades da v2.3.7
 
 - **Revisão geral passa por todas as matérias:** nos flashcards da revisão geral, ao terminar os cartões de uma matéria, o app segue sozinho para a próxima (avisa "Próxima matéria: …"). Primeiro vêm as matérias com cartões para hoje e depois as outras, com os próximos cartões de cada uma, até acabarem as matérias. Os cartões de "Não lembrei" continuam voltando pelo tempo, no meio da matéria seguinte.

@@ -335,7 +335,7 @@ const Cards = {
     if (!q.length) return toast(opt.rev ? 'Nenhum flashcard desta matéria ainda' : 'Nada para hoje aqui ✓', 2200);
     /* v2.3.7: revisão geral (rev sem matéria) vai matéria por matéria: começa pela 1ª com cartões para hoje e, ao acabar, segue
        sozinha para a próxima (as do dia primeiro; depois as outras, com os próximos cartões delas) até acabarem as matérias. */
-    const chain = !!opt.rev && sb == null, pend = new Map(), order = [], done = new Set();
+    const chain = !!opt.rev && sb == null, pend = new Map(), order = []; let done = new Set();
     if (chain) { for (const c of q) { const k = c.sb || '~'; if (!pend.has(k)) { pend.set(k, []); order.push(k); } pend.get(k).push(c); }
       const cnt = new Map(); for (const c of this.D.list) if (!c.sus) { const k = c.sb || '~'; cnt.set(k, (cnt.get(k) || 0) + 1); }
       for (const k of [...cnt.keys()].sort((a, b) => (a === '~') - (b === '~') || cnt.get(b) - cnt.get(a))) if (!order.includes(k)) order.push(k);
@@ -371,7 +371,7 @@ const Cards = {
         upd(); return; }
       if (!c) { ctr.style.visibility = hint.style.visibility = 'hidden'; stack.append(el('div', { class: 'fc-done' }, el('b', {}, 'Fim por hoje 🎉'), el('p', {}, `${ok} de ${tot} lembrados de primeira.`), el('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center' } }, hist.length ? el('button', { class: 'btn', onclick: () => undo() }, '↶ Desfazer o último') : null, el('button', { class: 'btn' + (opt.after ? '' : ' primary'), onclick: close }, 'Fechar'), opt.after ? el('button', { class: 'btn primary', onclick: () => { close(); opt.after(); } }, opt.afterLabel || 'Continuar') : null))); return; }
       ctr.style.visibility = hint.style.visibility = '';
-      top.append(...[el('span', { class: 'fc-prog' }, `${i + 1} / ${q.length + wait.length}`), c.r + c.l === 0 ? el('em', { class: 'fc-new' }, 'novo') : null, opt.rev ? el('span', { class: 'fc-revt' }, '🔄 revisão') : null].filter(Boolean));
+      top.append(...[el('span', { class: 'fc-prog' }, `${i + 1} / ${q.length + wait.length}`), c.r + c.l === 0 ? el('em', { class: 'fc-new' }, 'novo') : null, opt.rev ? el('span', { class: 'fc-revt' }, '🔄 revisão') : null, chain ? el('button', { class: 'btn ghost fc-nsub', title: 'Deixar o resto desta matéria para depois e ir para a próxima', onclick: skipSubj }, 'Próxima matéria ⏭') : null].filter(Boolean));
       for (let k = Math.min(q.length - 1, i + 2); k > i; k--) { const sbj = this.subj(q[k]), b = el('div', { class: 'fc-sc behind' }); b.style.setProperty('--d', k - i); b.style.setProperty('--sc', sbj.color); stack.append(b); }
       const sbj = this.subj(c); flip = false;
       inner = el('div', { class: 'fc-inner' }, face(c, false), face(c, true)); stamp = el('div', { class: 'fc-stamp' });
@@ -383,8 +383,13 @@ const Cards = {
       hist.push({ c, s: { iv: c.iv, ef: c.ef, due: c.due, r: c.r, l: c.l, u: c.u }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), w: wait.map((x) => ({ ...x })), i, ok });
       if (g > 0 && !seen.has(c.id)) ok++; seen.add(c.id); this.grade(c, g); if (g === 0) { q.splice(i, 1); i--; wait.push({ c, at: c.due }); } /* v2.3.6: volta pelo tempo (fora da fila até c.due) */
       const v = [[-W, 40], [0, W], [W, 40], [0, -W]][g]; fly(v[0], v[1], () => { i++; paint(); }); };
-    const skip = (up) => { const c = q[i]; if (!c || q.length - i < 2) return toast('É o último cartão', 1200); hist.push({ c: null, q: q.slice(), w: wait.map((x) => ({ ...x })), i, ok }); fly(up ? 0 : window.innerWidth, up ? -window.innerHeight : -60, () => { q.splice(i, 1); q.push(c); paint(); }); };
-    const undo = () => { const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); if (h.c) { Object.assign(h.c, h.s); this.D.day = h.day; this.save(); } q = h.q; if (h.w) wait = h.w; i = h.i; ok = h.ok; paint(); };
+    /* v2.3.8: pular (↑) também deixa o cartão de fora pelo tempo do "Não lembrei" (sem nota; volta depois, como os errados) */
+    const skip = () => { const c = q[i]; if (!c || !card) return; hist.push({ c: null, q: q.slice(), w: wait.map((x) => ({ ...x })), d: new Set(done), i, ok }); fly(0, -window.innerHeight, () => { q.splice(i, 1); wait.push({ c, at: Date.now() + this.againMin() * 60000 }); paint(); }); };
+    /* v2.3.8: revisão geral — passar para a próxima matéria quando quiser (os cartões que faltavam desta ficam para depois) */
+    const skipSubj = () => { const c = q[i]; if (!c) return; const k = c.sb || '~'; const h = { c: null, q: q.slice(), w: wait.map((x) => ({ ...x })), d: new Set(done), i, ok };
+      const q2 = q.slice(0, i).concat(q.slice(i).filter((x) => (x.sb || '~') !== k)), w2 = wait.filter((x) => (x.c.sb || '~') !== k), q0 = q, w0 = wait; q = q2; wait = w2;
+      if (q.length <= i && !nextSubj()) { q = q0; wait = w0; return toast('É a última matéria', 1500); } hist.push(h); paint(); };
+    const undo = () => { const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); if (h.c) { Object.assign(h.c, h.s); this.D.day = h.day; this.save(); } q = h.q; if (h.w) wait = h.w; if (h.d) done = h.d; i = h.i; ok = h.ok; paint(); };
     /* v2.0.4: o cartão segue o dedo 1:1 (pedido: "segurar e levar pro lado e ele acompanha"). Antes o texto do cartão tinha rolagem
        própria e o navegador tomava o gesto (pointercancel → o cartão voltava). Agora touch-action:none no cartão inteiro, posição
        aplicada a cada quadro (rAF), giro conforme o ponto pego, o cartão de trás cresce enquanto arrasta, e soltar rápido arremessa. */
@@ -405,10 +410,10 @@ const Cards = {
         const b = nx(); if (b) b.style.setProperty('--grow', 0);
         if (e.type !== 'pointercancel' && ax < 8 && ay < 8 && Date.now() - t < 400) { el0.style.transform = ''; return turn(); }
         if (ay <= ax * 1.3 && (ax > 110 || (Math.abs(vx) > 0.6 && ax > 30))) return out((ax > 110 ? dx : vx) > 0 ? 2 : 0);
-        if (ay > ax * 1.3 && (ay > 110 || (Math.abs(vy) > 0.6 && ay > 30))) { el0.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; el0.style.transform = ''; return (ay > 110 ? dy : vy) < 0 ? skip(true) : undo(); } /* v2.0.4: ↑ pula, ↓ volta ao anterior */
+        if (ay > ax * 1.3 && (ay > 110 || (Math.abs(vy) > 0.6 && ay > 30))) { el0.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; el0.style.transform = ''; return (ay > 110 ? dy : vy) < 0 ? skip() : undo(); } /* v2.0.4: ↑ pula, ↓ volta ao anterior */
         el0.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; el0.style.transform = ''; };
       el0.addEventListener('pointerup', end); el0.addEventListener('pointercancel', end); };
-    const key = (e) => { if (!wrap.isConnected || $('.modal-back')) return; const k = e.key; if (k === ' ' || k === 'Enter') { e.preventDefault(); turn(); } else if (k === 'ArrowRight') out(2); else if (k === 'ArrowLeft') out(0); else if (k === 'ArrowUp') skip(true); else if (k === 'ArrowDown') undo(); else if (k === 'Backspace') undo(); };
+    const key = (e) => { if (!wrap.isConnected || $('.modal-back')) return; const k = e.key; if (k === ' ' || k === 'Enter') { e.preventDefault(); turn(); } else if (k === 'ArrowRight') out(2); else if (k === 'ArrowLeft') out(0); else if (k === 'ArrowUp') skip(); else if (k === 'ArrowDown') undo(); else if (k === 'Backspace') undo(); };
     document.addEventListener('keydown', key);
     paint(); document.body.append(wrap);
   },
