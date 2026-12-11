@@ -58,7 +58,7 @@ function snapVertex(P, i, p, closed, z) {
   return best ? { x: best.x, y: best.y } : p;
 }
 /* nova forma com o ponto `nd` arrastado até `l` (coordenadas da página); `s` = onde o arrasto começou */
-function moveShapeNode(e0, nd, l, s, z, snap) {
+function moveShapeNode(e0, nd, l, s, z, snap, edgeFree) {
   const e = asPath(e0);
   if (e.kind === 'line' || e.kind === 'arrow') {
     const n = { ...e }, o = nd.k === 'p1' ? [e.x2, e.y2] : [e.x1, e.y1], q = snap ? snapVertex([o, [0, 0]], 1, l, false, z) : l;
@@ -77,7 +77,11 @@ function moveShapeNode(e0, nd, l, s, z, snap) {
   }
   const p = e.kind === 'poly' || e.kind === 'path' ? e : shapeToPoly(e), n = { ...p, pts: Array.from(p.pts) }, L = n.pts.length / 2;
   if (nd.t === 'v') { const q = snap ? snapVertex(shapeVerts(p), nd.i, l, p.kind !== 'path' && !!p.closed, z) : l; n.pts[nd.i * 2] = r2(q.x); n.pts[nd.i * 2 + 1] = r2(q.y); }
-  else { const dx = l.x - s.x, dy = l.y - s.y, j = (nd.i + 1) % L; for (const q of [nd.i, j]) { n.pts[q * 2] = r2(p.pts[q * 2] + dx); n.pts[q * 2 + 1] = r2(p.pts[q * 2 + 1] + dy); } }
+  else { let dx = l.x - s.x, dy = l.y - s.y; const j = (nd.i + 1) % L;
+    if (!edgeFree) { /* v2.3.16: a aresta anda só na perpendicular dela (o retângulo não entorta); 2º dedo = livre */
+      const ex = p.pts[j * 2] - p.pts[nd.i * 2], ey = p.pts[j * 2 + 1] - p.pts[nd.i * 2 + 1], el = Math.hypot(ex, ey);
+      if (el > 1e-6) { const nx = -ey / el, ny = ex / el, k = dx * nx + dy * ny; dx = k * nx; dy = k * ny; } }
+    for (const q of [nd.i, j]) { n.pts[q * 2] = r2(p.pts[q * 2] + dx); n.pts[q * 2 + 1] = r2(p.pts[q * 2 + 1] + dy); } }
   return n;
 }
 
@@ -136,7 +140,7 @@ Object.assign(Editor, {
   moveVNode(p) {
     const a = this.action; if (!a.el0) this.startVNode(a);
     const w = this.toWorld(p.x, p.y), l = this.local(this.pageIdx(a.pg), w.x, w.y);
-    const n = moveShapeNode(a.el0, a.node, l, a.l0, this.cam.z, Store.settings.vertexSnap !== false && !a.noSnap);
+    const n = moveShapeNode(a.el0, a.node, l, a.l0, this.cam.z, Store.settings.vertexSnap !== false && !a.noSnap, !!a.noSnap);
     this.selTf = { ox: 0, oy: 0, sx: 1, sy: 1, dx: 0, dy: 0, free: true, node: n }; this.requestRender();
   },
   drawVEdit(box) {
