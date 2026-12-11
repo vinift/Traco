@@ -153,6 +153,15 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.91.0
+- **Atalho rápido: aba "Estilo" no lugar da aba "Cor".** Cor e espessura agora ficam num lugar só, em três partes:
+  - **o atalho** (hífen, tópico, romano, número, letra, seta, caixa);
+  - **a escrita depois** dele;
+  - **o colchete** do toque duplo.
+- **"Vale para: Todas as notas / 📒 Só nesta nota".** O padrão desta nota agora inclui **cores**. Ao escolher "Só nesta nota", ele começa com o que vale em todas, e você ajusta só o que quiser.
+- **A caneta acompanha cor e espessura.** Com a opção marcada, depois do atalho a caneta fica com a cor e a espessura da "Escrita depois" e, depois do colchete, com as dele. Na "Escrita depois", "manter" deixa a cor da caneta como estava.
+- A aba "Colchete" ficou só com a forma (curvatura, início, comprimento, fim, ponta). Cor e espessura dele estão na aba Estilo, sem repetição.
+
 ## Novidades da v1.90.5
 - **O backup agora guarda tudo o que você tem no app, não só as notas.** Entram também, no Drive e na cópia do tablet:
   - as **configurações**: tema, canetas, espessuras, estabilização, palma, atalhos (hífen, colchete, romanos…), barras, plugins, metas e o resto;

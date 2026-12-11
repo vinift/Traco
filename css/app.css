@@ -2266,3 +2266,9 @@ html.booting,html.booting body{background:var(--home)}
 .rst-ok{margin:0;color:#15803d;font-weight:600}
 .rst-acts{display:flex;gap:8px;flex-wrap:wrap}
 .rst-tip{margin:0;color:var(--muted);font-size:12px}
+/* v1.91: aba "Estilo" do atalho rápido — atalho, escrita depois e colchete (cor + espessura), todas as notas ou só esta */
+.qk-part{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+.qk-part > b{font-size:13.5px}
+.qk-srow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.qk-srow > small{width:64px;flex:none;color:var(--muted);font-size:12px}
+.qk-scope .qk-chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
