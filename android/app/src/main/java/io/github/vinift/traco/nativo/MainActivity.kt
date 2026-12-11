@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
     val notifyPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     /* v1.90: escolher a pasta da cópia (depois de reinstalar o app) */
     var treeCb: ((Boolean) -> Unit)? = null
-    val treePick = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u: Uri? -> if (u != null) bak.setTree(u); treeCb?.invoke(u != null); treeCb = null }
+    val treePick = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u: Uri? -> if (u != null) bak.chooseTree(u); treeCb?.invoke(u != null); treeCb = null }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -86,7 +86,7 @@ class LocalBak(private val a: MainActivity) {
         } catch (_: Exception) {}
         return out
     }
-    fun setTree(u: Uri?) {
+    fun chooseTree(u: Uri?) {
         if (u != null) try { a.contentResolver.takePersistableUriPermission(u, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
         tree = u; prefs.edit().putString("bakTree", u?.toString()).apply()
     }
