@@ -198,7 +198,7 @@ const Cards = {
     const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copiado. Cole no chat do Claude.', 2200); } catch (_) { toast('Não deu para copiar; use Compartilhar', 2500); } };
     const share = async (t, i) => { const f = new File([t], `traco-flashcards-${stamp}${parts.length > 1 ? '-parte' + (i + 1) : ''}.txt`, { type: 'text/plain' }); try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Material para flashcards' }); else downloadBlob(f, f.name); } catch (_) {} };
     const rows = parts.map((t, i) => el('div', { class: 'fc-part' }, el('b', {}, parts.length > 1 ? `Parte ${i + 1} de ${parts.length}` : 'Material'), el('small', {}, `${Math.round(t.length / 1000)} mil letras`), el('button', { class: 'btn', onclick: () => copy(t) }, 'Copiar'), el('button', { class: 'btn ghost', onclick: () => share(t, i) }, 'Compartilhar')));
-    const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth() ? el('button', { class: 'btn ghost', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await this.toDrive(parts.join('\n\n=====\n\n'), stamp); toast('Enviado ao Drive (pasta Traço Notas › Flashcards)', 3000); } catch (er) { toast('Drive: ' + (er.message || er), 4000); } b.disabled = false; } }, 'Enviar ao Drive') : null;
+    const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth() ? el('button', { class: 'btn ghost', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await this.toDrive(parts.join('\n\n=====\n\n')); toast('Enviado ao Drive (Traço Notas › IA › traco-flashcards.txt)', 3000); } catch (er) { toast('Drive: ' + (er.message || er), 4000); } b.disabled = false; } }, 'Enviar ao Drive') : null;
     await openModal({ title: 'Flashcards pelo chat do Claude', wide: true, body: el('div', { class: 'fc-chat' },
       el('p', {}, `${n} itens prontos. Sem gastar créditos da API:`),
       el('ol', {}, el('li', {}, 'Toque em "Copiar" (ou "Compartilhar" para mandar o arquivo) e cole numa conversa nova no app do Claude.'), el('li', {}, 'O Claude responde com um bloco de código JSON. Copie a resposta inteira.'), el('li', {}, 'Volte aqui: Flashcards → "Colar cartões". Os cartões entram com a matéria e a origem certas.')),
@@ -206,14 +206,8 @@ const Cards = {
       el('button', { class: 'btn ghost fc-helpb', onclick: () => this.help() }, '❓ Passo a passo dos dois jeitos')),
       buttons: [{ label: 'Fechar' }, { label: 'Colar a resposta', cls: 'primary', action: () => { setTimeout(() => this.importPanel(), 50); } }] });
   },
-  async toDrive(text, stamp) {
-    const job = async () => { const root = await Drive.ensureFolder(); let e = Drive.entry('fcdir'), dir = e && e.id;
-      if (dir) { try { const f = await Drive.api('GET', `https://www.googleapis.com/drive/v3/files/${dir}?fields=id,trashed`); if (f.trashed) dir = null; } catch (er) { if (er.status !== 404) throw er; dir = null; } }
-      if (!dir) { dir = (await Drive.createFolder('Flashcards', root, { traco: 'fcdir' })).id; await Drive.setEntry('fcdir', { id: dir, parent: root }); }
-      const b = 'traco' + uid(), body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: `traco-flashcards-${stamp}.txt`, parents: [dir], mimeType: 'text/plain', appProperties: { traco: 'fcreq' } })}\r\n--${b}\r\nContent-Type: text/plain\r\n\r\n`, text, `\r\n--${b}--`]);
-      return Drive.api('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { body, headers: { 'Content-Type': 'multipart/related; boundary=' + b } }); };
-    return navigator.locks ? navigator.locks.request('traco-drive', job) : job();
-  },
+  async toDrive(text) { return AIFiles.put('traco-flashcards.txt', text); }, /* v2.1: arquivo fixo na pasta IA, reescrito (não acumula) */
+
   /* v2.0.1: passo a passo dos dois jeitos sem créditos (pedido: "coloque essas instruções no app") */
   help() {
     const st = (n, t, ...d) => el('div', { class: 'fc-step' }, el('b', { class: 'fc-n' }, n), el('div', {}, el('b', {}, t), ...d.map((x) => el('p', {}, x))));
@@ -227,7 +221,7 @@ const Cards = {
       st('4', 'Colar aqui', 'Volte ao Traço: Flashcards → "📋 Colar cartões" → cole → Importar.'),
       el('h3', {}, 'Jeito 2 — comando /flashcards (Claude Code)'),
       el('p', { class: 'muted' }, 'Bom para material grande. O comando /flashcards SÓ existe nas sessões do Claude Code abertas no projeto Traço (repositório vinift/Traco), como as sessões em que o app é programado. Num chat comum ele não existe: lá use o jeito 1. A sessão também precisa do conector do Google Drive ligado.'),
-      st('1', 'Enviar ao Drive', 'Na janela do material, toque em "Enviar ao Drive". Ele vai para Traço Notas › Flashcards.'),
+      st('1', 'Enviar ao Drive', 'Na janela do material, toque em "Enviar ao Drive". Ele vai para Traço Notas › IA › traco-flashcards.txt (sempre o mesmo arquivo, reescrito).'),
       st('2', 'Abrir uma sessão', 'No app do Claude → Code → sessão nova com o repositório vinift/Traco.'),
       st('3', 'Digitar o comando', 'Escreva /flashcards e envie. A sessão lê o arquivo mais recente do Drive, faz os cartões, confere e te entrega um arquivo .json.'),
       st('4', 'Importar', 'Baixe o .json. No Traço: Flashcards → "📋 Colar cartões" → "Escolher arquivo…" → Importar.'),

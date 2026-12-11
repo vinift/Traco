@@ -313,7 +313,7 @@ const RevPlan = {
           L.length ? list : el('p', { class: 'tm-hint' }, 'Nenhuma questão errada ou com dúvida nesta matéria.')));
       }
     }
-    page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Revisão de ontem e hoje')), body);
+    page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Revisão de ontem e hoje'), typeof Coach !== 'undefined' ? el('span', { style: { marginLeft: 'auto' } }, Coach.button()) : null), body);
     document.body.append(page);
   },
   backPill() {

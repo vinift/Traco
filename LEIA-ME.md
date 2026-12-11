@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.1.0 — Orientação da IA
+
+- **🤖 Orientação da IA (o que revisar):** em Relatório → aba Revisão, na Revisão de ontem e hoje e no cronômetro em modo 🔄 Revisão. O app monta um retrato do seu estudo e manda sozinho ao Drive: questões erradas/com dúvida (enunciado + gabarito), acertos por matéria e assunto, tempo estudado, os flashcards que você mais esquece e o texto das suas notas escritas (sem as aulas em PDF).
+- Toque em **"📋 Copiar o comando"** e cole numa conversa do Claude com o Google Drive ligado (ou numa sessão do projeto, onde também dá para digitar **/revisao**). Copie a resposta e toque em **"Colar orientação"**: vira uma página com o diagnóstico, as prioridades por matéria (com botões para as questões, as páginas das notas, os flashcards e o O que revisar) e um plano para os próximos dias.
+- **Drive sem repetidos:** tudo da IA fica na pasta **Traço Notas › IA** em dois arquivos fixos, reescritos a cada envio: `traco-revisao.txt` e `traco-flashcards.txt` (os flashcards também passaram a usar o arquivo fixo). Os arquivos antigos com data, na pasta "Flashcards", podem ir para a lixeira.
+
 ## Novidades da v2.0.7
 
 - **Flashcards: lados como antes.** Arrastar para a **direita = lembrei**, para a **esquerda = não lembrei** (desfeita a inversão da v2.0.6).

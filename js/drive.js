@@ -551,7 +551,7 @@ const Drive = {
      `fresh` = app começou vazio e ainda não restaurou: a restauração prefere o arquivo de um app que NÃO estava zerado. */
   cfgSettings() { const S = clone(Store.settings), D = S.drive || {}; S.drive = { pdf: D.pdf, pdfDpi: D.pdfDpi, auto: D.auto }; delete S.cfgFresh; return S; },
   async configPack() {
-    return { settings: this.cfgSettings(), clips: (await DB.get('meta', 'clips')) || [], views: (await DB.get('meta', 'views')) || {}, trash: Store.trash || {}, fresh: !!Store.settings.cfgFresh, cards: (await DB.get('meta', 'cards')) || null, aiLedger: (await DB.get('meta', 'aiLedger')) || null }; /* v2.0: flashcards e saldo estimado da IA (a chave da API NÃO vai) */
+    return { settings: this.cfgSettings(), clips: (await DB.get('meta', 'clips')) || [], views: (await DB.get('meta', 'views')) || {}, trash: Store.trash || {}, fresh: !!Store.settings.cfgFresh, cards: (await DB.get('meta', 'cards')) || null, aiLedger: (await DB.get('meta', 'aiLedger')) || null, coach: (await DB.get('meta', 'coach')) || null }; /* v2.0: flashcards e saldo estimado da IA (a chave da API NÃO vai) */
   },
   async inkPack() {
     const out = {}; for (const k of await DB.keys('meta')) if (typeof k === 'string' && k.startsWith('errInk:')) out[k] = await DB.get('meta', k);
@@ -574,6 +574,7 @@ const Drive = {
       for (const [k, v] of Object.entries(j.cards.src || {})) if (C.src[k] == null) { C.src[k] = v; ch++; }
       if (ch) { await DB.put('meta', C, 'cards'); if (typeof Cards !== 'undefined') Cards.D = null; n++; } }
     if (j.aiLedger && !(await DB.get('meta', 'aiLedger'))) { await DB.put('meta', j.aiLedger, 'aiLedger'); n++; }
+    if (j.coach && j.coach.at) { const c = await DB.get('meta', 'coach'); if (!c || (c.at || 0) < j.coach.at) { await DB.put('meta', j.coach, 'coach'); n++; } } /* v2.1: orientação da IA */
     return n;
   },
   async inkApply(j) {

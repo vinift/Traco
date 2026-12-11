@@ -103,7 +103,7 @@ const StudyReport = {
         el('button', { class: 'btn primary', onclick: () => { clearInterval(this._iv); this._page && this._page.remove(); this._page = null; Cards.study(null, { rev: true }); } }, 'Todas'),
         typeof RevPlan !== 'undefined' ? el('button', { class: 'btn', onclick: () => { clearInterval(this._iv); this._page && this._page.remove(); this._page = null; RevPlan.recent(); } }, '📅 Ontem e hoje') : null));
   },
-  viewRev(r, render) { const v = this.viewRev0(r, render), b = this.fcBanner(); if (b && v) v.prepend(b); return v; },
+  viewRev(r, render) { const v = this.viewRev0(r, render), b = this.fcBanner(); if (b && v) v.prepend(b); if (v && typeof Coach !== 'undefined') v.prepend(el('div', { class: 'rp-fcb co-bar' }, el('div', {}, el('b', {}, '🤖 Orientação da IA'), el('small', {}, 'A IA olha seus erros, acertos, flashcards e notas e diz o que revisar primeiro.')), el('div', { class: 'rp-fcbs' }, Coach.button('btn primary')))); return v; },
   viewRev0(r, render) {
     if (typeof Tec === 'undefined') return el('p', { class: 'tm-hint' }, 'Indisponível.');
     const T = StudyTimer, now = Date.now(), tm = new Date(); tm.setHours(24, 0, 0, 0); const R = [...Tec.rev().values()], act = R.filter((x) => !x.out), today = act.filter((x) => x.due <= now), tom = act.filter((x) => x.due > now && x.due <= tm.getTime());

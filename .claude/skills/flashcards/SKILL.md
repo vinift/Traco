@@ -1,11 +1,11 @@
 ---
 name: flashcards
-description: Gera os flashcards do Traço a partir do material que o app mandou ao Google Drive (arquivo traco-flashcards-*.txt, pasta "Traço Notas › Flashcards") ou que o usuário colou, e devolve um arquivo .json para importar no app em Flashcards → "Colar cartões". Use quando o usuário pedir "/flashcards", "faça os flashcards", "gere os cartões do arquivo do Drive" ou colar o material do app.
+description: Gera os flashcards do Traço a partir do material que o app mandou ao Google Drive (arquivo traco-flashcards.txt, pasta "Traço Notas › IA"; antes da v2.1 eram traco-flashcards-<data>.txt na pasta "Flashcards") ou que o usuário colou, e devolve um arquivo .json para importar no app em Flashcards → "Colar cartões". Use quando o usuário pedir "/flashcards", "faça os flashcards", "gere os cartões do arquivo do Drive" ou colar o material do app.
 ---
 
 # Gerar flashcards para o Traço (sem gastar créditos da API)
 
-O app Traço (v2.0+) monta o material em Flashcards → Gerar cartões → "Pelo chat (sem créditos)". O usuário envia esse material ao Drive (botão "Enviar ao Drive") ou cola aqui. Você gera os cartões e devolve um `.json` que o app importa. Responda sempre em português (pt-BR).
+O app Traço (v2.0+) monta o material em Flashcards → Gerar cartões → "Pelo chat (sem créditos)". O usuário envia esse material ao Drive (botão "Enviar ao Drive": desde a v2.1 vai SEMPRE para o mesmo arquivo `Traço Notas › IA › traco-flashcards.txt`, reescrito) ou cola aqui. Você gera os cartões e devolve um `.json` que o app importa. Responda sempre em português (pt-BR).
 
 Argumento opcional: o nome de um arquivo (`traco-flashcards-2026-12-11-14-05.txt`) ou `parte N`. Sem argumento, use o arquivo mais recente.
 
