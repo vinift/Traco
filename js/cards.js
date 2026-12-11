@@ -353,11 +353,17 @@ const Cards = {
       const cnt = new Map(); for (const c of this.D.list) if (!c.sus) { const k = c.sb || '~'; cnt.set(k, (cnt.get(k) || 0) + 1); }
       for (const k of [...cnt.keys()].sort((a, b) => (a === '~') - (b === '~') || cnt.get(b) - cnt.get(a))) if (!order.includes(k)) order.push(k);
       if (opt.first && opt.first !== '*') { const k0 = order.indexOf(opt.first); if (k0 > 0) order.splice(k0, 1); if (k0) order.unshift(opt.first); } }
+    let curK = chain ? null : sb; /* matéria em estudo (revisão) */
+    /* v2.3.11: na revisão, ao acabar o lote, continua na MESMA matéria com os próximos 20 cartões dela (antes parava em 20 ou pulava
+       de matéria); só passa para a próxima quando a matéria não tem mais cartão (ou pelo botão "Próxima matéria ⏭"). */
+    const moreSame = () => { if (!opt.rev || curK == null) return false; const inS = new Set([...q.map((c) => c.id), ...wait.map((x) => x.c.id)]), now = Date.now();
+      const L = this.D.list.filter((c) => !c.sus && !inS.has(c.id) && (chain ? (c.sb || '~') === curK : this.inSb(c, curK)) && !(c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3)).sort((a, b) => a.due - b.due).slice(0, 20);
+      if (!L.length) return false; q.push(...L); toast(`Mais ${L.length} ${L.length === 1 ? 'cartão' : 'cartões'} desta matéria`, 1600); return true; };
     const nextSubj = (quiet) => { const inS = new Set([...q.map((c) => c.id)]); for (const k of order) { if (done.has(k)) continue; done.add(k);
         let L = (pend.get(k) || []).filter((c) => !inS.has(c.id)); if (!L.length) { const t2 = this.todo(k); L = [...t2.rev, ...t2.nw].filter((c) => !inS.has(c.id)); }
         if (!L.length) L = this.D.list.filter((c) => !c.sus && (c.sb || '~') === k && !inS.has(c.id) && !(c.l > 0 && c.due > Date.now())).sort((a, b) => a.due - b.due).slice(0, 20);
         { const now = Date.now(); L = L.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { if (!wait.some((x) => x.c === c)) wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco esperam o tempo */
-        if (L.length) { q.push(...L); if (quiet) return true; toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
+        if (L.length) { q.push(...L); curK = k; if (quiet) return true; toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
     if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && !Array.isArray(sb) && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
     let i = 0, flip = false, ok = 0, wait = [], wt = 0; const tot = q.length, hist = [], seen = new Set(); /* wait = [{c, at}]: cartões de "Não lembrei" esperando o tempo */
     if (chain) { q = []; if (!nextSubj(true) && !wait.length) return toast('Nenhum flashcard ainda', 2000); } else { const now = Date.now(); q = q.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco (sessão anterior) esperam o resto do tempo */
@@ -377,7 +383,7 @@ const Cards = {
     const paint = () => {
       clearTimeout(wt); pull(); stack.innerHTML = ''; const all = q.length + wait.length; bar.style.width = (Math.min(i, all) / Math.max(1, all)) * 100 + '%';
       const c = q[i]; top.innerHTML = '';
-      if (!c && chain && nextSubj()) return paint(); /* a matéria acabou (os errados esperam o tempo e voltam no meio da próxima) */
+      if (!c && (moreSame() || (chain && nextSubj()))) return paint(); /* a matéria acabou (os errados esperam o tempo e voltam no meio da próxima) */
       if (!c && wait.length) { /* só sobraram os que esperam o tempo: mostra quanto falta e volta sozinho */
         ctr.style.visibility = hint.style.visibility = 'hidden'; const left = wait[0].at - Date.now(), tx = el('p', {}, '');
         const upd = () => { const ms = Math.max(0, wait[0] ? wait[0].at - Date.now() : 0); tx.textContent = `${wait.length} ${wait.length === 1 ? 'cartão volta' : 'cartões voltam'} em ${mmss(ms)} (os que você não lembrou).`; if (ms <= 0) return paint(); wt = setTimeout(upd, ms > 60000 ? 15000 : 1000); };

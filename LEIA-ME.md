@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.11
+
+- **Revisão com flashcards não para mais em 20:** quando acabam os cartões do lote, o app continua na mesma matéria com os próximos 20 (avisa "Mais 20 cartões desta matéria"), até acabarem os cartões dela. Só então passa para a próxima matéria (ou quando você toca em "Próxima matéria ⏭"). Vale também para o 🃏 de uma matéria só. O estudo normal ("Para estudar") continua com o limite de novos por dia.
+
 ## Novidades da v2.3.10
 
 - **Escolher a matéria antes dos flashcards de revisão:** ao abrir os flashcards da revisão geral, aparece primeiro uma tela com as matérias (quantos cartões cada uma tem e quantos são para hoje). Toque na matéria para começar por ela. Quando ela acabar (ou no "Próxima matéria ⏭"), segue para as outras. Também há "Todas, começando pela que tem mais para hoje".
