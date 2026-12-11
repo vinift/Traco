@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '1.90.2',
+  version: '1.90.3',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -34,7 +34,7 @@ const App = {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       const hadController = !!navigator.serviceWorker.controller; let reloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', async () => { // versão nova instalada: recarrega uma vez
-        if (!hadController || reloaded || App._updGo) return; reloaded = true; /* v0.43.1: a verificação manual já recarrega (antes recarregava 2×) */
+        if (!hadController || reloaded || App._updGo) return; if (typeof Drive !== 'undefined' && Drive.restoring) return; /* v1.90.3: não interrompe a restauração (a versão nova entra na próxima abertura) */ reloaded = true; /* v0.43.1: a verificação manual já recarrega (antes recarregava 2×) */
         if (Editor.note) await Editor.saveNow(); App.keepPlace(); location.reload();
       });
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch((e) => console.warn('SW', e));
@@ -90,6 +90,7 @@ const App = {
   /* procura uma versão nova no GitHub; se houver, salva a nota, atualiza e reinicia */
   async checkUpdate(btn) {
     if (!navigator.onLine) return toast('Sem internet para verificar');
+    if (typeof Drive !== 'undefined' && Drive.restoring) return toast('Espere a restauração do Drive terminar para atualizar', 3500); /* v1.90.3 */
     btn && btn.classList.add('spin');
     try {
       const r = await fetch('js/app.js?check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);

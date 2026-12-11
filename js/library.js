@@ -386,7 +386,7 @@ async function openSettings(focus) {
       B('Arrumar o Drive…', '', () => tidyDrive()), /* v1.3.0 */
       B('Restaurar do Drive', '', async () => {
         saveDrive(); if (!(await confirmBox('Restaurar do Drive', 'Baixar as notas do Drive? Notas que estão mais novas no Drive substituem as do tablet; as demais ficam como estão.', 'Restaurar'))) return;
-        try { const n = await Drive.restore((i, t) => toast(`Restaurando… ${i}/${t}`, 4000)); const R = Drive.lastRestore || {}; toast(`${n} nota(s) restauradas — encontrei no Drive ${R.notes ?? '?'} nota(s) e ${R.blobs ?? '?'} anexo(s)` + (R.fail ? `; ${R.fail} com erro` : '') + (R.study ? `; ${R.study} sessão(ões) de estudo` : ''), 9000); /* v1.0.3 */ Library.render(); } catch (e) { toast(e.needAuth ? 'Conecte o Drive primeiro' : 'Erro: ' + e.message, 5000); }
+        RestorePanel.start(); /* v1.90.3: painel com barra, velocidade, tempo restante, arquivo atual, falhas e Parar */
       }),
       Drive.hasAuth() ? B('Desconectar', 'ghost danger', () => { Drive.disconnect(); toast('Drive desconectado'); }) : null));
   body.append(driveSec);
@@ -892,5 +892,57 @@ const ApkPill = {
     $('#apkVer').textContent = nw ? this.latest : cur ? cur + (this.latest ? ' ✓' : '') : '';
     b.title = nw ? `Instalar o APK ${this.latest} (instalado: ${cur || '?'})` : 'Baixar o APK do app nativo';
     this.check();
+  },
+};
+
+/* v1.90.3: painel da restauração do Drive — barra de progresso, quanto já baixou, velocidade, tempo restante, arquivos sendo
+   baixados, notas/anexos restaurados, falhas, novas tentativas, espera por internet e espaço livre. Fica por cima de tudo
+   (dá para minimizar e continuar usando o app); mantém a tela acesa enquanto roda. Dados em Drive.rp. */
+const RestorePanel = {
+  el: null, iv: 0, min: false, wl: null,
+  async start() {
+    this.min = false; this.show();
+    if (Drive.restoring) return;
+    this.keep(true);
+    try { await Drive.restore(() => {}); }
+    catch (e) { if (e.needAuth) toast('Conecte o Drive primeiro', 4000); else if (!e.stopped && !(Drive.rp && Drive.rp.err)) { Drive.rp = Drive.rp || {}; Drive.rp.err = e.message; Drive.rp.phase = 'Erro'; } }
+    finally { this.keep(false); this.paint(); }
+  },
+  keep(on) { try { if (typeof Native !== 'undefined' && Native.on && TracoNative.keepScreen) TracoNative.keepScreen(on);
+    else if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { this.wl = w; }).catch(() => {}); else if (!on && this.wl) { this.wl.release().catch(() => {}); this.wl = null; } } catch (_) {} },
+  show() { if (!this.el) { this.el = el('div', { class: 'rst' }); document.body.append(this.el); } clearInterval(this.iv); this.iv = setInterval(() => this.paint(), 500); this.paint(); },
+  close() { clearInterval(this.iv); this.iv = 0; if (this.el) this.el.remove(); this.el = null; },
+  dur(ms) { if (!(ms >= 0) || !isFinite(ms)) return '—'; const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}h${String(m).padStart(2, '0')}` : m ? `${m} min ${String(x).padStart(2, '0')} s` : `${x} s`; },
+  paint() {
+    const r = Drive.rp, E = this.el; if (!E) return; if (!r) { E.innerHTML = ''; return; }
+    const run = Drive.restoring, sp = Drive.rpSpeed(), left = Math.max(0, r.totalBytes - r.bytes), eta = run && sp > 2048 ? (left / sp) * 1000 : NaN;
+    const cnt = r.total - (r.skip || 0), cdone = r.done - (r.skip || 0);
+    const pct = r.phase === 'Concluída' ? 100 : r.totalBytes > 0 ? Math.min(100, (r.bytes / r.totalBytes) * 100) : cnt > 0 ? (cdone / cnt) * 100 : 0;
+    const title = run ? 'Restaurando do Drive' : r.phase === 'Concluída' ? 'Restauração concluída ✓' : r.phase === 'Parada' ? 'Restauração parada' : r.phase === 'Erro' ? 'Restauração com erro' : 'Restauração';
+    E.classList.toggle('min', this.min); E.classList.toggle('done', !run);
+    if (this.min) { E.innerHTML = ''; E.append(el('button', { class: 'rst-pill', onclick: () => { this.min = false; this.paint(); } }, el('i', { style: { width: pct.toFixed(1) + '%' } }), el('span', {}, run ? `Restaurando ${Math.floor(pct)}%` + (sp > 0 ? ` · ${fmtBytes(sp)}/s` : '') + (r.waiting ? ' · sem internet' : '') : title))); return; }
+    const kv = (k, v, cls = '') => el('div', { class: 'rst-kv ' + cls }, el('small', {}, k), el('b', {}, v));
+    const cur = [...(r.cur ? r.cur.values() : [])].slice(0, 4);
+    const status = r.waiting ? el('p', { class: 'rst-warn' }, '📶 Sem internet — esperando a conexão voltar. Nada se perde.') : r.retry ? el('p', { class: 'rst-warn' }, `Conexão instável — tentando de novo (${r.retry}/3)…`) : null;
+    E.innerHTML = ''; const nApp = Object.keys(Store.heads).length;
+    E.append(...[
+      el('div', { class: 'rst-h' }, el('b', {}, title), el('span', { class: 'sp' }), el('button', { class: 'rst-x', title: 'Minimizar', onclick: () => { this.min = true; this.paint(); } }, '–'), !run ? el('button', { class: 'rst-x', title: 'Fechar', onclick: () => this.close() }, '×') : null),
+      el('div', { class: 'rst-ph' }, r.phase === 'Miniaturas' && r.th ? `Miniaturas das notas · ${r.th[0]} de ${r.th[1]}` : r.phase),
+      el('div', { class: 'rst-bar' }, el('i', { style: { width: pct.toFixed(1) + '%' } })),
+      el('div', { class: 'rst-pct' }, el('b', {}, Math.floor(pct) + '%'), el('span', {}, r.totalBytes ? `${fmtBytes(Math.min(r.bytes, r.totalBytes))} de ${fmtBytes(r.totalBytes)}` : '')),
+      el('div', { class: 'rst-grid' },
+        kv('Arquivos', `${r.done} de ${r.total}`), kv('Velocidade', run && sp > 0 ? fmtBytes(sp) + '/s' : '—'), kv('Falta', run ? (r.waiting ? 'esperando internet' : isNaN(eta) ? 'calculando…' : '~' + this.dur(eta)) : '—'),
+        kv('Tempo', this.dur((r.end || Date.now()) - r.t0)), kv('Notas no app', String(nApp)), kv('PDFs e imagens baixados', String(r.blobs)),
+        kv('Já estavam no tablet', String(r.skip || 0)), kv('Falhas', String(r.fail), r.fail ? 'bad' : ''), kv('Novas tentativas', String(r.retries || 0)),
+        r.free >= 0 ? kv('Livre no tablet', fmtBytes(r.free)) : null),
+      cur.length ? el('div', { class: 'rst-cur' }, el('small', {}, 'Baixando agora'), ...cur.map((f) => el('div', {}, el('span', {}, f.name), el('em', {}, f.size ? fmtBytes(+f.size) : '')))) : null,
+      status,
+      r.err ? el('p', { class: 'rst-err' }, '⚠️ ' + r.err) : null,
+      !run && r.phase === 'Concluída' ? el('p', { class: 'rst-ok' }, `${nApp} ${nApp === 1 ? 'nota' : 'notas'} no app` + (r.notes ? ` (${r.notes} trazida(s) agora)` : '') + `, ${r.blobs} PDF(s)/imagem(ns) baixados agora` + (r.study ? `, ${r.study} sessão(ões) de estudo` : '') + (r.fail ? `. ${r.fail} arquivo(s) falharam — toque em "Tentar de novo os que falharam".` : '. Tudo certo.')) : null,
+      el('div', { class: 'rst-acts' },
+        run ? el('button', { class: 'btn ghost danger', onclick: async () => { if (await confirmBox('Parar a restauração?', 'O que já veio fica salvo. Tocar em "Restaurar do Drive" de novo continua de onde parou.', 'Parar')) Drive.stopRestore(); } }, 'Parar')
+          : el('button', { class: 'btn' + (r.fail || r.phase !== 'Concluída' ? ' primary' : ''), onclick: () => this.start() }, r.phase === 'Concluída' && !r.fail ? 'Conferir de novo' : r.phase === 'Concluída' ? 'Tentar de novo os que falharam' : 'Continuar de onde parou'),
+        !run ? el('button', { class: 'btn ghost', onclick: () => this.close() }, 'Fechar') : null),
+      run ? el('p', { class: 'rst-tip' }, 'Deixe o app aberto e a tela ligada (ela fica acesa sozinha). Se fechar, tocar em Restaurar de novo continua de onde parou.') : null].filter(Boolean));
   },
 };

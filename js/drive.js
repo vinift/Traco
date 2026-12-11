@@ -383,6 +383,7 @@ const Drive = {
   },
   async _sync(manual = false, { background = false, noPdf = false, sw = false } = {}) {
     if (!this.configured()) { this.refreshStatus(); return; }
+    if (this.restoring) { this.setStatus('pending', 'restaurando — o backup espera'); this.later(60000); return; } /* v1.90.3 */
     if (!navigator.onLine) { this.setStatus('pending', 'sem internet'); return; }
     if (this.running) { this.again = true; return; }
     if (!manual && !background && this.userBusy()) { this.setStatus('pending', 'esperando você parar de escrever'); this.later(); return; }
@@ -452,7 +453,7 @@ const Drive = {
   async query(q) {
     const out = []; let pageToken = '';
     do {
-      const r = await this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q + ' and trashed=false')}&fields=nextPageToken,files(id,name,parents,appProperties,size)&pageSize=1000${pageToken ? '&pageToken=' + pageToken : ''}`);
+      const r = await this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q + ' and trashed=false')}&fields=nextPageToken,files(id,name,parents,appProperties,size,modifiedTime)&pageSize=1000${pageToken ? '&pageToken=' + pageToken : ''}`);
       out.push(...r.files); pageToken = r.nextPageToken || '';
     } while (pageToken);
     return out;
@@ -553,62 +554,116 @@ const Drive = {
   },
   /* v1.90.1: relato "saí de casa e a restauração parou": um download pendurado (internet caiu) esperava para sempre.
      Agora cada arquivo tem tempo-limite (1 min + ~50 KB/s do tamanho), 4 tentativas e, sem internet, espera ela voltar. */
+  /* v1.90.3: progresso da restauração (painel RestorePanel em library.js): fase, arquivos, bytes, velocidade, arquivo atual,
+     falhas, espera por internet/novas tentativas. `rp` = estado; `rpStop` = o usuário tocou em Parar. */
+  rp: null, rpStop: false, _rpAcs: new Set(), restoring: false,
+  rpBytes(n) { const r = this.rp; if (!r) return; r.bytes += n; const now = Date.now(); r.samp.push([now, r.bytes]); while (r.samp.length > 2 && now - r.samp[0][0] > 8000) r.samp.shift(); },
+  rpSpeed() { const r = this.rp; if (!r || r.samp.length < 2) return 0; const [t0, b0] = r.samp[0], [t1, b1] = r.samp[r.samp.length - 1]; return t1 > t0 ? (b1 - b0) / ((t1 - t0) / 1000) : 0; },
+  stopRestore() { this.rpStop = true; for (const ac of this._rpAcs) try { ac.abort(); } catch (_) {} },
+  /* v1.90.1: cada arquivo com tempo-limite (1 min + ~50 KB/s do tamanho), 4 tentativas e, sem internet, espera ela voltar */
   async download(f, kind) {
-    const lim = 60000 + Math.round((+f.size || 5e6) / 50);
+    const lim = 60000 + Math.round((+f.size || 5e6) / 50), r = this.rp;
     for (let k = 0; ; k++) {
-      if (!navigator.onLine) { toast('Sem internet — a restauração continua quando a conexão voltar', 4000); await new Promise((r) => { const t = setInterval(() => { if (navigator.onLine) { clearInterval(t); r(); } }, 3000); window.addEventListener('online', () => { clearInterval(t); r(); }, { once: true }); }); }
-      const ac = new AbortController(), t = setTimeout(() => ac.abort(), lim);
-      try { const res = await this.api('GET', `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, { raw: true, signal: ac.signal }); return kind === 'json' ? await res.json() : kind === 'blob' ? await res.blob() : new Response(await res.arrayBuffer()); }
-      catch (e) { if (k >= 3 || (e.status && e.status !== 429 && e.status < 500)) throw e; await sleep(2000 * (k + 1)); }
-      finally { clearTimeout(t); }
+      if (this.rpStop) throw Object.assign(new Error('restauração parada'), { stopped: true });
+      if (!navigator.onLine) { if (r) r.waiting = true; else toast('Sem internet — a restauração continua quando a conexão voltar', 4000);
+        await new Promise((res) => { const t = setInterval(() => { if (navigator.onLine || this.rpStop) { clearInterval(t); res(); } }, 2000); window.addEventListener('online', () => { clearInterval(t); res(); }, { once: true }); });
+        if (r) r.waiting = false; if (this.rpStop) throw Object.assign(new Error('restauração parada'), { stopped: true }); }
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), lim); this._rpAcs.add(ac); let got = 0;
+      try {
+        const res = await this.api('GET', `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, { raw: true, signal: ac.signal });
+        const type = res.headers.get('content-type') || '', rd = res.body && res.body.getReader ? res.body.getReader() : null; let blob;
+        if (rd) { const parts = []; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; this.rpBytes(value.length); } blob = new Blob(parts, { type }); }
+        else { blob = await res.blob(); got = blob.size; this.rpBytes(blob.size); }
+        if (r) r.retry = 0;
+        return kind === 'json' ? JSON.parse(await blob.text()) : kind === 'blob' ? blob : new Response(blob);
+      } catch (e) {
+        if (r && got) { r.bytes -= got; r.samp = []; } /* o pedaço baixado não conta: vai baixar de novo */
+        if (this.rpStop) throw Object.assign(new Error('restauração parada'), { stopped: true });
+        if (k >= 3 || (e.status && e.status !== 429 && e.status < 500)) throw e;
+        if (r) { r.retry = k + 1; r.retries++; } for (let w = 0; w < 2000 * (k + 1) && !this.rpStop; w += 250) await sleep(250); /* Parar não espera a pausa */
+      } finally { clearTimeout(t); this._rpAcs.delete(ac); }
     }
   },
   async restore(onProgress) {
-    const root = await this.ensureFolder();
-    const prop = (v) => `appProperties has { key='traco' and value='${v}' }`;
-    /* v1.0.3: além das marcas (appProperties — podem ser invisíveis para outro cliente do mesmo projeto, ex.: o app nativo), procura também pelo NOME dos arquivos */
-    const uniq = (...ls) => { const m = new Map(); for (const l of ls) for (const f of l) m.set(f.id, f); return [...m.values()]; };
-    const [libsP, blobsP, notesP, legacy, libsN, blobsN, notesN] = await Promise.all([this.query(prop('lib')), this.query(prop('blob')), this.query(prop('nota')), this.query(`'${root}' in parents and name contains 'nota-'`),
-      this.query(`name = 'biblioteca.json'`), this.query(`name contains 'arquivo-'`), this.query(`mimeType = 'application/gzip' or mimeType = 'application/json'`)]);
-    const blobs = uniq(blobsP, blobsN.filter((f) => /^arquivo-.+\.(pdf|img)$/.test(f.name))), notes = uniq(notesP, notesN.filter((f) => /\.traco$/.test(f.name)));
-    let lib = null, best = -1, n = 0, done = 0, fail = 0;
-    for (const f of uniq(libsP, libsN)) { try { const j = await this.download(f, 'json'); this.mergeFades(j); const sc = (j.folders || []).length + Object.keys(j.heads || {}).length; if (sc > best) { best = sc; lib = { j }; } } catch (e) { console.warn('biblioteca', e); } } /* a lista mais completa */
-    if (lib) {
-      const j = lib.j;
-      for (const f of j.folders || []) if (!Store.folders.find((x) => x.id === f.id)) Store.folders.push(f);
-      if (j.groups) for (const g of j.groups) if (!Store.settings.presetGroups.find((x) => x.id === g.id)) Store.settings.presetGroups.push(g);
-      await DB.put('meta', Store.folders, 'folders'); Store.saveSettings();
-    }
-    const noteFiles = notes.concat(legacy.filter((f) => /^nota-.+\.json$/.test(f.name)));
-    const total = blobs.length + noteFiles.length; const localBlobs = new Set(await DB.keys('blobs'));
-    for (const f of noteFiles) {
-      let remote; try { remote = await readNoteFile(await this.download(f)); } catch (e) { console.warn('restaurar nota', f.name, e); fail++; onProgress && onProgress(++done, total); continue; }
-      const id = remote && remote.id; if (!id) { onProgress && onProgress(++done, total); continue; }
-      if (!this.entry('n:' + id)) Store.driveMap['n:' + id] = { id: f.id, parent: (f.parents || [])[0] };
-      const local = Store.heads[id];
-      if (!local || (remote.updated || 0) > (local.updated || 0)) { await Store.putNote(remote, { sync: false }); n++; const t = await makeThumb(remote).catch(() => null); if (t) await Store.setThumb(id, t); }
-      onProgress && onProgress(++done, total);
-      if (n && n % 5 === 0 && typeof Library !== 'undefined') try { Library.render(); } catch (_) {} /* as notas já aparecem enquanto o resto baixa */
-    }
-    await Store.saveDriveMap();
-    /* v1.90.1: anexos (PDFs/imagens) DEPOIS das notas — as notas aparecem antes; anexo que falhar não para o resto */
-    for (const f of blobs) {
-      const id = (f.appProperties && f.appProperties.blobId) || f.name.replace(/^arquivo-/, '').replace(/\.(pdf|img)$/, '');
-      if (!this.entry('b:' + id)) Store.driveMap['b:' + id] = { id: f.id, parent: (f.parents || [])[0] };
-      if (!localBlobs.has(id)) { try { await DB.put('blobs', await this.download(f, 'blob'), id); } catch (e) { console.warn('restaurar anexo', f.name, e); fail++; } }
-      onProgress && onProgress(++done, total);
-      if (done % 25 === 0) await Store.saveDriveMap();
-    }
-    await Store.saveDriveMap();
-    let study = 0; /* v1.0.4: histórico de estudo — junta as sessões (pelo id) com as daqui */
+    if (typeof DB !== 'undefined' && DB.mem) throw new Error('o app está sem acesso aos dados do tablet (nada ficaria salvo). Feche o app por completo, abra de novo e tente outra vez.');
+    if (this.restoring) throw new Error('a restauração já está rodando');
+    this.rpStop = false; this.restoring = true; /* v1.90.3: o backup automático e a cópia no tablet esperam a restauração acabar */
+    const r = this.rp = { phase: 'Procurando o backup no Drive', t0: Date.now(), done: 0, total: 0, bytes: 0, totalBytes: 0, samp: [], name: '', size: 0, notes: 0, blobs: 0, fail: 0, skip: 0, retry: 0, retries: 0, waiting: false, end: 0, err: '' };
+    const tick = () => { onProgress && onProgress(r.done, r.total, r); };
     try {
-      for (const f of uniq(await this.query(prop('study')), await this.query(`name = 'estudo.json'`))) {
-        const R = (await this.download(f, 'json')).log; if (!R) continue;
-        study += await this.mergeStudy(R);
+      const root = await this.ensureFolder();
+      const prop = (v) => `appProperties has { key='traco' and value='${v}' }`;
+      /* v1.0.3: além das marcas (appProperties — podem ser invisíveis para outro cliente do mesmo projeto, ex.: o app nativo), procura também pelo NOME dos arquivos */
+      const uniq = (...ls) => { const m = new Map(); for (const l of ls) for (const f of l) m.set(f.id, f); return [...m.values()]; };
+      const [libsP, blobsP, notesP, legacy, libsN, blobsN, notesN] = await Promise.all([this.query(prop('lib')), this.query(prop('blob')), this.query(prop('nota')), this.query(`'${root}' in parents and name contains 'nota-'`),
+        this.query(`name = 'biblioteca.json'`), this.query(`name contains 'arquivo-'`), this.query(`mimeType = 'application/gzip' or mimeType = 'application/json'`)]);
+      const blobs = uniq(blobsP, blobsN.filter((f) => /^arquivo-.+\.(pdf|img)$/.test(f.name))), notes = uniq(notesP, notesN.filter((f) => /\.traco$/.test(f.name)));
+      let lib = null, best = -1;
+      const noteFiles = notes.concat(legacy.filter((f) => /^nota-.+\.json$/.test(f.name))), localBlobs = new Set(await DB.keys('blobs'));
+      const blobId = (f) => (f.appProperties && f.appProperties.blobId) || f.name.replace(/^arquivo-/, '').replace(/\.(pdf|img)$/, '');
+      /* v1.90.3: nota já restaurada deste MESMO arquivo (rmt = modifiedTime guardado) não é baixada de novo — tocar em Restaurar outra vez continua de onde parou */
+      const byFile = new Map(); for (const [k, v] of Object.entries(Store.driveMap)) if (k.startsWith('n:') && v && v.id) byFile.set(v.id, k.slice(2));
+      const noteSkip = (f) => { const id = byFile.get(f.id), e = id && this.entry('n:' + id); return !!(id && Store.heads[id] && e && e.rmt && e.rmt === f.modifiedTime); };
+      const nTodo = noteFiles.filter((f) => !noteSkip(f)), bTodo = blobs.filter((f) => !localBlobs.has(blobId(f)));
+      r.total = noteFiles.length + blobs.length; r.skip = (noteFiles.length - nTodo.length) + (blobs.length - bTodo.length); r.done = r.skip;
+      r.totalBytes = nTodo.concat(bTodo).reduce((a, f) => a + (+f.size || 0), 0); r.nNotes = noteFiles.length; r.nBlobs = blobs.length; tick();
+      /* v1.90.3: espaço — sem lugar para os arquivos a restauração falharia arquivo por arquivo (e a falta de espaço pode ter sido a causa do app ter esvaziado) */
+      try { let free = -1; if (this.native() && typeof TracoNative !== 'undefined' && TracoNative.diskStat) { const d = await Native.ask('diskStat', false); if (d && d.free >= 0) free = d.free; }
+        else if (navigator.storage && navigator.storage.estimate) { const est = await navigator.storage.estimate(); if (est.quota) free = est.quota - est.usage; }
+        r.free = free; if (free >= 0 && free < r.totalBytes * 3 + 300 * 1048576) throw Object.assign(new Error(`pouco espaço livre no tablet (${fmtBytes(free)}) para restaurar ${fmtBytes(r.totalBytes)} (os arquivos ocupam mais depois de descompactados). Libere espaço e tente de novo.`), { space: true }); }
+      catch (e) { if (e.space) throw e; }
+      r.phase = 'Lista de pastas e notas'; tick();
+      for (const f of uniq(libsP, libsN)) { try { const j = await this.download(f, 'json'); this.mergeFades(j); const sc = (j.folders || []).length + Object.keys(j.heads || {}).length; if (sc > best) { best = sc; lib = { j }; } } catch (e) { if (e.stopped) throw e; console.warn('biblioteca', e); } } /* v1.0.3: a lista mais completa vence */
+      if (lib) {
+        const j = lib.j;
+        for (const f of j.folders || []) if (!Store.folders.find((x) => x.id === f.id)) Store.folders.push(f);
+        if (j.groups) for (const g of j.groups) if (!Store.settings.presetGroups.find((x) => x.id === g.id)) Store.settings.presetGroups.push(g);
+        await DB.put('meta', Store.folders, 'folders'); Store.saveSettings();
       }
-    } catch (e) { console.warn('restaurar estudo', e); }
-    this.lastRestore = { notes: noteFiles.length, blobs: blobs.length, fail, lib: best, study }; /* v1.0.3: resumo para a mensagem */
-    return n;
+      /* v1.90.3: vários downloads ao mesmo tempo (notas 2, anexos 4); disco cheio para tudo com aviso; Parar interrompe todos */
+      r.cur = new Map(); const fatal = (e) => e && (e.stopped || e.space || e.name === 'QuotaExceededError' || /quota|space|espaço/i.test(e.message || ''));
+      const pool = async (items, n, fn) => { let i = 0, err = null;
+        await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (!err && i < items.length) { if (this.rpStop) { err = err || Object.assign(new Error('restauração parada'), { stopped: true }); break; } const f = items[i++]; r.cur.set(f.id, f); tick();
+          try { await fn(f); } catch (e) { if (fatal(e)) { err = err || (e.stopped ? e : Object.assign(new Error('o tablet ficou sem espaço para gravar os arquivos. Libere espaço e toque em Restaurar de novo (continua de onde parou).'), { space: true })); this.stopRestore(); } else { console.warn('restaurar', f.name, e); r.fail++; } }
+          finally { r.cur.delete(f.id); r.done++; tick(); } } }));
+        if (err) throw err; };
+      const restored = [];
+      r.phase = 'Notas';
+      await pool(nTodo, 2, async (f) => {
+        const remote = await readNoteFile(await this.download(f)), id = remote && remote.id; if (!id) return;
+        const local = Store.heads[id];
+        if (!local || (remote.updated || 0) > (local.updated || 0)) { await Store.putNote(remote, { sync: false }); r.notes++; restored.push(id); }
+        const e0 = this.entry('n:' + id) || { id: f.id, parent: (f.parents || [])[0] }; if (e0.id === f.id) e0.rmt = f.modifiedTime; Store.driveMap['n:' + id] = e0; /* só depois de gravada: se parar no meio, esta nota é baixada de novo */
+        if (r.notes && r.notes % 5 === 0 && typeof Library !== 'undefined') try { Library.render(); } catch (_) {} /* as notas já aparecem enquanto o resto baixa */
+        if (r.done % 10 === 0) await Store.saveDriveMap();
+      });
+      await Store.saveDriveMap(); if (typeof Library !== 'undefined') try { Library.render(); } catch (_) {}
+      /* v1.90.1: anexos (PDFs/imagens) DEPOIS das notas; anexo que falhar não para o resto */
+      r.phase = 'PDFs e imagens';
+      for (const f of blobs) { const id = blobId(f); if (!this.entry('b:' + id)) Store.driveMap['b:' + id] = { id: f.id, parent: (f.parents || [])[0] }; }
+      await pool(bTodo, 4, async (f) => { await DB.put('blobs', await this.download(f, 'blob'), blobId(f)); r.blobs++; if (r.done % 25 === 0) await Store.saveDriveMap(); });
+      await Store.saveDriveMap();
+      /* miniaturas no fim (com os PDFs já baixados); notas sem miniatura ganham uma */
+      r.phase = 'Miniaturas'; r.cur.clear(); const thumbs = [...new Set(restored.concat(Object.keys(Store.heads).filter((id) => !Store.heads[id].thumb)))]; r.th = [0, thumbs.length];
+      for (const id of thumbs) { if (this.rpStop) break; try { const nt = await Store.getNote(id); r.name = (nt && nt.title) || ''; tick(); const th = nt && await makeThumb(nt); if (th) await Store.setThumb(id, th); } catch (_) {} r.th[0]++; tick(); }
+      if (typeof Library !== 'undefined') try { Library.render(); } catch (_) {}
+      r.phase = 'Histórico de estudo'; r.name = 'estudo.json'; tick();
+      let study = 0; /* v1.0.4: histórico de estudo — junta as sessões (pelo id) com as daqui */
+      try {
+        for (const f of uniq(await this.query(prop('study')), await this.query(`name = 'estudo.json'`))) {
+          const R = (await this.download(f, 'json')).log; if (!R) continue;
+          study += await this.mergeStudy(R);
+        }
+      } catch (e) { if (e.stopped) throw e; console.warn('restaurar estudo', e); }
+      r.study = study; r.phase = 'Concluída'; r.name = ''; r.end = Date.now(); tick();
+      this.lastRestore = { notes: noteFiles.length, blobs: blobs.length, fail: r.fail, lib: best, study }; /* v1.0.3: resumo para a mensagem */
+      return r.notes;
+    } catch (e) {
+      await Store.saveDriveMap().catch(() => {});
+      r.end = Date.now(); r.phase = e.stopped ? 'Parada' : 'Erro'; r.err = e.stopped ? '' : e.message; tick();
+      if (typeof Library !== 'undefined') try { Library.render(); } catch (_) {}
+      throw e;
+    } finally { this.restoring = false; if (r.cur) r.cur.clear(); }
   },
 };
 if (typeof importScripts !== 'function') { // só no app (no service worker este arquivo é usado sem tela)

@@ -153,6 +153,25 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.90.3
+- **Painel da restauração do Drive.** Ao tocar em "Restaurar do Drive" aparece um painel com:
+  - barra de progresso e porcentagem;
+  - quanto já baixou do total (MB);
+  - velocidade e tempo que falta;
+  - arquivos (feitos/total), notas no app, PDFs/imagens baixados, os que já estavam no tablet, falhas e novas tentativas;
+  - espaço livre no tablet;
+  - os arquivos sendo baixados agora;
+  - avisos de "sem internet" e "conexão instável".
+
+  Dá para minimizar (vira uma pílula com a porcentagem) e para **Parar**. Tocar em Restaurar de novo **continua de onde parou**, sem baixar outra vez as notas e anexos que já vieram. No fim, o painel mostra o resumo e "Tentar de novo os que falharam".
+- **Restauração mais rápida e mais segura:**
+  - baixa vários arquivos ao mesmo tempo (2 notas, 4 anexos);
+  - as miniaturas ficam para o fim, depois dos PDFs;
+  - a tela fica acesa sozinha;
+  - o backup automático e a cópia no tablet esperam a restauração acabar;
+  - o app não recarrega sozinho com versão nova no meio dela;
+  - ela não começa se o app estiver sem acesso aos dados do tablet ou se não houver espaço, e para com aviso claro se o disco encher.
+
 ## Novidades da v1.90.2
 - **O app abre com internet ruim.** Antes, com internet lenta (acesso pessoal do celular com sinal fraco), o app ficava parado na tela de abertura, esperando a rede. Agora, se a internet não responde em 2 segundos, ele abre com a cópia já guardada no tablet e se atualiza quando a rede responder.
 

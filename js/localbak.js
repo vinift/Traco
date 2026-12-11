@@ -8,7 +8,7 @@
 const LocalBak = {
   MIN_FREE: 1.5 * 1024 ** 3, st: null, running: false, again: false, _t: 0, last: null,
   ok() { return typeof Native !== 'undefined' && Native.on && typeof TracoNative !== 'undefined' && typeof TracoNative.bakWrite === 'function'; },
-  on() { return this.ok() && Store.settings && Store.settings.localBak !== false && !DB.mem; },
+  on() { return this.ok() && Store.settings && Store.settings.localBak !== false && !DB.mem && !(typeof Drive !== 'undefined' && Drive.restoring); },
   async state() { if (!this.st) { this.st = (await DB.get('meta', 'localBak')) || {}; this.st.n = this.st.n || {}; this.st.b = this.st.b || {}; this.st.sig = this.st.sig || {}; } return this.st; },
   save() { return DB.put('meta', this.st, 'localBak').catch(() => {}); },
   list() { try { const r = JSON.parse(TracoNative.bakList()); r.files = r.files || []; return r; } catch (e) { return { files: [], src: 'own' }; } },
