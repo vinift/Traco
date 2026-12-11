@@ -307,10 +307,10 @@ Object.assign(Editor, {
      por grupo de caneta) ou "só nesta nota" (note.qkPen: espessuras nas chaves do QKP, cores em qkPen.c[tipo] = {a, d, b}). */
   qkStyle(kind) {
     const S = Store.settings, bs = this.brStyle(kind), af = (S.quickAfter || {})[kind] || {};
-    const all = { scope: 'all', a: { c: this.qkColor(kind), w: this.qkWidth(kind) }, d: { c: af.c || null, w: +af.w > 0 ? +af.w : null }, b: { c: bs.cc || (bs.c ? 'atalho' : null), w: bs.wn || (bs.w ? 'atalho' : null) }, follow: !!(S.quickFollow || {})[kind] };
+    const all = { scope: 'all', a: { c: this.qkColor(kind), w: this.qkWidth(kind) }, d: { c: af.c || null, w: +af.w > 0 ? +af.w : null }, b: { c: bs.cc || (bs.c ? 'atalho' : null), w: bs.wn || (bs.w ? 'atalho' : null) }, follow: !!(S.quickFollow || {})[kind], s: { c: this.qkColor(kind, true) } }; /* v2.3.13: s = sinal (ponto/hífen/parêntese do número/letra/romano) */
     const np = this.qkPen(kind); if (!np) return all;
     const nc = ((this.note.qkPen || {}).c || {})[kind] || {}, pick = (v, d) => (v !== undefined ? v : d);
-    return { scope: 'note', a: { c: pick(nc.a, all.a.c), w: np.w > 0 ? np.w : all.a.w }, d: { c: pick(nc.d, all.d.c), w: np.after > 0 ? np.after : all.d.w }, b: { c: pick(nc.b, all.b.c), w: np.br > 0 ? np.br : all.b.w }, follow: np.pen !== false };
+    return { scope: 'note', a: { c: pick(nc.a, all.a.c), w: np.w > 0 ? np.w : all.a.w }, d: { c: pick(nc.d, all.d.c), w: np.after > 0 ? np.after : all.d.w }, b: { c: pick(nc.b, all.b.c), w: np.br > 0 ? np.br : all.b.w }, follow: np.pen !== false, s: { c: pick(nc.s, all.s.c) } };
   },
   setQkPart(kind, part, prop, v) {
     const st = this.qkStyle(kind), S = Store.settings;
@@ -318,6 +318,7 @@ Object.assign(Editor, {
       if (prop === 'c') { const q = this.note.qkPen || {}, c = { ...(q.c || {}) }; c[kind] = { ...(c[kind] || {}), [part]: v }; this.setQkPen({ c }); return; }
       const K = this.QKP[kind]; this.setQkPen({ [K[{ a: 1, b: 2, d: 3 }[part]]]: typeof v === 'number' ? v : null }); return;
     }
+    if (part === 's') return this.setQkColor(kind, v, true);
     if (part === 'a') return prop === 'c' ? this.setQkColor(kind, v) : this.setQkWidth(kind, v);
     if (part === 'b') return this.setBrStyle(kind, prop, prop === 'c' ? (v === 'atalho' ? true : v || false) : (v === 'atalho' ? true : v || false));
     const m = { ...(S.quickAfter || {}) }; m[kind] = { ...(m[kind] || {}), [prop]: v || null }; S.quickAfter = m; Store.saveSettings();
@@ -327,7 +328,7 @@ Object.assign(Editor, {
   setQkScope(kind, note) {
     if (!this.note || !this.QKP[kind]) return; const K = this.QKP[kind];
     if (!note) return this.setQkPen({ [K[0]]: false });
-    const g = this.qkStyle(kind), q = this.note.qkPen || {}, c = { ...(q.c || {}) }; if (!c[kind]) c[kind] = { a: g.a.c, d: g.d.c, b: g.b.c };
+    const g = this.qkStyle(kind), q = this.note.qkPen || {}, c = { ...(q.c || {}) }; if (!c[kind]) c[kind] = { a: g.a.c, d: g.d.c, b: g.b.c, s: g.s.c };
     this.setQkPen({ [K[0]]: true, [K[1]]: q[K[1]] || (typeof g.a.w === 'number' ? g.a.w : null), [K[2]]: q[K[2]] || (typeof g.b.w === 'number' ? g.b.w : null), [K[3]]: q[K[3]] || g.d.w || null, c, pen: q.pen !== undefined ? q.pen : true }); /* como antes: na nota, a caneta acompanha por padrão */
   },
   /* a caneta passa a escrever com {c, w} (cor sem degradê) */
@@ -345,8 +346,8 @@ Object.assign(Editor, {
   setQkPen(patch) { if (!this.note) return; this.note.qkPen = { on: false, hy: null, br: null, pen: true, ...(this.note.qkPen || {}), ...patch }; this.markChanged(); },
   quickEls(kind, c, n) {
     const o = this.quickOpt(), st = { ...Store.settings.tools.pen }, els = [], s = c.s || 40;
-    { const sty = this.qkStyle(kind); if (sty.a.c) { st.color = sty.a.c; st.fade = null; } if (sty.a.w > 0) st.width = sty.a.w; } /* v1.91: estilo do atalho (todas as notas ou só esta) */ /* v1.41: padrão da nota (v1.52: hífen e tópico) */ /* v0.55: espessura por tipo (null = a da caneta) */ /* v0.47: cor só do atalho (null = cor da caneta); v0.53: uma por tipo */
-    const lw = st.width || 2, sc = this.qkColor(kind, true) || st.color; /* v0.47.1: cor só do sinal (ponto/hífen/parêntese) */
+    const sty = this.qkStyle(kind); { if (sty.a.c) { st.color = sty.a.c; st.fade = null; } if (sty.a.w > 0) st.width = sty.a.w; } /* v1.91: estilo do atalho (todas as notas ou só esta) */ /* v1.41: padrão da nota (v1.52: hífen e tópico) */ /* v0.55: espessura por tipo (null = a da caneta) */ /* v0.47: cor só do atalho (null = cor da caneta); v0.53: uma por tipo */
+    const lw = st.width || 2, sc = (sty.s && sty.s.c) || st.color; /* v0.47.1: cor só do sinal (ponto/hífen/parêntese) */
     if (kind === 'arrow') { /* v0.47: seta → centralizada no quadrado */
       const len = s * o.aL, cy = c.rows ? c.cy + s * o.aD : c.cy;
       return [{ id: uid(), type: 'shape', kind: 'arrow', x1: r2(c.cx - len / 2), y1: r2(cy), x2: r2(c.cx + len / 2), y2: r2(cy), color: st.color, width: lw, fill: null, hl: r2(Math.max(lw * 1.5, Math.min(s * o.aH, len * 0.6))) }];
@@ -640,18 +641,18 @@ Object.assign(Editor, {
         const part = (label, pk, cur, alt) => { /* alt = [valor, rótulo, dica] das opções "caneta"/"do atalho"/"manter" */
           const crow = el('div', { class: 'qk-srow' }, el('small', {}, 'cor'), ...alt.c.map(([v, lb, t]) => chip(lb, (cur.c || null) === v, () => { this.setQkPart(k, pk, 'c', v); draw(); }, t)),
             ...cols.map((cc) => el('button', { class: 'qk-dot' + (cur.c && cur.c !== 'atalho' && cur.c.toLowerCase() === cc.toLowerCase() ? ' on' : ''), title: cc, style: { background: cc }, onclick: () => { this.setQkPart(k, pk, 'c', cc); draw(); } })));
-          const wrow = el('div', { class: 'qk-srow' }, el('small', {}, 'espessura'), ...alt.w.map(([v, lb, t]) => chip(lb, (cur.w || null) === v, () => { this.setQkPart(k, pk, 'w', v); draw(); }, t)),
+          const wrow = !alt.w ? null : el('div', { class: 'qk-srow' }, el('small', {}, 'espessura'), ...alt.w.map(([v, lb, t]) => chip(lb, (cur.w || null) === v, () => { this.setQkPart(k, pk, 'w', v); draw(); }, t)),
             ...ws.map((w) => { const bt = chip('', typeof cur.w === 'number' && Math.abs(cur.w - w) < 0.01, () => { this.setQkPart(k, pk, 'w', w); draw(); }, String(w).replace('.', ',') + ' px'); bt.classList.add('qk-w'); bt.append(el('i', { style: { height: Math.max(1, Math.min(8, w)) + 'px' } }), el('small', {}, String(Math.round(w * 10) / 10).replace('.', ','))); return bt; }));
-          return el('div', { class: 'qk-part' }, el('b', {}, label), crow, wrow);
+          return el('div', { class: 'qk-part' }, el('b', {}, label), crow, alt.w ? wrow : null);
         };
         body.append(
           canNote ? el('div', { class: 'qk-row qk-scope' }, el('span', {}, 'Vale para'), chip('Todas as notas', !onNote, () => { this.setQkScope(k, false); draw(); }, 'Os ajustes valem em todas as notas (guardados por grupo de caneta)'), chip('📒 Só nesta nota', onNote, () => { this.setQkScope(k, true); draw(); }, 'Ajustes só desta nota — ex.: hífen grosso para títulos aqui')) : null,
           info(onNote ? 'Só nesta nota. "caneta" = o que estiver na caneta na hora.' : 'Em todas as notas. "caneta" = o que estiver na caneta na hora.'),
           part(nm, 'a', st.a, { c: [[null, 'caneta', 'Cor da caneta']], w: [[null, 'caneta', 'Espessura da caneta']] }),
+          seq ? part('Sinal (. ) -)', 's', st.s, { c: [[null, 'do atalho', 'Mesma cor do número/letra']] }) : null,
           part('Escrita depois', 'd', st.d, { c: [[null, 'manter', 'A caneta continua com a cor que estava']], w: [[null, 'a do atalho', 'Mesma espessura do atalho']] }),
           part('Colchete', 'b', st.b, { c: [[null, 'caneta', 'Cor da caneta'], ['atalho', 'do atalho', 'Mesma cor do atalho']], w: [[null, 'caneta', 'Espessura da caneta'], ['atalho', 'do atalho', 'Mesma espessura do atalho']] }),
           el('label', { class: 'qk-note-sw' }, el('input', { type: 'checkbox', checked: st.follow, onchange: (ev) => { this.setQkFollow(k, ev.target.checked); draw(); } }), el('span', {}, `A caneta acompanha: depois ${this.QKN[k] ? this.QKN[k][1] : 'do atalho'} fica com a cor e a espessura da "Escrita depois"; depois do colchete, com as dele`)));
-        if (seq) body.append(colorRow('Cor do sinal', this.qkColor(k, true), (c) => this.setQkColor(k, c, true), 'igual', 'Igual ao número'));
       } else if (tab === 'sign') {
         const suf = this.seqSuffix(k), ex = this.seqStr(k, 1);
         body.append(info('O que vem depois do número ou da letra, e onde ele começa no quadrado.'),

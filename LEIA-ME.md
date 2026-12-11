@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.13
+
+- **Cor própria para o sinal do atalho:** no Romano, Número e Letra, a telinha do atalho → aba **Estilo** agora tem a parte **"Sinal (. ) -)"**, logo abaixo da cor do atalho. Ali você escolhe a cor do ponto/parêntese/hífen separada da cor do número ("do atalho" = igual). Vale em todas as notas ou "📒 Só nesta nota", como o resto do estilo.
+
 ## Novidades da v2.3.12
 
 - **Voltar para os flashcards:** ao abrir a questão/nota de um cartão (📄) ou outra tela (O que revisar, Ontem e hoje, Orientação…), os flashcards ficam guardados. Ao voltar, eles reaparecem no mesmo cartão.
