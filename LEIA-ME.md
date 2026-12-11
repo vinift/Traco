@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.4.1
+
+- **Alinhamento: as peças de dentro da seleção também alinham.** Ao mover uma seleção com várias coisas (ex.: um "T" de razonete com título, linhas e valores), cada forma, texto ou imagem dela gruda nas bordas e centros dos objetos da tela, não só a caixa inteira. Assim dá para deixar a linha horizontal de um "T" na mesma altura da do outro.
+- Linhas finas alinham exatas (topo com topo, centro com centro), sem ficar 1–2 px fora.
+
 ## Novidades da v2.4.0
 
 - **Alinhamento novo, estilo Canva** (o antigo saiu inteiro):

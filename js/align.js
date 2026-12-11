@@ -25,19 +25,23 @@ const Align = {
     }
     let grid = null;
     if (!lite && this.opt('alignGrid') && !inf) { const tpl = page.template || E.note.template; if (tpl && tpl.type !== 'blank') { try { grid = [E.gridLines(tpl, page, 0), E.gridLines(tpl, page, 1)]; } catch (_) {} } }
-    a.al = { objs, lite, inf, pw: page.w, ph: page.h, grid, hold: [null, null] };
+    /* v2.4.1: itens de DENTRO da seleção (formas, textos, imagens) também alinham com as bordas/centros deles — ex.: a linha de um "T" com a linha do outro */
+    const inner = lite || els.length < 2 ? [] : els.filter((e) => e.type !== 'stroke').map((e) => elBBox(e)).filter(Boolean).slice(0, 16);
+    a.al = { objs, inner, lite, inf, pw: page.w, ph: page.h, grid, hold: [null, null] };
   },
   free(a) { return !!(a && (a.noSnap || a.penFree)); },
   /* --- um eixo: ax 0 = x, 1 = y. B = caixa {x,y,w,h}; devolve {d, at, kind, refs, gap} ou null --- */
   pos(b, ax) { return ax ? [b.y, b.y + b.h / 2, b.y + b.h] : [b.x, b.x + b.w / 2, b.x + b.w]; },
-  axisSnap(E, a, B, ax, allow) {
+  axisSnap(E, a, B, ax, allow, inner) {
     const A = a.al, z = E.cam.z, tol = this.TOL / z, hold = this.HOLD / z, vals = allow || [0, 1, 2], P = this.pos(B, ax);
-    let best = null; const take = (d, at, kind, extra) => { const held = A.hold[ax] && Math.abs(A.hold[ax] - at) < 1e-6, lim = held ? hold : tol; if (Math.abs(d) <= lim && (!best || Math.abs(d) < Math.abs(best.d) - 1e-9)) best = { d, at, kind, ...extra }; };
+    let best = null; const take = (d, at, kind, extra, pen = 0) => { const held = A.hold[ax] && Math.abs(A.hold[ax] - at) < 1e-6, lim = held ? hold : tol, sc = Math.abs(d) + pen; if (Math.abs(d) <= lim && (!best || sc < best.sc - 1e-9)) best = { d, at, kind, sc, ...extra }; }, xp = 2.5 / z; /* v2.4.1: topo↔topo, centro↔centro, base↔base têm preferência (linhas finas: não gruda topo na base) */
     if (!A.inf && this.opt('snapPage')) {
       const L = ax ? A.ph : A.pw; take(L / 2 - P[1], L / 2, 'pc', { vi: 1 });
       if (!A.lite) for (const vi of vals) for (const t of [0, L]) take(t - P[vi], t, 'pe', { vi });
     }
-    for (const ob of A.objs) { const Q = this.pos(ob, ax); for (const vi of vals) for (let k = 0; k < 3; k++) take(Q[k] - P[vi], Q[k], 'o', { vi }); }
+    const IN = (inner || []).map((ib) => this.pos(ib, ax));
+    for (const ob of A.objs) { const Q = this.pos(ob, ax); for (const vi of vals) for (let k = 0; k < 3; k++) take(Q[k] - P[vi], Q[k], 'o', { vi }, k === vi ? 0 : xp);
+      for (const IP of IN) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) take(Q[k] - IP[j], Q[k], 'o', { vi: -1, inr: 1 }, k === j ? 0 : xp); }
     if (A.grid && A.grid[ax] && A.grid[ax].s) { const g = A.grid[ax]; for (const vi of vals) { const t = g.o + Math.round((P[vi] - g.o) / g.s) * g.s; take(t - P[vi], t, 'g', { vi }); } }
     return best;
   },
@@ -63,7 +67,7 @@ const Align = {
     for (const ax of [0, 1]) {
       if (ax ? nearY : nearX) { a.al.hold[ax] = null; continue; }
       const B = { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h };
-      const s = this.axisSnap(E, a, B, ax), g = this.gapSnap(E, a, B, ax);
+      const inner = (a.al.inner || []).map((ib) => ({ x: ib.x + dx, y: ib.y + dy, w: ib.w, h: ib.h })), s = this.axisSnap(E, a, B, ax, null, inner), g = this.gapSnap(E, a, B, ax);
       const pick = s && (!g || Math.abs(s.d) <= Math.abs(g.d) + 0.5 / E.cam.z) ? s : g;
       if (!pick) { a.al.hold[ax] = null; continue; }
       if (ax) dy += pick.d; else dx += pick.d;
