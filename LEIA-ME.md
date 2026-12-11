@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.0.7
+
+- **Flashcards: lados como antes.** Arrastar para a **direita = lembrei**, para a **esquerda = não lembrei** (desfeita a inversão da v2.0.6).
+
 ## Novidades da v2.0.6
 
 - **Flashcards: lados invertidos.** Arrastar para a **esquerda = lembrei**, para a **direita = não lembrei**. Os botões ✓ (esquerda) e ✗ (direita) também trocaram de lugar.

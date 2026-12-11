@@ -342,8 +342,8 @@ const Cards = {
     const close = () => { document.removeEventListener('keydown', key); wrap.remove(); this.refresh(); };
     const backB = el('button', { class: 'cbtn round', title: 'Sair', onclick: close }); backB.innerHTML = icon('arrowLeft');
     const B = (cls, lab, tip, fn) => el('button', { class: 'fc-cb ' + cls, title: tip, onclick: fn }, lab);
-    const ctr = el('div', { class: 'fc-ctrl' }, B('sm', '↶', 'Voltar ao anterior (arraste para baixo)', () => undo()), B('yes', '✓', 'Lembrei (arraste para a esquerda)', () => out(2)), B('sm fl', '⟲', 'Virar', () => turn()), B('no', '✗', 'Não lembrei (arraste para a direita)', () => out(0)), B('sm', '⤼', 'Próximo, sem responder (arraste para cima)', () => skip()));
-    const hint = el('div', { class: 'fc-hint' }, 'Toque para virar · ← lembrei · não lembrei → · ↑ próximo · ↓ anterior');
+    const ctr = el('div', { class: 'fc-ctrl' }, B('sm', '↶', 'Voltar ao anterior (arraste para baixo)', () => undo()), B('no', '✗', 'Não lembrei (arraste para a esquerda)', () => out(0)), B('sm fl', '⟲', 'Virar', () => turn()), B('yes', '✓', 'Lembrei (arraste para a direita)', () => out(2)), B('sm', '⤼', 'Próximo, sem responder (arraste para cima)', () => skip()));
+    const hint = el('div', { class: 'fc-hint' }, 'Toque para virar · ← não lembrei · lembrei → · ↑ próximo · ↓ anterior');
     const wrap = el('div', { class: 'settings-page fc-study' }, el('header', { class: 'sp-head' }, backB, top), el('div', { class: 'fc-pbar' }, bar), el('div', { class: 'fc-stage' }, stack), ctr, hint);
     const face = (c, back) => { const sbj = this.subj(c); return el('div', { class: 'fc-face' + (back ? ' back' : '') }, el('div', { class: 'fc-fh' }, el('span', {}, back ? 'Resposta' : 'Pergunta'), el('span', { class: 'fc-fs' }, el('i', { class: 'sr-dot', style: { background: sbj.color } }), sbj.name)),
       el('div', { class: (back ? 'fc-b' : 'fc-f') + ((back ? c.b : c.f).length > 260 ? ' xlong' : (back ? c.b : c.f).length > 130 ? ' long' : '') }, back ? c.b : c.f), back ? null : el('div', { class: 'fc-tap' }, 'toque para virar'),
@@ -365,7 +365,7 @@ const Cards = {
     const out = (g) => { const c = q[i]; if (!c || !card) return; const W = window.innerWidth;
       hist.push({ c, s: { iv: c.iv, ef: c.ef, due: c.due, r: c.r, l: c.l, u: c.u }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), i, ok });
       if (g > 0 && !seen.has(c.id)) ok++; seen.add(c.id); this.grade(c, g); if (g === 0) q.splice(Math.min(q.length, i + 4), 0, c);
-      const v = [[W, 40], [0, W], [-W, 40], [0, -W]][g]; fly(v[0], v[1], () => { i++; paint(); }); };
+      const v = [[-W, 40], [0, W], [W, 40], [0, -W]][g]; fly(v[0], v[1], () => { i++; paint(); }); };
     const skip = (up) => { const c = q[i]; if (!c || q.length - i < 2) return toast('É o último cartão', 1200); hist.push({ c: null, q: q.slice(), i, ok }); fly(up ? 0 : window.innerWidth, up ? -window.innerHeight : -60, () => { q.splice(i, 1); q.push(c); paint(); }); };
     const undo = () => { const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); if (h.c) { Object.assign(h.c, h.s); this.D.day = h.day; this.save(); } q = h.q; i = h.i; ok = h.ok; paint(); };
     /* v2.0.4: o cartão segue o dedo 1:1 (pedido: "segurar e levar pro lado e ele acompanha"). Antes o texto do cartão tinha rolagem
@@ -375,7 +375,7 @@ const Cards = {
       const nx = () => { const L = stack.querySelectorAll('.fc-sc.behind'); return L[L.length - 1]; }; /* o mais perto (anexado por último) */
       const apply = () => { raf = 0; if (!p) return; const { dx, dy } = p, rot = (dx / 18) * p.sgn;
         el0.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${rot}deg)`;
-        const ax = Math.abs(dx), ay = Math.abs(dy), k = ay <= ax * 1.3 ? (dx > 0 ? 0 : 2) : (dy < 0 ? 3 : 1) /* v2.0.6: ← lembrei, → não lembrei */, a = Math.min(1, Math.max(ax, ay) / 110);
+        const ax = Math.abs(dx), ay = Math.abs(dy), k = ay <= ax * 1.3 ? (dx > 0 ? 2 : 0) : (dy < 0 ? 3 : 1), a = Math.min(1, Math.max(ax, ay) / 110);
         stamp.className = 'fc-stamp s' + k; stamp.textContent = ['NÃO LEMBREI', hist.length ? 'VOLTAR' : '—', 'LEMBREI', 'PULAR'][k]; stamp.style.opacity = Math.max(ax, ay) > 14 ? a : 0;
         const b = nx(); if (b) b.style.setProperty('--grow', Math.min(1, Math.max(ax, ay) / 160)); };
       el0.addEventListener('pointerdown', (e) => { if (p || e.target.closest('.fc-tb')) return; e.preventDefault(); const r = el0.getBoundingClientRect();
@@ -387,11 +387,11 @@ const Cards = {
         const h0 = hist[0], h1 = hist[hist.length - 1], dt = Math.max(1, h1[2] - h0[2]), vx = (h1[0] - h0[0]) / dt, vy = (h1[1] - h0[1]) / dt; /* px por ms */
         const b = nx(); if (b) b.style.setProperty('--grow', 0);
         if (e.type !== 'pointercancel' && ax < 8 && ay < 8 && Date.now() - t < 400) { el0.style.transform = ''; return turn(); }
-        if (ay <= ax * 1.3 && (ax > 110 || (Math.abs(vx) > 0.6 && ax > 30))) return out((ax > 110 ? dx : vx) > 0 ? 0 : 2);
+        if (ay <= ax * 1.3 && (ax > 110 || (Math.abs(vx) > 0.6 && ax > 30))) return out((ax > 110 ? dx : vx) > 0 ? 2 : 0);
         if (ay > ax * 1.3 && (ay > 110 || (Math.abs(vy) > 0.6 && ay > 30))) { el0.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; el0.style.transform = ''; return (ay > 110 ? dy : vy) < 0 ? skip(true) : undo(); } /* v2.0.4: ↑ pula, ↓ volta ao anterior */
         el0.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; el0.style.transform = ''; };
       el0.addEventListener('pointerup', end); el0.addEventListener('pointercancel', end); };
-    const key = (e) => { if (!wrap.isConnected || $('.modal-back')) return; const k = e.key; if (k === ' ' || k === 'Enter') { e.preventDefault(); turn(); } else if (k === 'ArrowRight') out(0); else if (k === 'ArrowLeft') out(2); else if (k === 'ArrowUp') skip(true); else if (k === 'ArrowDown') undo(); else if (k === 'Backspace') undo(); };
+    const key = (e) => { if (!wrap.isConnected || $('.modal-back')) return; const k = e.key; if (k === ' ' || k === 'Enter') { e.preventDefault(); turn(); } else if (k === 'ArrowRight') out(2); else if (k === 'ArrowLeft') out(0); else if (k === 'ArrowUp') skip(true); else if (k === 'ArrowDown') undo(); else if (k === 'Backspace') undo(); };
     document.addEventListener('keydown', key);
     paint(); document.body.append(wrap);
   },
