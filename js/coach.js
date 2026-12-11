@@ -14,20 +14,86 @@ const AIFiles = {
     return dir;
   },
   /* grava `text` no arquivo fixo `name` (atualiza o mesmo arquivo; cria só se não existir ou foi apagado) */
-  async put(name, text) {
+  /* v2.3.3: `prog(fase, valor)` = feedback do envio: 'wait' (outra sincronização usando o Drive), 'dir' (pasta), 'check' (arquivo), 'up' (0–1), 'done' ({ms, bytes}) */
+  async put(name, text, prog) {
     if (!(Drive.configured() && Drive.hasAuth())) throw new Error('Drive não conectado');
+    const say = (f, v) => { try { prog && prog(f, v); } catch (_) {} }, t0 = Date.now(), bytes = new Blob([text]).size;
+    let started = false; const waitT = setTimeout(() => { if (!started) say('wait'); }, 400);
     const job = async () => {
-      const dir = await this.dir(), key = 'aif:' + name, e = Drive.entry(key);
+      started = true; clearTimeout(waitT); say('dir');
+      const dir = await this.dir(), key = 'aif:' + name, e = Drive.entry(key); say('check');
       if (e && e.id) {
         try { const f = await Drive.api('GET', `https://www.googleapis.com/drive/v3/files/${e.id}?fields=id,trashed`);
-          if (!f.trashed) { await Drive.api('PATCH', `https://www.googleapis.com/upload/drive/v3/files/${e.id}?uploadType=media&fields=id`, { body: text, headers: { 'Content-Type': 'text/plain; charset=UTF-8' } }); await Drive.setEntry(key, { ...e, at: Date.now(), size: text.length }); return e.id; } }
+          if (!f.trashed) { say('up', 0); await this.xhr('PATCH', `https://www.googleapis.com/upload/drive/v3/files/${e.id}?uploadType=media&fields=id`, new Blob([text], { type: 'text/plain; charset=UTF-8' }), { 'Content-Type': 'text/plain; charset=UTF-8' }, (x) => say('up', x)); await Drive.setEntry(key, { ...e, at: Date.now(), size: text.length, bytes }); say('done', { ms: Date.now() - t0, bytes }); return e.id; } }
         catch (er) { if (er.status !== 404) throw er; }
       }
+      say('up', 0);
       const b = 'traco' + uid(), body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [dir], mimeType: 'text/plain', appProperties: { traco: 'ai' } })}\r\n--${b}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n`, text, `\r\n--${b}--`]);
-      const f = await Drive.api('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { body, headers: { 'Content-Type': 'multipart/related; boundary=' + b } });
-      await Drive.setEntry(key, { id: f.id, parent: dir, at: Date.now(), size: text.length }); return f.id;
+      const f = await this.xhr('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', body, { 'Content-Type': 'multipart/related; boundary=' + b }, (x) => say('up', x));
+      await Drive.setEntry(key, { id: f.id, parent: dir, at: Date.now(), size: text.length, bytes }); say('done', { ms: Date.now() - t0, bytes }); return f.id;
     };
-    return navigator.locks ? navigator.locks.request('traco-drive', job) : job();
+    try { return await (navigator.locks ? navigator.locks.request('traco-drive', job) : job()); } finally { clearTimeout(waitT); }
+  },
+  /* envio com porcentagem (o fetch não informa o progresso da subida); 401 → renova a chave uma vez, como o Drive.api */
+  async xhr(method, url, body, headers, onPct) {
+    const go = (tok) => new Promise((ok, no) => {
+      const x = new XMLHttpRequest(); x.open(method, url); x.timeout = 180000; x.setRequestHeader('Authorization', 'Bearer ' + tok);
+      for (const h in headers) x.setRequestHeader(h, headers[h]);
+      if (onPct && x.upload) x.upload.onprogress = (ev) => { if (ev.lengthComputable && ev.total) onPct(ev.loaded / ev.total); };
+      x.onload = () => { if (x.status >= 200 && x.status < 300) { onPct && onPct(1); let j = {}; try { j = JSON.parse(x.responseText || '{}'); } catch (_) {} ok(j); } else { const e = new Error(`Drive ${x.status}: ${(x.responseText || '').slice(0, 200)}`); e.status = x.status; no(e); } };
+      x.onerror = () => no(new Error('Sem conexão com o Drive')); x.ontimeout = () => no(new Error('O Drive demorou demais para responder'));
+      x.send(body);
+    });
+    const tok = await Drive.getToken();
+    try { return await go(tok); } catch (e) {
+      if (e.status !== 401) throw e;
+      if (Drive.native() && tok) { try { await Native.ask('driveForget', tok); } catch (_) {} }
+      Drive.token = null; Drive.exp = 0; Drive.persistTok(); return go(await Drive.getToken());
+    }
+  },
+  kb(n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB'; },
+  why(e) { const m = String((e && e.message) || e || ''); return /Precisa conectar|needAuth/i.test(m) ? 'a conta do Google precisa ser conectada de novo (Configurações → Google Drive)' : /^Drive 403/.test(m) ? 'o Drive recusou (permissão ou limite de uso); tente daqui a pouco' : /^Drive 5\d\d/.test(m) ? 'o Drive está instável agora; tente de novo' : !navigator.onLine ? 'sem internet' : m.replace(/^Drive \d+: /, '').slice(0, 140) || 'erro desconhecido'; },
+  /* v2.3.3: janela de progresso dos envios da aba IA — etapas (montar → pasta → enviar → pronto), barra com % e KB,
+     e, se falhar, o motivo com "Tentar de novo" / "Continuar sem o Drive" (antes: só "Enviando ao Drive…" e o erro ia para o console).
+     Devolve {text, sent, info} ou null se cancelou/falhou ao montar. */
+  async flow(title, file, build) {
+    const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth();
+    const S = [['build', 'Montar o material'], ['dir', 'Abrir a pasta Traço Notas › IA'], ['up', 'Enviar ' + file], ['done', 'Pronto no Drive']].filter((x) => drv || x[0] === 'build');
+    const rows = {}, list = el('div', { class: 'aip-steps' });
+    for (const [k, t] of S) { const r = { ic: el('span', { class: 'aip-ic' }, '○'), sub: el('small', { class: 'aip-sub' }) }; r.el = el('div', { class: 'aip-row' }, r.ic, el('div', {}, el('b', {}, t), r.sub)); rows[k] = r; list.append(r.el); }
+    const fill = el('i'), bar = el('div', { class: 'aip-bar' }, fill), pct = el('span', { class: 'aip-pct' }, '0%'), err = el('div', { class: 'aip-err' }), acts = el('div', { class: 'aih-btns' });
+    const box = el('div', { class: 'aip' }, list, el('div', { class: 'aip-barrow' }, bar, pct), err, acts);
+    let cancel = false, wake = null; openModal({ title, body: box, buttons: [{ label: 'Cancelar', action: () => { cancel = true; wake && wake('skip'); } }] });
+    const total = drv ? 0.25 : 1, setBar = (x) => { x = clamp(x, 0, 1); fill.style.width = (x * 100).toFixed(1) + '%'; pct.textContent = Math.round(x * 100) + '%'; };
+    const mark = (k, st, sub) => { const r = rows[k]; if (!r) return; r.el.className = 'aip-row ' + st; r.ic.textContent = st === 'ok' ? '✓' : st === 'run' ? '◐' : st === 'bad' ? '✕' : '○'; if (sub != null) r.sub.textContent = sub; };
+    const order = S.map((x) => x[0]), upTo = (k) => { for (const o of order) { if (o === k) break; if (!rows[o].el.classList.contains('ok')) mark(o, 'ok'); } };
+    mark('build', 'run', 'Preparando…'); setBar(0.03);
+    let text; try { text = await build((s) => { rows.build.sub.textContent = s; setBar(Math.min(total * 0.9, (parseFloat(fill.style.width) || 0) / 100 + 0.03)); }); }
+    catch (e) { if (!cancel) { closeModalTop(); toast('Não deu para montar: ' + (e.message || e), 4000); } return null; }
+    if (cancel) return null;
+    if (text == null) { closeModalTop(); return null; }
+    mark('build', 'ok', AIFiles.kb(new Blob([text]).size) + ' de texto'); setBar(total);
+    if (!drv) { closeModalTop(); return { text, sent: false }; }
+    const send = () => new Promise((res) => {
+      err.textContent = ''; acts.innerHTML = ''; box.classList.remove('bad');
+      AIFiles.put(file, text, (f, v) => {
+        if (cancel) return;
+        if (f === 'wait') mark('dir', 'run', 'Esperando a sincronização do backup terminar…');
+        else if (f === 'dir') { mark('dir', 'run', 'Conectando…'); setBar(0.3); }
+        else if (f === 'check') { mark('dir', 'ok', ''); mark('up', 'run', 'Conferindo o arquivo…'); setBar(0.4); }
+        else if (f === 'up') { upTo('up'); const b = new Blob([text]).size; mark('up', 'run', `${AIFiles.kb(b * v)} de ${AIFiles.kb(b)}`); setBar(0.4 + 0.58 * v); }
+        else if (f === 'done') { upTo('done'); mark('up', 'ok', `${AIFiles.kb(v.bytes)} em ${(v.ms / 1000).toFixed(1).replace('.', ',')} s`); mark('done', 'ok', 'às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · sempre o mesmo arquivo, reescrito'); setBar(1); }
+      }).then(() => res({ ok: true }), (e) => res({ ok: false, e }));
+    });
+    for (;;) {
+      const r = await send(); if (cancel) return null;
+      if (r.ok) { await sleep(650); if (cancel) return null; closeModalTop(); const f = Drive.entry('aif:' + file) || {}; return { text, sent: true, info: { bytes: f.bytes, at: f.at } }; }
+      console.warn('aifiles', r.e); const cur = order.find((o) => rows[o].el.classList.contains('run')) || 'up'; mark(cur, 'bad', 'falhou'); box.classList.add('bad');
+      err.textContent = 'Não deu para enviar: ' + AIFiles.why(r.e) + '.';
+      const choice = await new Promise((res) => { wake = res; acts.append(el('button', { class: 'btn primary', onclick: () => res('again') }, '↻ Tentar de novo'), el('button', { class: 'btn ghost', onclick: () => res('skip') }, 'Continuar sem o Drive')); });
+      if (cancel) return null; if (choice === 'skip') { closeModalTop(); return { text, sent: false, failed: AIFiles.why(r.e) }; }
+      for (const o of order.slice(1)) mark(o, '', ''); setBar(total);
+    }
   },
 };
 
@@ -99,14 +165,11 @@ const Coach = {
   /* ---------- pedir: monta → Drive → copia o comando ---------- */
   cmd() { return `Leia no meu Google Drive o arquivo "${this.FILE}" (pasta Traço Notas › IA) inteiro e siga as instruções que estão no começo dele. Responda só com o bloco JSON pedido lá.`; },
   async ask() {
-    const st = el('p', { class: 'muted' }, 'Preparando…'); openModal({ title: 'Pedir orientação à IA', body: st, buttons: [] }); const say = (t) => { st.textContent = t; };
-    let text; try { text = await this.build(say); } catch (e) { closeModalTop(); return toast('Não deu para montar: ' + (e.message || e), 4000); }
-    const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth(); let sent = false;
-    if (drv) { say('Enviando ao Drive…'); try { await AIFiles.put(this.FILE, text); sent = true; } catch (e) { console.warn('coach drive', e); } }
-    closeModalTop();
+    const R = await AIFiles.flow('Pedir orientação à IA', this.FILE, (say) => this.build(say)); if (!R) return; /* v2.3.3: janela de progresso */
+    const { text, sent } = R, drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth(); AIHub.refresh();
     const copy = async (t, msg) => { try { await navigator.clipboard.writeText(t); toast(msg, 2500); } catch (_) { toast('Não deu para copiar', 2000); } };
     await openModal({ title: 'Orientação da IA', wide: true, body: el('div', { class: 'fc-help' },
-      sent ? el('p', {}, `✓ Retrato do estudo atualizado no Drive (Traço Notas › IA › ${this.FILE}, ${Math.round(text.length / 1000)} mil letras). É sempre o mesmo arquivo, reescrito.`) : el('p', {}, drv ? 'Não deu para enviar ao Drive agora. Use "Copiar o material inteiro".' : 'Sem o Drive conectado: use "Copiar o material inteiro" e cole no chat.'),
+      sent ? el('p', { class: 'aip-okmsg' }, `✓ Retrato do estudo enviado ao Drive (Traço Notas › IA › ${this.FILE}, ${AIFiles.kb(R.info && R.info.bytes || text.length)}). É sempre o mesmo arquivo, reescrito.`) : el('p', {}, drv ? `Não foi enviado ao Drive${R.failed ? ' (' + R.failed + ')' : ''}. Use "Copiar o material inteiro".` : 'Sem o Drive conectado: use "Copiar o material inteiro" e cole no chat.'),
       el('div', { class: 'fc-step' }, el('b', { class: 'fc-n' }, '1'), el('div', {}, el('b', {}, sent ? 'Copie o comando e cole numa conversa do Claude' : 'Copie o material e cole numa conversa do Claude'), el('p', {}, sent ? 'Funciona numa conversa comum do app do Claude com o Google Drive ligado, ou numa sessão do projeto Traço (lá também dá para digitar /revisao).' : 'Numa conversa nova do app do Claude.'))),
       el('div', { class: 'fc-step' }, el('b', { class: 'fc-n' }, '2'), el('div', {}, el('b', {}, 'Copie a resposta (o bloco de código)'), el('p', {}, 'Ele começa com {"traco_rev"…'))),
       el('div', { class: 'fc-step' }, el('b', { class: 'fc-n' }, '3'), el('div', {}, el('b', {}, 'Volte aqui e toque em "Colar orientação"'), el('p', {}, 'Vira uma página com as prioridades e botões para cada ação.'))),
@@ -196,7 +259,7 @@ const AIHub = {
       /* Ferramentas */
       if (typeof AITools !== 'undefined') parts.push(el('section', { class: 'aih-card' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '🧰'), el('div', {}, el('b', {}, 'Ferramentas'), el('small', {}, 'Cada pedido usa o mesmo arquivo no Drive (traco-pedido.txt), reescrito.'))), await AITools.section(close)));
       /* Ponte */
-      const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth(), fr = (n) => { const f = typeof Drive !== 'undefined' && Drive.entry('aif:' + n); return el('span', { class: 'aih-chip' }, n, ' · ', f && f.at ? ago(f.at) : 'nunca'); };
+      const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth(), fr = (n) => { const f = typeof Drive !== 'undefined' && Drive.entry('aif:' + n); return el('span', { class: 'aih-chip' + (f && f.at ? ' ok' : '') }, n, ' · ', f && f.at ? ago(f.at) + (f.bytes || f.size ? ' · ' + AIFiles.kb(f.bytes || f.size) : '') : 'nunca enviado'); };
       parts.push(el('section', { class: 'aih-card aih-bridge' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '☁️'), el('div', {}, el('b', {}, 'Ponte com o Claude'), el('small', {}, drv ? 'Drive › Traço Notas › IA: três arquivos fixos, reescritos a cada envio.' : 'Drive não conectado: use "Copiar o pedido inteiro" nas janelas de envio.'))),
         el('div', { class: 'aih-chips' }, fr('traco-revisao.txt'), fr('traco-flashcards.txt'), fr('traco-pedido.txt')),
         el('p', { class: 'muted aih-how' }, 'Conversa comum do Claude com o Drive ligado: cole o comando copiado. Sessão do projeto Traço: /revisao, /flashcards ou /ia.'),

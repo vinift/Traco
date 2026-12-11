@@ -2374,3 +2374,25 @@ html.booting,html.booting body{background:var(--home)}
 /* v2.3.1: páginas da IA e dos flashcards rolam (o conteúdo passava da tela e ficava preso) */
 .fc-page .fc-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;max-width:none;width:100%;box-sizing:border-box;padding:12px max(16px,calc((100% - 980px) / 2)) calc(40px + var(--sab,0px))}
 .ait-all{margin-left:auto;border:0;background:transparent;color:var(--accent);font-weight:600;font-size:12px;cursor:pointer}
+/* v2.3.3: progresso dos envios da aba IA (AIFiles.flow) */
+.aip{display:flex;flex-direction:column;gap:10px;min-width:min(420px,80vw)}
+.aip-steps{display:flex;flex-direction:column;gap:8px}
+.aip-row{display:flex;gap:10px;align-items:flex-start;opacity:.55;transition:opacity .2s}
+.aip-row.run,.aip-row.ok,.aip-row.bad{opacity:1}
+.aip-row b{display:block;font-weight:600}
+.aip-sub{display:block;color:var(--muted);font-size:.85em;min-height:1em}
+.aip-ic{width:22px;height:22px;flex:0 0 22px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:var(--line,rgba(0,0,0,.08))}
+.aip-row.run .aip-ic{background:var(--accent);color:#fff;animation:aipSpin 1s linear infinite}
+.aip-row.ok .aip-ic{background:#16a34a;color:#fff}
+.aip-row.bad .aip-ic{background:#dc2626;color:#fff}
+@keyframes aipSpin{to{transform:rotate(360deg)}}
+.aip-barrow{display:flex;align-items:center;gap:10px}
+.aip-bar{flex:1;height:8px;border-radius:6px;background:var(--line,rgba(0,0,0,.08));overflow:hidden}
+.aip-bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:6px;transition:width .25s}
+.aip.bad .aip-bar i{background:#dc2626}
+.aip-pct{font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right;font-size:.9em;color:var(--muted)}
+.aip-err:empty{display:none}
+.aip-err{color:#dc2626;font-size:.92em}
+.aip-okmsg{color:#16a34a;font-weight:600}
+.aih-chip.ok{box-shadow:inset 0 0 0 1px #16a34a66}
+.btn.aip-done{color:#16a34a}

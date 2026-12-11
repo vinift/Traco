@@ -104,14 +104,11 @@ const AITools = {
   cmd() { return `Leia no meu Google Drive o arquivo "${this.FILE}" (pasta Traço Notas › IA) inteiro e siga as instruções que estão no começo dele. Responda só com o bloco JSON pedido lá.`; },
   async ask(k) {
     const t = this.task(k), sel = await this.pick(t); if (!sel) return;
-    const st = el('p', { class: 'muted' }, 'Preparando…'); openModal({ title: t.ic + ' ' + t.t, body: st, buttons: [] });
-    let text; try { text = await this.build(k, sel, (s) => { st.textContent = s; }); } catch (e) { closeModalTop(); return toast('Não deu para montar: ' + (e.message || e), 4000); }
-    const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth(); let sent = false;
-    if (drv) { st.textContent = 'Enviando ao Drive…'; try { await AIFiles.put(this.FILE, text); sent = true; } catch (e) { console.warn('aitools drive', e); } }
-    closeModalTop(); const P = (await DB.get('meta', 'aiReq')) || {}; P.last = { k, at: Date.now() }; await DB.put('meta', P, 'aiReq'); AIHub.refresh();
+    const R = await AIFiles.flow(t.ic + ' ' + t.t, this.FILE, (say) => this.build(k, sel, say)); if (!R) return; /* v2.3.3: janela de progresso */
+    const { text, sent } = R, drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth(); const P = (await DB.get('meta', 'aiReq')) || {}; P.last = { k, at: Date.now() }; await DB.put('meta', P, 'aiReq'); AIHub.refresh();
     const copy = async (s, msg) => { try { await navigator.clipboard.writeText(s); toast(msg, 2500); } catch (_) { toast('Não deu para copiar', 2000); } };
     await openModal({ title: t.ic + ' ' + t.t, wide: true, body: el('div', { class: 'fc-help' },
-      el('p', {}, sent ? `✓ Pedido pronto no Drive (Traço Notas › IA › ${this.FILE}, ${Math.round(text.length / 1000)} mil letras; sempre o mesmo arquivo).` : drv ? 'Não deu para enviar ao Drive agora: use "Copiar o pedido inteiro".' : 'Sem o Drive conectado: copie o pedido inteiro e cole no chat.'),
+      el('p', { class: sent ? 'aip-okmsg' : '' }, sent ? `✓ Pedido enviado ao Drive (Traço Notas › IA › ${this.FILE}, ${AIFiles.kb(R.info && R.info.bytes || text.length)}; sempre o mesmo arquivo).` : drv ? `Não foi enviado ao Drive${R.failed ? ' (' + R.failed + ')' : ''}: use "Copiar o pedido inteiro".` : 'Sem o Drive conectado: copie o pedido inteiro e cole no chat.'),
       el('div', { class: 'fc-step' }, el('b', { class: 'fc-n' }, '1'), el('div', {}, el('b', {}, sent ? 'Copie o comando e cole numa conversa do Claude' : 'Copie o pedido e cole numa conversa do Claude'), el('p', {}, sent ? 'Conversa comum com o Google Drive ligado, ou sessão do projeto Traço (lá também dá para digitar /ia).' : 'Numa conversa nova do app do Claude.'))),
       el('div', { class: 'fc-step' }, el('b', { class: 'fc-n' }, '2'), el('div', {}, el('b', {}, 'Copie a resposta e volte aqui'), el('p', {}, 'Aba IA → "📋 Colar resposta da IA". O app reconhece o tipo sozinho.'))),
       el('div', { class: 'aih-btns' }, sent ? el('button', { class: 'btn primary', onclick: () => copy(this.cmd(), 'Comando copiado. Cole no chat do Claude.') }, '📋 Copiar o comando') : null, el('button', { class: 'btn' + (sent ? ' ghost' : ' primary'), onclick: () => copy(text, 'Pedido copiado. Cole no chat do Claude.') }, 'Copiar o pedido inteiro'))),

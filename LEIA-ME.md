@@ -153,6 +153,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.3
+
+- **Envios ao Drive da aba IA com progresso de verdade:** ao pedir a orientação ou usar uma ferramenta, a janela mostra as etapas (montar o material → abrir a pasta Traço Notas › IA → enviar → pronto), com barra de porcentagem, quanto já subiu (KB) e quanto tempo levou.
+- Se o envio falhar, a janela diz o motivo (sem internet, Drive instável, conta precisa ser reconectada…) e oferece **"Tentar de novo"** ou **"Continuar sem o Drive"** (copiar o pedido). Antes, só aparecia "Enviando ao Drive…" e o erro sumia.
+- Se o backup estiver usando o Drive na hora, aparece "Esperando a sincronização do backup terminar…".
+- O botão "Enviar ao Drive" dos flashcards mostra a porcentagem e "✓ Enviado".
+- Na parte "Ponte com o Claude", cada arquivo mostra quando foi enviado e o tamanho.
+
 ## Novidades da v2.3.2
 
 - **Várias notas de uma vez** no **Resumo** e no **Sumário automático** (a Correção da escrita já aceitava): cada nota escolhida recebe o próprio resumo/sumário. Na lista de notas, cada matéria tem **"marcar todas"**.

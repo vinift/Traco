@@ -197,7 +197,9 @@ const Cards = {
     const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copiado. Cole no chat do Claude.', 2200); } catch (_) { toast('Não deu para copiar; use Compartilhar', 2500); } };
     const share = async (t, i) => { const f = new File([t], `traco-flashcards-${stamp}${parts.length > 1 ? '-parte' + (i + 1) : ''}.txt`, { type: 'text/plain' }); try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Material para flashcards' }); else downloadBlob(f, f.name); } catch (_) {} };
     const rows = parts.map((t, i) => el('div', { class: 'fc-part' }, el('b', {}, parts.length > 1 ? `Parte ${i + 1} de ${parts.length}` : 'Material'), el('small', {}, `${Math.round(t.length / 1000)} mil letras`), el('button', { class: 'btn', onclick: () => copy(t) }, 'Copiar'), el('button', { class: 'btn ghost', onclick: () => share(t, i) }, 'Compartilhar')));
-    const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth() ? el('button', { class: 'btn ghost', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await this.toDrive(parts.join('\n\n=====\n\n')); toast('Enviado ao Drive (Traço Notas › IA › traco-flashcards.txt)', 3000); } catch (er) { toast('Drive: ' + (er.message || er), 4000); } b.disabled = false; } }, 'Enviar ao Drive') : null;
+    const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth() ? el('button', { class: 'btn ghost', onclick: async (e) => { const b = e.currentTarget, lb = b.textContent; b.disabled = true; b.classList.remove('aip-done'); /* v2.3.3: progresso no próprio botão */
+      try { await this.toDrive(parts.join('\n\n=====\n\n'), (f, v) => { b.textContent = f === 'wait' ? 'Esperando o backup…' : f === 'dir' || f === 'check' ? 'Abrindo a pasta…' : f === 'up' ? `Enviando… ${Math.round(v * 100)}%` : f === 'done' ? `✓ Enviado (${AIFiles.kb(v.bytes)})` : b.textContent; }); b.classList.add('aip-done'); toast('Enviado ao Drive (Traço Notas › IA › traco-flashcards.txt)', 3000); AIHub.refresh(); }
+      catch (er) { b.textContent = lb; toast('Não deu para enviar ao Drive: ' + AIFiles.why(er), 5000); } b.disabled = false; } }, 'Enviar ao Drive') : null;
     await openModal({ title: 'Flashcards pelo chat do Claude', wide: true, body: el('div', { class: 'fc-chat' },
       el('p', {}, `${n} itens prontos. Sem gastar créditos da API:`),
       el('ol', {}, el('li', {}, 'Toque em "Copiar" (ou "Compartilhar" para mandar o arquivo) e cole numa conversa nova no app do Claude.'), el('li', {}, 'O Claude responde com um bloco de código JSON. Copie a resposta inteira.'), el('li', {}, 'Volte aqui: Flashcards → "Colar cartões". Os cartões entram com a matéria e a origem certas.')),
@@ -205,7 +207,7 @@ const Cards = {
       el('button', { class: 'btn ghost fc-helpb', onclick: () => this.help() }, '❓ Passo a passo dos dois jeitos')),
       buttons: [{ label: 'Fechar' }, { label: 'Colar a resposta', cls: 'primary', action: () => { setTimeout(() => this.importPanel(), 50); } }] });
   },
-  async toDrive(text) { return AIFiles.put('traco-flashcards.txt', text); }, /* v2.1: arquivo fixo na pasta IA, reescrito (não acumula) */
+  async toDrive(text, prog) { return AIFiles.put('traco-flashcards.txt', text, prog); }, /* v2.1: arquivo fixo na pasta IA, reescrito (não acumula) */
 
   /* v2.0.1: passo a passo dos dois jeitos sem créditos (pedido: "coloque essas instruções no app") */
   help() {
