@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
     private val pgThread by lazy { HandlerThread("traco-pg").apply { start() } }
     val pgHandler by lazy { Handler(pgThread.looper) } /* v1.46.15: mesma fila dos pixels da página (o Bridge.inkClear passa por ela) */
     val inbox by lazy { Inbox(this) }
+    val bak by lazy { LocalBak(this) } /* v1.90: cópia das notas em Documentos/Traço/Backup */
     private var loaded = false
 
     /* seletor de arquivos (<input type=file>) */
@@ -82,6 +83,9 @@ class MainActivity : ComponentActivity() {
     val authLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> authCb?.invoke(r.data); authCb = null }
     /* permissão de notificações */
     val notifyPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    /* v1.90: escolher a pasta da cópia (depois de reinstalar o app) */
+    var treeCb: ((Boolean) -> Unit)? = null
+    val treePick = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u: Uri? -> if (u != null) bak.setTree(u); treeCb?.invoke(u != null); treeCb = null }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -132,13 +136,13 @@ class MainActivity : ComponentActivity() {
                 if (u.host == HOST && u.path?.startsWith("/Traco") == true) return false
                 openExternal(u.toString()); return true // Drive, GitHub, etc.: fora do app
             }
-            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? = inbox.intercept(req.url)
+            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? = inbox.intercept(req.url) ?: bak.intercept(req.url)
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { pgFresh = true } /* v1.53.1: só documento novo (navegação do histórico não passa aqui) */
             override fun onPageFinished(view: WebView, url: String) { if (!loaded) web.postDelayed({ window.setBackgroundDrawable(ColorDrawable(bootColor)) }, 1500); loaded = true; if (pgFresh) { pgFresh = false; pgChannel() }; if (inbox.hasAny()) bridge.event("inbox", null) }
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) {
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {
-                override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? = inbox.intercept(request.url)
+                override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? = inbox.intercept(request.url) ?: bak.intercept(request.url)
             })
         }
         web.webChromeClient = object : WebChromeClient() {

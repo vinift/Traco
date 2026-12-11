@@ -137,6 +137,7 @@ Não confirmado (não deu para ler a doc do PWABuilder daqui): se há uma opçã
   - `DriveAuth.kt` usa `Identity.getAuthorizationClient`, escopo `drive.file`, sem refresh token.
   - `Drive.native()`, `connect()` e `getToken()` renovam em silêncio (`Native.driveToken(false)`) e marcam `cfg.nativeAuth`.
   - Precisa de um cliente OAuth **Android** no MESMO projeto do Google Cloud do Client ID web, com o pacote + SHA-1. Mesmo projeto = enxerga os arquivos do backup.
+- **Cópia no tablet (v1.90):** `LocalBak.kt` (Documentos/Traço/Backup via MediaStore; seletor de pasta depois de reinstalar; `__native/bak/<nome>`) ↔ `js/localbak.js` (`LocalBak`, carregado logo depois do drive.js). Mesmos arquivos do Drive. Painel "Armazenamento" usa `diskStat`.
 - **Arquivos:**
   - `navigator.share/canShare` e `downloadBlob` são trocados pelo `Native.polyfill`: base64 em pedaços de 768 KB → `fileBegin/fileChunk` → `shareFiles` (FileProvider `cache/out`) ou `saveFile` (MediaStore Downloads/Traço).
   - `navigator.wakeLock` → `keepScreen`.
@@ -181,7 +182,7 @@ Não confirmado (não deu para ler a doc do PWABuilder daqui): se há uma opçã
 
 ## 4. Arquitetura (JS puro, sem build)
 
-- Scripts clássicos que compartilham globais, carregados nesta ordem: util, native (v1.0), store, geom, render, pdf, tpl-import, drive, editor, toolbar, tables, tiles, natpage (v1.46), navigation, richtext, crop, shapeedit, colorpicker, fade, ui, ocr, beautify, library, plugins, workspace, split, timer, studyreport, pdfopen, notemenu, bugreport, palmcal (v1.9), app (studyplan vem logo depois de studyreport, v1.14; tec logo depois de studyplan, v1.21; estr logo depois de tec, v1.79; revplan logo depois de estr, v1.85) (autotoc vem logo depois de workspace). (calligraphy.js e import-notewise.js saíram na v1.35.)
+- Scripts clássicos que compartilham globais, carregados nesta ordem: util, native (v1.0), store, geom, render, pdf, tpl-import, drive, localbak (v1.90), editor, toolbar, tables, tiles, natpage (v1.46), navigation, richtext, crop, shapeedit, colorpicker, fade, ui, ocr, beautify, library, plugins, workspace, split, timer, studyreport, pdfopen, notemenu, bugreport, palmcal (v1.9), app (studyplan vem logo depois de studyreport, v1.14; tec logo depois de studyplan, v1.21; estr logo depois de tec, v1.79; revplan logo depois de estr, v1.85) (autotoc vem logo depois de workspace). (calligraphy.js e import-notewise.js saíram na v1.35.)
 - `const Editor`, `const UI`, `const StudyTimer` etc. **não** ficam em `window`: use `typeof Editor !== 'undefined'`.
 - Vários arquivos estendem o editor com `Object.assign(Editor, {...})` (tiles, navigation, richtext, tables, crop, colorpicker). **`Object.assign` não copia getters** (avalia uma vez) — use métodos (ex.: `previewCap()`, `tileCap()`).
 - Comentários: prefira `/* */` em linhas longas — um `//` já engoliu código mais de uma vez. O código é denso (linhas longas); edite com substituições exatas e confira com `node --check`.

@@ -501,9 +501,44 @@ async function openSettings(focus) {
       B('Carregar arquivo .js', '', async () => { const f = await pickFile('.js,text/javascript'); if (!f) return; S.plugins.push({ id: uid(), name: f.name.replace(/\.js$/, ''), code: await f.text(), enabled: true }); Store.saveSettings(); Plugins.loadAll(); renderPlugins(); }),
       B('Como criar (API)', 'ghost', () => openModal({ title: 'API de plugins', wide: true, body: el('pre', { style: { whiteSpace: 'pre-wrap', fontSize: '12.5px' } }, PLUGIN_DOC), buttons: [{ label: 'Fechar', cls: 'primary' }] })))));
   // --- Backup local
-  body.append(el('div', { class: 'set-sec' }, el('h3', {}, 'Cópia local'),
+  /* v1.90: cópia automática no tablet (Documentos/Traço/Backup) — só no app nativo com o APK novo */
+  const lbBox = el('div', { class: 'lb-box' });
+  const lbPaint = () => {
+    lbBox.innerHTML = '';
+    if (typeof Native === 'undefined' || !Native.on) { lbBox.append(el('p', { class: 'muted' }, 'A cópia automática no tablet funciona no app Traço Nativo.')); return; }
+    if (!LocalBak.ok()) { lbBox.append(el('p', {}, 'Para guardar uma cópia automática no tablet (restaurar sem internet), instale o APK novo do Traço Nativo.'), B('Baixar o APK novo', 'primary', () => { Native.appUpdate(); toast('Baixando o APK… abra o download para instalar', 4000); })); return; }
+    const I = LocalBak.info(), st = LocalBak.st || {};
+    lbBox.append(
+      UI.check('Guardar uma cópia automática no tablet (pasta Documentos/Traço/Backup). Se o app abrir vazio, ela volta sem internet.', S.localBak !== false, (v) => { S.localBak = v; Store.saveSettings(); if (v) LocalBak.schedule(3000); lbPaint(); }),
+      el('p', { class: 'muted lb-st' }, I.n ? `${I.notes} ${I.notes === 1 ? 'nota' : 'notas'} e ${I.n - I.notes} outros arquivos · ${fmtBytes(I.size)}` + (st.at ? ' · atualizada ' + new Date(st.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '') + (I.src === 'tree' ? ' · (pasta escolhida)' : '') : 'Ainda não há cópia no tablet.', LocalBak.last ? el('b', { style: { color: 'var(--danger)' } }, ' · ' + LocalBak.last) : null),
+      el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+        B('Copiar agora', '', async (e) => { const b = e && e.currentTarget; if (b) b.disabled = true; await LocalBak.run(true, (i, t) => toast(`Copiando para o tablet… ${i}/${t}`, 3000)); if (b) b.disabled = false; lbPaint(); }),
+        B('Restaurar da cópia do tablet', '', () => LocalBak.restoreAsk(lbPaint)),
+        B('Escolher a pasta da cópia…', 'ghost', async () => { if (await LocalBak.pickFolder()) { toast('Pasta escolhida', 1800); lbPaint(); } })),
+      el('p', { class: 'muted' }, '"Escolher a pasta" só é preciso depois de desinstalar e instalar o app de novo: aponte para Documentos › Traço › Backup.'));
+  };
+  lbPaint(); if (typeof LocalBak !== 'undefined' && LocalBak.ok()) LocalBak.state().then(lbPaint).catch(() => {});
+  body.append(el('div', { class: 'set-sec' }, el('h3', {}, 'Cópia local'), lbBox,
     el('p', {}, 'Um arquivo único com todas as notas, imagens e PDFs, para guardar onde quiser ou levar para outro aparelho.'),
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, B('Exportar tudo', '', exportAll), B('Importar arquivo de backup', '', importAll))));
+  // --- v1.90: Armazenamento (quanto o app ocupa e quanto sobra no tablet)
+  const stBox = el('div', { class: 'stg' }, el('p', { class: 'muted' }, 'Calculando…'));
+  const stPaint = async () => {
+    const rows = [], row = (k, v, sub, warn) => el('div', { class: 'stg-row' + (warn ? ' warn' : '') }, el('span', {}, k, sub ? el('small', {}, sub) : null), el('b', {}, v));
+    let disk = null; try { if (typeof Native !== 'undefined' && Native.on && TracoNative.diskStat) disk = await Native.ask('diskStat', true); } catch (_) {}
+    let est = null; try { est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; } catch (_) {}
+    let blobB = 0, nPdf = 0, nImg = 0; try { for (const b of await DB.all('blobs')) { if (!b) continue; blobB += b.size || 0; if (b.type === 'application/pdf') nPdf++; else nImg++; } } catch (_) {}
+    const nNotes = Object.keys(Store.heads).length;
+    if (disk && disk.total > 0) { const used = disk.total - disk.free, pct = Math.round((used / disk.total) * 100), low = disk.free < 2 * 1024 ** 3;
+      rows.push(el('div', { class: 'stg-bar' + (low ? ' warn' : '') }, el('i', { style: { width: pct + '%' } })), row('Livre no tablet', fmtBytes(disk.free), `de ${fmtBytes(disk.total)} · ${pct}% usado` + (low ? ' — pouco espaço: pode impedir o app de abrir as notas' : ''), low)); }
+    if (disk && disk.app >= 0) rows.push(row('Traço Nativo no tablet', fmtBytes(disk.app), `dados do app: notas e anexos ${fmtBytes(disk.web)} · cache ${fmtBytes(disk.cache)}`));
+    if (est && est.usage >= 0) rows.push(row('Notas, PDFs e cache do app', fmtBytes(est.usage), `${nNotes} ${nNotes === 1 ? 'nota' : 'notas'} · ${nPdf} PDFs e ${nImg} imagens (${fmtBytes(blobB)})` + (est.quota ? ` · limite do navegador ${fmtBytes(est.quota)}` : '')));
+    if (typeof LocalBak !== 'undefined' && LocalBak.ok()) { const I = LocalBak.info(); rows.push(row('Cópia no tablet (Documentos/Traço/Backup)', I.n ? fmtBytes(I.size) : '—', I.n ? `${I.n} arquivos` : 'ainda não feita')); }
+    if (DB.mem) rows.push(row('Banco de dados do app', 'não abriu', 'o app está sem acesso aos dados salvos — feche e abra de novo', true));
+    stBox.innerHTML = ''; stBox.append(...rows, B('Atualizar', 'ghost', () => { stBox.innerHTML = ''; stBox.append(el('p', { class: 'muted' }, 'Calculando…')); stPaint(); }));
+  };
+  setTimeout(stPaint, 50);
+  body.append(el('div', { class: 'set-sec' }, el('h3', {}, 'Armazenamento'), stBox));
   // --- Diagnóstico
   const errBox = el('div', { class: 'errlog' });
   const renderErr = () => {
@@ -536,7 +571,7 @@ async function openSettings(focus) {
     grp('Botões da caneta', [['Botões da caneta (Focus Pen)']], () => { const n = Object.keys(S.penMap || {}).length, d = typeof PEN_DOUBLE_ACTIONS !== 'undefined' && PEN_DOUBLE_ACTIONS.find(([k]) => k === (S.penDouble || 'lassoToggle')); return `${n ? n + (n > 1 ? ' botões configurados' : ' botão configurado') : 'nenhum botão configurado'} · toque duplo: ${S.penTriple === false || S.penDouble === 'none' ? 'desligado' : d ? d[1] : 'padrão'}`; }),
     grp('Tela e zoom', [['Aparência e barras', 'Aparência e barras'], ['Zoom', 'Zoom']], () => `Barras ${{ normal: 'normais', compact: 'compactas', mini: 'bem compactas' }[S.barSize || 'compact'] || 'compactas'} · tema ${{ auto: 'automático', light: 'claro', dark: 'escuro' }[S.theme || 'auto']} · zoom ${+S.zoomMin || 20}–${+S.zoomMax || 800}%`),
     grp('Leitura da escrita (OCR)', [['Leitura da escrita à mão (OCR)']], () => `Leitura automática ${S.ocr.enabled !== false ? 'ligada' : 'desligada'} · ${ocrLang.selectedOptions[0] ? ocrLang.selectedOptions[0].textContent : ''}`),
-    grp('Backup e dados', [['Backup automático no Google Drive', 'Google Drive'], ['Cópia local', 'Cópia local'], ['Modelo padrão para novas notas', 'Modelo padrão para novas notas']], () => !Drive.configured() ? 'Drive desligado' : (Drive.hasAuth() ? 'Drive conectado' : 'Drive precisa conectar') + (D.lastSync ? ' · último backup ' + new Date(D.lastSync).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '')),
+    grp('Backup e dados', [['Backup automático no Google Drive', 'Google Drive'], ['Cópia local', 'Cópia local'], ['Armazenamento', 'Armazenamento'], ['Modelo padrão para novas notas', 'Modelo padrão para novas notas']], () => !Drive.configured() ? 'Drive desligado' : (Drive.hasAuth() ? 'Drive conectado' : 'Drive precisa conectar') + (D.lastSync ? ' · último backup ' + new Date(D.lastSync).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '')),
     grp('Avançado', [['Ferramentas próprias (plugins)', 'Ferramentas próprias (plugins)'], ['Diagnóstico', 'Diagnóstico'], ['Sobre', 'Sobre']], () => { const n = readErrors().length; return `${S.plugins.length} plugin${S.plugins.length === 1 ? '' : 's'} · ${n ? n + ' erro' + (n > 1 ? 's' : '') + ' registrado' + (n > 1 ? 's' : '') : 'sem erros'} · versão ${App.version}`; }),
   ];
   body.innerHTML = ''; body.append(...groups);

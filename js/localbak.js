@@ -1,0 +1,108 @@
+'use strict';
+/* ===== v1.90: cópia automática no tablet (só no app nativo com o APK novo) =====
+   Relato de 11/12/2026: o app abriu zerado e a única saída foi baixar ~1000 arquivos do Drive. Agora o app guarda uma 2ª cópia
+   FORA do WebView, em Documentos/Traço/Backup (LocalBak.kt), com os mesmos arquivos do backup do Drive:
+   nota-<id>.traco (noteFileBlob), arquivo-<id>.pdf|img (anexos), biblioteca.json, estudo.json e configuracoes.json.
+   Só grava o que mudou (meta 'localBak': {n: {id: updated}, b: {id: nome}, sig: {…}, at}). Restaurar lê de volta por
+   __native/bak/<nome> (sem internet). Depois de reinstalar o app, "Escolher a pasta da cópia…" (seletor do Android). */
+const LocalBak = {
+  MIN_FREE: 1.5 * 1024 ** 3, st: null, running: false, again: false, _t: 0, last: null,
+  ok() { return typeof Native !== 'undefined' && Native.on && typeof TracoNative !== 'undefined' && typeof TracoNative.bakWrite === 'function'; },
+  on() { return this.ok() && Store.settings && Store.settings.localBak !== false && !DB.mem; },
+  async state() { if (!this.st) { this.st = (await DB.get('meta', 'localBak')) || {}; this.st.n = this.st.n || {}; this.st.b = this.st.b || {}; this.st.sig = this.st.sig || {}; } return this.st; },
+  save() { return DB.put('meta', this.st, 'localBak').catch(() => {}); },
+  list() { try { const r = JSON.parse(TracoNative.bakList()); r.files = r.files || []; return r; } catch (e) { return { files: [], src: 'own' }; } },
+  async put(blob, name) { const id = await Native.put(blob, name); const err = TracoNative.bakWrite(id, name); if (err) throw new Error(err); },
+  sigOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + ':' + h; },
+  async putJson(key, name, obj) { const js = JSON.stringify(obj.data), sig = this.sigOf(js); if (this.st.sig[key] === sig && obj.have.has(name)) return 0; await this.put(new Blob([JSON.stringify({ v: 1, ...obj.wrap(JSON.parse(js)), saved: Date.now() })], { type: 'application/json' }), name); this.st.sig[key] = sig; return 1; },
+  schedule(ms = 90000) { if (!this.on()) return; clearTimeout(this._t); this._t = setTimeout(() => this.run(), ms); },
+  busy() { return typeof Drive !== 'undefined' && Drive.userBusy && Drive.userBusy(); },
+  async run(manual = false, onProg) {
+    if (!this.on()) return 0;
+    if (this.running) { this.again = true; return 0; }
+    if (!manual && this.busy()) { this.schedule(30000); return 0; }
+    this.running = true; let n = 0;
+    try {
+      { const d = await Native.ask('diskStat', false); if (d && d.free >= 0 && d.free < this.MIN_FREE) { this.last = 'pouco espaço livre no tablet (' + fmtBytes(d.free) + ')'; if (manual) toast('Cópia no tablet parada: ' + this.last, 4000); return 0; } } /* não enche o tablet: falta de espaço é justamente o que derruba o banco */
+      const st = await this.state(), have = new Set(this.list().files.map((f) => f.n));
+      /* anexos (PDFs e imagens): não mudam depois de criados — grava uma vez */
+      const keys = await DB.keys('blobs'), kset = new Set(keys);
+      const todo = keys.filter((id) => !(st.b[id] && have.has(st.b[id])));
+      const notes = Object.entries(Store.heads).filter(([id, h]) => !(st.n[id] === (h.updated || 0) && have.has('nota-' + id + '.traco')));
+      const total = todo.length + notes.length; let done = 0;
+      for (const id of todo) {
+        if (!manual && this.busy()) { this.again = true; break; }
+        const blob = await Store.getBlob(id); done++; if (!blob) continue;
+        const name = 'arquivo-' + id + (blob.type === 'application/pdf' ? '.pdf' : '.img');
+        await this.put(blob, name); st.b[id] = name; n++; await this.save(); onProg && onProg(done, total);
+      }
+      for (const id of Object.keys(st.b)) if (!kset.has(id)) { try { TracoNative.bakDelete(st.b[id]); } catch (_) {} delete st.b[id]; }
+      /* notas: só as que mudaram desde a última cópia */
+      for (const [id, h] of notes) {
+        if (!manual && this.busy()) { this.again = true; break; }
+        const note = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id ? Editor.note : await Store.getNote(id); done++; if (!note) continue;
+        const nb = await noteFileBlob(note); await this.put(nb.blob, 'nota-' + id + '.traco'); st.n[id] = h.updated || 0; n++; await this.save(); onProg && onProg(done, total);
+      }
+      for (const id of Object.keys(st.n)) if (!Store.heads[id] && !(Store.trash && Store.trash.notes && Store.trash.notes[id])) { try { TracoNative.bakDelete('nota-' + id + '.traco'); } catch (_) {} delete st.n[id]; } /* apagada de vez (fora da lixeira) */
+      /* lista de pastas/notas, histórico de estudo e configurações */
+      if (Store.folders.length || Object.keys(Store.heads).length) {
+        const heads = {}; for (const [k, v] of Object.entries(Store.heads)) heads[k] = { ...v, thumb: undefined, texts: undefined };
+        n += await this.putJson('lib', 'biblioteca.json', { have, data: { folders: Store.folders, heads, groups: Store.settings.presetGroups, fades: Store.settings.fades || {}, trash: Store.trash }, wrap: (d) => d });
+      }
+      const L = await DB.get('meta', 'studyLog'); if (L && (L.sessions || L.days)) n += await this.putJson('study', 'estudo.json', { have, data: L, wrap: (d) => ({ log: d }) });
+      { const S = clone(Store.settings); if (S.drive) { delete S.drive.refreshToken; delete S.drive.clientSecret; } n += await this.putJson('set', 'configuracoes.json', { have, data: S, wrap: (d) => ({ settings: d }) }); }
+      st.at = Date.now(); await this.save(); this.last = null;
+      if (manual) toast(n ? `Cópia no tablet atualizada (${n} ${n === 1 ? 'arquivo' : 'arquivos'})` : 'Cópia no tablet já estava em dia', 2400);
+    } catch (e) { console.warn('cópia no tablet', e); logError(e, 'cópia no tablet'); if (manual) toast('Erro na cópia do tablet: ' + e.message, 5000); }
+    finally { this.running = false; if (this.again) { this.again = false; this.schedule(60000); } }
+    return n;
+  },
+  /* restaura da cópia do tablet (sem internet). Mesmas regras do "Restaurar do Drive": nota mais nova substitui; o resto fica. */
+  async restore(onProg) {
+    const L = this.list(), files = L.files; if (!files.length) throw new Error('nenhuma cópia encontrada no tablet');
+    const get = async (name) => { const r = await fetch('__native/bak/' + encodeURIComponent(name), { cache: 'no-store' }); if (!r.ok) throw new Error(name + ': ' + r.status); return r; };
+    const names = new Set(files.map((f) => f.n)), out = { notes: 0, blobs: 0, fail: 0, study: 0, settings: false };
+    const wasFresh = Store.fresh && !Object.keys(Store.heads).length;
+    if (wasFresh && names.has('configuracoes.json')) { try { const j = await (await get('configuracoes.json')).json(); if (j && j.settings) { Store.settings = mergeDeep(clone(DEFAULT_SETTINGS), j.settings); Store.saveSettings(); if (typeof App !== 'undefined') App.applyTheme(); out.settings = true; } } catch (e) { console.warn('configurações da cópia', e); } }
+    if (names.has('biblioteca.json')) {
+      try { const j = await (await get('biblioteca.json')).json();
+        for (const f of j.folders || []) if (!Store.folders.find((x) => x.id === f.id)) Store.folders.push(f);
+        if (j.groups) for (const g of j.groups) if (!Store.settings.presetGroups.find((x) => x.id === g.id)) Store.settings.presetGroups.push(g);
+        if (typeof Drive !== 'undefined') Drive.mergeFades(j);
+        await DB.put('meta', Store.folders, 'folders'); Store.saveSettings();
+      } catch (e) { console.warn('biblioteca da cópia', e); }
+    }
+    const blobs = files.filter((f) => /^arquivo-.+\.(pdf|img)$/.test(f.n)), notes = files.filter((f) => /^nota-.+\.traco$/.test(f.n)), total = blobs.length + notes.length; let done = 0;
+    const local = new Set(await DB.keys('blobs')), st = await this.state();
+    const sniff = (u8) => u8[0] === 0x89 && u8[1] === 0x50 ? 'image/png' : u8[0] === 0xff && u8[1] === 0xd8 ? 'image/jpeg' : u8[0] === 0x52 && u8[8] === 0x57 ? 'image/webp' : u8[0] === 0x47 && u8[1] === 0x49 ? 'image/gif' : 'application/octet-stream';
+    for (const f of blobs) {
+      const id = f.n.replace(/^arquivo-/, '').replace(/\.(pdf|img)$/, '');
+      if (!local.has(id)) { try { const buf = new Uint8Array(await (await get(f.n)).arrayBuffer()); await DB.put('blobs', new Blob([buf], { type: f.n.endsWith('.pdf') ? 'application/pdf' : sniff(buf) }), id); out.blobs++; } catch (e) { console.warn('anexo da cópia', f.n, e); out.fail++; } }
+      st.b[id] = f.n; onProg && onProg(++done, total);
+    }
+    for (const f of notes) {
+      try { const remote = await readNoteFile(await get(f.n)), id = remote && remote.id; if (id) { const h = Store.heads[id]; if (!h || (remote.updated || 0) > (h.updated || 0)) { await Store.putNote(remote, { sync: false }); out.notes++; const t = await makeThumb(remote); if (t) await Store.setThumb(id, t); } st.n[id] = remote.updated || 0; } }
+      catch (e) { console.warn('nota da cópia', f.n, e); out.fail++; }
+      onProg && onProg(++done, total);
+    }
+    await this.save();
+    if (names.has('estudo.json') && typeof Drive !== 'undefined') { try { const j = await (await get('estudo.json')).json(); if (j && j.log) out.study = await Drive.mergeStudy(j.log); } catch (e) { console.warn('estudo da cópia', e); } }
+    this.lastRestore = out; return out;
+  },
+  async restoreAsk(after) {
+    const I = this.info(); if (!I.n) { toast('Nenhuma cópia encontrada no tablet. Se você reinstalou o app, toque em "Escolher a pasta da cópia…" e aponte para Documentos › Traço › Backup.', 6000); return false; }
+    if (!(await confirmBox('Restaurar da cópia do tablet', `Trazer as notas da cópia guardada no tablet (${I.notes} ${I.notes === 1 ? 'nota' : 'notas'}, ${fmtBytes(I.size)}${I.t ? ', de ' + new Date(I.t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''})? Não precisa de internet. Notas mais novas na cópia substituem as daqui; as demais ficam como estão.`, 'Restaurar'))) return false;
+    try { const r = await this.restore((i, t) => toast(`Restaurando do tablet… ${i}/${t}`, 3000));
+      toast(`${r.notes} nota(s) restaurada(s) da cópia do tablet` + (r.blobs ? `, ${r.blobs} anexo(s)` : '') + (r.study ? `, ${r.study} sessão(ões) de estudo` : '') + (r.settings ? ', configurações de volta' : '') + (r.fail ? `; ${r.fail} com erro` : ''), 7000);
+      if (typeof Library !== 'undefined') Library.render(); after && after(); return true;
+    } catch (e) { toast('Não deu para restaurar: ' + e.message, 5000); return false; }
+  },
+  async pickFolder() { const r = await Native.ask('bakPick'); return !!(r && r.ok); },
+  info() { const L = this.list(); let size = 0, notes = 0; for (const f of L.files) { size += f.s || 0; if (/^nota-/.test(f.n)) notes++; } const t = L.files.reduce((m, f) => Math.max(m, f.t || 0), 0); return { n: L.files.length, notes, size, t, src: L.src, tree: L.tree }; },
+};
+function fmtBytes(b) { if (!(b >= 0)) return '?'; if (b < 1024 * 1024) return Math.max(1, Math.round(b / 1024)) + ' KB'; if (b < 1024 ** 3) return (b / 1048576).toFixed(b < 10 * 1048576 ? 1 : 0).replace('.', ',') + ' MB'; return (b / 1024 ** 3).toFixed(2).replace('.', ',') + ' GB'; }
+if (typeof importScripts !== 'function') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && LocalBak.on()) { clearTimeout(LocalBak._t); LocalBak.run(); } });
+  setInterval(() => { if (document.visibilityState === 'visible' && LocalBak.on() && !LocalBak.running) LocalBak.run(); }, 5 * 60000);
+  setTimeout(() => LocalBak.schedule(60000), 5000);
+}

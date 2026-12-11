@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '1.89.6',
+  version: '1.90.0',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -49,6 +49,12 @@ const App = {
         if (typeof BugRec !== 'undefined' && BugRec.push) try { BugRec.push('dbfail', String(DB.failErr && (DB.failErr.name + ': ' + DB.failErr.message))); } catch (_) {}
         const ok = await confirmBox('Não consegui abrir suas notas', `O app não conseguiu ler os dados salvos neste tablet (${(DB.failErr && (DB.failErr.message || DB.failErr.name)) || 'erro'}). Eles NÃO foram apagados: nada do que aparece agora (vazio) é salvo, e o backup no Drive fica parado. Feche o app por completo (tire-o da lista de apps recentes) e abra de novo. Se continuar, veja se o armazenamento do tablet está cheio.`, 'Tentar de novo');
         if (ok) location.reload();
+        return;
+      }
+      const lb = typeof LocalBak !== 'undefined' && LocalBak.ok() ? LocalBak.info() : null;
+      if (Store.fresh && !Object.keys(Store.heads).length && !Store.folders.length && lb && lb.notes) { /* v1.90: há cópia no tablet → restaura dela, sem internet */
+        const ok = await confirmBox('O app abriu vazio', `Achei uma cópia das suas notas no próprio tablet (${lb.notes} ${lb.notes === 1 ? 'nota' : 'notas'}, ${fmtBytes(lb.size)}). Quer trazer tudo de volta agora? Não precisa de internet.`, 'Restaurar do tablet');
+        if (ok) { await LocalBak.restore((i, t) => toast(`Restaurando do tablet… ${i}/${t}`, 3000)).then((r) => { toast(`${r.notes} nota(s) restaurada(s) da cópia do tablet` + (r.fail ? `; ${r.fail} com erro` : ''), 6000); Library.render(); }).catch((e) => toast('Não deu para restaurar: ' + e.message, 5000)); }
         return;
       }
       if (Store.fresh && wasUsed && !Object.keys(Store.heads).length && !Store.folders.length) {

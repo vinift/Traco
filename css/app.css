@@ -2223,3 +2223,15 @@ html.booting,html.booting body{background:var(--home)}
 /* v1.89.4: acerto com poucas questões fica neutro (cinza), com "x de n" */
 .rt-acc.few em{background:var(--muted);opacity:.55}.rt-acc.few b{color:var(--muted);font-weight:600}
 .rt-acc .rt-accn{font-size:11px;color:var(--muted);min-width:0}
+/* v1.90: painel "Armazenamento" e cópia no tablet (Configurações → Backup e dados) */
+.stg{display:flex;flex-direction:column;gap:8px}
+.stg-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.stg-row span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.stg-row small{color:var(--muted);font-size:12.5px}
+.stg-row b{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:16px}
+.stg-row.warn b,.stg-row.warn small{color:var(--danger)}
+.stg-bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.stg-bar i{display:block;height:100%;background:var(--accent);border-radius:5px}
+.stg-bar.warn i{background:var(--danger)}
+.stg .btn{align-self:flex-start}
+.lb-box{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}

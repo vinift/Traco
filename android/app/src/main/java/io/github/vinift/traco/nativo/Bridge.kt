@@ -152,6 +152,16 @@ class Bridge(private val a: MainActivity) {
         } catch (e: Exception) { e.message ?: "erro" }
     }
 
+    /* ---- v1.90: cópia no tablet (Documentos/Traço/Backup) e espaço livre ---- */
+    @JavascriptInterface fun bakWrite(id: Int, name: String): String { val o = close(id) ?: return "arquivo não encontrado"; return a.bak.write(o.file, name) }
+    @JavascriptInterface fun bakList(): String = a.bak.list()
+    @JavascriptInterface fun bakDelete(name: String): String = a.bak.delete(name)
+    @JavascriptInterface fun bakPick(id: Int) = a.runOnUiThread {
+        a.treeCb = { ok -> reply(id, JSONObject().put("ok", ok)) }
+        try { a.treePick.launch(null) } catch (e: Exception) { a.treeCb = null; reply(id, JSONObject().put("ok", false).put("error", e.message ?: "erro")) }
+    }
+    @JavascriptInterface fun diskStat(id: Int, full: Boolean) { Thread { reply(id, a.bak.disk(full)) }.start() }
+
     /* ---- tela acesa ---- */
     @JavascriptInterface fun keepScreen(on: Boolean) = a.runOnUiThread {
         if (on) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
