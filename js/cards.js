@@ -342,6 +342,7 @@ const Cards = {
      Tocar vira o cartão. Arrastar: → lembrei (Bom), ← errei, ↑ fácil, ↓ difícil. Botões: ↶ desfaz, ✗, virar, ✓, ⤼ pular.
      opt.rev = aberto pelo tempo de REVISÃO: liga o cronômetro em revisão e, sem nada vencido, revisa os próximos cartões. */
   study(sb, opt = {}) {
+    if (opt.rev && sb == null && !opt.picked) return this.pickSubj(opt); /* v2.3.10: revisão geral começa escolhendo a matéria */
     const t = this.todo(sb); let q = [...t.rev, ...t.nw];
     if (opt.rev && q.length < (opt.fill || 1)) { const have = new Set(q.map((c) => c.id)); q = q.concat(this.D.list.filter((c) => !c.sus && !have.has(c.id) && this.inSb(c, sb)).sort((a, b) => a.due - b.due).slice(0, Math.max(20, opt.fill || 0) - q.length)); } /* revisão: sem nada vencido (ou pouco, com fill) revisa os próximos */
     if (!q.length) return toast(opt.rev ? 'Nenhum flashcard desta matéria ainda' : 'Nada para hoje aqui ✓', 2200);
@@ -351,14 +352,15 @@ const Cards = {
     if (chain) { for (const c of q) { const k = c.sb || '~'; if (!pend.has(k)) { pend.set(k, []); order.push(k); } pend.get(k).push(c); }
       const cnt = new Map(); for (const c of this.D.list) if (!c.sus) { const k = c.sb || '~'; cnt.set(k, (cnt.get(k) || 0) + 1); }
       for (const k of [...cnt.keys()].sort((a, b) => (a === '~') - (b === '~') || cnt.get(b) - cnt.get(a))) if (!order.includes(k)) order.push(k);
-      q = pend.get(order[0]); done.add(order[0]); }
-    const nextSubj = () => { const inS = new Set([...q.map((c) => c.id)]); for (const k of order) { if (done.has(k)) continue; done.add(k);
+      if (opt.first && opt.first !== '*') { const k0 = order.indexOf(opt.first); if (k0 > 0) order.splice(k0, 1); if (k0) order.unshift(opt.first); } }
+    const nextSubj = (quiet) => { const inS = new Set([...q.map((c) => c.id)]); for (const k of order) { if (done.has(k)) continue; done.add(k);
         let L = (pend.get(k) || []).filter((c) => !inS.has(c.id)); if (!L.length) { const t2 = this.todo(k); L = [...t2.rev, ...t2.nw].filter((c) => !inS.has(c.id)); }
         if (!L.length) L = this.D.list.filter((c) => !c.sus && (c.sb || '~') === k && !inS.has(c.id) && !(c.l > 0 && c.due > Date.now())).sort((a, b) => a.due - b.due).slice(0, 20);
-        if (L.length) { q.push(...L); toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
+        { const now = Date.now(); L = L.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { if (!wait.some((x) => x.c === c)) wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco esperam o tempo */
+        if (L.length) { q.push(...L); if (quiet) return true; toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
     if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && !Array.isArray(sb) && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
     let i = 0, flip = false, ok = 0, wait = [], wt = 0; const tot = q.length, hist = [], seen = new Set(); /* wait = [{c, at}]: cartões de "Não lembrei" esperando o tempo */
-    { const now = Date.now(); q = q.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco (sessão anterior) esperam o resto do tempo */
+    if (chain) { q = []; if (!nextSubj(true) && !wait.length) return toast('Nenhum flashcard ainda', 2000); } else { const now = Date.now(); q = q.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco (sessão anterior) esperam o resto do tempo */
     const stack = el('div', { class: 'fc-stack' }), top = el('div', { class: 'fc-top' }), bar = el('i', {});
     const close = () => { clearTimeout(wt); document.removeEventListener('keydown', key); wrap.remove(); this.refresh(); };
     const pull = (all) => { const now = Date.now(); wait.sort((a, b) => a.at - b.at); const back = []; while (wait.length && (all || wait[0].at <= now)) { back.push(wait.shift().c); if (all === 1) break; } if (back.length) q.splice(i, 0, ...back); };
@@ -428,6 +430,21 @@ const Cards = {
     const key = (e) => { if (!wrap.isConnected || $('.modal-back')) return; const k = e.key; if (k === ' ' || k === 'Enter') { e.preventDefault(); turn(); } else if (k === 'ArrowRight') out(2); else if (k === 'ArrowLeft') out(0); else if (k === 'ArrowUp') skip(); else if (k === 'ArrowDown') undo(); else if (k === 'Backspace') undo(); };
     document.addEventListener('keydown', key);
     paint(); document.body.append(wrap);
+  },
+
+  /* v2.3.10: tela de escolher a matéria antes dos flashcards da revisão geral (pedido: "uma tela antes de selecionar a matéria").
+     Escolhida a matéria, ela vem primeiro e depois segue para as outras (botão "Próxima matéria ⏭" continua). */
+  pickSubj(opt) {
+    const D = this.D, by = new Map(); if (!D) return;
+    for (const c of D.list) { if (c.sus) continue; const k = c.sb || '~'; if (!by.has(k)) by.set(k, { k, tot: 0 }); by.get(k).tot++; }
+    if (!by.size) return toast('Nenhum flashcard ainda', 2000);
+    const rows = [...by.values()].map((o) => { const t = this.todo(o.k); o.hoje = t.rev.length + t.nw.length; o.s = o.k === '~' ? { name: 'Sem matéria', color: 'var(--muted)' } : subjectOfNote('f:' + o.k); return o; })
+      .sort((a, b) => (a.k === '~') - (b.k === '~') || b.hoje - a.hoje || b.tot - a.tot);
+    const go = (k) => { closeModalTop(); this.study(null, { ...opt, picked: 1, first: k }); };
+    openModal({ title: '🃏 Flashcards de revisão', body: el('div', { class: 'fc-pickS' }, el('p', { class: 'muted' }, 'Escolha a matéria para começar. Quando ela acabar (ou no botão "Próxima matéria ⏭"), segue para as outras.'),
+      ...rows.map((o) => el('button', { class: 'fc-srow', onclick: () => go(o.k) }, el('i', { class: 'sr-dot', style: { background: o.s.color } }), el('span', {}, o.s.name), el('small', {}, `${o.tot} ${o.tot === 1 ? 'cartão' : 'cartões'}`), el('b', {}, o.hoje ? o.hoje + ' hoje ▶' : '▶'))),
+      el('button', { class: 'fc-srow fc-all1', onclick: () => go('*') }, el('i', {}), el('span', {}, 'Todas, começando pela que tem mais para hoje'), el('small', {}, ''), el('b', {}, '▶'))),
+      buttons: [{ label: 'Cancelar' }] });
   },
 
   /* ---------- Configurações → Inteligência artificial ---------- */

@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.10
+
+- **Escolher a matéria antes dos flashcards de revisão:** ao abrir os flashcards da revisão geral, aparece primeiro uma tela com as matérias (quantos cartões cada uma tem e quantos são para hoje). Toque na matéria para começar por ela. Quando ela acabar (ou no "Próxima matéria ⏭"), segue para as outras. Também há "Todas, começando pela que tem mais para hoje".
+
 ## Novidades da v2.3.9
 
 - **Flashcards que se sustentam sozinhos:** a IA (pela API e pelo chat, comando `/flashcards`) agora é instruída a não fazer cartões que dependem do texto da prova ("no texto", "o trecho", "o autor", "linha 5"…). Em questões de interpretação, ela faz o cartão da regra geral cobrada (crase, regência, concordância, função do "que"/"se"…) com um exemplo no próprio cartão. Se for só interpretação daquele texto, não faz cartão.
