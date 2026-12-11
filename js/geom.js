@@ -615,6 +615,15 @@ function recognizeShape(flat, z = 1) {
     let aligned = true;
     for (let i = 0; i < 4; i++) { const p = simp[i], q = simp[i + 1]; const ang = Math.abs(Math.atan2(q[1] - p[1], q[0] - p[0])) % (Math.PI / 2); if (Math.min(ang, Math.PI / 2 - ang) > 0.25) aligned = false; }
     if (aligned) return snapBox({ kind: 'rect', x1, y1, x2, y2 });
+    { /* v2.3.15: retângulo desenhado inclinado (até 25°, cantos perto de 90°) → retângulo RETO pelo centro e pelas médias dos lados.
+         Antes virava polígono inclinado, e esticar a altura deixava ele torto (pedido de 11/12/2026). */
+      const Q = simp.slice(0, 4), ang = [], len = []; let ok = true;
+      for (let i = 0; i < 4; i++) { const p = Q[i], q = Q[(i + 1) % 4]; const t = Math.atan2(q[1] - p[1], q[0] - p[0]); ang.push(t); len.push(Math.hypot(q[0] - p[0], q[1] - p[1])); const m = Math.abs(t) % (Math.PI / 2); if (Math.min(m, Math.PI / 2 - m) > 0.44) ok = false; }
+      for (let i = 0; i < 4 && ok; i++) { let d = Math.abs(ang[(i + 1) % 4] - ang[i]) % Math.PI; if (Math.abs(d - Math.PI / 2) > 0.27) ok = false; }
+      if (ok) { const hz = (t) => { const m = Math.abs(Math.atan2(Math.sin(t), Math.cos(t))); return m < Math.PI / 4 || m > (3 * Math.PI) / 4; };
+        let w = 0, h = 0, nw = 0, nh = 0, qx = 0, qy = 0; for (let i = 0; i < 4; i++) { if (hz(ang[i])) { w += len[i]; nw++; } else { h += len[i]; nh++; } qx += Q[i][0] / 4; qy += Q[i][1] / 4; }
+        if (nw === 2 && nh === 2) { w /= 2; h /= 2; return snapBox({ kind: 'rect', x1: qx - w / 2, y1: qy - h / 2, x2: qx + w / 2, y2: qy + h / 2 }); } }
+    }
     // losango: cantos perto do meio de cada lado da caixa
     const mids = [[cx, y1], [x2, cy], [cx, y2], [x1, cy]], tolD = diag * 0.12;
     if (simp.slice(0, 4).every((p) => mids.some((m) => Math.hypot(p[0] - m[0], p[1] - m[1]) < tolD))) return snapBox({ kind: 'diamond', x1, y1, x2, y2 });

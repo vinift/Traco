@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.15
+
+- **Retângulo desenhado meio inclinado fica reto:** ao segurar a caneta para virar forma, um retângulo ou quadrado desenhado com até ~25° de inclinação agora vira um retângulo reto. Antes, a partir de ~13° ele virava um polígono inclinado, e esticar a altura deixava ele torto. Os que já estão nas notas não mudam: apague e desenhe de novo.
+
 ## Novidades da v2.3.14
 
 - **Correção (relatório de 11/12):** ao tirar o zoom, podiam aparecer as posições antigas de formas e escrita que você tinha movido ou apagado com o zoom alto. Isso acontecia na qualidade de zoom "alta": a camada que aparece ao afastar ficava com a imagem velha. Agora ela é redesenhada logo que a tela fica parada.
