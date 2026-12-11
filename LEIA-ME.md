@@ -153,6 +153,15 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.5.1
+
+- Flashcards agora também servem para estudar quando você quiser, não só a revisão do dia:
+  - **🃏 Estudo livre** na aba "Para estudar" (todas as matérias) e **🃏 Estudar esta matéria** dentro de cada pasta de "Todos os cartões" (lá também tem "Estudar todos os cartões").
+  - No estudo livre não há limite: vêm primeiro os que vencem hoje, depois TODOS os novos (sem o limite de 20 por dia) e depois o resto.
+  - Matéria em dia na lista "Por matéria": tocar nela abre o estudo livre dela ("✓ livre ▶").
+  - O "Para estudar" do dia (revisões + até 20 novos) continua igual.
+  - No estudo livre, acertar um cartão que ainda não venceu não adianta a próxima revisão dele (a data fica igual); errar conta normalmente e ele volta antes.
+
 ## Novidades da v2.5.0
 
 - Flashcards → "Todos os cartões" agora mostra uma pasta por matéria (quantos cartões, novos e suspensos). Toque na pasta para ver os cartões dela; "‹ Matérias" volta. A busca com uma pasta aberta procura só nela; sem pasta aberta, procura em todas.

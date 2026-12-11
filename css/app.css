@@ -2419,3 +2419,7 @@ html.booting,html.booting body{background:var(--home)}
 .fc-fold b{font-size:20px;color:var(--muted)}
 .fc-fhead{display:flex;align-items:center;gap:10px;margin:2px 0 8px}
 .fc-fhead b{font-size:16px}
+/* v2.5.1: estudo livre */
+.fc-hbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.fc-fhead .fc-free{margin-left:auto}
+.fc-freeall{align-self:flex-start;margin-bottom:4px}
