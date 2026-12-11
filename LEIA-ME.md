@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.2.0
+
+- **Aba "IA" com tudo num lugar só** (barra lateral → "IA e flashcards"): **Orientação de revisão** (resumo e prioridades da última, "Atualizar a orientação", "Colar orientação", "Ver a orientação"), **Flashcards** (estudar os de hoje, gerar, colar, ver por matéria/todos), **Ponte com o Claude** (quando cada arquivo do Drive foi atualizado + passo a passo) e **API do Claude** (chave, saldo e cartões novos por dia). Os atalhos na revisão e no cronômetro continuam.
+
 ## Novidades da v2.1.0 — Orientação da IA
 
 - **🤖 Orientação da IA (o que revisar):** em Relatório → aba Revisão, na Revisão de ontem e hoje e no cronômetro em modo 🔄 Revisão. O app monta um retrato do seu estudo e manda sozinho ao Drive: questões erradas/com dúvida (enunciado + gabarito), acertos por matéria e assunto, tempo estudado, os flashcards que você mais esquece e o texto das suas notas escritas (sem as aulas em PDF).
