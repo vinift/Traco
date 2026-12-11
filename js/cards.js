@@ -333,6 +333,17 @@ const Cards = {
     const t = this.todo(sb); let q = [...t.rev, ...t.nw];
     if (opt.rev && q.length < (opt.fill || 1)) { const have = new Set(q.map((c) => c.id)); q = q.concat(this.D.list.filter((c) => !c.sus && !have.has(c.id) && this.inSb(c, sb)).sort((a, b) => a.due - b.due).slice(0, Math.max(20, opt.fill || 0) - q.length)); } /* revisão: sem nada vencido (ou pouco, com fill) revisa os próximos */
     if (!q.length) return toast(opt.rev ? 'Nenhum flashcard desta matéria ainda' : 'Nada para hoje aqui ✓', 2200);
+    /* v2.3.7: revisão geral (rev sem matéria) vai matéria por matéria: começa pela 1ª com cartões para hoje e, ao acabar, segue
+       sozinha para a próxima (as do dia primeiro; depois as outras, com os próximos cartões delas) até acabarem as matérias. */
+    const chain = !!opt.rev && sb == null, pend = new Map(), order = [], done = new Set();
+    if (chain) { for (const c of q) { const k = c.sb || '~'; if (!pend.has(k)) { pend.set(k, []); order.push(k); } pend.get(k).push(c); }
+      const cnt = new Map(); for (const c of this.D.list) if (!c.sus) { const k = c.sb || '~'; cnt.set(k, (cnt.get(k) || 0) + 1); }
+      for (const k of [...cnt.keys()].sort((a, b) => (a === '~') - (b === '~') || cnt.get(b) - cnt.get(a))) if (!order.includes(k)) order.push(k);
+      q = pend.get(order[0]); done.add(order[0]); }
+    const nextSubj = () => { const inS = new Set([...q.map((c) => c.id)]); for (const k of order) { if (done.has(k)) continue; done.add(k);
+        let L = (pend.get(k) || []).filter((c) => !inS.has(c.id)); if (!L.length) { const t2 = this.todo(k); L = [...t2.rev, ...t2.nw].filter((c) => !inS.has(c.id)); }
+        if (!L.length) L = this.D.list.filter((c) => !c.sus && (c.sb || '~') === k && !inS.has(c.id) && !(c.l > 0 && c.due > Date.now())).sort((a, b) => a.due - b.due).slice(0, 20);
+        if (L.length) { q.push(...L); toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
     if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && !Array.isArray(sb) && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
     let i = 0, flip = false, ok = 0, wait = [], wt = 0; const tot = q.length, hist = [], seen = new Set(); /* wait = [{c, at}]: cartões de "Não lembrei" esperando o tempo */
     { const now = Date.now(); q = q.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco (sessão anterior) esperam o resto do tempo */
@@ -352,6 +363,7 @@ const Cards = {
     const paint = () => {
       clearTimeout(wt); pull(); stack.innerHTML = ''; const all = q.length + wait.length; bar.style.width = (Math.min(i, all) / Math.max(1, all)) * 100 + '%';
       const c = q[i]; top.innerHTML = '';
+      if (!c && chain && nextSubj()) return paint(); /* a matéria acabou (os errados esperam o tempo e voltam no meio da próxima) */
       if (!c && wait.length) { /* só sobraram os que esperam o tempo: mostra quanto falta e volta sozinho */
         ctr.style.visibility = hint.style.visibility = 'hidden'; const left = wait[0].at - Date.now(), tx = el('p', {}, '');
         const upd = () => { const ms = Math.max(0, wait[0] ? wait[0].at - Date.now() : 0); tx.textContent = `${wait.length} ${wait.length === 1 ? 'cartão volta' : 'cartões voltam'} em ${mmss(ms)} (os que você não lembrou).`; if (ms <= 0) return paint(); wt = setTimeout(upd, ms > 60000 ? 15000 : 1000); };
