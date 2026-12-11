@@ -572,12 +572,13 @@ async function openSettings(focus) {
     grp('Tela e zoom', [['Aparência e barras', 'Aparência e barras'], ['Zoom', 'Zoom']], () => `Barras ${{ normal: 'normais', compact: 'compactas', mini: 'bem compactas' }[S.barSize || 'compact'] || 'compactas'} · tema ${{ auto: 'automático', light: 'claro', dark: 'escuro' }[S.theme || 'auto']} · zoom ${+S.zoomMin || 20}–${+S.zoomMax || 800}%`),
     grp('Leitura da escrita (OCR)', [['Leitura da escrita à mão (OCR)']], () => `Leitura automática ${S.ocr.enabled !== false ? 'ligada' : 'desligada'} · ${ocrLang.selectedOptions[0] ? ocrLang.selectedOptions[0].textContent : ''}`),
     grp('Backup e dados', [['Backup automático no Google Drive', 'Google Drive'], ['Cópia local', 'Cópia local'], ['Armazenamento', 'Armazenamento'], ['Modelo padrão para novas notas', 'Modelo padrão para novas notas']], () => !Drive.configured() ? 'Drive desligado' : (Drive.hasAuth() ? 'Drive conectado' : 'Drive precisa conectar') + (D.lastSync ? ' · último backup ' + new Date(D.lastSync).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '')),
+    typeof Cards !== 'undefined' ? Cards.settingsSection() : null, /* v2.0 */
     grp('Avançado', [['Ferramentas próprias (plugins)', 'Ferramentas próprias (plugins)'], ['Diagnóstico', 'Diagnóstico'], ['Sobre', 'Sobre']], () => { const n = readErrors().length; return `${S.plugins.length} plugin${S.plugins.length === 1 ? '' : 's'} · ${n ? n + ' erro' + (n > 1 ? 's' : '') + ' registrado' + (n > 1 ? 's' : '') : 'sem erros'} · versão ${App.version}`; }),
   ];
-  body.innerHTML = ''; body.append(...groups);
+  body.innerHTML = ''; body.append(...groups.filter(Boolean));
   return settingsPage(body, focus, () => { saveDrive(); applyBarSize(); if (Editor.note) { UI.buildToolbar(); UI.renderOptions(); Editor.requestRender(); } });
 }
-const SET_ORDER = [['Caneta e escrita', 'pen'], ['Formas e alinhamento', 'fit'], ['Botões da caneta', 'hand'], ['Tela e zoom', 'palette'], ['Leitura da escrita (OCR)', 'ocr'], ['Backup e dados', 'cloud'], ['Avançado', 'tune']];
+const SET_ORDER = [['Caneta e escrita', 'pen'], ['Formas e alinhamento', 'fit'], ['Botões da caneta', 'hand'], ['Tela e zoom', 'palette'], ['Leitura da escrita (OCR)', 'ocr'], ['Backup e dados', 'cloud'], ['Inteligência artificial', 'sparkle'], ['Avançado', 'tune']];
 function settingsPage(body, focus, onClose) {
   return new Promise((resolve) => {
     const secs = [...body.querySelectorAll(':scope > .set-sec')];
@@ -626,6 +627,7 @@ function settingsPage(body, focus, onClose) {
     setTimeout(() => {
       sums();
       if (focus === 'drive') { const d = secs.find((x) => x.querySelector('h3').textContent.includes('Backup')); if (d) toggle(d, true); }
+      else if (focus) { const d = secs.find((x) => x.querySelector('h3').textContent.includes(focus)); if (d) toggle(d, true); } /* v2.0: abre na seção pedida (ex.: Inteligência artificial) */
     }, 30);
   });
 }
@@ -778,12 +780,14 @@ const HomeTop = {
         el('span', { class: 'hc-pc' }, hit ? '✓' : '▶'));
     });
     const pend = P.pending().length, w = P.week(now); let due = 0; try { if (typeof Tec !== 'undefined') for (const r of Tec.rev().values()) if (!r.out && r.due <= now) due++; } catch (_) {} /* v1.89: questões com revisão vencida */
+    let fc = 0; try { if (typeof Cards !== 'undefined' && Cards.D) fc = Cards.dueCount(); } catch (_) {} /* v2.0: flashcards do dia */
     return el('div', { class: 'hc-card hc-plan' },
       el('div', { class: 'hc-ph' }, el('small', {}, '📅 Hoje no plano'), el('b', {}, P.label(w)), tg ? el('span', { class: 'hc-meta' }, `${sd(td)} de ${sd(tg)} · ${rows.filter((r) => r.classList.contains('hit')).length} de ${rows.length} feitos`) : null,
         el('button', { class: 'hc-plink', onclick: () => P.open(() => this.refreshPlan()) }, 'Ver plano')),
       rows.length ? el('div', { class: 'hc-plist' }, ...rows) : el('p', { class: 'hc-meta' }, w && w.name === 'Descanso' ? 'Semana de descanso 😌' : 'Nada planejado para hoje.'),
-      pend || due ? el('div', { class: 'hc-foot' }, pend ? el('button', { class: 'hc-prv', onclick: () => P.redoPop() }, `🔁 ${pend} ${pend === 1 ? 'erro' : 'erros'} para refazer`) : null,
-        due ? el('button', { class: 'hc-rev', onclick: () => StudyReport.open({ tab: 'rev' }) }, `🔄 ${due} ${due === 1 ? 'questão' : 'questões'} para revisar hoje`) : null) : null);
+      pend || due || fc ? el('div', { class: 'hc-foot' }, pend ? el('button', { class: 'hc-prv', onclick: () => P.redoPop() }, `🔁 ${pend} ${pend === 1 ? 'erro' : 'erros'} para refazer`) : null,
+        due ? el('button', { class: 'hc-rev', onclick: () => StudyReport.open({ tab: 'rev' }) }, `🔄 ${due} ${due === 1 ? 'questão' : 'questões'} para revisar hoje`) : null,
+        fc ? el('button', { class: 'hc-rev hc-fc', onclick: () => Cards.open() }, `🃏 ${fc} ${fc === 1 ? 'flashcard' : 'flashcards'} para hoje`) : null) : null);
   },
   go(o, btn) {
     const T = StudyTimer, cur = () => `${T.st.subj || ''}|${T.st.q}`, was = cur(); T.setSubj(o.f || T.st.subj); T.setQ(o.k === 'r' ? 'r' : o.k === 'v' ? 'v' : o.k === 'q');

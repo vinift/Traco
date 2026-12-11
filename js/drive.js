@@ -551,7 +551,7 @@ const Drive = {
      `fresh` = app começou vazio e ainda não restaurou: a restauração prefere o arquivo de um app que NÃO estava zerado. */
   cfgSettings() { const S = clone(Store.settings), D = S.drive || {}; S.drive = { pdf: D.pdf, pdfDpi: D.pdfDpi, auto: D.auto }; delete S.cfgFresh; return S; },
   async configPack() {
-    return { settings: this.cfgSettings(), clips: (await DB.get('meta', 'clips')) || [], views: (await DB.get('meta', 'views')) || {}, trash: Store.trash || {}, fresh: !!Store.settings.cfgFresh };
+    return { settings: this.cfgSettings(), clips: (await DB.get('meta', 'clips')) || [], views: (await DB.get('meta', 'views')) || {}, trash: Store.trash || {}, fresh: !!Store.settings.cfgFresh, cards: (await DB.get('meta', 'cards')) || null, aiLedger: (await DB.get('meta', 'aiLedger')) || null }; /* v2.0: flashcards e saldo estimado da IA (a chave da API NÃO vai) */
   },
   async inkPack() {
     const out = {}; for (const k of await DB.keys('meta')) if (typeof k === 'string' && k.startsWith('errInk:')) out[k] = await DB.get('meta', k);
@@ -568,6 +568,12 @@ const Drive = {
     if (Array.isArray(j.clips) && j.clips.length) { const L = (await DB.get('meta', 'clips')) || [], have = new Set(L.map((x) => x.id)); const add = j.clips.filter((x) => x && !have.has(x.id)); if (add.length) { await DB.put('meta', L.concat(add), 'clips'); n++; } }
     if (j.views) { const V = (await DB.get('meta', 'views')) || {}; let ch = 0; for (const [k, v] of Object.entries(j.views)) if (!V[k]) { V[k] = v; ch++; } if (ch) { await DB.put('meta', V, 'views'); n++; } }
     if (j.trash && (j.trash.notes || j.trash.folders)) { const T = Store.trash; let ch = 0; for (const k of ['notes', 'folders']) for (const [id, v] of Object.entries(j.trash[k] || {})) if (!T[k][id] && !(k === 'notes' ? Store.heads[id] : Store.folders.some((f) => f.id === id))) { T[k][id] = v; ch++; } if (ch) { await Store.saveTrash(); n++; } }
+    if (j.cards && Array.isArray(j.cards.list)) { /* v2.0: junta os cartões pelo id (o mais alterado vence) e o que já foi enviado à IA */
+      const C = (await DB.get('meta', 'cards')) || { v: 1, list: [], src: {}, batch: null, day: null }, by = new Map(C.list.map((c) => [c.id, c])); let ch = 0;
+      for (const c of j.cards.list) { const o = by.get(c.id); if (!o) { C.list.push(c); ch++; } else if ((c.u || 0) > (o.u || 0)) { Object.assign(o, c); ch++; } }
+      for (const [k, v] of Object.entries(j.cards.src || {})) if (C.src[k] == null) { C.src[k] = v; ch++; }
+      if (ch) { await DB.put('meta', C, 'cards'); if (typeof Cards !== 'undefined') Cards.D = null; n++; } }
+    if (j.aiLedger && !(await DB.get('meta', 'aiLedger'))) { await DB.put('meta', j.aiLedger, 'aiLedger'); n++; }
     return n;
   },
   async inkApply(j) {

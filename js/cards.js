@@ -1,0 +1,360 @@
+'use strict';
+/* ===== v2.0 — Flashcards gerados pela IA (das suas notas e das questões que você erra) =====
+   Dados em meta 'cards' = {v, list:[card], src:{chave: assinatura}, batch, day:{d, n}} (vai no backup: Drive.configPack).
+   card = {id, f (frente), b (verso), src:{k:'n', n:nota, p:página} | {k:'q', q:id da questão, n:caderno, num}, sb (pasta-matéria|null),
+           t (criado), due (ms), iv (dias), ef (facilidade), r (acertos seguidos), l (lapsos), sus?, ed? (editado à mão), u (alterado)}
+   `src` guarda o que já foi enviado (página: assinatura da leitura da escrita; questão: 1) → nada é pago duas vezes.
+   Só vai para a IA o TEXTO: a escrita lida pelo OCR (grátis) e as caixas de texto; das questões, o enunciado do PDF do TEC + gabarito.
+   PDFs das aulas não são lidos. Repetição espaçada estilo SM-2 (grade). */
+/* fecha a janela de cima (as de progresso, que não têm botão) */
+function closeModalTop() { const m = $$('.modal-back').pop(); if (m) m.remove(); }
+const Cards = {
+  D: null, NEW_DEF: 20,
+  SYS_NOTES: 'Você cria flashcards em português do Brasil para um estudante de concursos públicos (por exemplo, Polícia Federal e PRF).\n' +
+    'Você recebe o texto das anotações À MÃO dele, lido por reconhecimento de escrita: pode ter erros de leitura, palavras trocadas e abreviações. Corrija o que for óbvio pelo contexto e ignore trechos ilegíveis ou sem sentido.\n' +
+    'Regras dos cartões:\n- Um fato ou conceito por cartão (atômico). Frente: pergunta direta e curta. Verso: resposta curta (até 2 frases), sem repetir a pergunta.\n' +
+    '- Só o que está nas anotações: não acrescente fatos de fora. Se a anotação estiver incompleta, faça o cartão só do que dá para entender.\n' +
+    '- Priorize o que costuma cair em prova: definições, exceções, prazos, números, listas curtas, diferenças entre conceitos parecidos.\n' +
+    '- Nada de cartões triviais, sobre a organização da página ou sobre títulos soltos. Página sem conteúdo de estudo = nenhum cartão.\n' +
+    '- No máximo 6 cartões por página. Em "i" ponha o número da página de onde saiu o cartão.',
+  SYS_Q: 'Você cria flashcards em português do Brasil para um estudante de concursos públicos (por exemplo, Polícia Federal e PRF).\n' +
+    'Você recebe questões que ele ERROU ou em que teve DÚVIDA, com o gabarito oficial. O texto veio de um PDF e pode ter cabeçalhos e números soltos: ignore-os.\n' +
+    'Para cada questão, crie 1 cartão (2 só se a questão cobrar dois pontos bem diferentes) que ensine o ponto cobrado, mirando a pegadinha que fez ele errar.\n' +
+    '- Frente: uma pergunta direta sobre o conceito (não copie a questão inteira). Verso: a resposta correta em até 2 frases, com o porquê.\n' +
+    '- Siga o gabarito oficial. Se o enunciado estiver ilegível ou incompleto, não crie cartão para ela.\n' +
+    '- Em "i" ponha o número da questão.',
+  SCHEMA: { type: 'object', additionalProperties: false, required: ['cards'], properties: { cards: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['i', 'f', 'b'], properties: { i: { type: 'integer' }, f: { type: 'string' }, b: { type: 'string' } } } } } },
+
+  async load() { if (!this.D) { let d = null; try { d = await DB.get('meta', 'cards'); } catch (_) {} this.D = d && d.list ? d : { v: 1, list: [], src: {}, batch: null, day: null }; } return this.D; },
+  async save() { await DB.put('meta', this.D, 'cards'); try { if (typeof Drive !== 'undefined' && Drive.configured() && Drive.later) Drive.later(20000); } catch (_) {} },
+  d0(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); },
+  dk(t) { return StudyTimer.dayKey(t); },
+  newLimit() { const v = Store.settings.fcNew; return v == null ? this.NEW_DEF : Math.max(0, +v); },
+  newLeft() { const D = this.D, k = this.dk(Date.now()); return Math.max(0, this.newLimit() - (D.day && D.day.d === k ? D.day.n : 0)); },
+  subj(c) { return c.sb ? subjectOfNote('f:' + c.sb) : { key: '~', name: 'Sem matéria', color: 'var(--muted)' }; },
+  /* o que tem para hoje: revisões vencidas + novos até o limite do dia */
+  todo(sb) {
+    const D = this.D; if (!D) return { rev: [], nw: [] }; const end = this.d0(Date.now()) + 864e5;
+    const ok = (c) => !c.sus && (sb == null || (c.sb || '~') === sb);
+    const rev = D.list.filter((c) => ok(c) && c.r + c.l > 0 && c.due < end).sort((a, b) => a.due - b.due);
+    const nw = D.list.filter((c) => ok(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t).slice(0, this.newLeft());
+    return { rev, nw };
+  },
+  dueCount() { const t = this.todo(); return t.rev.length + t.nw.length; },
+
+  /* ---------- repetição espaçada (g: 0 errei, 1 difícil, 2 bom, 3 fácil) ---------- */
+  next(c, g) {
+    const iv = c.iv || 0, ef = c.ef || 2.5;
+    if (g === 0) return { iv: 0, ef: Math.max(1.3, ef - 0.2) };
+    if (g === 1) return { iv: iv ? Math.max(iv + 1, Math.round(iv * 1.2)) : 1, ef: Math.max(1.3, ef - 0.15) };
+    if (g === 2) return { iv: iv === 0 ? 1 : iv === 1 ? 3 : Math.max(iv + 1, Math.round(iv * ef)), ef };
+    return { iv: iv === 0 ? 3 : Math.max(iv + 2, Math.round(iv * ef * 1.3)), ef: ef + 0.15 };
+  },
+  ivLabel(n) { return n === 0 ? '<10 min' : n < 31 ? n + ' d' : n < 365 ? Math.round(n / 30) + ' m' : (n / 365).toFixed(1).replace('.', ',') + ' a'; },
+  grade(c, g) {
+    const was = c.r + c.l === 0, n = this.next(c, g), now = Date.now();
+    c.iv = n.iv; c.ef = n.ef; c.u = now; if (g === 0) { c.l = (c.l || 0) + 1; c.due = now + 10 * 60000; } else { c.r = (c.r || 0) + 1; c.due = this.d0(now) + n.iv * 864e5; }
+    if (was) { const k = this.dk(now), D = this.D; if (!D.day || D.day.d !== k) D.day = { d: k, n: 0 }; D.day.n++; }
+    this.save();
+  },
+
+  /* ---------- juntar o que vai para a IA ---------- */
+  pageText(p) {
+    const parts = []; if (p.ocr && p.ocr.text) parts.push(p.ocr.text.trim());
+    for (const e of p.elements || []) if (e.type === 'text' && e.text && e.text.trim()) parts.push(e.text.trim());
+    return parts.join('\n').replace(/\n{3,}/g, '\n\n');
+  },
+  pageSig(p) { return (p.ocr ? p.ocr.sig : '') + '|' + this.pageText(p).length; },
+  async readNote(id, onStep) {
+    let n = await Store.getNote(id); if (!n || n.tec) return null; /* cadernos de questões ficam de fora (as questões vêm pelo caminho delas) */
+    if (typeof OCR !== 'undefined' && OCR.enabled() && navigator.onLine) {
+      const miss = n.pages.filter((p) => !OCR.pageSig(p).startsWith('0:') && (!p.ocr || p.ocr.sig !== OCR.pageSig(p) || p.ocr.v !== OCR.OCR_V));
+      if (miss.length) { onStep && onStep(`Lendo a escrita de "${n.title || 'Sem título'}" (${miss.length} pág.)…`); OCR.scheduleNote(n); const t0 = Date.now(); while ((OCR.busy || OCR.queue.length) && Date.now() - t0 < 180000) await sleep(400); n = (await OCR.live(id)) || n; }
+    }
+    return n;
+  },
+  async notesItems(ids, onStep) {
+    const D = await this.load(), out = []; let skipped = 0;
+    for (const id of ids) {
+      const n = await this.readNote(id, onStep); if (!n) continue; const sb = subjectOfNote(id), items = [];
+      n.pages.forEach((p, i) => { const tx = this.pageText(p), key = 'p:' + id + ':' + p.id, sig = this.pageSig(p); if (tx.length < 40) return; if (D.src[key] === sig) { skipped++; return; }
+        items.push({ key, sig, i: i + 1, text: tx.slice(0, 6000), src: { k: 'n', n: id, p: p.id }, sb: RevPlan.real(sb) ? sb.key : null, nt: n.title || 'Sem título', sn: RevPlan.real(sb) ? sb.name : '' }); });
+      for (let k = 0; k < items.length;) { let len = 0, j = k; while (j < items.length && (j === k || len + items[j].text.length < 14000)) len += items[j++].text.length; /* até ~14 mil letras por pedido */
+        const ch = items.slice(k, j); k = j;
+        const user = `Anotações da nota "${n.title || 'Sem título'}"${RevPlan.real(sb) ? ` (matéria: ${sb.name})` : ''}.\n\n` + ch.map((x) => `<pagina n="${x.i}">\n${x.text}\n</pagina>`).join('\n\n');
+        out.push({ kind: 'n', label: n.title || 'Sem título', items: ch, est: ch.length * 4, p: AI.params(this.SYS_NOTES, user, this.SCHEMA, 8000) }); }
+    }
+    return { reqs: out, skipped };
+  },
+  async qItems(onStep) {
+    const D = await this.load(); if (typeof Tec === 'undefined' || typeof RevPlan === 'undefined') return { reqs: [], skipped: 0 };
+    onStep && onStep('Juntando as questões que você errou…'); await RevPlan.loadQ();
+    const notes = new Map(), getN = async (id) => { if (!notes.has(id)) { let n = null; try { n = await DB.get('notes', id); } catch (_) {} notes.set(id, n); } return notes.get(id); };
+    const all = [], R = [...Tec.rev().values()]; let skipped = 0, k = 0;
+    for (const r of R) {
+      const key = 'q:' + r.id; if (D.src[key]) { skipped++; continue; } const qi = RevPlan.qi(r.id); if (!qi || !qi.ref) continue;
+      if (++k % 10 === 0) onStep && onStep(`Lendo o texto das questões… ${k}/${R.length}`);
+      let text = ''; try { const L = (await PdfFind.readPage(qi.ref)) || []; text = L.filter((l) => l[1] + l[2] / 2 >= qi.r[0] && l[1] + l[2] / 2 <= qi.r[1]).map((l) => l[0]).join('\n'); } catch (_) {}
+      if (text.replace(/\s/g, '').length < 30) continue; const n = await getN(qi.note), g = n && n.tec && n.tec.gab ? n.tec.gab[qi.num] : null;
+      const sb = r.subj && RevPlan.real(r.subj) ? r.subj.key : null;
+      all.push({ key, sig: 1, text: text.slice(0, 3500), g, st: r.st, nE: r.nE, mat: qi.mat, ass: qi.ass, src: { k: 'q', q: r.id, n: qi.note, num: qi.num }, sb });
+    }
+    const out = []; /* 8 questões por pedido, da mesma matéria */
+    const bySb = new Map(); for (const x of all) { const s = x.sb || '~'; if (!bySb.has(s)) bySb.set(s, []); bySb.get(s).push(x); }
+    for (const L of bySb.values()) for (let i = 0; i < L.length; i += 8) {
+      const ch = L.slice(i, i + 8).map((x, j) => ({ ...x, i: j + 1 }));
+      const user = ch.map((x) => `<questao n="${x.i}">\nMatéria: ${x.mat || '—'}${x.ass ? ' · Assunto: ' + x.ass : ''}\nGabarito oficial: ${x.g === 'C' ? 'CERTO' : x.g === 'E' ? 'ERRADO' : x.g || 'não informado'}\nSituação: ${x.st === 'duv' ? 'acertou com dúvida' : 'errou' + (x.nE > 1 ? ` (${x.nE} vezes)` : '')}\nEnunciado:\n${x.text}\n</questao>`).join('\n\n');
+      out.push({ kind: 'q', label: `${ch.length} questões`, items: ch, est: ch.length * 1.3, p: AI.params(this.SYS_Q, user, this.SCHEMA, 6000) });
+    }
+    return { reqs: out, skipped };
+  },
+  /* cartões que voltaram da IA → lista */
+  apply(req, res) {
+    const D = this.D, now = Date.now(), t0 = this.d0(now); let n = 0;
+    for (const c of (res && res.cards) || []) { const it = req.items.find((x) => x.i === c.i); const f = (c.f || '').trim(), b = (c.b || '').trim(); if (!it || !f || !b) continue;
+      D.list.push({ id: uid(), f, b, src: it.src, sb: it.sb, t: now + n, due: t0, iv: 0, ef: 2.5, r: 0, l: 0, ai: 1, u: now }); n++; }
+    for (const it of req.items) D.src[it.key] = it.sig; return n;
+  },
+
+  /* ---------- gerar: escolher → prévia do custo → agora ou em lote ---------- */
+  async genPanel(pre) {
+    await this.load(); await AI.init();
+    const subs = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const notesOf = (fid) => Object.keys(Store.heads).filter((id) => subjectOfNote(id).key === fid && !Store.heads[id].tec);
+    const pick = new Set(pre && pre.note ? ['note'] : ['q']), box = el('div', { class: 'fc-pick' });
+    const opt = (k, label, sub) => { const b = el('button', { class: 'fc-opt' + (pick.has(k) ? ' on' : ''), onclick: () => { pick.has(k) ? pick.delete(k) : pick.add(k); b.classList.toggle('on', pick.has(k)); } }, el('b', {}, label), sub ? el('small', {}, sub) : null); return b; };
+    if (pre && pre.note) box.append(opt('note', 'Esta nota', (Store.heads[pre.note] || {}).title || ''));
+    box.append(opt('q', 'Questões que errei ou marquei dúvida', 'Do caderno de erros e da revisão (o enunciado do TEC + gabarito)'));
+    for (const f of subs) { const n = notesOf(f.id).length; if (n) box.append(opt('f:' + f.id, 'Notas de ' + f.name, `${n} ${n === 1 ? 'nota' : 'notas'} (só a sua escrita e as caixas de texto)`)); }
+    const ok = await openModal({ title: 'Gerar flashcards', body: el('div', {}, el('p', { class: 'muted' }, 'Escolha de onde tirar os cartões. O que já virou cartão antes não é enviado de novo (não paga duas vezes). ' + (AI.hasKey() ? 'Antes de enviar, o app mostra o custo, e também dá para fazer pelo chat do Claude, sem gastar créditos.' : 'Sem a chave da API, os cartões são feitos pelo chat do Claude (sem gastar créditos).')), box), buttons: [{ label: 'Cancelar', value: false }, { label: 'Calcular custo', cls: 'primary', value: true }] });
+    if (!ok || !pick.size) return;
+    const st = el('p', { class: 'muted' }, 'Preparando…'); openModal({ title: 'Calculando o custo', body: st, buttons: [] }); const say = (t) => { st.textContent = t; };
+    let reqs = [], skipped = 0;
+    try {
+      if (pick.has('q')) { const r = await this.qItems(say); reqs.push(...r.reqs); skipped += r.skipped; }
+      const ids = new Set(); if (pick.has('note')) ids.add(pre.note); for (const k of pick) if (k.startsWith('f:')) for (const id of notesOf(k.slice(2))) ids.add(id);
+      if (ids.size) { const r = await this.notesItems([...ids], say); reqs.push(...r.reqs); skipped += r.skipped; }
+      if (!reqs.length) { closeModalTop(); toast(skipped ? 'Nada novo: tudo isso já virou cartão.' : 'Não achei texto para virar cartão (a escrita já foi lida pelo OCR?).', 3500); return; }
+      if (!AI.hasKey()) { closeModalTop(); return this.chatExport(reqs); }
+      let tin = 0, k = 0; for (const r of reqs) { say(`Contando tokens (grátis)… ${++k}/${reqs.length}`); r.tin = await AI.count(r.p); tin += r.tin; }
+      closeModalTop();
+      const nPg = reqs.filter((r) => r.kind === 'n').reduce((a, r) => a + r.items.length, 0), nQ = reqs.filter((r) => r.kind === 'q').reduce((a, r) => a + r.items.length, 0);
+      const estCards = Math.round(reqs.reduce((a, r) => a + r.est, 0)), tout = estCards * 75 + reqs.length * 600; /* cartão ~75 tokens + raciocínio e folga ~600 por pedido */
+      const cNow = AI.cost({ input_tokens: tin, output_tokens: tout }), cB = cNow / 2, bal = AI.balance();
+      const body = el('div', { class: 'fc-cost' },
+        el('p', {}, [nPg ? `${nPg} ${nPg === 1 ? 'página' : 'páginas'} de notas` : '', nQ ? `${nQ} ${nQ === 1 ? 'questão' : 'questões'}` : ''].filter(Boolean).join(' + ') + ` em ${reqs.length} ${reqs.length === 1 ? 'pedido' : 'pedidos'} (${AI.MODEL_NAME}).` + (skipped ? ` ${skipped} já tinham virado cartão e ficam de fora.` : '')),
+        el('div', { class: 'fc-crow' }, el('span', {}, 'Entrada (contada)'), el('b', {}, tin.toLocaleString('pt-BR') + ' tokens')),
+        el('div', { class: 'fc-crow' }, el('span', {}, `Saída (estimada, ~${estCards} cartões)`), el('b', {}, '~' + tout.toLocaleString('pt-BR') + ' tokens')),
+        el('div', { class: 'fc-crow big' }, el('span', {}, 'Custo agora'), el('b', {}, '~' + AI.usd(cNow))),
+        el('div', { class: 'fc-crow big' }, el('span', {}, 'Custo em lote (pronto em minutos, até algumas horas)'), el('b', {}, '~' + AI.usd(cB))),
+        bal != null ? el('div', { class: 'fc-crow' }, el('span', {}, 'Saldo estimado'), el('b', { class: bal - cB < 0.05 ? 'fc-warn' : '' }, `${AI.usd(bal)} → ${AI.usd(bal - cB)} (lote) · ${AI.usd(bal - cNow)} (agora)`)) : el('p', { class: 'muted' }, 'Dica: informe o saldo da conta em Configurações → Inteligência artificial para acompanhar quanto resta.'),
+        el('p', { class: 'muted' }, 'A saída é uma estimativa: o custo real (tokens que a API devolve) é descontado do saldo depois.'));
+      body.append(el('p', { class: 'muted' }, 'Sem gastar créditos: "Pelo chat" monta um texto para você colar no app do Claude (sua assinatura) e depois colar a resposta aqui.'));
+      const how = await openModal({ title: 'Prévia do custo', body, buttons: [{ label: 'Cancelar', value: null }, { label: 'Pelo chat (sem créditos)', value: 'c' }, ...(this.D.batch ? [] : [{ label: 'Em lote (metade do preço)', value: 'b' }]), { label: 'Gerar agora', cls: 'primary', value: 'n' }] });
+      if (how === 'n') await this.runNow(reqs); else if (how === 'b') await this.runBatch(reqs); else if (how === 'c') await this.chatExport(reqs);
+    } catch (e) { console.warn('cards', e); closeModalTop(); toast('Não deu para gerar: ' + AI.why(e), 6000); }
+  },
+  async runNow(reqs) {
+    const st = el('p', {}, 'Enviando…'), bar = el('i', {}), stop = { v: false };
+    openModal({ title: 'Gerando flashcards', body: el('div', { class: 'fc-run' }, st, el('div', { class: 'fc-bar' }, bar)), buttons: [{ label: 'Parar', action: () => { stop.v = true; } }] });
+    let made = 0, done = 0, err = null; const spent0 = AI.ledger().spent;
+    const one = async (r) => { if (stop.v || err) return; try { const res = await AI.run(r.p, 'cards'); made += this.apply(r, res); await this.save(); } catch (e) { if (e.status === 401 || /credit|billing/i.test(e.message || '')) err = e; else console.warn('cards req', e); }
+      done++; st.textContent = `${done} de ${reqs.length} pedidos · ${made} cartões · gasto ${AI.usd(AI.ledger().spent - spent0)}`; bar.style.width = (done / reqs.length) * 100 + '%'; };
+    const q = reqs.slice(); await Promise.all([0, 1].map(async () => { while (q.length && !stop.v && !err) await one(q.shift()); }));
+    closeModalTop(); this.refresh();
+    if (err) toast(AI.why(err) + (made ? ` (${made} cartões feitos antes)` : ''), 7000);
+    else toast(`${made} cartões novos · custou ${AI.usd(AI.ledger().spent - spent0)}`, 4000);
+  },
+  async runBatch(reqs) {
+    const map = {}, list = reqs.map((r, k) => { const id = 'r' + k; map[id] = { kind: r.kind, items: r.items.map((x) => ({ key: x.key, sig: x.sig, i: x.i, src: x.src, sb: x.sb })) }; return { custom_id: id, params: r.p }; });
+    const b = await AI.batchCreate(list); this.D.batch = { id: b.id, t: Date.now(), n: reqs.length, map }; await this.save();
+    toast('Enviado em lote. Os cartões aparecem sozinhos quando ficarem prontos (o app confere a cada 2 minutos).', 5000); this.refresh(); this.pollSoon(60000);
+  },
+  /* ---------- sem créditos: pelo chat do Claude (assinatura) ----------
+     O app monta um texto com as instruções + o material (cada item com um código k = chave da origem). Você cola no chat do Claude,
+     ele responde com um JSON {"traco_cards":1,"cards":[{k,f,b}]} e você cola aqui ("Colar cartões") ou importa o arquivo.
+     A chave k já diz a origem (q:<questão> ou p:<nota>:<página>): não precisa guardar nada do envio. */
+  CHAT_HEAD: 'Crie flashcards de estudo a partir do material abaixo, que vem do meu app de notas (Traço).\n' +
+    'Sou estudante de concursos públicos (ex.: Polícia Federal, PRF). Há dois tipos de item:\n' +
+    '1) <pagina>: texto das minhas anotações À MÃO, lido por reconhecimento de escrita (pode ter erros de leitura; corrija o óbvio pelo contexto e ignore o ilegível). Faça até 6 cartões por página, só do que está escrito, priorizando definições, exceções, prazos, números, listas curtas e diferenças entre conceitos. Página sem conteúdo de estudo = nenhum cartão.\n' +
+    '2) <questao>: questão que errei ou em que tive dúvida, com o gabarito oficial. Faça 1 cartão (2 se cobrar dois pontos diferentes) que ensine o ponto cobrado, mirando a pegadinha; siga o gabarito oficial.\n' +
+    'Cada cartão: um fato por cartão; frente = pergunta direta e curta; verso = resposta em até 2 frases (com o porquê, nas questões). Não invente fatos de fora do material.\n' +
+    'RESPONDA SOMENTE com um bloco de código JSON neste formato, copiando em "k" o código do item de onde o cartão saiu:\n' +
+    '```json\n{"traco_cards":1,"cards":[{"k":"código do item","f":"frente","b":"verso"}]}\n```\n',
+  itemBlock(x) {
+    if (x.src.k === 'q') return `<questao k="${x.key}">\nMatéria: ${x.mat || '—'}${x.ass ? ' · Assunto: ' + x.ass : ''}\nGabarito oficial: ${x.g === 'C' ? 'CERTO' : x.g === 'E' ? 'ERRADO' : x.g || 'não informado'}\nSituação: ${x.st === 'duv' ? 'acertei com dúvida' : 'errei' + (x.nE > 1 ? ` (${x.nE} vezes)` : '')}\nEnunciado:\n${x.text}\n</questao>`;
+    return `<pagina k="${x.key}" nota="${(x.nt || '').replace(/"/g, "'")}"${x.sn ? ` materia="${x.sn}"` : ''}>\n${x.text}\n</pagina>`;
+  },
+  chatParts(reqs, max = 60000) {
+    const items = reqs.flatMap((r) => r.items), parts = []; let cur = [];
+    const len = (L) => L.reduce((a, b) => a + b.length + 2, 0);
+    for (const it of items) { const b = this.itemBlock(it); if (cur.length && len(cur) + b.length > max) { parts.push(cur); cur = []; } cur.push(b); }
+    if (cur.length) parts.push(cur);
+    return parts.map((L, i) => this.CHAT_HEAD + (parts.length > 1 ? `\n(Parte ${i + 1} de ${parts.length}: responda só sobre os itens desta parte.)\n` : '') + '\n' + L.join('\n\n'));
+  },
+  async chatExport(reqs) {
+    const parts = this.chatParts(reqs), n = reqs.reduce((a, r) => a + r.items.length, 0), stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-');
+    const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copiado. Cole no chat do Claude.', 2200); } catch (_) { toast('Não deu para copiar; use Compartilhar', 2500); } };
+    const share = async (t, i) => { const f = new File([t], `traco-flashcards-${stamp}${parts.length > 1 ? '-parte' + (i + 1) : ''}.txt`, { type: 'text/plain' }); try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Material para flashcards' }); else downloadBlob(f, f.name); } catch (_) {} };
+    const rows = parts.map((t, i) => el('div', { class: 'fc-part' }, el('b', {}, parts.length > 1 ? `Parte ${i + 1} de ${parts.length}` : 'Material'), el('small', {}, `${Math.round(t.length / 1000)} mil letras`), el('button', { class: 'btn', onclick: () => copy(t) }, 'Copiar'), el('button', { class: 'btn ghost', onclick: () => share(t, i) }, 'Compartilhar')));
+    const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth() ? el('button', { class: 'btn ghost', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await this.toDrive(parts.join('\n\n=====\n\n'), stamp); toast('Enviado ao Drive (pasta Traço Notas › Flashcards)', 3000); } catch (er) { toast('Drive: ' + (er.message || er), 4000); } b.disabled = false; } }, 'Enviar ao Drive') : null;
+    await openModal({ title: 'Flashcards pelo chat do Claude', wide: true, body: el('div', { class: 'fc-chat' },
+      el('p', {}, `${n} itens prontos. Sem gastar créditos da API:`),
+      el('ol', {}, el('li', {}, 'Toque em "Copiar" (ou "Compartilhar" para mandar o arquivo) e cole numa conversa nova no app do Claude.'), el('li', {}, 'O Claude responde com um bloco de código JSON. Copie a resposta inteira.'), el('li', {}, 'Volte aqui: Flashcards → "Colar cartões". Os cartões entram com a matéria e a origem certas.')),
+      ...rows, drv ? el('p', { class: 'muted' }, 'Ou envie ao Drive: numa sessão do Claude com acesso ao seu Drive, peça "faça os flashcards do arquivo traco-flashcards mais recente" e importe o arquivo .json que ele te devolver.') : null, drv),
+      buttons: [{ label: 'Fechar' }, { label: 'Colar a resposta', cls: 'primary', action: () => { setTimeout(() => this.importPanel(), 50); } }] });
+  },
+  async toDrive(text, stamp) {
+    const job = async () => { const root = await Drive.ensureFolder(); let e = Drive.entry('fcdir'), dir = e && e.id;
+      if (dir) { try { const f = await Drive.api('GET', `https://www.googleapis.com/drive/v3/files/${dir}?fields=id,trashed`); if (f.trashed) dir = null; } catch (er) { if (er.status !== 404) throw er; dir = null; } }
+      if (!dir) { dir = (await Drive.createFolder('Flashcards', root, { traco: 'fcdir' })).id; await Drive.setEntry('fcdir', { id: dir, parent: root }); }
+      const b = 'traco' + uid(), body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: `traco-flashcards-${stamp}.txt`, parents: [dir], mimeType: 'text/plain', appProperties: { traco: 'fcreq' } })}\r\n--${b}\r\nContent-Type: text/plain\r\n\r\n`, text, `\r\n--${b}--`]);
+      return Drive.api('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { body, headers: { 'Content-Type': 'multipart/related; boundary=' + b } }); };
+    return navigator.locks ? navigator.locks.request('traco-drive', job) : job();
+  },
+  importPanel() {
+    const ta = el('textarea', { class: 'rp-in fc-ta', rows: 10, placeholder: 'Cole aqui a resposta do Claude (o bloco JSON)…' });
+    const file = el('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', style: { display: 'none' }, onchange: async () => { const f = file.files[0]; if (f) ta.value = await f.text(); } });
+    openModal({ title: 'Colar cartões', body: el('div', { class: 'fc-edit' }, el('p', { class: 'muted' }, 'Cole a resposta do chat do Claude ou escolha o arquivo .json que ele gerou. Pode colar várias respostas juntas.'), ta, file, el('button', { class: 'btn ghost', onclick: () => file.click() }, 'Escolher arquivo…')),
+      buttons: [{ label: 'Cancelar' }, { label: 'Importar', cls: 'primary', action: async () => { try { const r = await this.importText(ta.value); toast(`${r.n} cartões importados` + (r.skip ? ` · ${r.skip} ignorados (repetidos ou sem origem)` : ''), 3500); this.refresh(); } catch (e) { toast(e.message, 4000); return false; } } }] });
+  },
+  parseCards(t) {
+    const out = [], tryJ = (s) => { try { const j = JSON.parse(s); if (j && Array.isArray(j.cards)) out.push(...j.cards); else if (Array.isArray(j)) out.push(...j); return true; } catch (_) { return false; } };
+    if (tryJ(t.trim())) return out;
+    for (const m of t.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)) tryJ(m[1]);
+    if (!out.length) { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) tryJ(t.slice(a, b + 1)); }
+    return out;
+  },
+  async importText(t) {
+    await this.load(); const cs = this.parseCards(t || ''); if (!cs.length) throw new Error('Não achei cartões no texto. Cole o bloco JSON da resposta.');
+    let n = 0, skip = 0; const now = Date.now(), t0 = this.d0(now), have = new Set(this.D.list.map((c) => c.f + '\u0001' + c.b)), notes = new Map(), seen = new Set();
+    if (cs.some((c) => /^q:/.test(c.k || '')) && typeof RevPlan !== 'undefined') await RevPlan.loadQ();
+    const rev = typeof Tec !== 'undefined' ? Tec.rev() : new Map();
+    for (const c of cs) {
+      const k = String(c.k || ''), f = String(c.f || '').trim(), b = String(c.b || '').trim(); if (!f || !b || have.has(f + '\u0001' + b)) { skip++; continue; }
+      let src = null, sb = null, sig = 1;
+      if (k.startsWith('q:')) { const id = k.slice(2), qi = RevPlan.qi(id), r = rev.get(id); if (qi) src = { k: 'q', q: id, n: qi.note, num: qi.num }; if (r && r.subj && RevPlan.real(r.subj)) sb = r.subj.key; }
+      else if (k.startsWith('p:')) { const [, nid, pid] = k.split(':'); if (Store.heads[nid]) { if (!notes.has(nid)) notes.set(nid, await Store.getNote(nid)); const nt = notes.get(nid), pg = nt && nt.pages.find((p) => p.id === pid); if (pg) { src = { k: 'n', n: nid, p: pid }; sig = this.pageSig(pg); const s2 = subjectOfNote(nid); if (RevPlan.real(s2)) sb = s2.key; } } }
+      if (!src) { skip++; continue; }
+      this.D.list.push({ id: uid(), f, b, src, sb, t: now + n, due: t0, iv: 0, ef: 2.5, r: 0, l: 0, ai: 2, u: now }); have.add(f + '\u0001' + b); n++;
+      if (!seen.has(k)) { seen.add(k); this.D.src[k] = sig; }
+    }
+    await this.save(); return { n, skip };
+  },
+  pollSoon(ms) { clearTimeout(this._pt); this._pt = setTimeout(() => this.poll(), ms); },
+  async poll(manual) {
+    await this.load(); const B = this.D.batch; if (!B) return; await AI.init(); if (!AI.hasKey() || !navigator.onLine) return this.pollSoon(120000);
+    try {
+      const s = await AI.batchGet(B.id); B.st = s.processing_status; B.cnt = s.request_counts;
+      if (s.processing_status !== 'ended') { if (manual) toast(`Ainda gerando: ${(s.request_counts && s.request_counts.succeeded) || 0} de ${B.n} prontos`, 2500); this.refresh(); return this.pollSoon(120000); }
+      let made = 0, usd = 0, bad = 0;
+      for (const r of await AI.batchResults(B.id)) { const req = B.map[r.custom_id]; if (!req) continue;
+        if (r.result.type !== 'succeeded') { bad++; continue; } const m = r.result.message; usd += await AI.charge(m.usage, 'cards-lote', true);
+        try { const t = m.content.filter((x) => x.type === 'text').map((x) => x.text).join(''); made += this.apply(req, JSON.parse(t)); } catch (_) { bad++; } }
+      this.D.batch = null; await this.save(); this.refresh();
+      toast(`Flashcards prontos: ${made} cartões novos · custou ${AI.usd(usd)}` + (bad ? ` · ${bad} pedidos falharam (dá para gerar de novo)` : ''), 6000);
+    } catch (e) { console.warn('poll', e); if (manual) toast(AI.why(e), 4000); if (e.status === 404) { this.D.batch = null; await this.save(); this.refresh(); } else this.pollSoon(180000); }
+  },
+  async boot() { await this.load(); if (this.D.batch) this.pollSoon(8000); },
+
+  /* ---------- tela ---------- */
+  toSettings() { if (this._page) { this._page.remove(); this._page = null; } openSettings('Inteligência artificial'); },
+  refresh() { if (this._render && this._page && this._page.isConnected) this._render(); try { if (typeof HomeTop !== 'undefined' && HomeTop.refreshPlan) HomeTop.refreshPlan(); } catch (_) {} },
+  async open() {
+    await this.load(); await AI.init(); if (this._page && this._page.isConnected) this._page.remove();
+    const body = el('div', { class: 'fc-body' }), close = () => { page.remove(); this._page = null; };
+    const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
+    const page = el('div', { class: 'settings-page fc-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, 'Flashcards'), el('button', { class: 'btn fc-imp', onclick: () => this.importPanel() }, '📋 Colar cartões'), el('button', { class: 'btn primary fc-gen', onclick: () => this.genPanel() }, '✨ Gerar cartões')), body);
+    this.tab = this.tab || 'hoje';
+    const render = () => { body.innerHTML = ''; try { body.append(this.tab === 'todos' ? this.viewAll(render) : this.viewToday(render, close)); } catch (e) { console.error(e); body.append(el('p', { class: 'muted' }, 'Erro: ' + e.message)); } };
+    this._render = render; this._page = page; render(); document.body.append(page);
+  },
+  tabs(render) { return el('div', { class: 'xp-tabs fc-tabs' }, ...[['hoje', 'Para estudar'], ['todos', 'Todos os cartões']].map(([k, n]) => el('button', { class: 'xp-tab' + (this.tab === k ? ' on' : ''), onclick: () => { this.tab = k; render(); } }, n))); },
+  viewToday(render, close) {
+    const D = this.D, t = this.todo(), out = el('div', { class: 'fc-today' }, this.tabs(render));
+    if (!D.list.length) out.append(el('div', { class: 'fc-empty' }, el('b', {}, 'Nenhum cartão ainda'), el('p', {}, 'Toque em "Gerar cartões" e escolha as questões que você errou e/ou as notas de uma matéria. Com a chave da API, o app mostra o custo antes de enviar; sem ela (ou sem créditos), o material vai pelo chat do Claude e você cola a resposta em "Colar cartões".')));
+    if (D.batch) out.append(el('div', { class: 'fc-batch' }, el('span', {}, `⏳ Gerando em lote desde ${new Date(D.batch.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${D.batch.cnt ? (D.batch.cnt.succeeded || 0) + ' de ' + D.batch.n + ' prontos' : D.batch.n + ' pedidos'}`), el('button', { class: 'btn', onclick: () => this.poll(true) }, 'Conferir agora')));
+    if (D.list.length) {
+      const n = t.rev.length + t.nw.length;
+      out.append(el('div', { class: 'fc-hero' }, el('div', {}, el('b', {}, n ? `${n} ${n === 1 ? 'cartão' : 'cartões'} para hoje` : 'Tudo em dia ✓'), el('small', {}, `${t.rev.length} revisões · ${t.nw.length} novos (até ${this.newLimit()} novos por dia)`)),
+        n ? el('button', { class: 'btn primary', onclick: () => this.study(null) }, 'Estudar') : null));
+      const by = new Map(); for (const c of D.list) { if (c.sus) continue; const s = this.subj(c), o = by.get(s.key) || { s, tot: 0 }; o.tot++; by.set(s.key, o); }
+      const rows = [...by.values()].map((o) => { const x = this.todo(o.s.key), k = x.rev.length + x.nw.length; return el('button', { class: 'fc-srow', disabled: !k, onclick: () => this.study(o.s.key) }, el('i', { class: 'sr-dot', style: { background: o.s.color } }), el('span', {}, o.s.name), el('small', {}, `${o.tot} ${o.tot === 1 ? 'cartão' : 'cartões'}`), el('b', {}, k ? k + ' hoje ▶' : '✓')); });
+      out.append(el('div', { class: 'fc-subjs' }, el('h3', {}, 'Por matéria'), ...rows));
+    }
+    const bal = AI.balance();
+    out.append(el('p', { class: 'muted fc-bal' }, `${AI.MODEL_NAME} · gasto até agora ${AI.usd(AI.spentAll())}` + (bal != null ? ` · saldo estimado ${AI.usd(bal)}` : ''), ' · ', el('a', { href: '#', onclick: (e) => { e.preventDefault(); Cards.toSettings(); } }, 'ajustes')));
+    return out;
+  },
+  viewAll(render) {
+    const D = this.D, out = el('div', { class: 'fc-all' }, this.tabs(render)), q = el('input', { class: 'rp-in fc-q', type: 'search', placeholder: 'Buscar nos cartões…', value: this._q || '' }), list = el('div', { class: 'fc-list' });
+    const paint = () => { this._q = q.value; const s = q.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); list.innerHTML = '';
+      const L = D.list.filter((c) => !s || (c.f + ' ' + c.b).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(s)).sort((a, b) => b.t - a.t);
+      for (const c of L.slice(0, 300)) { const sb = this.subj(c); list.append(el('button', { class: 'fc-row' + (c.sus ? ' sus' : ''), onclick: () => this.edit(c, paint) }, el('i', { class: 'sr-dot', style: { background: sb.color } }), el('span', { class: 'fc-rf' }, c.f), el('span', { class: 'fc-rb' }, c.b), el('small', {}, c.sus ? 'suspenso' : c.r + c.l === 0 ? 'novo' : 'volta ' + new Date(c.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })))); }
+      if (L.length > 300) list.append(el('p', { class: 'muted' }, `Mostrando 300 de ${L.length}. Use a busca.`)); if (!L.length) list.append(el('p', { class: 'muted' }, 'Nenhum cartão.')); };
+    q.oninput = debounce(paint, 200); paint(); out.append(q, list); return out;
+  },
+  async goSrc(c) {
+    const s = c.src || {}; if (this._page) { this._page.remove(); this._page = null; } $$('.fc-study').forEach((x) => x.remove());
+    if (s.k === 'q' && typeof Tec !== 'undefined') return Tec.openQ(s.n, s.q);
+    if (s.k === 'n' && Store.heads[s.n]) { await App.openNote(s.n); const i = Editor.note ? Editor.note.pages.findIndex((p) => p.id === s.p) : -1; if (i >= 0) Editor.goToPage(i); return; }
+    toast('A origem deste cartão não existe mais', 2500);
+  },
+  edit(c, done) {
+    const fIn = el('textarea', { class: 'rp-in fc-ta', rows: 3 }, c.f), bIn = el('textarea', { class: 'rp-in fc-ta', rows: 4 }, c.b);
+    const sus = UI.check('Suspender (não aparece no estudo)', !!c.sus, (v) => { c.sus = v ? 1 : 0; });
+    openModal({ title: 'Cartão', body: el('div', { class: 'fc-edit' }, el('label', {}, 'Frente', fIn), el('label', {}, 'Verso', bIn), sus, el('button', { class: 'btn ghost', onclick: () => { closeModalTop(); this.goSrc(c); } }, c.src && c.src.k === 'q' ? 'Ver a questão' : 'Ver na nota')),
+      buttons: [{ label: 'Excluir', cls: 'danger', action: async () => { if (!(await confirmBox('Excluir cartão', 'Ele sai da lista (a origem continua marcada como usada).', 'Excluir', true))) return false; this.D.list = this.D.list.filter((x) => x !== c); await this.save(); done && done(); } },
+        { label: 'Cancelar' }, { label: 'Salvar', cls: 'primary', action: async () => { const f = fIn.value.trim(), b = bIn.value.trim(); if (!f || !b) { toast('Frente e verso não podem ficar vazios'); return false; } if (f !== c.f || b !== c.b) c.ed = 1; c.f = f; c.b = b; c.u = Date.now(); await this.save(); done && done(); } }] });
+  },
+  /* sessão de estudo: frente → "Mostrar resposta" → Errei / Difícil / Bom / Fácil */
+  study(sb) {
+    const t = this.todo(sb), q = [...t.rev, ...t.nw]; if (!q.length) return toast('Nada para hoje aqui ✓', 1800);
+    let i = 0, shown = false, ok = 0, tot = q.length; const box = el('div', { class: 'fc-card' }), foot = el('div', { class: 'fc-foot' }), top = el('div', { class: 'fc-top' });
+    const close = () => { wrap.remove(); this.refresh(); };
+    const backB = el('button', { class: 'cbtn round', title: 'Sair', onclick: close }); backB.innerHTML = icon('arrowLeft');
+    const wrap = el('div', { class: 'settings-page fc-study' }, el('header', { class: 'sp-head' }, backB, top), el('div', { class: 'fc-stage' }, box), foot);
+    const paint = () => {
+      const c = q[i]; if (!c) { box.innerHTML = ''; box.append(el('div', { class: 'fc-done' }, el('b', {}, 'Fim por hoje 🎉'), el('p', {}, `${ok} de ${tot} lembrados de primeira.`))); foot.innerHTML = ''; foot.append(el('button', { class: 'btn primary', onclick: close }, 'Fechar')); top.textContent = ''; return; }
+      const sbj = this.subj(c); top.innerHTML = ''; top.append(el('span', { class: 'fc-prog' }, `${Math.min(i + 1, q.length)} / ${q.length}`), el('span', { class: 'fc-tsub' }, el('i', { class: 'sr-dot', style: { background: sbj.color } }), sbj.name, c.r + c.l === 0 ? el('em', {}, ' · novo') : null));
+      box.innerHTML = ''; box.append(el('div', { class: 'fc-f' }, c.f), shown ? el('div', { class: 'fc-b' }, c.b) : null,
+        el('div', { class: 'fc-tools' }, el('button', { class: 'btn ghost', onclick: () => this.goSrc(c) }, c.src && c.src.k === 'q' ? '📄 Ver a questão' : '📄 Ver na nota'), el('button', { class: 'btn ghost', onclick: () => this.edit(c, paint) }, '✏️ Editar')));
+      foot.innerHTML = '';
+      if (!shown) foot.append(el('button', { class: 'btn primary fc-show', onclick: () => { shown = true; paint(); } }, 'Mostrar resposta'));
+      else foot.append(...[['Errei', 0, 'r'], ['Difícil', 1, 'h'], ['Bom', 2, 'g'], ['Fácil', 3, 'e']].map(([n, g, cl]) => el('button', { class: 'btn fc-g fc-gr-' + cl, onclick: () => {
+        const first = !c._seen; c._seen = 1; if (g > 0 && first) ok++; this.grade(c, g); delete c._seen;
+        if (g === 0) { c._seen = 1; q.splice(Math.min(q.length, i + 4), 0, c); } i++; shown = false; paint(); } }, el('b', {}, n), el('small', {}, this.ivLabel(this.next(c, g).iv)))));
+    };
+    paint(); document.body.append(wrap);
+  },
+
+  /* ---------- Configurações → Inteligência artificial ---------- */
+  settingsSection() {
+    const S = Store.settings, sec = el('div', { class: 'set-sec' }, el('h3', {}, 'Inteligência artificial')), box = el('div', { class: 'fc-set' });
+    const paint = async () => {
+      await AI.init(); box.innerHTML = '';
+      const kIn = el('input', { type: 'password', class: 'rp-in', placeholder: AI.hasKey() ? 'Chave salva (cole outra para trocar)' : 'sk-ant-…', autocomplete: 'off' });
+      const bIn = el('input', { type: 'number', class: 'rp-in', min: 0, step: '0.01', placeholder: 'ex.: 4,68', style: { maxWidth: '120px' } });
+      const nIn = el('input', { type: 'number', class: 'rp-in', min: 0, max: 200, value: this.newLimit(), style: { maxWidth: '90px' } });
+      const L = AI.ledger(), bal = AI.balance();
+      box.append(
+        el('p', {}, `Gera flashcards das suas notas e das questões que você erra com o ${AI.MODEL_NAME}, usando a API da sua organização do Claude (paga por uso, com os créditos da conta). Só o texto vai para a IA: a sua escrita lida pelo OCR e o enunciado das questões. PDFs das aulas não são lidos.`),
+        el('h4', { class: 'set-sub' }, 'Chave da API'),
+        el('p', { class: 'muted' }, AI.hasKey() ? '✓ Chave salva neste aparelho. Ela não vai para o backup do Drive: em outro aparelho, cole de novo.' : 'Crie uma chave em platform.claude.com → API keys e cole aqui. Ela fica só neste aparelho.'),
+        el('div', { class: 'fc-krow' }, kIn, el('button', { class: 'btn primary', onclick: async () => { if (!kIn.value.trim()) return toast('Cole a chave primeiro'); await AI.setKey(kIn.value); toast('Chave salva', 1500); paint(); } }, 'Salvar'),
+          AI.hasKey() ? el('button', { class: 'btn', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await AI.test(); toast('Chave funcionando ✓', 2000); } catch (er) { toast(AI.why(er), 5000); } b.disabled = false; } }, 'Testar') : null,
+          AI.hasKey() ? el('button', { class: 'btn ghost', onclick: async () => { if (await confirmBox('Apagar a chave', 'O app deixa de gerar cartões até você colar outra.', 'Apagar', true)) { await AI.setKey(''); paint(); } } }, 'Apagar') : null),
+        el('h4', { class: 'set-sub' }, 'Saldo'),
+        el('p', { class: 'muted' }, 'A API não informa o saldo ao app. Digite o saldo da conta (veja em platform.claude.com → Billing) e o app desconta o custo exato de cada uso.'),
+        el('div', { class: 'stg' },
+          el('div', { class: 'stg-row' }, el('span', {}, 'Saldo estimado', L.bal0 != null ? el('small', {}, `${AI.usd(L.bal0)} informados em ${new Date(L.at).toLocaleDateString('pt-BR')} − ${AI.usd(L.spent)} gastos desde então`) : el('small', {}, 'informe o saldo abaixo')), el('b', { class: bal != null && bal < 0.3 ? 'fc-warn' : '' }, AI.usd(bal))),
+          el('div', { class: 'stg-row' }, el('span', {}, 'Gasto total com a IA', el('small', {}, `${(L.log || []).length} pedidos`)), el('b', {}, AI.usd(AI.spentAll())))),
+        el('div', { class: 'fc-krow' }, el('span', {}, 'Saldo atual US$'), bIn, el('button', { class: 'btn', onclick: async () => { const v = parseFloat(String(bIn.value).replace(',', '.')); if (!(v >= 0)) return toast('Digite o saldo em dólar'); await AI.setBalance(v); toast('Saldo atualizado', 1500); paint(); } }, 'Atualizar saldo'),
+          el('a', { class: 'btn ghost', href: AI.BILLING, target: '_blank', rel: 'noopener' }, 'Ver saldo real')),
+        el('h4', { class: 'set-sub' }, 'Estudo'),
+        el('div', { class: 'fc-krow' }, el('span', {}, 'Cartões novos por dia'), nIn, el('small', { class: 'muted' }, 'as revisões vencidas sempre aparecem')));
+      nIn.onchange = () => { S.fcNew = clamp(Math.round(+nIn.value || 0), 0, 200); Store.saveSettings(); };
+    };
+    paint(); sec.append(box); sec._sum = () => (AI.hasKey() ? 'Chave salva' : 'Sem chave') + (AI.balance() != null ? ' · saldo estimado ' + AI.usd(AI.balance()) : ''); return sec;
+  },
+};

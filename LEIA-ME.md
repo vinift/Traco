@@ -153,6 +153,16 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.0.0 — Flashcards com IA
+
+- **Flashcards** (barra lateral → Flashcards, ou ⋯ da nota → "Gerar flashcards desta nota"): cartões criados a partir das **suas notas** (a escrita lida pelo OCR e as caixas de texto) e das **questões que você errou ou marcou dúvida** (enunciado do TEC + gabarito). Os PDFs das aulas não são lidos.
+- **Gerar com a IA (Claude Sonnet 5.5):** cole a chave da API da sua organização em Configurações → Inteligência artificial (ela fica só no tablet, não vai para o backup). Antes de enviar, o app conta os tokens (grátis) e mostra o custo: **agora** ou **em lote** (metade do preço, fica pronto em minutos a algumas horas; o app confere sozinho a cada 2 minutos).
+- **Saldo estimado:** a API não informa o saldo da conta, então você digita o saldo uma vez e o app desconta o custo exato de cada uso.
+- **Sem créditos: pelo chat do Claude.** O app monta o material ("Copiar" ou "Compartilhar") para você colar numa conversa do app do Claude (sua assinatura); a resposta vem num bloco JSON que você cola em Flashcards → "Colar cartões" (ou importa o arquivo). Com o Drive conectado, dá para "Enviar ao Drive" (pasta Traço Notas › Flashcards) e pedir a uma sessão do Claude com acesso ao Drive que faça os cartões.
+- O que já virou cartão não é enviado de novo (não paga duas vezes).
+- **Estudo com repetição espaçada:** frente → "Mostrar resposta" → Errei / Difícil / Bom / Fácil (cada botão mostra quando o cartão volta). Até 20 cartões novos por dia (ajustável). Na tela inicial aparece "🃏 N flashcards para hoje".
+- Os cartões vão no backup do Drive e na cópia do tablet.
+
 ## Novidades da v1.92.1
 
 - **Excluir várias sessões de uma vez** (Relatório → Sessões): toque em "Selecionar" e depois nas sessões (a sessão inteira, com todos os trechos) ou em "Selecionar o dia"; a barra de baixo mostra quanto vai sair e tem o botão Excluir. Logo depois aparece "Desfazer".

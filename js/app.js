@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '1.92.1',
+  version: '2.0.0',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -23,6 +23,7 @@ const App = {
     Drive.refreshStatus();
     await Promise.race([tmr, new Promise((r) => setTimeout(r, 700))]); /* v1.88: os cartões da tela inicial (estudo, plano) já entram no 1º desenho, sem empurrar as pastas depois */
     this.restorePlace(); Library.show(); PdfOpen.init();
+    setTimeout(() => { try { Cards.boot().then(() => HomeTop.refreshPlan && HomeTop.refreshPlan()); } catch (e) { console.warn('cartões', e); } }, 1200); /* v2.0: flashcards (lote pendente + contagem da tela inicial) */
     setTimeout(async () => { /* v1.34: cadernos de questões/erros criados antes das capas ganham os dados da capa no índice */
       try { const ids = [...Store.folders.map((f) => f.qNote), Store.settings.tecErrNote].filter((id) => id && Store.heads[id] && Store.heads[id].qb === undefined); for (const id of ids) { const n = await Store.getNote(id); if (n) await Store.putNote(n, { sync: false }); } if (ids.length) Library.render(); } catch (e) { console.warn('capas', e); }
     }, 1500);
@@ -133,7 +134,8 @@ const App = {
   wire() {
     on(['btnNewNote2'], async () => { const n = await newNoteDialog(Library.folder); if (n) this.openNote(n.id); });
     on(['btnSettings'], () => openSettings());
-    on(['btnSideReport'], () => { if (typeof StudyReport !== 'undefined') StudyReport.open(); }); /* v1.89: relatório na barra lateral */
+    on(['btnSideReport'], () => { if (typeof StudyReport !== 'undefined') StudyReport.open(); });
+    on(['btnSideCards'], () => { if (typeof Cards !== 'undefined') Cards.open(); }); /* v2.0 */ /* v1.89: relatório na barra lateral */
     /* v0.38.1: botões "Recentes" e "Estudo" saíram da barra lateral (Notas recentes + cartão Estudo de hoje) */
     on(['btnEdSettings'], (e) => NoteMenu.open(e.currentTarget));
     on(['btnUpdate'], (e) => this.checkUpdate(e.currentTarget));
