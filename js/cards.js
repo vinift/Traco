@@ -29,6 +29,8 @@ const Cards = {
   async save() { await DB.put('meta', this.D, 'cards'); try { if (typeof Drive !== 'undefined' && Drive.configured() && Drive.later) Drive.later(20000); } catch (_) {} },
   d0(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); },
   dk(t) { return StudyTimer.dayKey(t); },
+  /* v2.3.6: "Não lembrei" volta depois deste tempo (min; S.fcAgain, padrão 10) — antes voltava 4 cartões depois */
+  againMin() { const v = Store.settings.fcAgain; return v == null ? 10 : clamp(+v || 0, 1, 240); },
   newLimit() { const v = Store.settings.fcNew; return v == null ? this.NEW_DEF : Math.max(0, +v); },
   newLeft() { const D = this.D, k = this.dk(Date.now()); return Math.max(0, this.newLimit() - (D.day && D.day.d === k ? D.day.n : 0)); },
   subj(c) { return c.sb ? subjectOfNote('f:' + c.sb) : { key: '~', name: 'Sem matéria', color: 'var(--muted)' }; },
@@ -53,7 +55,7 @@ const Cards = {
   },
   grade(c, g) {
     const was = c.r + c.l === 0, n = this.next(c, g), now = Date.now();
-    c.iv = n.iv; c.ef = n.ef; c.u = now; if (g === 0) { c.l = (c.l || 0) + 1; c.due = now + 10 * 60000; } else { c.r = (c.r || 0) + 1; c.due = this.d0(now) + n.iv * 864e5; }
+    c.iv = n.iv; c.ef = n.ef; c.u = now; if (g === 0) { c.l = (c.l || 0) + 1; c.due = now + this.againMin() * 60000; } else { c.r = (c.r || 0) + 1; c.due = this.d0(now) + n.iv * 864e5; }
     if (was) { const k = this.dk(now), D = this.D; if (!D.day || D.day.d !== k) D.day = { d: k, n: 0 }; D.day.n++; }
     this.save();
   },
@@ -332,9 +334,12 @@ const Cards = {
     if (opt.rev && q.length < (opt.fill || 1)) { const have = new Set(q.map((c) => c.id)); q = q.concat(this.D.list.filter((c) => !c.sus && !have.has(c.id) && this.inSb(c, sb)).sort((a, b) => a.due - b.due).slice(0, Math.max(20, opt.fill || 0) - q.length)); } /* revisão: sem nada vencido (ou pouco, com fill) revisa os próximos */
     if (!q.length) return toast(opt.rev ? 'Nenhum flashcard desta matéria ainda' : 'Nada para hoje aqui ✓', 2200);
     if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && !Array.isArray(sb) && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
-    let i = 0, flip = false, ok = 0; const tot = q.length, hist = [], seen = new Set();
+    let i = 0, flip = false, ok = 0, wait = [], wt = 0; const tot = q.length, hist = [], seen = new Set(); /* wait = [{c, at}]: cartões de "Não lembrei" esperando o tempo */
+    { const now = Date.now(); q = q.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco (sessão anterior) esperam o resto do tempo */
     const stack = el('div', { class: 'fc-stack' }), top = el('div', { class: 'fc-top' }), bar = el('i', {});
-    const close = () => { document.removeEventListener('keydown', key); wrap.remove(); this.refresh(); };
+    const close = () => { clearTimeout(wt); document.removeEventListener('keydown', key); wrap.remove(); this.refresh(); };
+    const pull = (all) => { const now = Date.now(); wait.sort((a, b) => a.at - b.at); const back = []; while (wait.length && (all || wait[0].at <= now)) { back.push(wait.shift().c); if (all === 1) break; } if (back.length) q.splice(i, 0, ...back); };
+    const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? Math.ceil(s / 60) + ' min' : s + ' s'; };
     const backB = el('button', { class: 'cbtn round', title: 'Sair', onclick: close }); backB.innerHTML = icon('arrowLeft');
     const B = (cls, lab, tip, fn) => el('button', { class: 'fc-cb ' + cls, title: tip, onclick: fn }, lab);
     const ctr = el('div', { class: 'fc-ctrl' }, B('sm', '↶', 'Voltar ao anterior (arraste para baixo)', () => undo()), B('no', '✗', 'Não lembrei (arraste para a esquerda)', () => out(0)), B('sm fl', '⟲', 'Virar', () => turn()), B('yes', '✓', 'Lembrei (arraste para a direita)', () => out(2)), B('sm', '⤼', 'Próximo, sem responder (arraste para cima)', () => skip()));
@@ -345,11 +350,16 @@ const Cards = {
       el('div', { class: 'fc-tools' }, el('button', { class: 'fc-tb', onclick: (e) => { e.stopPropagation(); this.goSrc(c); } }, c.src && c.src.k === 'q' ? '📄 questão' : '📄 nota'), el('button', { class: 'fc-tb', onclick: (e) => { e.stopPropagation(); this.edit(c, paint); } }, '✏️ editar'))); };
     let card = null, inner = null, stamp = null;
     const paint = () => {
-      stack.innerHTML = ''; bar.style.width = (Math.min(i, q.length) / q.length) * 100 + '%';
+      clearTimeout(wt); pull(); stack.innerHTML = ''; const all = q.length + wait.length; bar.style.width = (Math.min(i, all) / Math.max(1, all)) * 100 + '%';
       const c = q[i]; top.innerHTML = '';
+      if (!c && wait.length) { /* só sobraram os que esperam o tempo: mostra quanto falta e volta sozinho */
+        ctr.style.visibility = hint.style.visibility = 'hidden'; const left = wait[0].at - Date.now(), tx = el('p', {}, '');
+        const upd = () => { const ms = Math.max(0, wait[0] ? wait[0].at - Date.now() : 0); tx.textContent = `${wait.length} ${wait.length === 1 ? 'cartão volta' : 'cartões voltam'} em ${mmss(ms)} (os que você não lembrou).`; if (ms <= 0) return paint(); wt = setTimeout(upd, ms > 60000 ? 15000 : 1000); };
+        stack.append(el('div', { class: 'fc-done' }, el('b', {}, 'Pausa curta ⏳'), tx, el('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' } }, hist.length ? el('button', { class: 'btn', onclick: () => undo() }, '↶ Desfazer o último') : null, el('button', { class: 'btn', onclick: close }, 'Sair (voltam mais tarde)'), el('button', { class: 'btn primary', onclick: () => { pull(1); paint(); } }, 'Revisar agora'))));
+        upd(); return; }
       if (!c) { ctr.style.visibility = hint.style.visibility = 'hidden'; stack.append(el('div', { class: 'fc-done' }, el('b', {}, 'Fim por hoje 🎉'), el('p', {}, `${ok} de ${tot} lembrados de primeira.`), el('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center' } }, hist.length ? el('button', { class: 'btn', onclick: () => undo() }, '↶ Desfazer o último') : null, el('button', { class: 'btn' + (opt.after ? '' : ' primary'), onclick: close }, 'Fechar'), opt.after ? el('button', { class: 'btn primary', onclick: () => { close(); opt.after(); } }, opt.afterLabel || 'Continuar') : null))); return; }
       ctr.style.visibility = hint.style.visibility = '';
-      top.append(...[el('span', { class: 'fc-prog' }, `${i + 1} / ${q.length}`), c.r + c.l === 0 ? el('em', { class: 'fc-new' }, 'novo') : null, opt.rev ? el('span', { class: 'fc-revt' }, '🔄 revisão') : null].filter(Boolean));
+      top.append(...[el('span', { class: 'fc-prog' }, `${i + 1} / ${q.length + wait.length}`), c.r + c.l === 0 ? el('em', { class: 'fc-new' }, 'novo') : null, opt.rev ? el('span', { class: 'fc-revt' }, '🔄 revisão') : null].filter(Boolean));
       for (let k = Math.min(q.length - 1, i + 2); k > i; k--) { const sbj = this.subj(q[k]), b = el('div', { class: 'fc-sc behind' }); b.style.setProperty('--d', k - i); b.style.setProperty('--sc', sbj.color); stack.append(b); }
       const sbj = this.subj(c); flip = false;
       inner = el('div', { class: 'fc-inner' }, face(c, false), face(c, true)); stamp = el('div', { class: 'fc-stamp' });
@@ -358,11 +368,11 @@ const Cards = {
     const turn = () => { if (!card) return; flip = !flip; inner.classList.toggle('flip', flip); };
     const fly = (dx, dy, done) => { if (!card) return done(); const c = card; card = null; const m = (c.style.transform.match(/rotate\((-?[\d.]+)deg\)/) || [])[1] || dx / 25; c.style.transition = 'transform .3s cubic-bezier(.4,0,1,1), opacity .3s'; c.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${m * 1.6}deg)`; c.style.opacity = '0'; setTimeout(done, 230); };
     const out = (g) => { const c = q[i]; if (!c || !card) return; const W = window.innerWidth;
-      hist.push({ c, s: { iv: c.iv, ef: c.ef, due: c.due, r: c.r, l: c.l, u: c.u }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), i, ok });
-      if (g > 0 && !seen.has(c.id)) ok++; seen.add(c.id); this.grade(c, g); if (g === 0) q.splice(Math.min(q.length, i + 4), 0, c);
+      hist.push({ c, s: { iv: c.iv, ef: c.ef, due: c.due, r: c.r, l: c.l, u: c.u }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), w: wait.map((x) => ({ ...x })), i, ok });
+      if (g > 0 && !seen.has(c.id)) ok++; seen.add(c.id); this.grade(c, g); if (g === 0) { q.splice(i, 1); i--; wait.push({ c, at: c.due }); } /* v2.3.6: volta pelo tempo (fora da fila até c.due) */
       const v = [[-W, 40], [0, W], [W, 40], [0, -W]][g]; fly(v[0], v[1], () => { i++; paint(); }); };
-    const skip = (up) => { const c = q[i]; if (!c || q.length - i < 2) return toast('É o último cartão', 1200); hist.push({ c: null, q: q.slice(), i, ok }); fly(up ? 0 : window.innerWidth, up ? -window.innerHeight : -60, () => { q.splice(i, 1); q.push(c); paint(); }); };
-    const undo = () => { const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); if (h.c) { Object.assign(h.c, h.s); this.D.day = h.day; this.save(); } q = h.q; i = h.i; ok = h.ok; paint(); };
+    const skip = (up) => { const c = q[i]; if (!c || q.length - i < 2) return toast('É o último cartão', 1200); hist.push({ c: null, q: q.slice(), w: wait.map((x) => ({ ...x })), i, ok }); fly(up ? 0 : window.innerWidth, up ? -window.innerHeight : -60, () => { q.splice(i, 1); q.push(c); paint(); }); };
+    const undo = () => { const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); if (h.c) { Object.assign(h.c, h.s); this.D.day = h.day; this.save(); } q = h.q; if (h.w) wait = h.w; i = h.i; ok = h.ok; paint(); };
     /* v2.0.4: o cartão segue o dedo 1:1 (pedido: "segurar e levar pro lado e ele acompanha"). Antes o texto do cartão tinha rolagem
        própria e o navegador tomava o gesto (pointercancel → o cartão voltava). Agora touch-action:none no cartão inteiro, posição
        aplicada a cada quadro (rAF), giro conforme o ponto pego, o cartão de trás cresce enquanto arrasta, e soltar rápido arremessa. */
@@ -398,7 +408,7 @@ const Cards = {
       await AI.init(); box.innerHTML = '';
       const kIn = el('input', { type: 'password', class: 'rp-in', placeholder: AI.hasKey() ? 'Chave salva (cole outra para trocar)' : 'sk-ant-…', autocomplete: 'off' });
       const bIn = el('input', { type: 'number', class: 'rp-in', min: 0, step: '0.01', placeholder: 'ex.: 4,68', style: { maxWidth: '120px' } });
-      const nIn = el('input', { type: 'number', class: 'rp-in', min: 0, max: 200, value: this.newLimit(), style: { maxWidth: '90px' } });
+      const nIn = el('input', { type: 'number', class: 'rp-in', min: 0, max: 200, value: this.newLimit(), style: { maxWidth: '90px' } }), aIn = el('input', { type: 'number', class: 'rp-in', min: 1, max: 240, value: this.againMin(), style: { maxWidth: '80px' } });
       const L = AI.ledger(), bal = AI.balance();
       box.append(
         el('p', {}, `Gera flashcards das suas notas e das questões que você erra com o ${AI.MODEL_NAME}, usando a API da sua organização do Claude (paga por uso, com os créditos da conta). Só o texto vai para a IA: a sua escrita lida pelo OCR e o enunciado das questões. PDFs das aulas não são lidos.`),
@@ -415,8 +425,9 @@ const Cards = {
         el('div', { class: 'fc-krow' }, el('span', {}, 'Saldo atual US$'), bIn, el('button', { class: 'btn', onclick: async () => { const v = parseFloat(String(bIn.value).replace(',', '.')); if (!(v >= 0)) return toast('Digite o saldo em dólar'); await AI.setBalance(v); toast('Saldo atualizado', 1500); paint(); } }, 'Atualizar saldo'),
           el('a', { class: 'btn ghost', href: AI.BILLING, target: '_blank', rel: 'noopener' }, 'Ver saldo real')),
         el('h4', { class: 'set-sub' }, 'Estudo'),
-        el('div', { class: 'fc-krow' }, el('span', {}, 'Cartões novos por dia'), nIn, el('small', { class: 'muted' }, 'as revisões vencidas sempre aparecem')));
-      nIn.onchange = () => { S.fcNew = clamp(Math.round(+nIn.value || 0), 0, 200); Store.saveSettings(); };
+        el('div', { class: 'fc-krow' }, el('span', {}, 'Cartões novos por dia'), nIn, el('small', { class: 'muted' }, 'as revisões vencidas sempre aparecem')),
+        el('div', { class: 'fc-krow' }, el('span', {}, '"Não lembrei" volta depois de'), aIn, el('span', {}, 'min'), el('small', { class: 'muted' }, 'enquanto isso, seguem os outros cartões')));
+      nIn.onchange = () => { S.fcNew = clamp(Math.round(+nIn.value || 0), 0, 200); Store.saveSettings(); }; aIn.onchange = () => { S.fcAgain = clamp(Math.round(+aIn.value || 10), 1, 240); aIn.value = S.fcAgain; Store.saveSettings(); };
     };
     paint(); sec.append(box); sec._sum = () => (AI.hasKey() ? 'Chave salva' : 'Sem chave') + (AI.balance() != null ? ' · saldo estimado ' + AI.usd(AI.balance()) : ''); return sec;
   },
