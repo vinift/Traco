@@ -453,7 +453,7 @@ const Drive = {
   async query(q) {
     const out = []; let pageToken = '';
     do {
-      const r = await this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q + ' and trashed=false')}&fields=nextPageToken,files(id,name,parents,appProperties,size,modifiedTime)&pageSize=1000${pageToken ? '&pageToken=' + pageToken : ''}`);
+      const r = await this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q + ' and trashed=false')}&fields=nextPageToken,files(id,name,parents,appProperties,size,modifiedTime,createdTime)&pageSize=1000${pageToken ? '&pageToken=' + pageToken : ''}`);
       out.push(...r.files); pageToken = r.nextPageToken || '';
     } while (pageToken);
     return out;
@@ -613,13 +613,24 @@ const Drive = {
         r.free = free; if (free >= 0 && free < r.totalBytes * 3 + 300 * 1048576) throw Object.assign(new Error(`pouco espaço livre no tablet (${fmtBytes(free)}) para restaurar ${fmtBytes(r.totalBytes)} (os arquivos ocupam mais depois de descompactados). Libere espaço e tente de novo.`), { space: true }); }
       catch (e) { if (e.space) throw e; }
       r.phase = 'Lista de pastas e notas'; tick();
-      for (const f of uniq(libsP, libsN)) { try { const j = await this.download(f, 'json'); this.mergeFades(j); const sc = (j.folders || []).length + Object.keys(j.heads || {}).length; if (sc > best) { best = sc; lib = { j }; } } catch (e) { if (e.stopped) throw e; console.warn('biblioteca', e); } } /* v1.0.3: a lista mais completa vence */
-      if (lib) {
-        const j = lib.j;
-        for (const f of j.folders || []) if (!Store.folders.find((x) => x.id === f.id)) Store.folders.push(f);
-        if (j.groups) for (const g of j.groups) if (!Store.settings.presetGroups.find((x) => x.id === g.id)) Store.settings.presetGroups.push(g);
-        await DB.put('meta', Store.folders, 'folders'); Store.saveSettings();
+      /* v1.90.4: depois de um app zerado existem 2+ listas (a de antes, e a que o app novo criou numa pasta nova). Quem decide quais notas
+         existiam é a lista MAIS ANTIGA com notas (a do uso normal) — a nova pode ter recebido notas apagadas que a restauração trouxe de volta.
+         Pastas: junção de todas (a mais antiga primeiro). */
+      const libs = [];
+      for (const f of uniq(libsP, libsN)) { try { const j = await this.download(f, 'json'); this.mergeFades(j); libs.push({ f, j }); } catch (e) { if (e.stopped) throw e; console.warn('biblioteca', e); } }
+      libs.sort((a, b) => String(a.f.createdTime || '9').localeCompare(String(b.f.createdTime || '9')));
+      lib = libs.find((x) => Object.keys(x.j.heads || {}).length) || libs[0] || null; best = lib ? Object.keys(lib.j.heads || {}).length : -1; r.libs = libs.length;
+      for (const x of libs) {
+        for (const f of x.j.folders || []) if (!Store.folders.find((y) => y.id === f.id)) Store.folders.push(f);
+        if (x.j.groups) for (const g of x.j.groups) if (!Store.settings.presetGroups.find((y) => y.id === g.id)) Store.settings.presetGroups.push(g);
       }
+      if (libs.length) { await DB.put('meta', Store.folders, 'folders'); Store.saveSettings(); }
+      /* v1.90.4: relato (print): cadernos voltaram fora das pastas e notas apagadas voltaram. O Drive guarda o .traco de TODA nota que já
+         existiu (as da Lixeira também); a lista do backup (biblioteca.json → heads) diz quais existiam e em qual pasta. Nota fora da lista
+         e não mexida depois do backup → Lixeira do app (recuperável); nota da lista → a pasta da lista. */
+      const LH = lib && lib.j && lib.j.heads && Object.keys(lib.j.heads).length ? lib.j.heads : null;
+      const saved = LH ? (lib.j.saved || Math.max(0, ...Object.values(LH).map((h) => h.updated || 0))) : 0;
+      const hasF = (fid) => !fid || Store.folders.some((x) => x.id === fid); r.moved = 0; r.trashed = 0;
       /* v1.90.3: vários downloads ao mesmo tempo (notas 2, anexos 4); disco cheio para tudo com aviso; Parar interrompe todos */
       r.cur = new Map(); const fatal = (e) => e && (e.stopped || e.space || e.name === 'QuotaExceededError' || /quota|space|espaço/i.test(e.message || ''));
       const pool = async (items, n, fn) => { let i = 0, err = null;
@@ -632,12 +643,23 @@ const Drive = {
       await pool(nTodo, 2, async (f) => {
         const remote = await readNoteFile(await this.download(f)), id = remote && remote.id; if (!id) return;
         const local = Store.heads[id];
-        if (!local || (remote.updated || 0) > (local.updated || 0)) { await Store.putNote(remote, { sync: false }); r.notes++; restored.push(id); }
+        const Lh = LH && LH[id]; if (Lh && hasF(Lh.folderId)) remote.folderId = Lh.folderId || null; /* a pasta da lista do backup vale */
+        if (!local || (remote.updated || 0) > (local.updated || 0)) { await Store.putNote(remote, { sync: false }); r.notes++; restored.push(id);
+          if (LH && !Lh && (remote.updated || 0) <= saved) { await Store.trashNote(id, 'restaurar'); r.trashed++; } }
         const e0 = this.entry('n:' + id) || { id: f.id, parent: (f.parents || [])[0] }; if (e0.id === f.id) e0.rmt = f.modifiedTime; Store.driveMap['n:' + id] = e0; /* só depois de gravada: se parar no meio, esta nota é baixada de novo */
         if (r.notes && r.notes % 5 === 0 && typeof Library !== 'undefined') try { Library.render(); } catch (_) {} /* as notas já aparecem enquanto o resto baixa */
         if (r.done % 10 === 0) await Store.saveDriveMap();
       });
-      await Store.saveDriveMap(); if (typeof Library !== 'undefined') try { Library.render(); } catch (_) {}
+      await Store.saveDriveMap();
+      /* v1.90.4: arruma também o que veio nas restaurações anteriores: pasta da lista; fora da lista → Lixeira. Só nota não editada depois do backup. */
+      if (LH) { r.phase = 'Arrumando pastas'; r.cur.clear(); tick();
+        for (const [id, h] of Object.entries({ ...Store.heads })) {
+          if (this.rpStop) break; const L = LH[id];
+          if (!L) { if ((h.updated || 0) <= saved) { try { await Store.trashNote(id, 'restaurar'); r.trashed++; } catch (e) { console.warn('lixeira', id, e); } } continue; }
+          const want = L.folderId || null; if ((h.folderId || null) === want || !hasF(want) || (h.updated || 0) > Math.max(L.updated || 0, saved)) continue;
+          try { const n = await Store.getNote(id); if (n) { n.folderId = want; await Store.putNote(n, { sync: false }); r.moved++; } } catch (e) { console.warn('mover', id, e); }
+        } tick(); }
+      if (typeof Library !== 'undefined') try { Library.render(); } catch (_) {}
       /* v1.90.1: anexos (PDFs/imagens) DEPOIS das notas; anexo que falhar não para o resto */
       r.phase = 'PDFs e imagens';
       for (const f of blobs) { const id = blobId(f); if (!this.entry('b:' + id)) Store.driveMap['b:' + id] = { id: f.id, parent: (f.parents || [])[0] }; }

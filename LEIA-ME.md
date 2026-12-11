@@ -153,6 +153,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.90.4
+- **A restauração põe tudo como estava.** O Drive guarda o arquivo de toda nota que já existiu, inclusive as que estavam na Lixeira, e por isso voltavam cadernos antigos soltos fora das pastas. Agora a restauração segue a lista de pastas e notas do seu backup:
+  - nota que estava na lista volta para a **pasta dela**;
+  - nota que tinha sido apagada vai para a **Lixeira** (não é apagada de vez; dá para recuperar por 30 dias);
+  - nota criada ou editada no tablet depois do backup não é mexida.
+- **Corrige o que já foi restaurado.** Basta tocar em "Restaurar do Drive" de novo: ele arruma as notas que já estão no tablet (fase "Arrumando pastas") e o painel mostra quantas voltaram à pasta e quantas foram para a Lixeira.
+- Quando há mais de uma lista no Drive (a de antes e a que o app criou depois de esvaziar), vale a mais antiga, a do seu uso normal. As pastas vêm de todas.
+
 ## Novidades da v1.90.3
 - **Painel da restauração do Drive.** Ao tocar em "Restaurar do Drive" aparece um painel com:
   - barra de progresso e porcentagem;
