@@ -148,7 +148,7 @@ const Outline = {
   },
   /* muda o nível de um item (os filhos vão junto) */
   setLv(n, id, lv) { const L = this.mat(n), i = L.findIndex((x) => x.id === id); if (i < 0) return; const N = this.lvN(n), max = i ? L[i - 1].lv + 1 : 1; lv = Math.max(1, Math.min(lv, max, N)); const d = lv - L[i].lv, e = this.sub(L, i); for (let k = i; k < e; k++) L[k].lv = Math.max(1, Math.min(N, L[k].lv + d)); Editor.markChanged(); },
-  remove(n, id) { const L = this.mat(n), i = L.findIndex((x) => x.id === id); if (i < 0) return; const e = this.sub(L, i); for (let k = i + 1; k < e; k++) L[k].lv = Math.max(1, L[k].lv - 1); L.splice(i, 1); Editor.markChanged(); }, /* os filhos sobem um nível */
+  remove(n, id) { const L = this.mat(n), i = L.findIndex((x) => x.id === id); if (i < 0) return; if (L[i].ts) { const o = new Set(n.tocTsOff || []); o.add(L[i].ts); n.tocTsOff = [...o]; } /* v1.92: título removido não volta */ const e = this.sub(L, i); for (let k = i + 1; k < e; k++) L[k].lv = Math.max(1, L[k].lv - 1); L.splice(i, 1); Editor.markChanged(); }, /* os filhos sobem um nível */
   async setLvN(n, v, after) {
     v = Math.max(1, Math.min(6, v)); const cut = (n.toc || []).filter((x) => (x.lv || 1) > v).length;
     if (cut && !(await confirmBox(`Tirar o nível ${v + 1}?`, `${cut} ${cut === 1 ? 'item sobe' : 'itens sobem'} para o nível ${v} (${this.lvName(v).toLowerCase()}).`, 'Tirar nível'))) return;
@@ -178,6 +178,34 @@ const Outline = {
       else { const idx = new Map(n.pages.map((p, i) => [p.id, i])); for (const x of add) { this.mat(n); const pi = idx.get(x.pg), k = n.toc.findIndex((y) => { const yi = idx.get(y.pg); return yi > pi || (yi === pi && y.r[1] > x.r[1]); }); n.toc.splice(k < 0 ? n.toc.length : k, 0, x); } } }
     if (ch) Editor.markChanged(); return ch;
   },
+  /* ===== v1.92: TÍTULOS (pedido: "um estilo certo para títulos e subtítulos" — cor + espessura) =====
+     S.titleStyles = [{lv: 1|2, c, w}]. Toda linha escrita com a caneta nessa cor e espessura (com os botões T1/T2 da barra ou à mão)
+     vira item do Meu sumário no nível do estilo, com o recorte da escrita (como os atalhos). Item = {ts: chave, pg, r, lv}; chave =
+     página + 1º traço da linha. "Remover" no item → não volta (note.tocTsOff). Roda ao abrir o sumário e 2 s depois de mexer na nota. */
+  titleStyles() { return (Store.settings.titleStyles || []).filter((x) => x && x.c && x.w > 0); },
+  isTitleStroke(e, st) { return e.type === 'stroke' && e.tool === 'pen' && (e.color || '').toLowerCase() === st.c.toLowerCase() && Math.abs((e.width || 0) - st.w) < 0.051; },
+  syncTitles(n) {
+    if (!n || n !== Editor.note || n.mode === 'infinite' || typeof OCR === 'undefined') return false; const T = this.titleStyles();
+    if (!T.length && !(n.toc || []).some((x) => x.ts)) return false;
+    const off = new Set(n.tocTsOff || []), have = new Map(), seen = new Set(), add = []; let ch = false;
+    for (const x of n.toc || []) if (x.ts) have.set(x.ts, x);
+    for (const page of n.pages) for (const st of T) {
+      const strokes = page.elements.filter((e) => this.isTitleStroke(e, st)); if (!strokes.length) continue;
+      for (const L of OCR.groupLines(strokes)) {
+        const els = (L.items || []).map((o) => o.e).filter(Boolean); if (!els.length) continue; els.sort((a, b) => (elBBox(a).x - elBBox(b).x));
+        const key = page.id + ':' + els[0].id, b = bboxUnion(els); if (!b) continue; seen.add(key); if (off.has(key)) continue;
+        const pad = Math.max(3, b.h * 0.15), r = [Math.round(b.x - pad), Math.round(b.y - pad), Math.round(b.w + 2 * pad), Math.round(b.h + 2 * pad)], x = have.get(key);
+        if (x) { if (x.pg !== page.id || x.r.join() !== r.join()) { x.pg = page.id; x.r = r; ch = true; } if (x.tlv !== st.lv) { x.lv = st.lv; x.tlv = st.lv; ch = true; } }
+        else add.push({ id: uid(), pg: page.id, r, t: '', lv: st.lv, ts: key, tlv: st.lv });
+      }
+    }
+    const keep = (n.toc || []).filter((x) => !x.ts || (seen.has(x.ts) && !off.has(x.ts))); if (n.toc && keep.length !== n.toc.length) { n.toc = keep; ch = true; }
+    if (add.length) { n.toc = n.toc || []; ch = true;
+      if (!n.tocMan) { n.toc.push(...add); const idx = new Map(n.pages.map((p, i) => [p.id, i])); n.toc.sort((a, b) => (idx.get(a.pg) - idx.get(b.pg)) || (a.r[1] - b.r[1])); }
+      else { const idx = new Map(n.pages.map((p, i) => [p.id, i])); for (const x of add) { this.mat(n); const pi = idx.get(x.pg), k = n.toc.findIndex((y) => { const yi = idx.get(y.pg); return yi > pi || (yi === pi && y.r[1] > x.r[1]); }); n.toc.splice(k < 0 ? n.toc.length : k, 0, x); } } }
+    if (ch) Editor.markChanged(); return ch;
+  },
+  titleLater() { clearTimeout(this._tt); if (!this.titleStyles().length) return; this._tt = setTimeout(() => { try { this.syncTitles(Editor.note); } catch (e) { console.warn('títulos', e); } }, 2000); },
   qkPop(anchor, n, after) {
     const M = Store.settings.qkToc || (Store.settings.qkToc = {}), N = Math.max(3, this.lvN(n)), box = el('div', { class: 'toc-pop' });
     const draw = () => { box.innerHTML = ''; box.append(el('b', {}, 'Atalhos no sumário'), el('small', { class: 'tm-hint' }, 'Cada atalho deste tipo (também os que já estão nas notas) entra no Meu sumário no nível escolhido, com o que você escrever na linha dele.'),
@@ -187,7 +215,7 @@ const Outline = {
     draw(); openPop(anchor, box);
   },
   mySection(n, done) {
-    this.syncQk(n); /* v1.87 */
+    this.syncQk(n); /* v1.87 */ try { this.syncTitles(n); } catch (e) { console.warn('títulos', e); } /* v1.92 */
     const qkb = (after) => el('button', { class: 'toc-reset', title: 'Ligar um tipo de atalho rápido a um nível do sumário', onclick: (e) => { e.stopPropagation(); this.qkPop(e.currentTarget, n, after); } }, '⚡ Atalhos');
     const L = this.items(n); if (!L.length) { const w = el('div', {}); const fill = () => { const L2 = this.items(n); if (L2.length) { w.replaceWith(this.mySection(n, done)); return; } }; w.append(el('div', { class: 'qs-sec toc-head' }, el('span', {}, 'Meu sumário'), qkb(fill)), el('p', { class: 'qs-empty' }, 'Selecione palavras (laço ou segurar o dedo) e toque em "Sumário" na barra da seleção para montar o seu, com títulos e subtítulos. Ou ligue um atalho rápido (ex.: romano) a um nível em ⚡ Atalhos.')); return w; }
     const fold = new Set(n.tocFold || []), box = el('div', { class: 'toc-my' }), render = () => {
@@ -253,7 +281,7 @@ const Outline = {
      (dicionário do OCR + palavras das suas notas e dos PDFs), selecionar vários (subir/descer nível, pôr dentro de um título,
      ler, corrigir, excluir), arrastar pela alça ⠿ e prévia da página à direita (no arrasto, a do lugar onde vai cair). */
   manage(n) {
-    n = n || Editor.note; if (!n || n.mode === 'infinite') return; closePop(); this.syncQk(n);
+    n = n || Editor.note; if (!n || n.mode === 'infinite') return; closePop(); this.syncQk(n); try { this.syncTitles(n); } catch (e) { console.warn('títulos', e); }
     const sel = new Set(), alts = new Map(), fold = new Set(n.tocFold || []); let multi = false, foc = null, L = this.items(n), ptk = 0;
     const bar = el('div', { class: 'tg-bar' }), acts = el('div', { class: 'tg-acts hidden' }), list = el('div', { class: 'toc-my tg-list' }), prev = el('div', { class: 'tg-prev' }, el('p', { class: 'qs-empty' }, 'Toque num item para ver a página.'));
     const body = el('div', { class: 'tg-mgr' }, bar, acts, el('div', { class: 'tg-cols' }, list, prev));
@@ -592,3 +620,6 @@ Object.assign(Editor, {
     if (this.stopInertia) this.stopInertia(); const step = (t) => { const k = Math.min(1, (t - t0) / D); this.cam.x = x0 + (x1 - x0) * ease(k); this.clampCam(); this.requestRender(); if (k < 1) requestAnimationFrame(step); else this.updateHud && this.updateHud(); }; requestAnimationFrame(step);
   },
 });
+
+/* v1.92: títulos no sumário — confere 2 s depois de mexer na nota (só se houver estilo de título) */
+(() => { if (typeof Editor === 'undefined' || !Editor.markChanged) return; const m0 = Editor.markChanged; Editor.markChanged = function (...a) { const r = m0.apply(this, a); if (typeof Outline !== 'undefined' && Outline.titleLater) Outline.titleLater(); return r; }; })();

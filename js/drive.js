@@ -730,7 +730,9 @@ const Drive = {
       r.end = Date.now(); r.phase = e.stopped ? 'Parada' : 'Erro'; r.err = e.stopped ? '' : e.message; tick();
       if (typeof Library !== 'undefined') try { Library.render(); } catch (_) {}
       throw e;
-    } finally { this.restoring = false; if (r.cur) r.cur.clear(); }
+    } finally { this.restoring = false; if (r.cur) r.cur.clear();
+      if (r.phase === 'Concluída' && this.configured()) { try { Store.dirty.lib = Date.now(); Store.saveDirty(); this.cfg.cfgSig = null; Store.saveSettings(); } catch (_) {} setTimeout(() => this.sync(), 1500); } /* v1.92: backup em dia logo depois de restaurar (lista + configurações) */
+    }
   },
 };
 if (typeof importScripts !== 'function') { // só no app (no service worker este arquivo é usado sem tela)

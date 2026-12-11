@@ -2272,3 +2272,20 @@ html.booting,html.booting body{background:var(--home)}
 .qk-srow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .qk-srow > small{width:64px;flex:none;color:var(--muted);font-size:12px}
 .qk-scope .qk-chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+/* v1.92: barras da nota em retângulos de cantos suaves (pedido: sair do redondo) — ferramentas, espessuras, tipos de caneta; cores um pouco mais altas */
+#editor .rail .cbtn,#editor .subrail .cbtn,#editor .hbar .cbtn{border-radius:calc(var(--cb,40px) / 3.4)}
+#editor .wchip,#editor .hbar .wchip{border-radius:calc(var(--cb,40px) / 3.4)}
+#editor .subrail .scol>.cdot{height:calc(var(--cd) + 4px);border-radius:calc(var(--cd) / 3.6)}
+#editor .subrail .cdot.wheel{border-radius:calc(var(--cd) / 3.6)}
+/* v1.92: aba Estilo mais curta — cada linha (cor / espessura) numa faixa só, que rola de lado */
+.qk-srow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.qk-srow::-webkit-scrollbar{display:none}
+.qk-srow > *{flex:none}
+.qk-srow > small{width:58px}
+.qk-part{padding:6px 0;gap:3px}
+/* v1.92: botões T1/T2 (título/subtítulo) na barra da caneta */
+#editor .hbar .ttl-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;line-height:1}
+#editor .hbar .ttl-btn i{display:block;width:18px;border-radius:2px}
+#editor .hbar .ttl-btn.unset{opacity:.55}
+.ttl-pop{width:min(360px,88vw);display:flex;flex-direction:column;gap:8px}
+.ttl-pop .qk-srow > small{width:64px}

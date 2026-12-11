@@ -79,6 +79,8 @@ const Tec = {
   /* toque da caneta (Editor.penTap) — true = tratado (não vira ponto) */
   tap(note, page, x, y) {
     const T = note && note.tec; if (!T || !page.pdf || page.pdf.blobId !== T.blob) return false;
+    { const A = this._divArm; if (A && A.note === note && A.page === page && Date.now() - A.t < 30000) { const rs = page.pdfH + (page.xc || 0); this._divArm = null;
+        if (page.xs && y > rs + 8 && y < page.h - 8) { (T.gsh || (T.gsh = {}))[A.gid] = Math.round(y - rs); this.rollSet(note, page, page.xc || 0, page.xs || 0); Editor.markChanged(); return true; } } else if (A) this._divArm = null; } /* v1.92: linha pontilhada do rascunho dos itens agrupados */
     if (T.roll && this.rollTap(note, page, x, y)) return true; /* v1.84: rascunho embaixo */
     const idx = page.pdf.index, pad = Math.max(3, 7 / Editor.cam.z);
     const hid = page.elements.find((e) => e.tqh && e.type === 'shape' && x >= e.x1 && x <= e.x2 && y >= e.y1 && y <= e.y2); /* v1.22: faixa "já acertada" → mostra a questão */
@@ -172,8 +174,10 @@ const Tec = {
     const T = note.tec, B = T.gbx && T.gbx[gid]; if (!B) return 0; const pg = note.pages.find((p) => p.pdf && p.pdf.blobId === T.blob && p.pdf.index === B.box[0]); if (!pg) return 0;
     const cur = this.gCur(T, gid);
     if (T.roll && pg.pdfH) { const gon = T.gon || (T.gon = {}), was = gon[gid] != null && B.items.includes(String(gon[gid])) ? String(gon[gid]) : cur; /* v1.84: escrita do quadro e do rascunho é de cada item */
-      if (was !== cur) { const top = B.box[2] - 2, gi = T.gink || (T.gink = {}), gx = T.gxs || (T.gxs = {}), mine = pg.elements.filter((e) => !this.isTag(e) && (() => { const b = elBBox(e); return b && b.y + b.h / 2 >= top; })());
-        gi[was] = mine; gx[was] = pg.xs || 0; if (!mine.length) delete gi[was]; if (!gx[was]) delete gx[was]; const back = gi[cur] || []; delete gi[cur]; for (const e of back) toPts32(e); const xs = gx[cur] || 0; delete gx[cur]; gon[gid] = cur;
+      if (was !== cur) { const top = B.box[2] - 2, gi = T.gink || (T.gink = {}), gx = T.gxs || (T.gxs = {}), rs = pg.pdfH + (pg.xc || 0), sh = pg.xs ? +((T.gsh || {})[gid]) || 0 : 0; /* v1.92: faixa compartilhada do rascunho (acima da linha pontilhada) fica para todos */
+        const mine = pg.elements.filter((e) => !this.isTag(e) && (() => { const b = elBBox(e); if (!b) return false; const cy = b.y + b.h / 2; return cy >= top && !(sh && cy >= rs && cy < rs + sh); })());
+        const open0 = pg.xs || 0; gi[was] = mine; gx[was] = open0; if (!mine.length) delete gi[was]; if (!gx[was]) delete gx[was]; const back = gi[cur] || []; delete gi[cur]; for (const e of back) toPts32(e);
+        let xs = gx[cur] || 0; delete gx[cur]; if (!xs && open0) xs = open0; /* v1.92: com o rascunho aberto, o próximo item abre com ele aberto (antes fechava se o item nunca tinha tido rascunho) */ if (xs && sh) xs = Math.max(xs, sh + 120); gon[gid] = cur;
         this.rollSet(note, pg, 0, xs, back, mine, direct); force = true; } else gon[gid] = cur; }
     const want = this.gboxEls(note, gid), have = pg.elements.filter((e) => e.tqb != null && String(e.tqb) === gid);
     if (B.var) { const alt = B.var[B.items.indexOf(cur)], a0 = alt != null && alt !== pg.pdf.index ? alt : null; if ((pg.pdf.alt ?? null) !== a0) { const { alt: _x, ...rest } = pg.pdf; pg.pdf = a0 != null ? { ...rest, alt: a0 } : rest; force = true; if (!direct) { Editor.markChanged(); Editor.requestRender(); } } } /* v1.70.1: a página mostra o PDF do item da vez */
@@ -670,6 +674,9 @@ const Tec = {
   isTag(e) { return e.tqb != null || this.TAGS.some((k) => e[k] != null); },
   /* v1.28: um caderno de erros fixo (S.tecErrNote) — o + da biblioteca abre o mesmo; na 1ª vez pergunta a pasta. Um caderno
      criado nas versões 1.26/1.27 (note.bank) é adotado. */
+  /* v1.92: id do caderno de erros sem ler as notas — S.tecErrNote ou a nota com qb.bank no índice (depois de restaurar, a configuração
+     podia faltar e a meta do caderno de erros só mostrava a lista) */
+  errBookId() { const S = Store.settings, id = S.tecErrNote; if (id && Store.heads[id]) return id; for (const [k, h] of Object.entries(Store.heads)) if (h && h.qb && h.qb.bank) { S.tecErrNote = k; Store.saveSettings(); return k; } return null; },
   async bankFind() {
     const S = Store.settings, id = S.tecErrNote; if (id && Store.heads[id]) return id;
     for (const k of Object.keys(Store.heads)) { let n; try { n = await DB.get('notes', k); } catch (_) { n = null; } if (n && n.bank) { S.tecErrNote = k; Store.saveSettings(); return k; } }
@@ -1154,11 +1161,16 @@ const Tec = {
   rollInk(page) { const y0 = page.pdfH + (page.xc || 0) - 1; return page.elements.filter((e) => !this.isTag(e) && (() => { const b = elBBox(e); return b && b.y >= y0; })()); },
   rollPills(note, page, inked) {
     const num = this.rollNum(note, page), q = num && note.tec.q[num]; if (!q) return [];
-    const RS = q.alts ? Object.values(q.alts) : q.c && q.e ? [q.c, q.e] : [], pw = page.pdfW || page.w; /* sem a linha do Certo/Errado: no pé do cartão */
+    const RS = q.alts ? Object.values(q.alts) : q.c && q.e ? [q.c, q.e] : [], pw = page.pdfW || page.w, T0roll = (n) => !!(n.tec && n.tec.roll); /* sem a linha do Certo/Errado: no pé do cartão */
     const gB = q.gid && note.tec.gbx && note.tec.gbx[q.gid], y = gB ? gB.box[2] + gB.box[4] + 5 : RS.length ? (Math.min(...RS.map((r) => r[2])) + Math.max(...RS.map((r) => r[2] + r[4]))) / 2 - 7 : page.pdfH - 20;
     const lab = page.xs ? '✏️ Rascunho  ▴' : inked ? '✏️ Rascunho (escrito)  ▾' : '✏️ Rascunho  ▾', x = pw - 30 - this.pillW(lab), out = [this.pill(x, y, lab, page.xs || inked ? 'amber' : 'gray', { tqs: num, act: 'sp' })];
     if (page.xs) { const m = '＋ espaço'; out.push(this.pill(pw - 30 - this.pillW(m), page.h - 30, m, 'gray', { tqs: num, act: 'more' })); }
     let xl = x; if (note.bank && this._oink && this._oink.has(q.id)) { const o = '🕘 Anterior'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'warn', { tqs: num, act: 'old' })); }
+    if (q.gid && page.xs && T0roll(note)) { const sh = +((note.tec.gsh || {})[q.gid]) || 0, o = sh ? '┄ Tirar linha' : '┄ Dividir'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, sh ? 'amber' : 'gray', { tqs: num, act: 'div' })); /* v1.92: linha que separa o que vai para os outros itens */
+      if (sh) { const ly = page.pdfH + (page.xc || 0) + sh, x1 = 24, x2 = pw - 24;
+        out.push({ id: uid(), type: 'shape', kind: 'line', x1, y1: ly, x2, y2: ly, color: '#64748b', width: 1.4, dash: 'dot', fill: null, tqs: num, act: 'divl' },
+          { id: uid(), type: 'text', x: x1, y: ly - 20, w: 360, auto: true, text: '↑ vai para todos os itens do grupo', size: 10, color: '#64748b', bold: false, tqs: num, act: 'divt' },
+          { id: uid(), type: 'text', x: x1, y: ly + 5, w: 360, auto: true, text: '↓ só deste item', size: 10, color: '#64748b', bold: false, tqs: num, act: 'divt' }); } }
     if (q.qt && q.qt.length) { const on = this.termsOn(page), o = '🔎 Termos'; xl -= 8 + this.pillW(o); out.push(this.pill(xl, y, o, 'gray', { tqs: num, act: 'find', ...(on ? this.LIT : {}) })); } /* v1.88.1: aceso com as marcas na tela; v1.88.2: azul, sem ▴ */
     return out;
   },
@@ -1187,7 +1199,11 @@ const Tec = {
     this.rollSet(note, page, page.xc || 0, Math.max(this.spH(note.tec), ext ? ext + 60 : 0)); hint('rollsp', 'Rascunho aberto embaixo da questão. Toque em "Rascunho ▴" para recolher (o que você escreveu fica guardado) e em "＋ espaço" para aumentar.');
   },
   rollTap(note, page, x, y) {
-    const sp = page.elements.find((e) => e.tqs != null && (() => { const b = elBBox(e); return b && x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6; })()); if (!sp) return false;
+    const sp = page.elements.find((e) => e.tqs != null && e.act !== 'divl' && e.act !== 'divt' && (() => { const b = elBBox(e); return b && x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6; })()); if (!sp) return false;
+    if (sp.act === 'div') { const q = note.tec.q[String(sp.tqs)], gid = q && q.gid, G = note.tec.gsh || (note.tec.gsh = {}); if (!gid) return true;
+      if (G[gid]) { delete G[gid]; this._divArm = null; this.rollSet(note, page, page.xc || 0, page.xs || 0); }
+      else { this._divArm = { note, page, gid, t: Date.now() }; toast('Toque com a caneta no rascunho onde quer a linha: o que ficar acima vai para todos os itens do grupo; abaixo, só deste item.', 5000); }
+      return true; }
     if (sp.act === 'find') { if (this.termsOn(page)) Editor.flashRects(null); else this.findTerms(note, page, String(sp.tqs)); } else if (sp.act === 'old') this.oldInk(note, String(sp.tqs)); else if (sp.act === 'more') this.rollSet(note, page, page.xc || 0, (page.xs || 0) + 320); else this.spToggle(note, page);
     return true;
   },

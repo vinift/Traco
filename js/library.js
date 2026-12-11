@@ -804,7 +804,7 @@ const HomeTop = {
   },
   openFor(o, btn) {
     const S = Store.settings, open = (id) => { this._fromPlan = true; return App.openNote(id); }; /* v1.84: ao fechar, a biblioteca volta na pasta da matéria (App.closeNote) */
-    if (o.k === 'r') { if (S.tecErrNote && Store.heads[S.tecErrNote]) open(S.tecErrNote); else StudyPlan.redoPop(); return; }
+    if (o.k === 'r') { const eid = typeof Tec !== 'undefined' ? Tec.errBookId() : S.tecErrNote && Store.heads[S.tecErrNote] ? S.tecErrNote : null; if (eid) open(eid); else StudyPlan.redoPop(); return; } /* v1.92: acha o caderno mesmo sem a configuração */
     if (!o.f) return; /* revisão geral: qualquer nota */
     const F = Store.folders.find((x) => x.id === o.f);
     if (o.k === 'q') { const id = typeof Tec !== 'undefined' ? Tec.qbookOf(F) : null; if (id) return open(id); }

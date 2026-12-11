@@ -153,6 +153,21 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.92.0
+- **Títulos e subtítulos no sumário.** Na barra da caneta entram os botões **T1** (título) e **T2** (subtítulo):
+  - Segure o botão para escolher a cor e a espessura de cada um.
+  - Toque para escrever no estilo; toque de novo para voltar à caneta de antes.
+  - Toda linha escrita nesse estilo (com o botão ou à mão, também nas notas antigas) entra sozinha no **Meu sumário**, como título ou subtítulo, com o recorte da sua escrita.
+  - Entrou algo errado? Toque no item do sumário → **Remover**, e ele não volta.
+- **Rascunho das questões agrupadas.** No rascunho de um item de grupo há o botão **┄ Dividir**. Toque nele e depois, com a caneta, onde quer a linha pontilhada: o que ficar **acima** aparece em **todos os itens** do grupo, e o que ficar **abaixo** é **só do item** aberto. "┄ Tirar linha" desfaz.
+- **Trocar de item com o rascunho aberto** agora mantém o rascunho aberto no próximo item. Antes ele fechava quando o próximo nunca tinha tido rascunho.
+- **Caderno de erros:** tocar na meta dele abre o caderno, mesmo que a configuração tenha se perdido (como na restauração). A lista "Refazer erros" ganhou o botão **📕 Abrir o caderno de erros**.
+- **Visual:** cores da barra um pouco mais altas, e ferramentas, espessuras e tipos de caneta em retângulos de cantos suaves, no lugar dos círculos.
+- **Marcador da busca e dos 🔎 Termos** mais leve, como um marca-texto (sem a borda grossa), e some sozinho quando você rola para longe.
+- **Bloqueio do lado da mão:** a barra de rolagem rápida da direita funciona mesmo com o lado bloqueado.
+- **Aba Estilo do atalho** mais curta: cores e espessuras numa faixa que rola de lado.
+- **Depois de restaurar do Drive,** o backup é atualizado na hora (lista e configurações).
+
 ## Novidades da v1.91.0
 - **Atalho rápido: aba "Estilo" no lugar da aba "Cor".** Cor e espessura agora ficam num lugar só, em três partes:
   - **o atalho** (hífen, tópico, romano, número, letra, seta, caixa);

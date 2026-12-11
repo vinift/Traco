@@ -215,7 +215,7 @@ const Palm = {
     const S = Store.settings; if (!S || !S.sideBlock || this.paused) return false;
     if (typeof Editor === 'undefined' || !Editor.note) return false;
     const ed = document.getElementById('editor'); if (!ed || ed.classList.contains('hidden')) return false;
-    const tg = e.target; if (!tg || !tg.closest || !tg.closest('#stage, #vscroll') || tg.closest('#selBar, #cropBar, #textBar, .sel-bar, button, input, textarea, select, [contenteditable]')) return false; /* v1.56.4: barra da seleção e controles por cima da folha funcionam */ /* v1.56.2: só a folha; botões, barras e o pausar do cronômetro funcionam */
+    const tg = e.target; if (!tg || !tg.closest || !tg.closest('#stage') || tg.closest('#vscroll') || tg.closest('#selBar, #cropBar, #textBar, .sel-bar, button, input, textarea, select, [contenteditable]')) return false; /* v1.56.4: barra da seleção e controles por cima da folha funcionam; v1.92: a barra de rolagem rápida também (ela já ignora palma) */ /* v1.56.2: só a folha; botões, barras e o pausar do cronômetro funcionam */
     const f = this.blockPct() / 100; if (!f) return false; const W = innerWidth;
     return S.hand === 'left' ? e.clientX < W * f : e.clientX > W * (1 - f);
   },

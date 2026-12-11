@@ -136,7 +136,7 @@ const StudyPlan = {
   },
   /* v1.69: "Acabaram" pergunta o que fazer com o resto da meta de questões: refazer erros, compensar com estudo ou só considerar cumprida */
   endPop(anchor, t, f, fin) {
-    const rest = Math.round(this.compRest(t, f)), pend = this.pending().length, eb = !!Store.settings.tecErrNote && !!Store.heads[Store.settings.tecErrNote], name = subjectOfNote('f:' + f).name, today = this.dk(t) === this.dk(Date.now());
+    const rest = Math.round(this.compRest(t, f)), pend = this.pending().length, eb = !!(typeof Tec !== 'undefined' ? Tec.errBookId() : Store.settings.tecErrNote && Store.heads[Store.settings.tecErrNote]), name = subjectOfNote('f:' + f).name, today = this.dk(t) === this.dk(Date.now());
     const pick = (c, go) => { closePop(); this.setQEnd(t, f, true, 'q'); this.setComp(t, f, c); fin(); if (go && today && typeof HomeTop !== 'undefined') HomeTop.go(go, anchor.isConnected ? anchor : $('#homeCards .hc-plan')); };
     const opt = (ic, b, s, fn, dis) => el('button', { class: 'pl-eopt', disabled: dis ? true : null, onclick: fn }, el('span', { class: 'pl-eic' }, ic), el('span', {}, el('b', {}, b), el('small', {}, s)));
     openPop(anchor, el('div', { class: 'pl-epop' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, `Acabaram as questões de ${name}`), el('small', {}, `faltavam ${rest} min da meta de questões`))),
@@ -335,7 +335,9 @@ const StudyPlan = {
       const L = flt ? P.filter((x) => x.f === flt) : P;
       const chip = (k, lab, n) => el('button', { class: 'tm-chip' + (flt === k ? ' on' : ''), onclick: () => { flt = k; paint(); } }, `${lab} ${n}`);
       box.innerHTML = '';
+      const eid = typeof Tec !== 'undefined' ? Tec.errBookId() : null; /* v1.92: entrar no caderno de erros direto daqui */
       box.append(...[el('div', { class: 'er-head' }, el('b', { class: 'rv-t' }, '🔁 Refazer erros'), el('small', {}, P.length ? `${P.length} pendentes` : 'tudo refeito ✓')),
+        eid ? el('button', { class: 'btn primary er-open', onclick: () => { closePop(); App.openNote(eid); } }, '📕 Abrir o caderno de erros') : null,
         keys.length > 1 ? el('div', { class: 'pl-chips' }, chip('', 'Todas', P.length), ...keys.map((k) => chip(k, sb(k).name, P.filter((x) => x.f === k).length))) : null,
         L.length ? el('div', { class: 'rv-list' }, ...L.map((x) => el('div', { class: 'rv-row' },
           el('span', { class: 'rv-lab' }, el('i', { class: 'sr-dot', style: { background: sb(x.f).color } }), el('b', {}, this.errLabel(x) || 'sem número'),

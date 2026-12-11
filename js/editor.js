@@ -1251,11 +1251,19 @@ const Editor = {
     const f = this.flash; if (!f) return;
     const age = performance.now() - f.t0, life = f.hold === 'keep' || f.hold === 'terms' ? Infinity : f.hold ? 8000 : 4500; if (age > life) { this.flash = null; return; } /* v0.28: 'keep' = resultado do PDF fica marcado até tocar na página */
     const a = age < life - 1200 ? 1 : (life - age) / 1200, pulse = age < 900 ? 0.5 + 0.5 * Math.abs(Math.sin(age / 150)) : 1;
+    /* v1.92: marcas que ficam (busca no PDF, 🔎 Termos) saem sozinhas quando a página delas some da tela (rolou para longe) */
+    if (life === Infinity && age > 1500 && !this._flashOff) { const z = this.cam.z, vx = this.cam.x, vy = this.cam.y, vw = this.W / z, vh = this.H / z, m = 0.35;
+      const vis = f.items.some(([pi, r]) => { const o = this.layout[pi]; if (!o) return false; const x = o.x + r.x, y = o.y + r.y; return x + r.w > vx - vw * m && x < vx + vw * (1 + m) && y + r.h > vy - vh * m && y < vy + vh * (1 + m); });
+      if (!vis) { this._flashOff = 1; setTimeout(() => { this._flashOff = 0; if (this.flash === f) this.flashRects(null); }, 0); return; } }
+    /* v1.92: estilo de marca-texto (pedido: "barras muito grossas") — faixa amarela translúcida um pouco menor que a linha, sem contorno,
+       com um traço fino embaixo; pisca de leve só no começo */
     ctx.save();
     for (const [pi, r] of f.items) {
       if (!this.layout[pi]) continue; this.pageTf(ctx, pi);
-      ctx.globalAlpha = a; ctx.fillStyle = `rgba(255,213,0,${0.32 * pulse})`; ctx.strokeStyle = 'rgba(245,158,11,.95)'; ctx.lineWidth = 2 / this.cam.z;
-      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(r.x, r.y, r.w, r.h, 4 / this.cam.z + 2) : ctx.rect(r.x, r.y, r.w, r.h); ctx.fill(); ctx.stroke();
+      const ins = Math.min(r.h * 0.1, 3), y = r.y + ins, h = Math.max(1, r.h - 2 * ins), px = 1 / this.cam.z;
+      ctx.globalAlpha = a; ctx.fillStyle = `rgba(255,214,10,${0.22 + 0.14 * pulse})`;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(r.x - px, y, r.w + 2 * px, h, Math.min(3 * px + 1, h / 3)) : ctx.rect(r.x, y, r.w, h); ctx.fill();
+      ctx.fillStyle = 'rgba(217,119,6,.85)'; ctx.fillRect(r.x, y + h - 1.5 * px, r.w, 1.5 * px);
     }
     ctx.restore(); if (life !== Infinity || age < 1200) this.requestRender();
   },
