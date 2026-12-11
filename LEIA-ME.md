@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.92.1
+
+- **Excluir várias sessões de uma vez** (Relatório → Sessões): toque em "Selecionar" e depois nas sessões (a sessão inteira, com todos os trechos) ou em "Selecionar o dia"; a barra de baixo mostra quanto vai sair e tem o botão Excluir. Logo depois aparece "Desfazer".
+- **Sem sombra na linha pontilhada:** com as páginas coladas, o tema claro mostrava uma sombra escura nas pontas da linha que separa as páginas. Agora o bloco de páginas coladas tem uma sombra só. No Traço Nativo, a correção vem no APK novo.
+
 ## Novidades da v1.92.0
 - **Títulos e subtítulos no sumário.** Na barra da caneta entram os botões **T1** (título) e **T2** (subtítulo):
   - Segure o botão para escolher a cor e a espessura de cada um.
