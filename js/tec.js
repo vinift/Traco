@@ -163,8 +163,8 @@ const Tec = {
   gboxEls(note, gid) { /* v1.70.1: o resto do quadro (número, setas, texto do item) é o PDF; aqui só as etiquetas dos itens */
     const T = note.tec, B = T.gbx[gid], cur = this.gCur(T, gid), [, x, y, w, h] = B.box, ACC = UI_ACC, els = []; let xr = x + w - 12; const cy = y + h - 12 - 20;
     const M = this.seen();
-    for (const n of [...B.items].reverse()) { const A = T.ans[n], sw = !A && M.get(T.q[n].id), was = sw && sw.n !== note.id, lab = n + (A ? (A.ok === false ? ' ✗' : A.ok ? ' ✓' : ' •') : was ? ' ↺' : ''), kind = A ? (A.ok === false ? 'no' : A.ok ? 'ok' : 'gray') : was ? 'warn' : 'gray', pw = this.pillW(lab); /* ↺ = já feita em outro caderno */
-      xr -= pw; els.push(this.pill(xr, cy + 3, lab, kind, { tqb: gid, act: { go: n }, lock: true, ...(n === cur ? { frame: { color: ACC, w: 1.4, r: 7, pad: 3 } } : {}) })); xr -= 6; }
+    for (const n of [...B.items].reverse()) { const A = T.ans[n], sw = !A && M.get(T.q[n].id), was = sw && sw.n !== note.id, lab = n + (A ? (A.ok === false ? ' ✗' : A.ok ? ' ✓' : ' •') : was ? ' ↺' : ''), kind = A ? (A.ok === false ? 'no' : A.ok ? 'ok' : 'gray') : was ? 'warn' : 'gray', SZ = 13, pw = this.pillW(lab, SZ) + 2; /* v2.4.4: etiquetas dos itens maiores (antes 10,5) */ /* ↺ = já feita em outro caderno */
+      xr -= pw; const pl = this.pill(xr, cy, lab, kind, { tqb: gid, act: { go: n }, lock: true, size: SZ }); pl.frame = n === cur ? { color: ACC, w: 1.6, r: 9, pad: 4 } : { ...pl.frame, r: 9, pad: 4 }; els.push(pl); xr -= 9; }
     return els;
   },
   /* tira do fim as páginas dos outros itens dos grupos (ficam só no PDF, mostradas por page.pdf.alt) */
@@ -253,7 +253,7 @@ const Tec = {
       if (typeof StudyTimer !== 'undefined' && StudyTimer.log) { const L = StudyTimer.log; if (r.x && !(L.qa || []).some((y) => y[0] === r.t && y[6] === 'tec')) (L.qa = L.qa || []).push(r.x); if (r.er && !(L.errs || []).some((y) => y.id === r.er.id)) (L.errs = L.errs || []).push(r.er); StudyTimer.saveLog(); } }
     if (ch) { this._seen = null; Editor.markChanged(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); }
   },
-  pillW(t) { try { return layoutText(this.pill(0, 0, t, 'gray')).w + 6; } catch (_) { return [...t].length * 6.2; } },
+  pillW(t, sz) { try { return layoutText(this.pill(0, 0, t, 'gray', sz ? { size: sz } : {})).w + 6; } catch (_) { return [...t].length * 6.2 * (sz ? sz / 10.5 : 1); } },
   /* dúvida: elipse laranja no número; vale para a resposta já dada também (acerto com dúvida vai para a revisão) */
   doubt(note, page, num) {
     const T = note.tec, q = T.q[num], on = !T.d[num], ms = this.marks(page, num, 'tqd');

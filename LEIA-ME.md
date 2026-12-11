@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.4.4
+
+- **Caderno de questões: números dos itens do grupo maiores.** As etiquetas no canto do quadro ("7 ✗", "8"…) ficaram cerca de 25% maiores e mais fáceis de tocar. Vale também para os cadernos já montados.
+
 ## Novidades da v2.4.3
 
 - **Caderno de questões: pílula "Rascunho" dos itens em grupo dentro do quadro.** Nos itens com enunciado comum, ela ficava embaixo do quadro (ou em cima dos números dos itens). Agora fica na linha do Certo/Errado, logo depois do último botão. As outras pílulas (🔎 Termos, 🕘 Anterior, Dividir) vêm à direita dela.
