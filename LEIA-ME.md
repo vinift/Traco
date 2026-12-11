@@ -153,6 +153,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.12
+
+- **Voltar para os flashcards:** ao abrir a questão/nota de um cartão (📄) ou outra tela (O que revisar, Ontem e hoje, Orientação…), os flashcards ficam guardados. Ao voltar, eles reaparecem no mesmo cartão.
+- **Cronômetro fica verde na revisão:** batida a meta da revisão (da matéria escolhida ou, sem ela, da revisão geral), a pílula fica verde.
+- **Painel do cronômetro em revisão:** os botões não ficam mais por cima do texto e da coluna da direita.
+- **Relatório:** o Caderno de erros aparece laranja nas barras (estava marrom).
+
 ## Novidades da v2.3.11
 
 - **Revisão com flashcards não para mais em 20:** quando acabam os cartões do lote, o app continua na mesma matéria com os próximos 20 (avisa "Mais 20 cartões desta matéria"), até acabarem os cartões dela. Só então passa para a próxima matéria (ou quando você toca em "Próxima matéria ⏭"). Vale também para o 🃏 de uma matéria só. O estudo normal ("Para estudar") continua com o limite de novos por dia.

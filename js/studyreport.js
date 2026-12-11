@@ -141,7 +141,7 @@ const StudyReport = {
   },
   /* v1.13.2: tom mais escuro da matéria para o tempo de questões */
   kindTag(q, r, v) { return el('span', { class: 'rp-kind' + (v ? ' v' : r ? ' r' : q ? ' q' : '') }, v ? '🔄 Revisão' : r ? '🔁 Erros' : q ? '✍️ Questões' : '📖 Estudo'); },
-  qColor(c) { return `color-mix(in srgb, ${c} 58%, #000)`; },
+  qColor(c) { if (c === RV_SUBJ.color) return c; /* v2.3.12: caderno de erros fica laranja (não marrom) */ return `color-mix(in srgb, ${c} 58%, #000)`; },
   /* v1.12: total da barra (soma das matérias) — dentro do topo da barra se couber, senão logo acima */
   shortDur(ms) { const m = Math.round(ms / 60000); if (m < 1) return ms > 0 ? '<1m' : ''; const h = Math.floor(m / 60); return h ? h + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : '') : m + 'm'; },
   totLabel(v, max, dense) {

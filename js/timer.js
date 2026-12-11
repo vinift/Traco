@@ -216,7 +216,10 @@ const StudyTimer = {
     const s = this.st, now = Date.now(); if (this._gh && now - this._gh.t < 15000 && this._gh.k === `${s.subj}|${s.q}|${s.running}`) return this._gh.v; let v = false;
     try {
       const P = typeof StudyPlan !== 'undefined' ? StudyPlan : null, it = P && P.dayItems(now), kind = s.q === 'r' ? 'r' : s.q === 'v' ? 'v' : s.q ? 'q' : 'e';
-      if (it) { if (kind === 'r') { const g = it.filter((x) => x.k === 'r').reduce((a, x) => a + x.min, 0) * 60000; v = g > 0 && reached(P.rDone(now), g); }
+      if (it && kind === 'v') { /* v2.3.12: revisão — meta da revisão da matéria escolhida; sem ela (ou sem matéria), a da revisão geral */
+        const d = new Date(now); d.setHours(0, 0, 0, 0); const R = P.stats(d.getTime(), now + 1) || [], sb = this.curSubj(), f = sb && sb.key, c = f && !'_~?'.includes(f[0]) ? R.find((x) => x.key === f) : null, w = R.find((x) => x.key === '_v');
+        v = c && c.gv > 0 ? reached(c.v, c.gv) : !!(w && w.ge > 0 && reached(w.e, w.ge)); }
+      else if (it) { if (kind === 'r') { const g = it.filter((x) => x.k === 'r').reduce((a, x) => a + x.min, 0) * 60000; v = g > 0 && reached(P.rDone(now), g); }
         else { const sb = this.curSubj(), f = sb && sb.key; if (f && !'_~?'.includes(f[0])) { const g = it.filter((x) => x.f === f && x.k === kind).reduce((a, x) => a + x.min, 0) * 60000; v = g > 0 && reached(P.qDone(now, f, kind), g); } } }
       else if (typeof StudyReport !== 'undefined') { const g = StudyReport.goalMs(now), d = new Date(); d.setHours(0, 0, 0, 0); const tot = [...StudyReport.within(d.getTime(), now + 1)].reduce((a, [x, ms]) => a + (StudyReport.countable(x) ? ms : 0), 0); v = g > 0 && reached(tot, g); }
     } catch (_) { v = false; }

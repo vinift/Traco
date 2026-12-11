@@ -2412,3 +2412,4 @@ html.booting,html.booting body{background:var(--home)}
 .fc-ctx span{flex:1 1 260px}
 .fc-ctxb{width:100%;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit}
 .fc-pickS{display:flex;flex-direction:column;gap:2px;min-width:min(440px,80vw)}.fc-pickS p{margin:0 0 8px}.fc-all1{border-top:1px solid var(--line);border-radius:0 0 12px 12px;margin-top:4px}
+.tm-rvhint{flex-wrap:wrap;justify-content:flex-start}.tm-rvhint>span{flex:1 1 100%;min-width:0}.tm-rvhint .btn{flex:0 1 auto;white-space:nowrap}

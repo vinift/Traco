@@ -326,7 +326,7 @@ const Cards = {
     q.oninput = debounce(paint, 200); paint(); out.append(q, list); return out;
   },
   async goSrc(c) {
-    const s = c.src || {}; if (this._page) { this._page.remove(); this._page = null; } $$('.fc-study').forEach((x) => x.remove());
+    const s = c.src || {}; if (this._page) { this._page.remove(); this._page = null; } if (this._study) this._study.hold(); /* v2.3.12: guarda a sessão; volta ao fechar */
     if (s.k === 'q' && typeof Tec !== 'undefined') return Tec.openQ(s.n, s.q);
     if (s.k === 'n' && Store.heads[s.n]) { await App.openNote(s.n); const i = Editor.note ? Editor.note.pages.findIndex((p) => p.id === s.p) : -1; if (i >= 0) Editor.goToPage(i); return; }
     toast('A origem deste cartão não existe mais', 2500);
@@ -368,7 +368,7 @@ const Cards = {
     let i = 0, flip = false, ok = 0, wait = [], wt = 0; const tot = q.length, hist = [], seen = new Set(); /* wait = [{c, at}]: cartões de "Não lembrei" esperando o tempo */
     if (chain) { q = []; if (!nextSubj(true) && !wait.length) return toast('Nenhum flashcard ainda', 2000); } else { const now = Date.now(); q = q.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco (sessão anterior) esperam o resto do tempo */
     const stack = el('div', { class: 'fc-stack' }), top = el('div', { class: 'fc-top' }), bar = el('i', {});
-    const close = () => { clearTimeout(wt); document.removeEventListener('keydown', key); wrap.remove(); this.refresh(); };
+    const close = () => { clearTimeout(wt); held = 0; try { mo.disconnect(); } catch (_) {} if (this._study && this._study.close === close) this._study = null; document.removeEventListener('keydown', key); wrap.remove(); this.refresh(); };
     const pull = (all) => { const now = Date.now(); wait.sort((a, b) => a.at - b.at); const back = []; while (wait.length && (all || wait[0].at <= now)) { back.push(wait.shift().c); if (all === 1) break; } if (back.length) q.splice(i, 0, ...back); };
     const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? Math.ceil(s / 60) + ' min' : s + ' s'; };
     const backB = el('button', { class: 'cbtn round', title: 'Sair', onclick: close }); backB.innerHTML = icon('arrowLeft');
@@ -435,6 +435,14 @@ const Cards = {
       el0.addEventListener('pointerup', end); el0.addEventListener('pointercancel', end); };
     const key = (e) => { if (!wrap.isConnected || $('.modal-back')) return; const k = e.key; if (k === ' ' || k === 'Enter') { e.preventDefault(); turn(); } else if (k === 'ArrowRight') out(2); else if (k === 'ArrowLeft') out(0); else if (k === 'ArrowUp') skip(); else if (k === 'ArrowDown') undo(); else if (k === 'Backspace') undo(); };
     document.addEventListener('keydown', key);
+    /* v2.3.12: ir para a questão/nota do cartão ou abrir outra tela (O que revisar, Ontem e hoje, Orientação…) GUARDA os flashcards
+       (sai do DOM, com a fila e a posição); ao voltar (fechar a nota ou a outra tela), eles reaparecem onde estavam. */
+    const edNow = () => { const e = document.getElementById('editor'); return e && !e.classList.contains('hidden') && typeof Editor !== 'undefined' && Editor.note ? Editor.note.id : null; };
+    const ed0 = edNow(), below = new Set($$('body > .settings-page')); let held = 0, force = false;
+    const covered = () => $$('body > .settings-page').some((x) => x !== wrap && !below.has(x)) || (!!edNow() && (force || edNow() !== ed0));
+    const check = () => { if (!held && wrap.isConnected && covered()) { held = 1; wrap.remove(); } else if (held && !covered()) { held = 0; force = false; document.body.append(wrap); paint(); } };
+    const mo = new MutationObserver(() => setTimeout(check, 0)); mo.observe(document.body, { childList: true }); { const e = document.getElementById('editor'); if (e) mo.observe(e, { attributes: true, attributeFilter: ['class'] }); }
+    if (this._study) this._study.close(); this._study = { close, hold: () => { force = true; } };
     paint(); document.body.append(wrap);
   },
 
