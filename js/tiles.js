@@ -288,6 +288,18 @@ Object.assign(Editor, {
     if (needPrev.length) { const t0 = performance.now(); for (const [page, pc] of needPrev) { const left = 4 - (performance.now() - t0); if (left <= 0.5) { allDone = false; break; } if (this.previewStep(page, pc, left)) this.attachPreview(page, pc); else allDone = false; } }
     return allDone;
   },
+  /* v2.3.14: blocos VELHOS (item movido/apagado) da reserva e da camada afastada são redesenhados quando a tela está parada. Antes só os
+     do zoom atual e os da camada afastada NOVA eram refeitos, e ao tirar o zoom aparecia a posição antiga de formas e escrita
+     (relatório de 11/12/2026, qualidade alta). */
+  refreshStale(t0) {
+    let n = 0;
+    for (const L of [this._ovLvl, this._fbLvl]) { if (L == null) continue;
+      for (let i = 0; i < this.note.pages.length; i++) { const page = this.note.pages[i], pc = this.pcache.get(page.id), lv = pc && pc.levels.get(L); if (!lv) continue;
+        for (const [key, t] of lv) { if (!t.stale) continue; if (performance.now() - t0 > 12 || n >= 4) return n;
+          const [tx, ty] = key.split(',').map(Number); const nt = this.renderTile(page, i, L, tx, ty); nt.pid = page.id; nt.lvl = L; nt.key = key; nt.used = this.frameNo;
+          this.putTile(lv, nt); if (this.domMode()) this.placeTile(nt, i); n++; } } }
+    return n;
+  },
   /* camada "afastada": blocos com METADE do zoom atual cobrindo 2× a largura e a altura da tela, feitos aos poucos quando a tela está parada.
      Ao tirar o zoom, as bordas que aparecem já têm conteúdo nítido (no máximo 2× esticado), em vez da miniatura borrada da página.
      Só troca a camada visível quando a nova está completa. */
@@ -370,6 +382,7 @@ Object.assign(Editor, {
           this.putTile(lv, nt); if (this.domMode()) this.placeTile(nt, i); n++;
         }
       });
+      if (!n) n += this.refreshStale(t0); /* v2.3.14 */
       if (!n) n += this.prefetchOverview(t0); // v0.23.2: camada afastada (metade do zoom, área 2×) para tirar o zoom sem desfoque
       if (n < 4 && performance.now() - t0 < 12) { // miniaturas das páginas vizinhas (fundo provisório no zoom rápido)
         const ci = Math.max(0, this.currentPageIndex());

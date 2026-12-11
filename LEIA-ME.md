@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.14
+
+- **Correção (relatório de 11/12):** ao tirar o zoom, podiam aparecer as posições antigas de formas e escrita que você tinha movido ou apagado com o zoom alto. Isso acontecia na qualidade de zoom "alta": a camada que aparece ao afastar ficava com a imagem velha. Agora ela é redesenhada logo que a tela fica parada.
+
 ## Novidades da v2.3.13
 
 - **Cor própria para o sinal do atalho:** no Romano, Número e Letra, a telinha do atalho → aba **Estilo** agora tem a parte **"Sinal (. ) -)"**, logo abaixo da cor do atalho. Ali você escolhe a cor do ponto/parêntese/hífen separada da cor do número ("do atalho" = igual). Vale em todas as notas ou "📒 Só nesta nota", como o resto do estilo.
