@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.90.2
+- **O app abre com internet ruim.** Antes, com internet lenta (acesso pessoal do celular com sinal fraco), o app ficava parado na tela de abertura, esperando a rede. Agora, se a internet não responde em 2 segundos, ele abre com a cópia já guardada no tablet e se atualiza quando a rede responder.
+
 ## Novidades da v1.90.1
 - **"Restaurar do Drive" não trava mais quando a internet cai.** Cada arquivo tem um tempo-limite e é tentado de novo até 4 vezes. Sem internet, a restauração espera a conexão voltar e continua sozinha.
 - **As notas vêm primeiro.** A restauração agora traz a lista de pastas e as notas antes dos anexos (PDFs e imagens), e as notas já aparecem na tela enquanto os anexos baixam. Um anexo que falhar não para o resto. Tocar de novo em "Restaurar do Drive" continua de onde parou.
