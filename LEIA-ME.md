@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.3.4
+
+- **Título 1 e Título 2 por nota:** a cor e a espessura dos botões T1/T2 agora ficam guardadas em cada nota. Pode usar cores diferentes em cada caderno — mudar numa nota não mexe nas outras. A nota que já tinha títulos no sumário continua com o estilo de antes; as outras começam sem estilo (toque em T1/T2 para escolher).
+
 ## Novidades da v2.3.3
 
 - **Envios ao Drive da aba IA com progresso de verdade:** ao pedir a orientação ou usar uma ferramenta, a janela mostra as etapas (montar o material → abrir a pasta Traço Notas › IA → enviar → pronto), com barra de porcentagem, quanto já subiu (KB) e quanto tempo levou.

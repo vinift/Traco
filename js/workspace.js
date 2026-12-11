@@ -182,10 +182,13 @@ const Outline = {
      S.titleStyles = [{lv: 1|2, c, w}]. Toda linha escrita com a caneta nessa cor e espessura (com os botões T1/T2 da barra ou à mão)
      vira item do Meu sumário no nível do estilo, com o recorte da escrita (como os atalhos). Item = {ts: chave, pg, r, lv}; chave =
      página + 1º traço da linha. "Remover" no item → não volta (note.tocTsOff). Roda ao abrir o sumário e 2 s depois de mexer na nota. */
-  titleStyles() { return (Store.settings.titleStyles || []).filter((x) => x && x.c && x.w > 0); },
+  /* v2.4: estilos POR NOTA (pedido: "o título 1 e 2 deve ser por nota, uso cores distintas em cada") → note.titleStyles.
+     Nota sem os seus herda o estilo global antigo (S.titleStyles) só se já tinha títulos dele no sumário; as outras começam vazias. */
+  tList(n, mk) { if (!n) return []; if (Array.isArray(n.titleStyles)) return n.titleStyles; const g = Store.settings.titleStyles, inh = g && g.length && (n.toc || []).some((x) => x.ts) ? clone(g) : []; if (mk) n.titleStyles = inh; return inh; },
+  titleStyles(n) { return this.tList(n === undefined ? (typeof Editor !== 'undefined' ? Editor.note : null) : n).filter((x) => x && x.c && x.w > 0); },
   isTitleStroke(e, st) { return e.type === 'stroke' && e.tool === 'pen' && (e.color || '').toLowerCase() === st.c.toLowerCase() && Math.abs((e.width || 0) - st.w) < 0.051; },
   syncTitles(n) {
-    if (!n || n !== Editor.note || n.mode === 'infinite' || typeof OCR === 'undefined') return false; const T = this.titleStyles();
+    if (!n || n !== Editor.note || n.mode === 'infinite' || typeof OCR === 'undefined') return false; const T = this.titleStyles(n);
     if (!T.length && !(n.toc || []).some((x) => x.ts)) return false;
     const off = new Set(n.tocTsOff || []), have = new Map(), seen = new Set(), add = []; let ch = false;
     for (const x of n.toc || []) if (x.ts) have.set(x.ts, x);
