@@ -68,7 +68,7 @@ const Cards = {
   async readNote(id, onStep) {
     let n = await Store.getNote(id); if (!n || n.tec) return null; /* cadernos de questões ficam de fora (as questões vêm pelo caminho delas) */
     if (typeof OCR !== 'undefined' && OCR.enabled() && navigator.onLine) {
-      const miss = n.pages.filter((p) => !OCR.pageSig(p).startsWith('0:') && (!p.ocr || p.ocr.sig !== OCR.pageSig(p) || p.ocr.v !== OCR.OCR_V));
+      const miss = n.pages.filter((p) => !p.pdf && !OCR.pageSig(p).startsWith('0:') && (!p.ocr || p.ocr.sig !== OCR.pageSig(p) || p.ocr.v !== OCR.OCR_V));
       if (miss.length) { onStep && onStep(`Lendo a escrita de "${n.title || 'Sem título'}" (${miss.length} pág.)…`); OCR.scheduleNote(n); const t0 = Date.now(); while ((OCR.busy || OCR.queue.length) && Date.now() - t0 < 180000) await sleep(400); n = (await OCR.live(id)) || n; }
     }
     return n;
@@ -77,7 +77,7 @@ const Cards = {
     const D = await this.load(), out = []; let skipped = 0;
     for (const id of ids) {
       const n = await this.readNote(id, onStep); if (!n) continue; const sb = subjectOfNote(id), items = [];
-      n.pages.forEach((p, i) => { const tx = this.pageText(p), key = 'p:' + id + ':' + p.id, sig = this.pageSig(p); if (tx.length < 40) return; if (D.src[key] === sig) { skipped++; return; }
+      n.pages.forEach((p, i) => { if (p.pdf) return; /* v2.0.2: páginas de PDF (aulas do Estratégia etc.) ficam de fora, mesmo com anotação */ const tx = this.pageText(p), key = 'p:' + id + ':' + p.id, sig = this.pageSig(p); if (tx.length < 40) return; if (D.src[key] === sig) { skipped++; return; }
         items.push({ key, sig, i: i + 1, text: tx.slice(0, 6000), src: { k: 'n', n: id, p: p.id }, sb: RevPlan.real(sb) ? sb.key : null, nt: n.title || 'Sem título', sn: RevPlan.real(sb) ? sb.name : '' }); });
       for (let k = 0; k < items.length;) { let len = 0, j = k; while (j < items.length && (j === k || len + items[j].text.length < 14000)) len += items[j++].text.length; /* até ~14 mil letras por pedido */
         const ch = items.slice(k, j); k = j;
@@ -120,12 +120,12 @@ const Cards = {
   async genPanel(pre) {
     await this.load(); await AI.init();
     const subs = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-    const notesOf = (fid) => Object.keys(Store.heads).filter((id) => subjectOfNote(id).key === fid && !Store.heads[id].tec);
+    const notesOf = (fid) => Object.keys(Store.heads).filter((id) => subjectOfNote(id).key === fid && !Store.heads[id].tec && !Store.heads[id].hasPdf); /* v2.0.2: notas com PDF (aulas) não entram */
     const pick = new Set(pre && pre.note ? ['note'] : ['q']), box = el('div', { class: 'fc-pick' });
     const opt = (k, label, sub) => { const b = el('button', { class: 'fc-opt' + (pick.has(k) ? ' on' : ''), onclick: () => { pick.has(k) ? pick.delete(k) : pick.add(k); b.classList.toggle('on', pick.has(k)); } }, el('b', {}, label), sub ? el('small', {}, sub) : null); return b; };
     if (pre && pre.note) box.append(opt('note', 'Esta nota', (Store.heads[pre.note] || {}).title || ''));
     box.append(opt('q', 'Questões que errei ou marquei dúvida', 'Do caderno de erros e da revisão (o enunciado do TEC + gabarito)'));
-    for (const f of subs) { const n = notesOf(f.id).length; if (n) box.append(opt('f:' + f.id, 'Notas de ' + f.name, `${n} ${n === 1 ? 'nota' : 'notas'} (só a sua escrita e as caixas de texto)`)); }
+    for (const f of subs) { const n = notesOf(f.id).length; if (n) box.append(opt('f:' + f.id, 'Notas de ' + f.name, `${n} ${n === 1 ? 'nota' : 'notas'} (só as suas notas escritas; aulas em PDF ficam de fora)`)); }
     const ok = await openModal({ title: 'Gerar flashcards', body: el('div', {}, el('p', { class: 'muted' }, 'Escolha de onde tirar os cartões. O que já virou cartão antes não é enviado de novo (não paga duas vezes). ' + (AI.hasKey() ? 'Antes de enviar, o app mostra o custo, e também dá para fazer pelo chat do Claude, sem gastar créditos.' : 'Sem a chave da API, os cartões são feitos pelo chat do Claude (sem gastar créditos).')), box), buttons: [{ label: 'Cancelar', value: false }, { label: 'Calcular custo', cls: 'primary', value: true }] });
     if (!ok || !pick.size) return;
     const st = el('p', { class: 'muted' }, 'Preparando…'); openModal({ title: 'Calculando o custo', body: st, buttons: [] }); const say = (t) => { st.textContent = t; };

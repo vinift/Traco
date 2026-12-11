@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.0.2
+
+- **Flashcards sem as aulas em PDF:** "Notas de <matéria>" agora pega só as suas notas escritas. Notas com PDF (aulas do Estratégia etc.) não entram, e mesmo em "Esta nota" as páginas de PDF são ignoradas, com ou sem anotação. As questões que você errou continuam entrando (inclusive as das aulas).
+
 ## Novidades da v2.0.1
 
 - **Passo a passo dos flashcards sem créditos dentro do app:** botão ❓ na tela Flashcards (e na janela do material e no "Colar cartões"). Explica os dois jeitos: colar no chat comum do Claude (funciona em qualquer conversa) ou o comando /flashcards (só nas sessões do Claude Code com o projeto Traço).
