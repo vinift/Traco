@@ -161,16 +161,16 @@ const Drive = {
   },
 
   /* ---- API ---- */
-  async api(method, url, { body, headers = {}, raw = false } = {}, retry = true) {
+  async api(method, url, { body, headers = {}, raw = false, signal } = {}, retry = true) {
     const tok = await this.getToken();
     let res;
     for (let k = 0; ; k++) { // internet instável: tenta de novo (3×) antes de desistir
-      try { res = await fetch(url, { method, body, headers: { Authorization: 'Bearer ' + tok, ...headers } }); break; }
+      try { res = await fetch(url, { method, body, signal, headers: { Authorization: 'Bearer ' + tok, ...headers } }); break; }
       catch (e) { const safe = method !== 'POST' || /uploadType=resumable/.test(url); if (!safe || k >= 2 || !navigator.onLine) throw e; await sleep(1500 * (k + 1)); } // criar arquivo (POST) não repete: evitaria cópia dupla
     }
     if (res.status === 401 && retry) {
       if (this.native() && tok) { try { await Native.ask('driveForget', tok); } catch (_) {} } /* v1.3.1: senão o Android devolve a mesma chave vencida */
-      this.token = null; this.exp = 0; this.persistTok(); return this.api(method, url, { body, headers, raw }, false);
+      this.token = null; this.exp = 0; this.persistTok(); return this.api(method, url, { body, headers, raw, signal }, false);
     }
     if (!res.ok) { const t = await res.text(); const e = new Error(`Drive ${res.status}: ${t.slice(0, 200)}`); e.status = res.status; throw e; }
     return raw ? res : res.status === 204 ? null : res.json();
@@ -452,7 +452,7 @@ const Drive = {
   async query(q) {
     const out = []; let pageToken = '';
     do {
-      const r = await this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q + ' and trashed=false')}&fields=nextPageToken,files(id,name,parents,appProperties)&pageSize=1000${pageToken ? '&pageToken=' + pageToken : ''}`);
+      const r = await this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q + ' and trashed=false')}&fields=nextPageToken,files(id,name,parents,appProperties,size)&pageSize=1000${pageToken ? '&pageToken=' + pageToken : ''}`);
       out.push(...r.files); pageToken = r.nextPageToken || '';
     } while (pageToken);
     return out;
@@ -551,6 +551,18 @@ const Drive = {
     if (T) { T.log = L; T.cleanSess(); } await DB.put('meta', L, 'studyLog'); /* v1.10: tira o tempo repetido que a junção trouxe */
     return study;
   },
+  /* v1.90.1: relato "saí de casa e a restauração parou": um download pendurado (internet caiu) esperava para sempre.
+     Agora cada arquivo tem tempo-limite (1 min + ~50 KB/s do tamanho), 4 tentativas e, sem internet, espera ela voltar. */
+  async download(f, kind) {
+    const lim = 60000 + Math.round((+f.size || 5e6) / 50);
+    for (let k = 0; ; k++) {
+      if (!navigator.onLine) { toast('Sem internet — a restauração continua quando a conexão voltar', 4000); await new Promise((r) => { const t = setInterval(() => { if (navigator.onLine) { clearInterval(t); r(); } }, 3000); window.addEventListener('online', () => { clearInterval(t); r(); }, { once: true }); }); }
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), lim);
+      try { const res = await this.api('GET', `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, { raw: true, signal: ac.signal }); return kind === 'json' ? await res.json() : kind === 'blob' ? await res.blob() : new Response(await res.arrayBuffer()); }
+      catch (e) { if (k >= 3 || (e.status && e.status !== 429 && e.status < 500)) throw e; await sleep(2000 * (k + 1)); }
+      finally { clearTimeout(t); }
+    }
+  },
   async restore(onProgress) {
     const root = await this.ensureFolder();
     const prop = (v) => `appProperties has { key='traco' and value='${v}' }`;
@@ -560,7 +572,7 @@ const Drive = {
       this.query(`name = 'biblioteca.json'`), this.query(`name contains 'arquivo-'`), this.query(`mimeType = 'application/gzip' or mimeType = 'application/json'`)]);
     const blobs = uniq(blobsP, blobsN.filter((f) => /^arquivo-.+\.(pdf|img)$/.test(f.name))), notes = uniq(notesP, notesN.filter((f) => /\.traco$/.test(f.name)));
     let lib = null, best = -1, n = 0, done = 0, fail = 0;
-    for (const f of uniq(libsP, libsN)) { try { const j = await this.api('GET', `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`); this.mergeFades(j); const sc = (j.folders || []).length + Object.keys(j.heads || {}).length; if (sc > best) { best = sc; lib = { j }; } } catch (e) { console.warn('biblioteca', e); } } /* a lista mais completa */
+    for (const f of uniq(libsP, libsN)) { try { const j = await this.download(f, 'json'); this.mergeFades(j); const sc = (j.folders || []).length + Object.keys(j.heads || {}).length; if (sc > best) { best = sc; lib = { j }; } } catch (e) { console.warn('biblioteca', e); } } /* a lista mais completa */
     if (lib) {
       const j = lib.j;
       for (const f of j.folders || []) if (!Store.folders.find((x) => x.id === f.id)) Store.folders.push(f);
@@ -569,25 +581,29 @@ const Drive = {
     }
     const noteFiles = notes.concat(legacy.filter((f) => /^nota-.+\.json$/.test(f.name)));
     const total = blobs.length + noteFiles.length; const localBlobs = new Set(await DB.keys('blobs'));
-    for (const f of blobs) {
-      const id = (f.appProperties && f.appProperties.blobId) || f.name.replace(/^arquivo-/, '').replace(/\.(pdf|img)$/, '');
-      if (!this.entry('b:' + id)) Store.driveMap['b:' + id] = { id: f.id, parent: (f.parents || [])[0] };
-      if (!localBlobs.has(id)) { const res = await this.api('GET', `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, { raw: true }); await DB.put('blobs', await res.blob(), id); }
-      onProgress && onProgress(++done, total);
-    }
     for (const f of noteFiles) {
-      let remote; try { remote = await readNoteFile(await this.api('GET', `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, { raw: true })); } catch (e) { console.warn('restaurar nota', f.name, e); fail++; onProgress && onProgress(++done, total); continue; }
+      let remote; try { remote = await readNoteFile(await this.download(f)); } catch (e) { console.warn('restaurar nota', f.name, e); fail++; onProgress && onProgress(++done, total); continue; }
       const id = remote && remote.id; if (!id) { onProgress && onProgress(++done, total); continue; }
       if (!this.entry('n:' + id)) Store.driveMap['n:' + id] = { id: f.id, parent: (f.parents || [])[0] };
       const local = Store.heads[id];
-      if (!local || (remote.updated || 0) > (local.updated || 0)) { await Store.putNote(remote, { sync: false }); n++; const t = await makeThumb(remote); if (t) await Store.setThumb(id, t); }
+      if (!local || (remote.updated || 0) > (local.updated || 0)) { await Store.putNote(remote, { sync: false }); n++; const t = await makeThumb(remote).catch(() => null); if (t) await Store.setThumb(id, t); }
       onProgress && onProgress(++done, total);
+      if (n && n % 5 === 0 && typeof Library !== 'undefined') try { Library.render(); } catch (_) {} /* as notas já aparecem enquanto o resto baixa */
+    }
+    await Store.saveDriveMap();
+    /* v1.90.1: anexos (PDFs/imagens) DEPOIS das notas — as notas aparecem antes; anexo que falhar não para o resto */
+    for (const f of blobs) {
+      const id = (f.appProperties && f.appProperties.blobId) || f.name.replace(/^arquivo-/, '').replace(/\.(pdf|img)$/, '');
+      if (!this.entry('b:' + id)) Store.driveMap['b:' + id] = { id: f.id, parent: (f.parents || [])[0] };
+      if (!localBlobs.has(id)) { try { await DB.put('blobs', await this.download(f, 'blob'), id); } catch (e) { console.warn('restaurar anexo', f.name, e); fail++; } }
+      onProgress && onProgress(++done, total);
+      if (done % 25 === 0) await Store.saveDriveMap();
     }
     await Store.saveDriveMap();
     let study = 0; /* v1.0.4: histórico de estudo — junta as sessões (pelo id) com as daqui */
     try {
       for (const f of uniq(await this.query(prop('study')), await this.query(`name = 'estudo.json'`))) {
-        const R = (await this.api('GET', `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).log; if (!R) continue;
+        const R = (await this.download(f, 'json')).log; if (!R) continue;
         study += await this.mergeStudy(R);
       }
     } catch (e) { console.warn('restaurar estudo', e); }

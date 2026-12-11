@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v1.90.1
+- **"Restaurar do Drive" não trava mais quando a internet cai.** Cada arquivo tem um tempo-limite e é tentado de novo até 4 vezes. Sem internet, a restauração espera a conexão voltar e continua sozinha.
+- **As notas vêm primeiro.** A restauração agora traz a lista de pastas e as notas antes dos anexos (PDFs e imagens), e as notas já aparecem na tela enquanto os anexos baixam. Um anexo que falhar não para o resto. Tocar de novo em "Restaurar do Drive" continua de onde parou.
+
 ## Novidades da v1.90.0
 - **Cópia automática no tablet (Traço Nativo, precisa do APK novo).** Além do backup no Drive, o app guarda uma segunda cópia das notas, anexos, histórico de estudo e configurações na pasta **Documentos › Traço › Backup** do tablet, fora da área do app. Se o app abrir vazio de novo, ele avisa e oferece "Restaurar do tablet", **sem internet** e em poucos minutos. A cópia só grava o que mudou, espera você parar de escrever e para sozinha se o tablet tiver menos de 1,5 GB livres. Fica em Configurações → Backup e dados → Cópia local: ligar/desligar, "Copiar agora", "Restaurar da cópia do tablet" e "Escolher a pasta da cópia…" (só depois de desinstalar e instalar o app de novo).
 - **Painel "Armazenamento"** (Configurações → Backup e dados): espaço livre no tablet (com barra e aviso quando passa de 2 GB livres para menos), quanto o Traço Nativo ocupa, quanto ocupam as notas, PDFs e imagens e quanto ocupa a cópia no tablet. Mostra também se o app está sem acesso ao banco de dados.
