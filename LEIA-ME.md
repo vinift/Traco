@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.0.1
+
+- **Passo a passo dos flashcards sem créditos dentro do app:** botão ❓ na tela Flashcards (e na janela do material e no "Colar cartões"). Explica os dois jeitos: colar no chat comum do Claude (funciona em qualquer conversa) ou o comando /flashcards (só nas sessões do Claude Code com o projeto Traço).
+
 ## Novidades da v2.0.0 — Flashcards com IA
 
 - **Flashcards** (barra lateral → Flashcards, ou ⋯ da nota → "Gerar flashcards desta nota"): cartões criados a partir das **suas notas** (a escrita lida pelo OCR e as caixas de texto) e das **questões que você errou ou marcou dúvida** (enunciado do TEC + gabarito). Os PDFs das aulas não são lidos.

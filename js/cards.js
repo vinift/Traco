@@ -201,7 +201,8 @@ const Cards = {
     await openModal({ title: 'Flashcards pelo chat do Claude', wide: true, body: el('div', { class: 'fc-chat' },
       el('p', {}, `${n} itens prontos. Sem gastar créditos da API:`),
       el('ol', {}, el('li', {}, 'Toque em "Copiar" (ou "Compartilhar" para mandar o arquivo) e cole numa conversa nova no app do Claude.'), el('li', {}, 'O Claude responde com um bloco de código JSON. Copie a resposta inteira.'), el('li', {}, 'Volte aqui: Flashcards → "Colar cartões". Os cartões entram com a matéria e a origem certas.')),
-      ...rows, drv ? el('p', { class: 'muted' }, 'Ou envie ao Drive: numa sessão do Claude com acesso ao seu Drive, peça "faça os flashcards do arquivo traco-flashcards mais recente" e importe o arquivo .json que ele te devolver.') : null, drv),
+      ...rows, drv ? el('p', { class: 'muted' }, 'Ou envie ao Drive e use o comando /flashcards numa sessão do Claude Code com o projeto Traço.') : null, drv,
+      el('button', { class: 'btn ghost fc-helpb', onclick: () => this.help() }, '❓ Passo a passo dos dois jeitos')),
       buttons: [{ label: 'Fechar' }, { label: 'Colar a resposta', cls: 'primary', action: () => { setTimeout(() => this.importPanel(), 50); } }] });
   },
   async toDrive(text, stamp) {
@@ -212,10 +213,30 @@ const Cards = {
       return Drive.api('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { body, headers: { 'Content-Type': 'multipart/related; boundary=' + b } }); };
     return navigator.locks ? navigator.locks.request('traco-drive', job) : job();
   },
+  /* v2.0.1: passo a passo dos dois jeitos sem créditos (pedido: "coloque essas instruções no app") */
+  help() {
+    const st = (n, t, ...d) => el('div', { class: 'fc-step' }, el('b', { class: 'fc-n' }, n), el('div', {}, el('b', {}, t), ...d.map((x) => el('p', {}, x))));
+    openModal({ title: 'Flashcards sem gastar créditos', wide: true, body: el('div', { class: 'fc-help' },
+      el('p', {}, 'Os dois jeitos usam a sua assinatura do Claude (não os créditos da API). Nos dois, primeiro o app monta o material: Flashcards → ✨ Gerar cartões → escolha o que quer → "Pelo chat (sem créditos)".'),
+      el('h3', {}, 'Jeito 1 — chat comum do Claude (o mais simples)'),
+      el('p', { class: 'muted' }, 'Funciona em qualquer conversa do app do Claude (celular, tablet ou computador). Não precisa de comando: o próprio texto copiado já explica ao Claude o que fazer.'),
+      st('1', 'Copiar', 'Na janela do material, toque em "Copiar" (se tiver várias partes, uma de cada vez).'),
+      st('2', 'Colar no Claude', 'Abra uma conversa NOVA no app do Claude, cole e envie.'),
+      st('3', 'Copiar a resposta', 'O Claude responde com um bloco de código (começa com {"traco_cards"…). Toque no botão de copiar do bloco ou selecione a resposta inteira.'),
+      st('4', 'Colar aqui', 'Volte ao Traço: Flashcards → "📋 Colar cartões" → cole → Importar.'),
+      el('h3', {}, 'Jeito 2 — comando /flashcards (Claude Code)'),
+      el('p', { class: 'muted' }, 'Bom para material grande. O comando /flashcards SÓ existe nas sessões do Claude Code abertas no projeto Traço (repositório vinift/Traco), como as sessões em que o app é programado. Num chat comum ele não existe: lá use o jeito 1. A sessão também precisa do conector do Google Drive ligado.'),
+      st('1', 'Enviar ao Drive', 'Na janela do material, toque em "Enviar ao Drive". Ele vai para Traço Notas › Flashcards.'),
+      st('2', 'Abrir uma sessão', 'No app do Claude → Code → sessão nova com o repositório vinift/Traco.'),
+      st('3', 'Digitar o comando', 'Escreva /flashcards e envie. A sessão lê o arquivo mais recente do Drive, faz os cartões, confere e te entrega um arquivo .json.'),
+      st('4', 'Importar', 'Baixe o .json. No Traço: Flashcards → "📋 Colar cartões" → "Escolher arquivo…" → Importar.'),
+      el('p', { class: 'muted' }, 'Nos dois jeitos: cartão repetido ou item que já virou cartão é ignorado sozinho, e cada cartão entra com a matéria e o link para a nota ou a questão de origem.')),
+      buttons: [{ label: 'Entendi', cls: 'primary' }] });
+  },
   importPanel() {
     const ta = el('textarea', { class: 'rp-in fc-ta', rows: 10, placeholder: 'Cole aqui a resposta do Claude (o bloco JSON)…' });
     const file = el('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', style: { display: 'none' }, onchange: async () => { const f = file.files[0]; if (f) ta.value = await f.text(); } });
-    openModal({ title: 'Colar cartões', body: el('div', { class: 'fc-edit' }, el('p', { class: 'muted' }, 'Cole a resposta do chat do Claude ou escolha o arquivo .json que ele gerou. Pode colar várias respostas juntas.'), ta, file, el('button', { class: 'btn ghost', onclick: () => file.click() }, 'Escolher arquivo…')),
+    openModal({ title: 'Colar cartões', body: el('div', { class: 'fc-edit' }, el('p', { class: 'muted' }, 'Cole a resposta do chat do Claude ou escolha o arquivo .json que ele gerou. Pode colar várias respostas juntas.'), el('button', { class: 'btn ghost', onclick: () => this.help() }, '❓ Como conseguir a resposta'), ta, file, el('button', { class: 'btn ghost', onclick: () => file.click() }, 'Escolher arquivo…')),
       buttons: [{ label: 'Cancelar' }, { label: 'Importar', cls: 'primary', action: async () => { try { const r = await this.importText(ta.value); toast(`${r.n} cartões importados` + (r.skip ? ` · ${r.skip} ignorados (repetidos ou sem origem)` : ''), 3500); this.refresh(); } catch (e) { toast(e.message, 4000); return false; } } }] });
   },
   parseCards(t) {
@@ -264,7 +285,7 @@ const Cards = {
     await this.load(); await AI.init(); if (this._page && this._page.isConnected) this._page.remove();
     const body = el('div', { class: 'fc-body' }), close = () => { page.remove(); this._page = null; };
     const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
-    const page = el('div', { class: 'settings-page fc-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, 'Flashcards'), el('button', { class: 'btn fc-imp', onclick: () => this.importPanel() }, '📋 Colar cartões'), el('button', { class: 'btn primary fc-gen', onclick: () => this.genPanel() }, '✨ Gerar cartões')), body);
+    const page = el('div', { class: 'settings-page fc-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, 'Flashcards'), el('button', { class: 'btn ghost fc-imp', title: 'Como fazer sem créditos', onclick: () => this.help() }, '❓'), el('button', { class: 'btn fc-imp', onclick: () => this.importPanel() }, '📋 Colar cartões'), el('button', { class: 'btn primary fc-gen', onclick: () => this.genPanel() }, '✨ Gerar cartões')), body);
     this.tab = this.tab || 'hoje';
     const render = () => { body.innerHTML = ''; try { body.append(this.tab === 'todos' ? this.viewAll(render) : this.viewToday(render, close)); } catch (e) { console.error(e); body.append(el('p', { class: 'muted' }, 'Erro: ' + e.message)); } };
     this._render = render; this._page = page; render(); document.body.append(page);
