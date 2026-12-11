@@ -2430,3 +2430,10 @@ html.booting,html.booting body{background:var(--home)}
 .rp-fcb{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border-radius:18px;background:color-mix(in srgb,var(--accent) 9%,var(--panel));border:1px solid var(--line);margin-bottom:12px}
 .rp-fcb small{display:block;color:var(--muted)}
 .rp-fcbs{display:flex;gap:6px;flex-wrap:wrap}
+/* v2.0.5: item de revisão do plano — canto ▶ liga o cronômetro, o resto abre o que revisar */
+.hc-pi.rv .hc-pc.hc-play{display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin:-4px -4px -4px 0;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;grid-row:1;align-self:center}
+.hc-pi.rv .hc-pc.hc-play.hit{background:#16a34a;color:#fff}
+.hc-pi.rv .hc-pc.hc-play:active{transform:scale(.9)}
+.rcv-s .rcv-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rcv-s .rcv-h small{color:var(--muted);margin-right:auto}
+.rv-ql{display:flex;flex-direction:column;gap:6px}

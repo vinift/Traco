@@ -35,11 +35,12 @@ const Cards = {
   /* o que tem para hoje: revisões vencidas + novos até o limite do dia */
   todo(sb) {
     const D = this.D; if (!D) return { rev: [], nw: [] }; const end = this.d0(Date.now()) + 864e5;
-    const ok = (c) => !c.sus && (sb == null || (c.sb || '~') === sb);
+    const ok = (c) => !c.sus && this.inSb(c, sb);
     const rev = D.list.filter((c) => ok(c) && c.r + c.l > 0 && c.due < end).sort((a, b) => a.due - b.due);
     const nw = D.list.filter((c) => ok(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t).slice(0, this.newLeft());
     return { rev, nw };
   },
+  inSb(c, sb) { return sb == null || (Array.isArray(sb) ? sb.includes(c.sb || '~') : (c.sb || '~') === sb); }, /* v2.0.5: sb pode ser uma lista de matérias */
   dueCount() { const t = this.todo(); return t.rev.length + t.nw.length; },
 
   /* ---------- repetição espaçada (g: 0 errei, 1 difícil, 2 bom, 3 fácil) ---------- */
@@ -333,9 +334,9 @@ const Cards = {
      opt.rev = aberto pelo tempo de REVISÃO: liga o cronômetro em revisão e, sem nada vencido, revisa os próximos cartões. */
   study(sb, opt = {}) {
     const t = this.todo(sb); let q = [...t.rev, ...t.nw];
-    if (!q.length && opt.rev) q = this.D.list.filter((c) => !c.sus && (sb == null || (c.sb || '~') === sb)).sort((a, b) => a.due - b.due).slice(0, 20);
+    if (opt.rev && q.length < (opt.fill || 1)) { const have = new Set(q.map((c) => c.id)); q = q.concat(this.D.list.filter((c) => !c.sus && !have.has(c.id) && this.inSb(c, sb)).sort((a, b) => a.due - b.due).slice(0, Math.max(20, opt.fill || 0) - q.length)); } /* revisão: sem nada vencido (ou pouco, com fill) revisa os próximos */
     if (!q.length) return toast(opt.rev ? 'Nenhum flashcard desta matéria ainda' : 'Nada para hoje aqui ✓', 2200);
-    if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
+    if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && !Array.isArray(sb) && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
     let i = 0, flip = false, ok = 0; const tot = q.length, hist = [], seen = new Set();
     const stack = el('div', { class: 'fc-stack' }), top = el('div', { class: 'fc-top' }), bar = el('i', {});
     const close = () => { document.removeEventListener('keydown', key); wrap.remove(); this.refresh(); };
@@ -351,7 +352,7 @@ const Cards = {
     const paint = () => {
       stack.innerHTML = ''; bar.style.width = (Math.min(i, q.length) / q.length) * 100 + '%';
       const c = q[i]; top.innerHTML = '';
-      if (!c) { ctr.style.visibility = hint.style.visibility = 'hidden'; stack.append(el('div', { class: 'fc-done' }, el('b', {}, 'Fim por hoje 🎉'), el('p', {}, `${ok} de ${tot} lembrados de primeira.`), el('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center' } }, hist.length ? el('button', { class: 'btn', onclick: () => undo() }, '↶ Desfazer o último') : null, el('button', { class: 'btn primary', onclick: close }, 'Fechar')))); return; }
+      if (!c) { ctr.style.visibility = hint.style.visibility = 'hidden'; stack.append(el('div', { class: 'fc-done' }, el('b', {}, 'Fim por hoje 🎉'), el('p', {}, `${ok} de ${tot} lembrados de primeira.`), el('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center' } }, hist.length ? el('button', { class: 'btn', onclick: () => undo() }, '↶ Desfazer o último') : null, el('button', { class: 'btn' + (opt.after ? '' : ' primary'), onclick: close }, 'Fechar'), opt.after ? el('button', { class: 'btn primary', onclick: () => { close(); opt.after(); } }, opt.afterLabel || 'Continuar') : null))); return; }
       ctr.style.visibility = hint.style.visibility = '';
       top.append(...[el('span', { class: 'fc-prog' }, `${i + 1} / ${q.length}`), c.r + c.l === 0 ? el('em', { class: 'fc-new' }, 'novo') : null, opt.rev ? el('span', { class: 'fc-revt' }, '🔄 revisão') : null].filter(Boolean));
       for (let k = Math.min(q.length - 1, i + 2); k > i; k--) { const sbj = this.subj(q[k]), b = el('div', { class: 'fc-sc behind' }); b.style.setProperty('--d', k - i); b.style.setProperty('--sc', sbj.color); stack.append(b); }

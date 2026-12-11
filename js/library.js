@@ -772,14 +772,15 @@ const HomeTop = {
       const gv = o.k === 'v' && !o.f, sb = o.k === 'r' ? RV_SUBJ : gv ? RW_SUBJ : subjectOfNote('f:' + o.f), c = st.get(sb.key) || {}, done0 = o.k === 'q' ? c.q || 0 : o.k === 'v' && !gv ? c.v || 0 : c.e || 0, done = o.dfr ? Math.max(0, done0 - base(o)) : done0, goal = o.min * 60000, hit = reached(done, goal);
       tg += goal; td += Math.min(done, goal);
       const on = T.st.running && (o.k === 'r' ? T.st.q === 'r' : gv ? T.st.q === 'v' : (T.st.subj || null) === o.f && (o.k === 'q' ? T.st.q === true : o.k === 'v' ? T.st.q === 'v' : !T.st.q));
-      return el('button', { class: 'hc-pi' + (hit ? ' hit' : '') + (on ? ' on' : ''), onclick: (e) => { e.stopPropagation(); this.go(o, e.currentTarget); } },
+      return el('button', { class: 'hc-pi' + (hit ? ' hit' : '') + (on ? ' on' : '') + (o.k === 'v' ? ' rv' : ''), onclick: (e) => { e.stopPropagation(); if (o.k === 'v' && typeof RevPlan !== 'undefined') return o.f && !gv ? RevPlan.open(o.f, { min: o.min }) : RevPlan.recent(); this.go(o, e.currentTarget); } },
         el('span', { class: 'hc-pk' }, o.k === 'r' ? '🔁' : o.k === 'v' ? '🔄' : o.k === 'q' ? '✍️' : '📖'),
         el('span', { class: 'hc-pn' }, el('b', {}, o.k === 'r' ? 'Caderno de erros' : gv ? 'Revisão geral' : o.k === 'v' ? 'Revisão · ' + sb.name : sb.name, o.dfr ? el('em', { class: 'hc-dfr' }, ' · adiado de ' + (StudyPlan.dk(now - 864e5) === o.dfr ? 'ontem' : StudyPlan.dateOf(o.dfr).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))) : null), el('small', {}, on ? '● agora' : o.def ? `${sd(done)} · resto adiado para amanhã` : o.end ? `${sd(done)} · ${o.k === 'q' ? 'acabaram' : 'encerrado'}` : `${sd(done)} de ${sd(goal)}`)),
         el('i', { class: 'hc-pb' }, el('em', { style: { width: Math.min(100, (done / goal) * 100) + '%', background: o.k === 'q' ? StudyReport.qColor(sb.color) : o.k === 'v' ? RW_SUBJ.color : sb.color } })),
         (() => { if (o.k !== 'v' || typeof Cards === 'undefined' || !Cards.D) return null; const n = Cards.D.list.filter((c) => !c.sus && (gv || c.sb === o.f)).length; if (!n) return null; /* v2.0.3: flashcards no tempo de revisão */
           return el('span', { class: 'hc-pfc', role: 'button', title: 'Revisar com flashcards (liga o cronômetro em revisão)', onclick: (e) => { e.stopPropagation(); Cards.study(gv ? null : o.f, { rev: true }); } }, `🃏 ${Cards.todo(gv ? null : o.f).rev.length + Cards.todo(gv ? null : o.f).nw.length || n}`); })(),
         ...(o.f && 'eqv'.includes(o.k) && !o.dfr ? P.endBtns(now, o.f, o.k, done, goal, o.end, o.def, () => this.refreshPlan()) : []), /* v1.59: acabaram as questões; v1.60: encerrar estudo/revisão por hoje; v1.62: adiar */
-        el('span', { class: 'hc-pc' }, hit ? '✓' : '▶'));
+        o.k === 'v' ? el('span', { class: 'hc-pc hc-play' + (hit ? ' hit' : ''), role: 'button', title: 'Ligar o cronômetro', onclick: (e) => { e.stopPropagation(); this.go(o, e.currentTarget.closest('.hc-pi'), true); } }, hit ? '✓' : '▶') /* v2.0.5: o canto liga o cronômetro; o resto abre o que revisar */
+        : el('span', { class: 'hc-pc' }, hit ? '✓' : '▶'));
     });
     const pend = P.pending().length, w = P.week(now); let due = 0; try { if (typeof Tec !== 'undefined') for (const r of Tec.rev().values()) if (!r.out && r.due <= now) due++; } catch (_) {} /* v1.89: questões com revisão vencida */
     let fc = 0; try { if (typeof Cards !== 'undefined' && Cards.D) fc = Cards.dueCount(); } catch (_) {} /* v2.0: flashcards do dia */
@@ -791,12 +792,12 @@ const HomeTop = {
         due ? el('button', { class: 'hc-rev', onclick: () => StudyReport.open({ tab: 'rev' }) }, `🔄 ${due} ${due === 1 ? 'questão' : 'questões'} para revisar hoje`) : null,
         fc ? el('button', { class: 'hc-rev hc-fc', onclick: () => Cards.open() }, `🃏 ${fc} ${fc === 1 ? 'flashcard' : 'flashcards'} para hoje`) : null) : null);
   },
-  go(o, btn) {
+  go(o, btn, timerOnly) {
     const T = StudyTimer, cur = () => `${T.st.subj || ''}|${T.st.q}`, was = cur(); T.setSubj(o.f || T.st.subj); T.setQ(o.k === 'r' ? 'r' : o.k === 'v' ? 'v' : o.k === 'q');
     if (!T.idle() && cur() !== was) T.restartView(); /* v1.84: etapa nova → o mostrador recomeça (o tempo de antes continua gravado) */
     if (!T.st.running) T.start();
     toast(`Cronômetro: ${o.k === 'r' ? 'caderno de erros' : !o.f ? 'revisão geral' : subjectOfNote('f:' + o.f).name + (o.k === 'q' ? ' · questões' : o.k === 'v' ? ' · revisão' : ' · estudo')}`, 1600);
-    if (o.k === 'v' && o.f && typeof RevPlan !== 'undefined') { this.refreshPlan(); return RevPlan.open(o.f, { min: o.min }); } /* v1.85: revisão da matéria → plano de revisão (temas, páginas para reler, questões) */
+    if (o.k === 'v') { this.refreshPlan(); if (timerOnly || typeof RevPlan === 'undefined') return; return o.f ? RevPlan.open(o.f, { min: o.min }) : RevPlan.recent(); } /* v1.85: revisão da matéria → plano de revisão (temas, páginas para reler, questões) */
     this.openFor(o, btn); this.refreshPlan();
   },
   /* v1.59: abre a nota do item do plano — questões → caderno da matéria; caderno de erros → o do TEC (senão a lista);

@@ -100,7 +100,8 @@ const StudyReport = {
     const by = new Map(); for (const c of Cards.D.list) if (!c.sus) { const k = c.sb || '~'; by.set(k, (by.get(k) || 0) + 1); }
     return el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `🃏 Flashcards: ${n ? n + ' para hoje' : 'tudo em dia'}`), el('small', {}, 'Revisar com flashcards liga o cronômetro em revisão.')),
       el('div', { class: 'rp-fcbs' }, ...[...by.keys()].filter((k) => k !== '~').map((k) => { const sb = subjectOfNote('f:' + k); return el('button', { class: 'btn', onclick: () => { clearInterval(this._iv); this._page && this._page.remove(); this._page = null; Cards.study(k, { rev: true }); } }, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name); }),
-        el('button', { class: 'btn primary', onclick: () => { clearInterval(this._iv); this._page && this._page.remove(); this._page = null; Cards.study(null, { rev: true }); } }, 'Todas')));
+        el('button', { class: 'btn primary', onclick: () => { clearInterval(this._iv); this._page && this._page.remove(); this._page = null; Cards.study(null, { rev: true }); } }, 'Todas'),
+        typeof RevPlan !== 'undefined' ? el('button', { class: 'btn', onclick: () => { clearInterval(this._iv); this._page && this._page.remove(); this._page = null; RevPlan.recent(); } }, '📅 Ontem e hoje') : null));
   },
   viewRev(r, render) { const v = this.viewRev0(r, render), b = this.fcBanner(); if (b && v) v.prepend(b); return v; },
   viewRev0(r, render) {

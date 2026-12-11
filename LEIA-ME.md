@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.0.5
+
+- **Item 🔄 de revisão do plano de hoje, em duas partes:** o círculo ▶ do canto direito liga o cronômetro (como antes); tocar no resto do retângulo abre o **🧭 O que revisar** da matéria. Na **Revisão geral** (sem matéria), abre a revisão de ontem e hoje.
+- **Revisão de ontem e hoje (nova):** junta as matérias que você estudou ontem e hoje (tempo no cronômetro ou questões respondidas) e mostra, por matéria, as questões erradas/com dúvida (as vencidas primeiro) e os flashcards. "▶ Começar pelos flashcards" faz uma rodada com os cartões dessas matérias e, no fim, "Ir para as questões" volta para a lista. Também no relatório (aba Revisão → "📅 Ontem e hoje") e no cronômetro em modo 🔄 Revisão.
+
 ## Novidades da v2.0.4
 
 - **Arrastar os flashcards segue o dedo:** segure o cartão em qualquer lugar (até em cima do texto) e leve: ele acompanha o dedo, inclina conforme o ponto que você pegou, e o cartão de trás vai aparecendo. Soltar rápido também arremessa.

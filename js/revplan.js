@@ -278,6 +278,44 @@ const RevPlan = {
       setTimeout(() => { if (h.rects.length) Editor.flashRects(i, h.rects, true, 'keep'); else Editor.goToPage(i); }, 80); this.backPill(); } catch (e) { logError(e, 'plano de revisão'); }
   },
   /* pílula "‹ Plano de revisão" na nota aberta pelo plano */
+  /* v2.0.5: "revisar as matérias que vi ontem e hoje": matérias com tempo de estudo (sessões) ou questões respondidas desde ontem 0h.
+     Junta, por matéria, as questões erradas/com dúvida (Tec.rev, vencidas primeiro) e os flashcards; "Começar" = flashcards dessas matérias
+     (revisão, até 30 cartões: vencidos + os próximos) e depois as questões pela lista. */
+  recentSubjs() {
+    const d = new Date(); d.setHours(0, 0, 0, 0); const a = d.getTime() - 864e5, now = Date.now(), m = new Map();
+    const add = (sb, ms) => { if (!this.real(sb)) return; const o = m.get(sb.key) || { sb, ms: 0, q: 0 }; o.ms += ms; m.set(sb.key, o); };
+    try { for (const [x, v] of StudyReport.within(a, now)) add(StudyReport.subj(x), v); } catch (_) {}
+    try { for (const r of Tec.rev().values()) if (r.t >= a) { add(r.subj, 0); m.get(r.subj && r.subj.key) && m.get(r.subj.key).q++; } } catch (_) {}
+    return [...m.values()].sort((x, y) => y.ms - x.ms);
+  },
+  async recent() {
+    if (typeof Tec === 'undefined') return; if (typeof Cards !== 'undefined') await Cards.load();
+    if (!this.qiReady()) { try { await this.loadQ(); } catch (_) {} }
+    let page = null; const close = () => { if (page) page.remove(); page = null; }, body = el('div', { class: 'rp-body rt-page rcv' });
+    const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
+    const S = this.recentSubjs(), keys = S.map((o) => o.sb.key), now = Date.now(), R = [...Tec.rev().values()].filter((x) => !x.out && x.subj && keys.includes(x.subj.key));
+    const cardsOf = (k) => (typeof Cards !== 'undefined' && Cards.D ? Cards.D.list.filter((c) => !c.sus && c.sb === k) : []);
+    const qRow = (x) => el('button', { class: 'rv-q', onclick: () => { close(); Tec.openQ(x.note, x.id); } },
+      el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `Questão ${x.num || ''}`), el('small', {}, `${x.ass || ''} · ${(Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada'}`)),
+      el('span', { class: 'rv-due' + (x.due <= now ? ' now' : '') }, x.due <= now ? 'hoje' : new Date(x.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })));
+    if (!S.length) body.append(el('p', { class: 'tm-hint rp-empty' }, 'Nenhuma matéria estudada ontem nem hoje (com tempo no cronômetro ou questões respondidas).'));
+    else {
+      const nC = keys.reduce((t, k) => t + cardsOf(k).length, 0);
+      body.append(el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `${S.length} ${S.length === 1 ? 'matéria' : 'matérias'} · ${R.length} ${R.length === 1 ? 'questão' : 'questões'} · ${nC} flashcards`), el('small', {}, 'Comece pelos flashcards dessas matérias; depois refaça as questões abaixo. O cronômetro entra em revisão.')),
+        nC ? el('button', { class: 'btn primary', onclick: () => { close(); Cards.study(keys, { rev: true, fill: 30, after: () => this.recent(), afterLabel: 'Ir para as questões' }); } }, '▶ Começar pelos flashcards') : null));
+      for (const o of S) {
+        const L = R.filter((x) => x.subj.key === o.sb.key).sort((x, y) => (x.due > now) - (y.due > now) || x.due - y.due), C = cardsOf(o.sb.key), open = { n: 6 };
+        const list = el('div', { class: 'rv-ql' }), paint = () => { list.innerHTML = ''; list.append(...L.slice(0, open.n).map(qRow)); if (L.length > open.n) list.append(el('button', { class: 'btn ghost', onclick: () => { open.n = L.length; paint(); } }, `Ver as ${L.length} questões`)); };
+        paint();
+        body.append(el('div', { class: 'rp-card rcv-s' }, el('div', { class: 'rcv-h' }, el('i', { class: 'sr-dot', style: { background: o.sb.color } }), el('b', {}, o.sb.name), el('small', {}, o.ms ? StudyReport.shortDur(o.ms) + ' estudados' : 'questões respondidas'),
+          C.length ? el('button', { class: 'btn', onclick: () => { close(); Cards.study(o.sb.key, { rev: true, fill: 20 }); } }, `🃏 ${C.length}`) : null,
+          el('button', { class: 'btn ghost', onclick: () => { close(); this.open(o.sb.key); } }, '🧭 O que revisar')),
+          L.length ? list : el('p', { class: 'tm-hint' }, 'Nenhuma questão errada ou com dúvida nesta matéria.')));
+      }
+    }
+    page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Revisão de ontem e hoje')), body);
+    document.body.append(page);
+  },
   backPill() {
     const ctx = this._ctx; if (!ctx) return; let b = $('#rtBack'); if (b) b.remove();
     b = el('div', { id: 'rtBack', class: 'rt-back' }, el('button', { class: 'rt-bk', onclick: () => { b.remove(); ctx.reopen(); } }, '‹ Plano de revisão'), el('button', { class: 'rt-bx', title: 'Fechar', onclick: () => b.remove() }, '×'));
