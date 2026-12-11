@@ -377,7 +377,7 @@ const RevPlan = {
         el('ol', { class: 'rt-ol' }, ...sg.map(([t, m]) => el('li', {}, el('button', { class: 'rt-sl', onclick: () => { openS.clear(); openS.add(sk + '|' + t.k); render(); requestAnimationFrame(() => { const x = body.querySelector('.rt.open'); if (x) x.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } }, el('b', {}, t.n), el('small', {}, `~${m} min · ${t.pages.filter((p) => !this.isRead(p)).length} pág. para reler · ${t.due || 0} questões para hoje`)))))));
       body.append(this.card(sb, act, { qRow, leave, render, open: openS, first: true }));
     };
-    page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Plano de revisão'), el('span', { class: 'rt-sub' }, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name)), body);
+    page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Plano de revisão'), el('span', { class: 'rt-sub' }, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name), typeof Cards !== 'undefined' && Cards.D && Cards.D.list.some((c) => c.sb === sk && !c.sus) ? el('button', { class: 'btn primary', style: { marginLeft: 'auto' }, onclick: () => { leave(); Cards.study(sk, { rev: true }); } }, '🃏 Revisar com flashcards') : null), body); /* v2.0.3 */
     document.body.append(page); render();
   },
 };

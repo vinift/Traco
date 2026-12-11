@@ -776,6 +776,8 @@ const HomeTop = {
         el('span', { class: 'hc-pk' }, o.k === 'r' ? '🔁' : o.k === 'v' ? '🔄' : o.k === 'q' ? '✍️' : '📖'),
         el('span', { class: 'hc-pn' }, el('b', {}, o.k === 'r' ? 'Caderno de erros' : gv ? 'Revisão geral' : o.k === 'v' ? 'Revisão · ' + sb.name : sb.name, o.dfr ? el('em', { class: 'hc-dfr' }, ' · adiado de ' + (StudyPlan.dk(now - 864e5) === o.dfr ? 'ontem' : StudyPlan.dateOf(o.dfr).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))) : null), el('small', {}, on ? '● agora' : o.def ? `${sd(done)} · resto adiado para amanhã` : o.end ? `${sd(done)} · ${o.k === 'q' ? 'acabaram' : 'encerrado'}` : `${sd(done)} de ${sd(goal)}`)),
         el('i', { class: 'hc-pb' }, el('em', { style: { width: Math.min(100, (done / goal) * 100) + '%', background: o.k === 'q' ? StudyReport.qColor(sb.color) : o.k === 'v' ? RW_SUBJ.color : sb.color } })),
+        (() => { if (o.k !== 'v' || typeof Cards === 'undefined' || !Cards.D) return null; const n = Cards.D.list.filter((c) => !c.sus && (gv || c.sb === o.f)).length; if (!n) return null; /* v2.0.3: flashcards no tempo de revisão */
+          return el('span', { class: 'hc-pfc', role: 'button', title: 'Revisar com flashcards (liga o cronômetro em revisão)', onclick: (e) => { e.stopPropagation(); Cards.study(gv ? null : o.f, { rev: true }); } }, `🃏 ${Cards.todo(gv ? null : o.f).rev.length + Cards.todo(gv ? null : o.f).nw.length || n}`); })(),
         ...(o.f && 'eqv'.includes(o.k) && !o.dfr ? P.endBtns(now, o.f, o.k, done, goal, o.end, o.def, () => this.refreshPlan()) : []), /* v1.59: acabaram as questões; v1.60: encerrar estudo/revisão por hoje; v1.62: adiar */
         el('span', { class: 'hc-pc' }, hit ? '✓' : '▶'));
     });

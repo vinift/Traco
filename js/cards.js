@@ -328,24 +328,58 @@ const Cards = {
       buttons: [{ label: 'Excluir', cls: 'danger', action: async () => { if (!(await confirmBox('Excluir cartão', 'Ele sai da lista (a origem continua marcada como usada).', 'Excluir', true))) return false; this.D.list = this.D.list.filter((x) => x !== c); await this.save(); done && done(); } },
         { label: 'Cancelar' }, { label: 'Salvar', cls: 'primary', action: async () => { const f = fIn.value.trim(), b = bIn.value.trim(); if (!f || !b) { toast('Frente e verso não podem ficar vazios'); return false; } if (f !== c.f || b !== c.b) c.ed = 1; c.f = f; c.b = b; c.u = Date.now(); await this.save(); done && done(); } }] });
   },
-  /* sessão de estudo: frente → "Mostrar resposta" → Errei / Difícil / Bom / Fácil */
-  study(sb) {
-    const t = this.todo(sb), q = [...t.rev, ...t.nw]; if (!q.length) return toast('Nada para hoje aqui ✓', 1800);
-    let i = 0, shown = false, ok = 0, tot = q.length; const box = el('div', { class: 'fc-card' }), foot = el('div', { class: 'fc-foot' }), top = el('div', { class: 'fc-top' });
-    const close = () => { wrap.remove(); this.refresh(); };
+  /* v2.0.3: sessão de estudo em cartões EMPILHADOS (pedido: "arrastar para passar", referência de app de celular).
+     Tocar vira o cartão. Arrastar: → lembrei (Bom), ← errei, ↑ fácil, ↓ difícil. Botões: ↶ desfaz, ✗, virar, ✓, ⤼ pular.
+     opt.rev = aberto pelo tempo de REVISÃO: liga o cronômetro em revisão e, sem nada vencido, revisa os próximos cartões. */
+  study(sb, opt = {}) {
+    const t = this.todo(sb); let q = [...t.rev, ...t.nw];
+    if (!q.length && opt.rev) q = this.D.list.filter((c) => !c.sus && (sb == null || (c.sb || '~') === sb)).sort((a, b) => a.due - b.due).slice(0, 20);
+    if (!q.length) return toast(opt.rev ? 'Nenhum flashcard desta matéria ainda' : 'Nada para hoje aqui ✓', 2200);
+    if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
+    let i = 0, flip = false, ok = 0; const tot = q.length, hist = [], seen = new Set();
+    const stack = el('div', { class: 'fc-stack' }), top = el('div', { class: 'fc-top' }), bar = el('i', {});
+    const close = () => { document.removeEventListener('keydown', key); wrap.remove(); this.refresh(); };
     const backB = el('button', { class: 'cbtn round', title: 'Sair', onclick: close }); backB.innerHTML = icon('arrowLeft');
-    const wrap = el('div', { class: 'settings-page fc-study' }, el('header', { class: 'sp-head' }, backB, top), el('div', { class: 'fc-stage' }, box), foot);
+    const B = (cls, lab, tip, fn) => el('button', { class: 'fc-cb ' + cls, title: tip, onclick: fn }, lab);
+    const ctr = el('div', { class: 'fc-ctrl' }, B('sm', '↶', 'Desfazer o último', () => undo()), B('no', '✗', 'Errei (arraste para a esquerda)', () => out(0)), B('sm fl', '⟲', 'Virar', () => turn()), B('yes', '✓', 'Lembrei (arraste para a direita)', () => out(2)), B('sm', '⤼', 'Pular (vai para o fim)', () => skip()));
+    const hint = el('div', { class: 'fc-hint' }, 'Toque para virar · → lembrei · ← errei · ↑ fácil · ↓ difícil');
+    const wrap = el('div', { class: 'settings-page fc-study' }, el('header', { class: 'sp-head' }, backB, top), el('div', { class: 'fc-pbar' }, bar), el('div', { class: 'fc-stage' }, stack), ctr, hint);
+    const face = (c, back) => { const sbj = this.subj(c); return el('div', { class: 'fc-face' + (back ? ' back' : '') }, el('div', { class: 'fc-fh' }, el('span', {}, back ? 'Resposta' : 'Pergunta'), el('span', { class: 'fc-fs' }, el('i', { class: 'sr-dot', style: { background: sbj.color } }), sbj.name)),
+      el('div', { class: back ? 'fc-b' : 'fc-f' }, back ? c.b : c.f), back ? null : el('div', { class: 'fc-tap' }, 'toque para virar'),
+      el('div', { class: 'fc-tools' }, el('button', { class: 'fc-tb', onclick: (e) => { e.stopPropagation(); this.goSrc(c); } }, c.src && c.src.k === 'q' ? '📄 questão' : '📄 nota'), el('button', { class: 'fc-tb', onclick: (e) => { e.stopPropagation(); this.edit(c, paint); } }, '✏️ editar'))); };
+    let card = null, inner = null, stamp = null;
     const paint = () => {
-      const c = q[i]; if (!c) { box.innerHTML = ''; box.append(el('div', { class: 'fc-done' }, el('b', {}, 'Fim por hoje 🎉'), el('p', {}, `${ok} de ${tot} lembrados de primeira.`))); foot.innerHTML = ''; foot.append(el('button', { class: 'btn primary', onclick: close }, 'Fechar')); top.textContent = ''; return; }
-      const sbj = this.subj(c); top.innerHTML = ''; top.append(el('span', { class: 'fc-prog' }, `${Math.min(i + 1, q.length)} / ${q.length}`), el('span', { class: 'fc-tsub' }, el('i', { class: 'sr-dot', style: { background: sbj.color } }), sbj.name, c.r + c.l === 0 ? el('em', {}, ' · novo') : null));
-      box.innerHTML = ''; box.append(el('div', { class: 'fc-f' }, c.f), shown ? el('div', { class: 'fc-b' }, c.b) : null,
-        el('div', { class: 'fc-tools' }, el('button', { class: 'btn ghost', onclick: () => this.goSrc(c) }, c.src && c.src.k === 'q' ? '📄 Ver a questão' : '📄 Ver na nota'), el('button', { class: 'btn ghost', onclick: () => this.edit(c, paint) }, '✏️ Editar')));
-      foot.innerHTML = '';
-      if (!shown) foot.append(el('button', { class: 'btn primary fc-show', onclick: () => { shown = true; paint(); } }, 'Mostrar resposta'));
-      else foot.append(...[['Errei', 0, 'r'], ['Difícil', 1, 'h'], ['Bom', 2, 'g'], ['Fácil', 3, 'e']].map(([n, g, cl]) => el('button', { class: 'btn fc-g fc-gr-' + cl, onclick: () => {
-        const first = !c._seen; c._seen = 1; if (g > 0 && first) ok++; this.grade(c, g); delete c._seen;
-        if (g === 0) { c._seen = 1; q.splice(Math.min(q.length, i + 4), 0, c); } i++; shown = false; paint(); } }, el('b', {}, n), el('small', {}, this.ivLabel(this.next(c, g).iv)))));
+      stack.innerHTML = ''; bar.style.width = (Math.min(i, q.length) / q.length) * 100 + '%';
+      const c = q[i]; top.innerHTML = '';
+      if (!c) { ctr.style.visibility = hint.style.visibility = 'hidden'; stack.append(el('div', { class: 'fc-done' }, el('b', {}, 'Fim por hoje 🎉'), el('p', {}, `${ok} de ${tot} lembrados de primeira.`), el('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center' } }, hist.length ? el('button', { class: 'btn', onclick: () => undo() }, '↶ Desfazer o último') : null, el('button', { class: 'btn primary', onclick: close }, 'Fechar')))); return; }
+      ctr.style.visibility = hint.style.visibility = '';
+      top.append(...[el('span', { class: 'fc-prog' }, `${i + 1} / ${q.length}`), c.r + c.l === 0 ? el('em', { class: 'fc-new' }, 'novo') : null, opt.rev ? el('span', { class: 'fc-revt' }, '🔄 revisão') : null].filter(Boolean));
+      for (let k = Math.min(q.length - 1, i + 2); k > i; k--) { const sbj = this.subj(q[k]), b = el('div', { class: 'fc-sc behind' }); b.style.setProperty('--d', k - i); b.style.setProperty('--sc', sbj.color); stack.append(b); }
+      const sbj = this.subj(c); flip = false;
+      inner = el('div', { class: 'fc-inner' }, face(c, false), face(c, true)); stamp = el('div', { class: 'fc-stamp' });
+      card = el('div', { class: 'fc-sc cur' }, inner, stamp); card.style.setProperty('--sc', sbj.color); stack.append(card); drag(card);
     };
+    const turn = () => { if (!card) return; flip = !flip; inner.classList.toggle('flip', flip); };
+    const fly = (dx, dy, done) => { if (!card) return done(); const c = card; card = null; c.style.transition = 'transform .28s ease-in, opacity .28s'; c.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 25}deg)`; c.style.opacity = '0'; setTimeout(done, 230); };
+    const out = (g) => { const c = q[i]; if (!c || !card) return; const W = window.innerWidth;
+      hist.push({ c, s: { iv: c.iv, ef: c.ef, due: c.due, r: c.r, l: c.l, u: c.u }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), i, ok });
+      if (g > 0 && !seen.has(c.id)) ok++; seen.add(c.id); this.grade(c, g); if (g === 0) q.splice(Math.min(q.length, i + 4), 0, c);
+      const v = [[-W, 40], [0, W], [W, 40], [0, -W]][g]; fly(v[0], v[1], () => { i++; paint(); }); };
+    const skip = () => { const c = q[i]; if (!c || q.length - i < 2) return toast('É o último cartão', 1200); hist.push({ c: null, q: q.slice(), i, ok }); fly(window.innerWidth, -60, () => { q.splice(i, 1); q.push(c); paint(); }); };
+    const undo = () => { const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); if (h.c) { Object.assign(h.c, h.s); this.D.day = h.day; this.save(); } q = h.q; i = h.i; ok = h.ok; paint(); };
+    const drag = (el0) => { let p = null;
+      el0.addEventListener('pointerdown', (e) => { if (e.target.closest('.fc-tb')) return; p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, dy: 0 }; el0.setPointerCapture(e.pointerId); el0.style.transition = 'none'; });
+      el0.addEventListener('pointermove', (e) => { if (!p || e.pointerId !== p.id) return; p.dx = e.clientX - p.x; p.dy = e.clientY - p.y; el0.style.transform = `translate(${p.dx}px, ${p.dy}px) rotate(${p.dx / 22}deg)`;
+        const ax = Math.abs(p.dx), ay = Math.abs(p.dy), k = ax > ay ? (p.dx > 0 ? 2 : 0) : (p.dy < 0 ? 3 : 1), a = Math.min(1, Math.max(ax, ay) / 120);
+        stamp.className = 'fc-stamp s' + k; stamp.textContent = ['ERREI', 'DIFÍCIL', 'LEMBREI', 'FÁCIL'][k]; stamp.style.opacity = Math.max(ax, ay) > 18 ? a : 0; });
+      const end = (e) => { if (!p || e.pointerId !== p.id) return; const { dx, dy, t } = p, ax = Math.abs(dx), ay = Math.abs(dy), fast = Date.now() - t < 250; p = null; stamp.style.opacity = 0;
+        if (ax < 8 && ay < 8) { el0.style.transform = ''; return turn(); }
+        if (ax > 120 || (fast && ax > 50 && ax > ay)) return out(dx > 0 ? 2 : 0);
+        if (ay > 120 && ay > ax) return out(dy < 0 ? 3 : 1);
+        el0.style.transition = 'transform .25s cubic-bezier(.2,.9,.3,1.2)'; el0.style.transform = ''; };
+      el0.addEventListener('pointerup', end); el0.addEventListener('pointercancel', end); };
+    const key = (e) => { if (!wrap.isConnected || $('.modal-back')) return; const k = e.key; if (k === ' ' || k === 'Enter') { e.preventDefault(); turn(); } else if (k === 'ArrowRight') out(2); else if (k === 'ArrowLeft') out(0); else if (k === 'ArrowUp') out(3); else if (k === 'ArrowDown') out(1); else if (k === 'Backspace') undo(); };
+    document.addEventListener('keydown', key);
     paint(); document.body.append(wrap);
   },
 

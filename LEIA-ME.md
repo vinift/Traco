@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.0.3
+
+- **Estudo de flashcards novo, com cartões empilhados:** toque no cartão para virar. Arraste para a **direita = lembrei**, **esquerda = errei**, **para cima = fácil**, **para baixo = difícil**. Botões embaixo: ↶ desfazer, ✗, virar, ✓ e ⤼ pular (o cartão vai para o fim). A cor da matéria aparece na borda do cartão. Corrigido o "null" que aparecia no lugar da resposta e travava a passagem.
+- **Flashcards no tempo de revisão:** no plano de hoje, o item 🔄 de revisão ganhou o botão 🃏 (com quantos cartões tem), e o Plano de revisão da matéria tem "🃏 Revisar com flashcards". Os dois ligam o cronômetro em revisão daquela matéria. Se não houver cartão vencido, revisa os próximos 20 da matéria.
+- **Traço Nativo: "Sem conexão com a API" corrigido.** O pedido à IA agora sai pelo Android (instale o APK novo pelo link de sempre). Se der erro, a mensagem mostra o detalhe.
+
 ## Novidades da v2.0.2
 
 - **Flashcards sem as aulas em PDF:** "Notas de <matéria>" agora pega só as suas notas escritas. Notas com PDF (aulas do Estratégia etc.) não entram, e mesmo em "Esta nota" as páginas de PDF são ignoradas, com ou sem anotação. As questões que você errou continuam entrando (inclusive as das aulas).

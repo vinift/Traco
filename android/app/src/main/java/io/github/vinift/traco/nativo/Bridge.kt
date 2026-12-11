@@ -162,6 +162,27 @@ class Bridge(private val a: MainActivity) {
     }
     @JavascriptInterface fun diskStat(id: Int, full: Boolean) { Thread { reply(id, a.bak.disk(full)) }.start() }
 
+    /* ---- v2.0.3: pedidos à API do Claude pelo Android (no WebView a chamada direta falhava com "sem conexão").
+       Só https://api.anthropic.com; a chave vem da página (é do usuário) e não fica guardada aqui. ---- */
+    @JavascriptInterface fun http(id: Int, url: String, method: String, headers: String, body: String?) {
+        Thread {
+            val o = JSONObject()
+            try {
+                val u = java.net.URL(url)
+                if (u.protocol != "https" || u.host != "api.anthropic.com") throw IllegalArgumentException("endereço não permitido")
+                val c = u.openConnection() as java.net.HttpURLConnection
+                c.requestMethod = method; c.connectTimeout = 30000; c.readTimeout = 300000
+                val h = JSONObject(headers); for (k in h.keys()) c.setRequestProperty(k, h.getString(k))
+                if (body != null && method != "GET") { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) } }
+                val st = c.responseCode
+                val txt = (if (st >= 400) c.errorStream else c.inputStream)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+                val hs = JSONObject(); for ((k, v) in c.headerFields) if (k != null && v != null) hs.put(k.lowercase(), v.joinToString(", "))
+                o.put("status", st).put("headers", hs).put("body", txt); c.disconnect()
+            } catch (e: Exception) { o.put("error", e.toString()) }
+            reply(id, o)
+        }.start()
+    }
+
     /* ---- tela acesa ---- */
     @JavascriptInterface fun keepScreen(on: Boolean) = a.runOnUiThread {
         if (on) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

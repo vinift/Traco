@@ -23,10 +23,18 @@ const AI = {
   },
   async client() {
     if (!this._key) throw new Error('Configure a chave da API em Configurações → Inteligência artificial.');
-    if (!this._cli) { const A = await this.lib(); this._cli = new A({ apiKey: this._key, dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 180000 }); } /* a chave é sua e fica só neste aparelho */
+    if (!this._cli) { const A = await this.lib(), nat = typeof Native !== 'undefined' && Native.on && typeof TracoNative !== 'undefined' && TracoNative.http; this._cli = new A({ apiKey: this._key, dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 180000, ...(nat ? { fetch: (u, i) => this.nfetch(u, i) } : {}) }); } /* a chave é sua e fica só neste aparelho */
     return this._cli;
   },
 
+  /* v2.0.3: no Traço Nativo o pedido sai pelo Android (TracoNative.http): o WebView falhava com "sem conexão" */
+  async nfetch(url, init = {}) {
+    const h = {}, H = init.headers; if (H) { if (typeof H.forEach === 'function' && !Array.isArray(H)) H.forEach((v, k) => { h[k] = v; }); else for (const [k, v] of Array.isArray(H) ? H : Object.entries(H)) if (v != null) h[k] = String(v); }
+    const body = init.body == null ? null : typeof init.body === 'string' ? init.body : await new Response(init.body).text();
+    const r = await Native.ask('http', String(url), init.method || 'GET', JSON.stringify(h), body);
+    if (r.error) throw new TypeError('Falha na conexão (Android): ' + r.error);
+    return new Response(r.body, { status: r.status, headers: r.headers || {} });
+  },
   /* ---------- saldo estimado ---------- */
   ledger() { return this.led || (this.led = { bal0: null, at: 0, spent: 0, log: [] }); },
   async saveLedger() { await DB.put('meta', this.ledger(), 'aiLedger'); },
@@ -52,7 +60,7 @@ const AI = {
     if (st === 403) return 'Esta chave não tem permissão para este pedido.';
     if (st === 429) return 'Muitos pedidos seguidos (limite da conta). Tente de novo em um minuto.';
     if (st === 529 || st === 503) return 'A API está sobrecarregada agora. Tente de novo em alguns minutos.';
-    if (!navigator.onLine || /fetch|network|connection/i.test(msg)) return 'Sem conexão com a API. Confira a internet.';
+    if (!navigator.onLine || /fetch|network|connection/i.test(msg)) return 'Sem conexão com a API. Confira a internet. (' + msg.slice(0, 140) + ')';
     return msg.slice(0, 200) || 'Erro desconhecido';
   },
 
