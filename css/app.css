@@ -2393,7 +2393,7 @@ html.booting,html.booting body{background:var(--home)}
 .fc-stage{flex:1;display:flex;align-items:center;justify-content:center;padding:18px 16px 8px;min-height:0}
 .fc-stack{position:relative;width:min(620px,92vw);height:min(440px,58vh)}
 .fc-sc{position:absolute;inset:0;border-radius:26px;--sc:var(--accent)}
-.fc-sc.behind{background:color-mix(in srgb,var(--sc) 22%,var(--panel));border:1px solid var(--line);transform:translate(calc(var(--d)*18px),calc(var(--d)*-12px)) rotate(calc(var(--d)*2.2deg)) scale(calc(1 - var(--d)*.03));opacity:calc(1 - var(--d)*.25);box-shadow:0 6px 18px rgba(0,0,0,.06)}
+.fc-sc.behind{background:color-mix(in srgb,var(--sc) 22%,var(--panel));border:1px solid var(--line);--e:calc(var(--d) - var(--grow,0));transform:translate(calc(var(--e)*18px),calc(var(--e)*-12px)) rotate(calc(var(--e)*2.2deg)) scale(calc(1 - var(--e)*.03));opacity:calc(1 - var(--e)*.25);transition:transform .12s linear,opacity .12s;box-shadow:0 6px 18px rgba(0,0,0,.06)}
 .fc-sc.cur{touch-action:none;cursor:grab;perspective:1400px;z-index:2;user-select:none;-webkit-user-select:none}
 .fc-inner{position:absolute;inset:0;transition:transform .45s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d}
 .fc-inner.flip{transform:rotateY(180deg)}
@@ -2419,3 +2419,14 @@ html.booting,html.booting body{background:var(--home)}
 .fc-hint{text-align:center;font-size:12px;color:var(--muted);padding:8px 16px calc(14px + var(--sab,0px))}
 .fc-stack .fc-done{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;font-size:18px}
 .hc-pfc{border:0;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);border-radius:99px;padding:4px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
+/* v2.0.4: arrastar segue o dedo — nada dentro do cartão rola nem rouba o gesto */
+.fc-sc.cur,.fc-sc.cur *{touch-action:none}
+.fc-sc.cur{will-change:transform}
+.fc-sc.cur.grab{cursor:grabbing}
+.fc-face .fc-f,.fc-face .fc-b{overflow:hidden}
+.fc-face .fc-f.long{font-size:clamp(17px,2vw,21px)}
+.fc-face .fc-b.long{font-size:clamp(16px,1.8vw,19px)}
+.fc-face .fc-f.xlong,.fc-face .fc-b.xlong{font-size:clamp(14px,1.5vw,16px);align-items:flex-start}
+.rp-fcb{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border-radius:18px;background:color-mix(in srgb,var(--accent) 9%,var(--panel));border:1px solid var(--line);margin-bottom:12px}
+.rp-fcb small{display:block;color:var(--muted)}
+.rp-fcbs{display:flex;gap:6px;flex-wrap:wrap}

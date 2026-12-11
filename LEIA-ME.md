@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.0.4
+
+- **Arrastar os flashcards segue o dedo:** segure o cartão em qualquer lugar (até em cima do texto) e leve: ele acompanha o dedo, inclina conforme o ponto que você pegou, e o cartão de trás vai aparecendo. Soltar rápido também arremessa.
+- **Direções:** ← **não lembrei** · **lembrei** → · ↑ **próximo** (sem responder) · ↓ **volta ao anterior**. Toque = virar.
+- **Flashcards como opção de revisão em mais lugares:** faixa "🃏 Flashcards" no topo da aba Revisão do relatório (todas as matérias ou uma só) e botão "🃏 Flashcards" no cronômetro em modo 🔄 Revisão. Continuam também no item 🔄 do plano de hoje e no Plano de revisão da matéria. Todos ligam o cronômetro em revisão.
+
 ## Novidades da v2.0.3
 
 - **Estudo de flashcards novo, com cartões empilhados:** toque no cartão para virar. Arraste para a **direita = lembrei**, **esquerda = errei**, **para cima = fácil**, **para baixo = difícil**. Botões embaixo: ↶ desfazer, ✗, virar, ✓ e ⤼ pular (o cartão vai para o fim). A cor da matéria aparece na borda do cartão. Corrigido o "null" que aparecia no lugar da resposta e travava a passagem.

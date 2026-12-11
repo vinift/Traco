@@ -94,7 +94,16 @@ const StudyReport = {
   },
   /* v1.84: aba Revisão — questões dos cadernos (TEC/Estratégia) que você errou ou respondeu com dúvida, pela revisão espaçada
      (Tec.rev: 1 → 3 → 7 → 15 dias). Agrupadas por matéria e assunto (onde mais erro primeiro); tocar numa questão abre a nota nela. */
-  viewRev(r, render) {
+  /* v2.0.4: flashcards como opção de revisão (pedido): faixa no topo da aba Revisão */
+  fcBanner() {
+    if (typeof Cards === 'undefined' || !Cards.D || !Cards.D.list.length) return null; const t = Cards.todo(null), n = t.rev.length + t.nw.length;
+    const by = new Map(); for (const c of Cards.D.list) if (!c.sus) { const k = c.sb || '~'; by.set(k, (by.get(k) || 0) + 1); }
+    return el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `🃏 Flashcards: ${n ? n + ' para hoje' : 'tudo em dia'}`), el('small', {}, 'Revisar com flashcards liga o cronômetro em revisão.')),
+      el('div', { class: 'rp-fcbs' }, ...[...by.keys()].filter((k) => k !== '~').map((k) => { const sb = subjectOfNote('f:' + k); return el('button', { class: 'btn', onclick: () => { clearInterval(this._iv); this._page && this._page.remove(); this._page = null; Cards.study(k, { rev: true }); } }, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name); }),
+        el('button', { class: 'btn primary', onclick: () => { clearInterval(this._iv); this._page && this._page.remove(); this._page = null; Cards.study(null, { rev: true }); } }, 'Todas')));
+  },
+  viewRev(r, render) { const v = this.viewRev0(r, render), b = this.fcBanner(); if (b && v) v.prepend(b); return v; },
+  viewRev0(r, render) {
     if (typeof Tec === 'undefined') return el('p', { class: 'tm-hint' }, 'Indisponível.');
     const T = StudyTimer, now = Date.now(), tm = new Date(); tm.setHours(24, 0, 0, 0); const R = [...Tec.rev().values()], act = R.filter((x) => !x.out), today = act.filter((x) => x.due <= now), tom = act.filter((x) => x.due > now && x.due <= tm.getTime());
     const tile = (lab, val, sub, cls = '') => el('div', { class: 'rp-tile ' + cls, onclick: cls === 'rv-dtile' ? () => { this._rvF = 'duv'; render(); } : null }, el('small', {}, lab), el('b', {}, val), sub ? el('span', {}, sub) : null);
