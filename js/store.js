@@ -104,7 +104,7 @@ const DEFAULT_SETTINGS = {
     text: { color: '#111827', size: 22, bold: false, font: 'sys', align: 'left', ruled: false },
     sticky: { bg: '#fde68a', color: '#1f2937', size: 18 },
     lasso: { mode: 'free', locked: false },
-    table: { cols: 3, rows: 6, hRow: true, hCol: true, bw: 2, bc: '#7c3aed', fill: null },
+    table: { cols: 3, rows: 6, hRow: true, hCol: true, bw: 2, bc: '#1c6b80', fill: null }, /* v2.6: petróleo (era roxo) */
   },
   angleSnap: true, straightAlways: false, hlHold: true, hlStraight: false, barSize: 'compact',
   snapPage: true, snapObjects: true, snapAngle: true, snapRatio: true, userName: 'Vinicius', libSort: { by: 'name', dir: 1 }, libView: 'grid', sideClosed: false,
@@ -126,6 +126,7 @@ const Store = {
     await DB.open();
     const s = await DB.get('meta', 'settings'); this.fresh = !s; /* v1.89.6: nada salvo neste aparelho (app novo ou dados apagados) */
     this.settings = mergeDeep(clone(DEFAULT_SETTINGS), s || {});
+    { const T = this.settings.tools && this.settings.tools.table; if (!this.settings.tblPetro) { if (T && T.bc === '#7c3aed') T.bc = '#1c6b80'; this.settings.tblPetro = 1; } } /* v2.6: tabela nova na cor do app (só troca o roxo padrão antigo) */
     if (this.fresh && !DB.mem) { this.settings.cfgFresh = Date.now(); DB.put('meta', this.settings, 'settings').catch(() => {}); } /* v1.90.5: configurações de app zerado não valem mais que as do backup */
     this.heads = (await DB.get('meta', 'heads')) || {};
     this.folders = (await DB.get('meta', 'folders')) || [];

@@ -275,7 +275,7 @@ const Editor = {
     if (dom) {
       skipPages = new Set(); if (skip.size) for (const p of note.pages) if (p.elements.some((e) => skip.has(e.id))) skipPages.add(p.id);
       allDone = this.drawDom(vis, st, skipPages);
-      const needOv = skipPages.size || this.sel || this.msel || this.flash || this.guides || pv;
+      const needOv = skipPages.size || this.sel || this.msel || this.flash || this.guides || pv || this._tg;
       this._wantMain = !!(needOv || this.crop || this.textEl || this.action); if (this._wantMain) this.mainOn(); /* v0.58.3: a liberação é agendada no fim do draw */
       if (needOv || this._ovDirty) ctx.clearRect(0, 0, this.cMain.width, this.cMain.height);
       this._ovDirty = !!needOv;
@@ -331,7 +331,7 @@ const Editor = {
         else this.clearLive(); }
     }
     this.idleCanvases(this._wantMain); /* v0.58.3: agenda liberar as telas paradas (depois de limpar a prévia do traço) */
-    this.drawSelection(); if (this.msel) this.drawMsel(ctx); this.drawFlash(ctx); this.drawGuides(); this.updateHud(); this.positionText(); this.placePull(); this.updateScroll();
+    this.drawSelection(); if (this.msel) this.drawMsel(ctx); this.drawFlash(ctx); this.drawGuides(); if (this._tg) this.drawTgHi(ctx); this.updateHud(); this.positionText(); this.placePull(); this.updateScroll();
     if (!allDone && !st.zooming) this.requestRender(); // ainda há blocos a desenhar: continua no próximo quadro
     this._drawnCam = { ...this.cam }; this._drawnComplete = allDone && !st.zooming;
     if (st.rendered && !this.inkOn) this._inkKey = null; /* blocos novos: o fundo da tela rápida precisa ser refeito */
@@ -524,6 +524,7 @@ const Editor = {
     if (e.pointerType === 'pen' && this._hyArm && (e.buttons & 1) && !this.penClickHeld(e)) { const arm = this._hyArm; this._hyArm = null; if ((arm.panel || performance.now() - arm.t < 8000) && !this.readOnly) { rec.ignored = true; if (arm.panel) this.placeQuick(p); else if (arm.kind === 'bullet') this.placeBullet(p); else this.placeHyphen(p); return; } } /* v0.41: hífen (v0.44: ou tópico) armado pelo botão da caneta */
     if (e.pointerType === 'pen' && (!(e.buttons & 1) || this.penClickHeld(e))) { rec.ignored = true; return; } // sem encostar (só botão) ou botão com atalho de clique: não desenha
     if (this.crop && this.cropDown(e, p, rec)) return; // recorte na página: alças e moldura
+    if (!this.action && !this.gesture && (e.pointerType === 'pen' || !(Store.settings.palmGuard && this.penDown)) && this.tableGripDown(p)) { rec.ignored = true; return; } /* v2.6: botãozinho do canto da tabela */
     if (e.pointerType === 'touch') {
       const tr = this.action && ['move', 'scale', 'rotate', 'vnode'].includes(this.action.kind) && this.action.pid !== e.pointerId;
       const sideT = typeof Palm !== 'undefined' && Palm.sideIds.has(e.pointerId);
@@ -737,6 +738,7 @@ const Editor = {
     if (a.kind === 'plugin') { this.action = a; this.callPlugin('onUp', e, this.pt(e)); this.action = null; this.opCommit(); }
   },
   cancelAction() {
+    this.tgEnd();
     const a = this.action; this.action = null; if (!a) return;
     clearTimeout(a.holdT); clearTimeout(a.holdBk); this.clearLive(); if (this.inkOn) this.inkHide(); if (a.nat) Native.inkClear(a.nat);
     if (a.kind === 'crop' && this.crop) this.crop.c = a.fresh ? a.prev : a.c0;
@@ -754,6 +756,7 @@ const Editor = {
     const a = this.action = { ...base, kind: 'draw', pi, pts: [], color: st.color, width: st.width, opacity: base.tool === 'highlighter' ? st.opacity ?? 0.4 : 1, drawn: 0, snap: Instruments.snapFor(p), hold: { x: p.x, y: p.y } };
     a.dash = base.tool === 'pen' ? st.dash || 'solid' : 'solid';
     if (base.tool === 'pen') { a.pen = st.type || 'ball'; a.nib = st.nib ?? 45; a.inc = a.dash === 'solid' && (a.pen === 'ball' || a.pen === 'natural') && !colorHasAlpha(a.color); if (typeof Fades !== 'undefined') Fades.begin(a, st); } /* v0.38: cor em degradê */
+    if (base.tool === 'pen') this.tgStart(pi, w); /* v2.6: guia da célula acesa */
     a.stab = stabLevel(base.tool, a.pen); a.inf = inf; if (e.pointerType === 'pen') Focus.writing(); // só a caneta esconde as barras do topo
     if (this.lowLat && !Native.inkOk() && e.pointerType === 'pen' && a.inc && a.tool === 'pen') this.inkBegin(); // baixa latência: tinta direto numa tela "rápida"
     this.addDrawPoint(e);
@@ -882,6 +885,7 @@ const Editor = {
     a.drawn = n;
   },
   endDraw(a) {
+    this.tgEnd();
     clearTimeout(a.holdT); clearTimeout(a.holdBk); Focus.writingEnd();
     this._liveClear = true; this._liveT = performance.now(); this.requestRender(); // a prévia sai no próximo desenho completo (sem piscar)
     if (this.inkOn) { this._inkHide = true; this.requestRender(); } // some depois que os blocos já mostram o traço (sem piscar)
@@ -913,7 +917,7 @@ const Editor = {
     if (a.tool === 'pen' && a.dash !== 'solid') el.dash = a.dash;
     if (a.tool === 'pen') { el.pen = a.pen; if (a.pen === 'calli') el.nib = a.nib; if (a.fade) Fades.end(a, el); }
     if (a.nat) Native.inkNote(this, a, el); /* v1.2.3: diagnóstico da tinta nativa (vai no relatório de problema visual) */
-    this.recAdd(page, el); this.opCommit();
+    this.recAdd(page, el); if (a.tool === 'pen') this.tableGrow(page, el); this.opCommit(); /* v2.6: a linha da tabela cresce com a escrita */
     if (a.tool === 'pen') { this._lastInk = { pg: page.id, id: el.id }; if (typeof AdvBtn !== 'undefined') AdvBtn.afterStroke(page, el); } /* v1.84: botão de avançar a escrita */
   },
 
@@ -1016,7 +1020,7 @@ const Editor = {
        Antes o raio de 26 px das alças cobria a caixa inteira e não dava para arrastar coisas pequenas */
     const small = Math.min(box.w, box.h), inBox = p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h;
     if (this.vEditEl()) { const n = this.vHit(p); if (n) { this._vn = n; return 'vnode'; } return inBox ? 'move' : null; } /* v0.25: editar pontos da forma */
-    { const tc = this.tableCells(); if (tc) { const h = this.tableHit(tc, p); this._thit = h; return h ? (h.k === 'tmove' ? 'move' : 'tableact') : null; } } /* v0.39: tabela no modo células */
+    { const tc = this.tableCells(); if (tc) { const h = this.tableHit(tc, p); this._thit = h; return h ? (h.k === 'tmove' ? 'move' : h.k === 'tscale' ? ((this._sh = 'se'), 'scale') : 'tableact') : null; } } /* v0.39: tabela no modo células */
     if (!(small < 70 && inBox)) { let best = null, bd = small < 70 ? 20 : 26; for (const [h, x, y] of this.selHandles(box)) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = h; } } if (best) { this._sh = best; return 'scale'; } }
     if (Math.hypot(p.x - (box.x + box.w / 2), p.y - (box.y - 34)) < 24) return 'rotate';
     if (p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h) return 'move';
@@ -1045,7 +1049,7 @@ const Editor = {
       const [x, y] = toL(a.pts[0]);
       for (let i = page.elements.length - 1; i >= 0; i--) if (canSel(page.elements[i]) && hitElement(page.elements[i], x, y, 8 / this.cam.z)) { ids = [page.elements[i].id]; break; }
       if (a.ptype === 'touch' && this.tableFingerLock()) ids = ids.filter((id) => { const e = page.elements.find((x) => x.id === id); return !e || e.type !== 'table'; }); /* v1.4.1 */
-      else if (!ids.length) { const t = [...page.elements].reverse().find((e) => e.type === 'table' && canSel(e) && x >= e.x && x <= e.x + e.w && y >= e.y && y <= e.y + e.h); if (t) ids = [t.id]; } // toque dentro da tabela
+      /* v2.6: tocar DENTRO de uma célula não seleciona a tabela (só a linha da grade, o laço em volta ou o botãozinho do canto) */
     } else if ((Store.settings.tools.lasso || {}).pick === 'touch') { /* v0.58: "passar por cima" */
       if (a.mode === 'rect') { /* retângulo: tudo que tiver alguma parte dentro */
         const poly = this.lassoPoly(a).map(toL), xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]), R = { x: Math.min(...xs), y: Math.min(...ys) }; R.w = Math.max(...xs) - R.x; R.h = Math.max(...ys) - R.y;
@@ -1166,7 +1170,7 @@ const Editor = {
     const st = Store.settings.tools.table, l = this.local(pi, w.x, w.y);
     this.action = { ...base, kind: 'table', pi, l0: l, el: null };
   },
-  tableFrom(st, x1, y1, x2, y2) { const { _w, _h, ...sp } = Tables.spec(st); return { id: uid(), type: 'table', x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1), ...sp }; }, /* v1.44: estrutura do painel ou modelo salvo */
+  tableFrom(st, x1, y1, x2, y2) { const { _w, _h, ...sp } = Tables.spec(st); return Tables.up({ id: uid(), type: 'table', x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1), ...sp }); }, /* v1.44: estrutura do painel ou modelo salvo */
   moveTable(w) {
     const a = this.action, l = this.local(a.pi, w.x, w.y);
     a.el = this.tableFrom(Store.settings.tools.table, a.l0.x, a.l0.y, l.x, l.y);

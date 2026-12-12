@@ -458,14 +458,14 @@ Object.assign(Editor, {
     /* v1.87: com o dedo, forma só pela LINHA (com folga de 18 px de tela) — a palma apoiada dentro de um retângulo não o seleciona mais */
     const ftol = 18 / this.cam.z, hitF = (e) => (finger && e.type === 'shape' ? hitElement({ ...e, fill: null }, l.x, l.y, ftol) : hitElement(e, l.x, l.y, tol));
     let hit = els.find(hitF);
-    if (!hit) hit = els.find((e) => { if (finger && e.type === 'shape') return false; const b = elBBox(e); return l.x >= b.x && l.x <= b.x + b.w && l.y >= b.y && l.y <= b.y + b.h; });
+    if (!hit) hit = els.find((e) => { if ((finger && e.type === 'shape') || e.type === 'table') return false; /* v2.6: dentro da tabela não pega a tabela */ const b = elBBox(e); return l.x >= b.x && l.x <= b.x + b.w && l.y >= b.y && l.y <= b.y + b.h; });
     return { page, l, hit };
   },
   checkAt(page, l) { for (const e of [...page.elements].reverse()) { const ci = rtCheckAt(e, l.x, l.y); if (ci >= 0) return { e, ci }; } return null; },
   fingerTap(p) {
     if (this.crop) return this.applyCrop(); // recorte na página: tocar fora da imagem aplica
     if (this.textEl) return this.commitText();
-    const { page, l, hit } = this.hitAt(p, this.tableFingerLock(), true); /* v1.4.1: no zoom alto o dedo não seleciona tabela */
+    const { page, l, hit } = this.hitAt(p, true, true); /* v2.6: o dedo nunca seleciona tabela (laço ou botãozinho do canto) */
     if (!page) { this.sel = null; return this.requestRender(); }
     if (this.tapFolded(page, l.x, l.y)) { this.sel = null; return; } /* v1.8 */
     if (this.note && this.note.tec && typeof Tec !== 'undefined' && Tec.tap(this.note, page, l.x, l.y)) { this.sel = null; return; } /* v1.25: responder/dúvida/limpar com o dedo também */
@@ -488,7 +488,6 @@ Object.assign(Editor, {
     const ck = this.checkAt(page, l); if (ck && this.sel.ids.has(ck.e.id)) return this.toggleCheck(page, ck.e, ck.ci);
     const els = this.selElements(), now = performance.now();
     if (els.length === 1 && els[0].type === 'text' && !els[0].lock && (a.ptype === 'touch' || (this._lastTap && this._lastTap.id === els[0].id && now - this._lastTap.t < 450))) { this._lastTap = null; const e = els[0]; this.sel = null; return this.openTextEditor(page, e, false); }
-    if (els.length === 1 && els[0].type === 'table' && !els[0].lock && !this.tEdit && (a.ptype === 'touch' || (this._lastTap && this._lastTap.id === els[0].id && now - this._lastTap.t < 450))) { this._lastTap = null; return this.toggleTableCells(true); } /* v0.39: toque (dedo) ou toque duplo (caneta) na tabela → editar células */
     if (els.length === 1) this._lastTap = { id: els[0].id, t: now };
   },
   /* toque curto da caneta: alterna ☐, ou toque duplo num texto abre a edição (o pontinho só entra se não for toque duplo) */

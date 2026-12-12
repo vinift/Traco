@@ -1,6 +1,7 @@
 /* v1.70.1: página do PDF que aparece — page.pdf.alt troca a página mostrada sem mudar o índice (itens do grupo no caderno do TEC) */
 function pdfRef(page) { const p = page && page.pdf; return p && p.alt != null ? { blobId: p.blobId, index: p.alt } : p; }
 'use strict';
+let RENDER_PRINT = false; /* v2.6: true enquanto desenha para exportar/imagem (renderPageCanvas): sem a guia de escrita da tabela */
 const STICKY_FOLD = 40; /* v1.8: tamanho do post-it recolhido (unidades da página) */
 /* ===== Desenho de modelos e elementos ===== */
 const ImgCache = {
@@ -131,32 +132,7 @@ function drawElement(ctx, e) {
     if (rad > 0) ctx.restore();
     if (fr && fr.w > 0) strokeFrame(ctx, fr, e.x, e.y, e.w, e.h, true); /* moldura por dentro da imagem */
   } else if (e.type === 'table') {
-    const g = tableGrid(e), bw = e.bw || 1, bc = e.bc || '#7c3aed', M = e.merges || [];
-    const span = (r, c) => M.find((m) => r >= m.r && r < m.r + m.rs && c >= m.c && c < m.c + m.cs);
-    if (e.fill) { ctx.fillStyle = e.fill; ctx.fillRect(e.x, e.y, e.w, e.h); }
-    /* cabeçalhos com um tom da cor da borda (ou e.hColor). v1.44.1: e.hOff = {r, c} = linha/coluna do cabeçalho quando há
-       linha de título em cima ou coluna única à esquerda; e.tParts.f = linha de rodapé (a coluna de cabeçalho para antes dela) */
-    const H = e.hOff || { r: 0, c: 0 }, hr = Math.min(H.r || 0, e.rows - 1), hcI = Math.min(H.c || 0, e.cols - 1), fo = (e.tParts && e.tParts.f) || 0;
-    if (e.hColor) { ctx.fillStyle = e.hColor; ctx.globalAlpha = 1; } else { ctx.fillStyle = bc; ctx.globalAlpha = 0.18; }
-    if (e.hRow) ctx.fillRect(g.xs[hcI], g.ys[hr], g.xs[e.cols] - g.xs[hcI], g.ys[hr + 1] - g.ys[hr]);
-    if (e.hCol) { const y0 = g.ys[e.hRow ? Math.min(hr + 1, e.rows) : hr], y1 = g.ys[Math.max(0, e.rows - fo)]; if (y1 > y0) ctx.fillRect(g.xs[hcI], y0, g.xs[hcI + 1] - g.xs[hcI], y1 - y0); }
-    ctx.globalAlpha = 1;
-    for (const [k, col] of Object.entries(e.cellFill || {})) { // cor por célula (ou bloco mesclado)
-      const [r, c] = k.split(',').map(Number); if (r >= e.rows || c >= e.cols) continue;
-      const m = span(r, c); if (m && (m.r !== r || m.c !== c)) continue;
-      const r2_ = m ? m.r + m.rs : r + 1, c2_ = m ? m.c + m.cs : c + 1;
-      ctx.fillStyle = col; ctx.fillRect(g.xs[c], g.ys[r], g.xs[c2_] - g.xs[c], g.ys[r2_] - g.ys[r]);
-    }
-    ctx.strokeStyle = bc; ctx.lineWidth = bw; ctx.lineCap = 'square'; ctx.beginPath();
-    for (let i = 0; i <= e.rows; i++) for (let j = 0; j < e.cols; j++) { // linhas horizontais, pulando as células mescladas
-      if (i > 0 && i < e.rows) { const m = span(i - 1, j); if (m && i < m.r + m.rs) continue; }
-      ctx.moveTo(g.xs[j], g.ys[i]); ctx.lineTo(g.xs[j + 1], g.ys[i]);
-    }
-    for (let j = 0; j <= e.cols; j++) for (let i = 0; i < e.rows; i++) {
-      if (j > 0 && j < e.cols) { const m = span(i, j - 1); if (m && j < m.c + m.cs) continue; }
-      ctx.moveTo(g.xs[j], g.ys[i]); ctx.lineTo(g.xs[j], g.ys[i + 1]);
-    }
-    ctx.stroke();
+    Tables.draw(ctx, e); /* v2.6: tabela nova (tables.js) */
   } else if (Plugins.renderers[e.type]) {
     try { Plugins.renderers[e.type](ctx, e); } catch (err) { console.warn(err); }
   }
@@ -226,7 +202,7 @@ async function renderPageCanvas(note, page, scale, { maxW, area, annot = false }
   await Fonts.ensure(page.elements);
   let pdfBitmap = null; if (page.pdf && !annot) pdfBitmap = await PdfCache.render(pdfRef(page), Math.min(4, Math.max(scale, 0.5)));
   ctx.setTransform(scale, 0, 0, scale, -region.x * scale, -region.y * scale);
-  drawPageContent(ctx, note, page, region, scale, { pdfBitmap, annot });
+  RENDER_PRINT = true; try { drawPageContent(ctx, note, page, region, scale, { pdfBitmap, annot }); } finally { RENDER_PRINT = false; }
   return cv;
 }
 async function makeThumb(note) {

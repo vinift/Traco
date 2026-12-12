@@ -153,6 +153,17 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.6.0 — tabelas refeitas
+
+- **Escrever sem selecionar:** escrever, tocar com o dedo ou tocar com o laço dentro de uma célula não seleciona mais a tabela. Para selecionar: o quadradinho no canto de cima à esquerda (toque com o dedo ou a caneta, em qualquer ferramenta), o laço tocando numa linha da grade ou o laço em volta.
+- **Um modo só (estilo Notewise):** com a tabela selecionada aparecem as faixas das linhas e colunas, "+" no fim delas (linha/coluna nova no fim) e "+" pequenos nas divisões (inserir no meio). Tocar numa célula seleciona a célula; arrastar as divisões muda o tamanho; o círculo no canto de baixo redimensiona a tabela toda; o botão de pontinhos no canto de cima a move. Acabou o botão "editar células".
+- **Célula de título:** na barra das células. Fundo num tom da cor da tabela e a borda de baixo mais grossa. Vale para uma célula, várias, uma linha ou coluna inteira. A cor dos títulos fica nos Ajustes da tabela.
+- **Remover uma célula:** ela vira espaço em branco (sem borda, fundo nem guia; a escrita fica). Com a tabela selecionada, a célula removida aparece tracejada: toque nela e em "Restaurar célula".
+- **Guia de escrita:** linha fina e clara em cada célula, um pouco abaixo do meio, para centralizar a escrita. Só aparece na tela, não sai no PDF nem na imagem. Enquanto você escreve numa célula, a guia dela fica mais forte. Altura, opacidade e liga/desliga nos Ajustes da tabela.
+- **Linha cresce com a escrita:** se a escrita passar do fundo da célula, a linha aumenta e o resto da tabela desce (desfaz junto com o traço; dá para desligar nos Ajustes).
+- **Duplicar e mover linhas/colunas:** "Duplicar" na barra das células copia a estrutura (tamanho, título, cor) sem a escrita. Selecione uma linha ou coluna pela faixa e arraste a faixa para outro lugar: a escrita vai junto.
+- Tabela nova sai na cor do app (azul-petróleo). As tabelas que você já tem passam para o formato novo sozinhas ao abrir a nota (cabeçalho vira célula de título; cores e mesclagens continuam).
+
 ## Novidades da v2.5.2
 
 - O voltar agora volta para a tela de onde você veio, como sair de uma subpasta: aba IA → Flashcards → voltar = aba IA (antes caía na tela inicial).
