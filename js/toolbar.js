@@ -813,7 +813,7 @@ const UI = {
     if (one.length === 1 && ['stroke', 'shape', 'text'].includes(one[0].type)) B('eyedrop', 'Conta-gotas: usar este estilo na ferramenta', () => Editor.pickStyle());
     if (one.length === 1 && one[0].type === 'text' && !one[0].folded) B('text', 'Editar texto (ou toque duas vezes)', () => { const e = one[0], pg = Editor.pageById(Editor.sel.pageId); Editor.sel = null; Editor.openTextEditor(pg, e, false); });
     const els = Editor.selElements();
-    if (Editor.selTable()) this.tableEqBtn(B); /* v2.6: um modo só (sem 'editar células') */
+    if (Editor.selTable()) { B('align', 'Alinhar a escrita: meio da célula e na linha guia (tabela toda)', () => Editor.tableAlignBtn(null)); this.tableEqBtn(B); } /* v2.6.3 */ /* v2.6: um modo só (sem 'editar células') */
     if (els.length === 1 && els[0].type === 'table') B('tableSet', 'Ajustes da tabela', () => this.openTableEdit(els[0].id));
     if (els.length === 1 && els[0].type === 'image') B('crop', 'Recortar imagem', () => Editor.cropSel());
     if (Editor.selElements().some((e) => e.type === 'stroke' && e.tool === 'pen')) {
@@ -953,6 +953,7 @@ const UI = {
     if (!fullCols || t.mode === 'row') { const d = B('delRow', t.r2 > t.r1 ? 'Excluir linhas' : 'Excluir linha', () => Editor.tableOp((e) => { const r = Tables.deleteRows(e, t.r1, t.r2); return r && { ...r, keepSel: false }; })); d.style.color = 'var(--danger)'; }
     if (!fullRows || t.mode === 'col') { const d = B('delCol', t.c2 > t.c1 ? 'Excluir colunas' : 'Excluir coluna', () => Editor.tableOp((e) => { const r = Tables.deleteCols(e, t.c1, t.c2); return r && { ...r, keepSel: false }; })); d.style.color = 'var(--danger)'; }
     sep();
+    B('align', 'Alinhar a escrita destas células (meio e linha guia)', () => Editor.tableAlignBtn({ r1: t.r1, r2: t.r2, c1: t.c1, c2: t.c2 })); /* v2.6.3 */
     B('tableSet', 'Ajustes da tabela', () => this.openTableEdit(e.id));
     B('check', 'Concluir seleção de células', () => { Editor.tsel = null; this.buildSelBar(); Editor.requestRender(); });
     this.tableEqBtn(B);

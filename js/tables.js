@@ -423,6 +423,25 @@ Object.assign(Editor, {
     const a = this.toScreen(x0 + pad + o.x, y + o.y), b = this.toScreen(x1 - pad + o.x, y + o.y), d = this.dpr;
     ctx.save(); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.strokeStyle = u.bc || '#1c6b80'; ctx.globalAlpha = Math.min(0.9, Math.max(0.45, G.op * 2.4)); ctx.lineWidth = Math.max(1.4, Math.min(2.4, this.cam.z)); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
   },
+  /* v2.6.3: botão "Alinhar a escrita" — em cada célula (ou só nas selecionadas, rng = tsel), a escrita vai para o meio na horizontal
+     e a base das letras (Align.baseline) para a linha guia. Escrita mais alta que ~85% da célula (várias linhas) só centraliza no meio
+     da célula. Nunca sai da célula. Um passo no desfazer. Devolve quantas células mudaram. */
+  tableAlignInk(rng) {
+    const e0 = this.selTable(); if (!e0) return 0; const page = this.pageById(this.sel.pageId), u = Tables.up(e0), I = Tables.info(u), g = tableGrid(u), G = Tables.guide(), by = new Map();
+    for (const x of Tables.attached(page, u)) { if (uiTag(x) || x.lock) continue; const b = elBBox(x); if (!b) continue; const c = Tables.cellAt(u, b.x + b.w / 2, b.y + b.h / 2); if (!c) continue; const k = I.own[c.r][c.c];
+      if (I.gone.has(k)) continue; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+    let n = 0;
+    for (const [k, els] of by) {
+      const bl = I.blocks.get(k); if (rng && (bl.r2 < rng.r1 || bl.r > rng.r2 || bl.c2 < rng.c1 || bl.c > rng.c2)) continue;
+      const x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], y0 = g.ys[bl.r], y1 = g.ys[bl.r2 + 1], b = bboxUnion(els); if (!b) continue;
+      let dx = (x0 + x1) / 2 - (b.x + b.w / 2), dy = b.h > (y1 - y0) * 0.85 ? (y0 + y1) / 2 - (b.y + b.h / 2) : y0 + (y1 - y0) * G.pos - Align.baseline(els, b);
+      const pad = 2; if (b.w < x1 - x0 - 2 * pad) dx = clamp(dx, x0 + pad - b.x, x1 - pad - b.x - b.w); if (b.h < y1 - y0 - 2 * pad) dy = clamp(dy, y0 + pad - b.y, y1 - pad - b.y - b.h);
+      if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) continue; n++;
+      for (const x of els) this.recReplace(page, x, transformEl(x, { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy }));
+    }
+    if (n) { this.opCommit(); this.requestRender(); } return n;
+  },
+  tableAlignBtn(rng) { const n = this.tableAlignInk(rng); toast(n ? `Escrita alinhada em ${n} ${n === 1 ? 'célula' : 'células'}` : 'A escrita já está alinhada', 1600); },
   commitTablePreview() {
     const pv = this.tPreview; this.tPreview = null; const page = this.pageById(this.sel.pageId); if (!pv || !page) return this.requestRender();
     for (const [id, n] of pv.map) { const old = page.elements.find((x) => x.id === id); if (old) this.recReplace(page, old, n); }
