@@ -414,6 +414,7 @@ async function openSettings(focus) {
       el('p', {}, 'Ao mover ou redimensionar formas, textos, post-its, imagens e tabelas, o item gruda em bordas e centros e aparece uma linha-guia fina azul, só entre ele e o objeto alinhado. Escrita à mão só gruda no meio da página. Para mover livre, apoie um 2º dedo na tela (ou use a caneta).'), prev,
       el('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
         ck('Outros objetos: bordas e centros dos objetos que estão na tela', 'snapObjects', true),
+        ck('Tabelas: a escrita movida centraliza na célula e assenta na linha guia', 'snapTable', true), /* v2.6.2 */
         ck('Página: bordas e meio da página', 'snapPage', true),
         ck('Espaçamento igual: mostra e gruda quando o espaço entre os itens fica igual', 'alignGap', true),
         ck('Tamanho igual: ao redimensionar, gruda na largura/altura de outro objeto', 'alignSize', true),
@@ -571,7 +572,7 @@ async function openSettings(focus) {
     for (const [t, sub] of parts) { const x = old.get(t); if (!x) continue; x.querySelector(':scope > h3').remove(); if (sub) g.append(el('h4', { class: 'set-sub' }, sub)); g.append(...x.childNodes); }
     return g;
   };
-  const SNAPS = ['snapPage', 'snapObjects', 'snapAngle', 'snapRatio', 'angleSnap', 'vertexSnap', 'alignGap', 'alignSize', 'alignGrid'];
+  const SNAPS = ['snapPage', 'snapObjects', 'snapTable', 'snapAngle', 'snapRatio', 'angleSnap', 'vertexSnap', 'alignGap', 'alignSize', 'alignGrid'];
   const groups = [
     grp('Caneta e escrita', [['Escrita e caneta']], () => `Palma ${S.palmGuard ? (+S.palmSize || 40) + ' px' : 'desligada'} · pressão ${S.pressureSens === 0 ? 'sem' : Math.round((S.pressureSens ?? 0.6) * 100) + '%'} · melhorar escrita ${autoBeautifyLevel() || 'desligado'}`),
     grp('Formas e alinhamento', [['Formas ao segurar', 'Segurar a caneta no fim do traço'], ['Alinhamento', 'Guias ao mover, redimensionar e girar']], () => `Formas ao segurar ${S.shapeHold !== false ? 'ligadas' : 'desligadas'} · ${SNAPS.filter((k) => (k === 'alignGrid' ? !!S[k] : S[k] !== false)).length} de ${SNAPS.length} guias`),

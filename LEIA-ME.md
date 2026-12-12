@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.6.2
+
+- Alinhamento com tabelas: ao arrastar escrita (ou outro item) com o dedo para dentro de uma célula, ela gruda no meio da célula na horizontal e a base das letras assenta na linha guia (as pernas do g/p ficam abaixo dela, como no papel pautado). Aparece a linha azul de alinhamento. A caneta e o segundo dedo continuam movendo livre. Interruptor em Configurações → Formas e alinhamento → "Tabelas".
+
 ## Novidades da v2.6.1
 
 - Tabelas: a guia da célula onde você escreve continua mais forte depois de levantar a caneta, até você escrever em outra célula ou fora da tabela (antes ela apagava e acendia a cada traço e piscava).

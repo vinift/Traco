@@ -10,7 +10,7 @@
    Aparece e some com um esmaecer de ~100 ms. Dois dedos ou caneta = livre (a.noSnap / a.penFree), como antes. */
 const Align = {
   TOL: 6, HOLD: 9,
-  opt(k) { const S = Store.settings; return k === 'alignGrid' ? !!S.alignGrid : S[k] !== false; },
+  opt(k) { const S = Store.settings; return k === 'alignGrid' ? !!S.alignGrid : S[k] !== false; }, /* snapTable (v2.6.2): escrita centraliza na célula da tabela, padrão ligado */
   /* prepara os alvos no início do gesto (prepSel) */
   prep(E, a) {
     const page = a.page, z = E.cam.z, o = E.layout && E.layout[a.pi] || { x: 0, y: 0 }, inf = E.note.mode === 'infinite';
@@ -27,7 +27,14 @@ const Align = {
     if (!lite && this.opt('alignGrid') && !inf) { const tpl = page.template || E.note.template; if (tpl && tpl.type !== 'blank') { try { grid = [E.gridLines(tpl, page, 0), E.gridLines(tpl, page, 1)]; } catch (_) {} } }
     /* v2.4.1: itens de DENTRO da seleção (formas, textos, imagens) também alinham com as bordas/centros deles — ex.: a linha de um "T" com a linha do outro */
     const inner = lite || els.length < 2 ? [] : els.filter((e) => e.type !== 'stroke' || this.isLine(e)).map((e) => elBBox(e)).filter(Boolean).slice(0, 16);
-    a.al = { objs, inner, lite, inf, pw: page.w, ph: page.h, grid, hold: [null, null] };
+    /* v2.6.2: células das tabelas visíveis — a escrita (e qualquer seleção sem tabela) centraliza na célula e assenta na linha guia */
+    const cells = [];
+    if (typeof Tables !== 'undefined' && this.opt('snapTable') && !els.some((e) => e.type === 'table')) { const G = Tables.guide();
+      for (const t of page.elements) { if (t.type !== 'table' || t.rot) continue; const tb = elBBox(t); if (!tb || !rectsHit(tb, view)) continue;
+        const u = Tables.up(t), I = Tables.info(u), g = tableGrid(u);
+        for (const bl of I.blocks.values()) { if (I.gone.has(bl.k)) continue; const x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], y0 = g.ys[bl.r], y1 = g.ys[bl.r2 + 1]; cells.push({ x0, x1, y0, y1, cx: (x0 + x1) / 2, gy: y0 + (y1 - y0) * G.pos }); } } }
+    const b0 = a.b0 || bboxUnion(els);
+    a.al = { objs, inner, lite, inf, pw: page.w, ph: page.h, grid, hold: [null, null], cells, bOff: cells.length && b0 ? this.baseline(els, b0) - b0.y : 0 };
   },
   /* v2.4.2: traço da caneta RETO (linha endireitada: fino e comprido na horizontal ou vertical) conta como objeto — alinha e serve de referência */
   isLine(e) {
@@ -36,6 +43,14 @@ const Align = {
     if (b) { const lo = Math.min(b.w, b.h), hi = Math.max(b.w, b.h), w = +e.width || 2; v = hi >= 24 && lo <= Math.max(6, 4 * w) && lo <= hi * 0.12; }
     try { Object.defineProperty(e, '_al', { value: v, writable: true, configurable: true, enumerable: false }); Object.defineProperty(e, '_alN', { value: e.pts, writable: true, configurable: true, enumerable: false }); } catch (_) {}
     return v;
+  },
+  /* v2.6.2: linha de base da escrita = mediana (pesada pelo comprimento) do ponto mais baixo de cada traço — pingos e acentos pesam pouco,
+     pernas do g/p são poucas. Sem traços: o fundo da caixa. */
+  baseline(els, b0) {
+    const L = [];
+    for (const e of els) { if (e.type !== 'stroke' || !e.pts || this.isLine(e)) continue; const P = e.pts; let my = -Infinity, len = 0; for (let i = 0; i + 2 < P.length; i += 3) { if (P[i + 1] > my) my = P[i + 1]; if (i >= 3) len += Math.hypot(P[i] - P[i - 3], P[i + 1] - P[i - 2]); } if (my > -Infinity) L.push([my, len + 0.5]); }
+    if (!L.length) return b0.y + b0.h;
+    L.sort((p, q) => p[0] - q[0]); const tot = L.reduce((t, x) => t + x[1], 0); let acc = 0; for (const [y, w] of L) { acc += w; if (acc >= tot / 2) return y; } return L[L.length - 1][0];
   },
   free(a) { return !!(a && (a.noSnap || a.penFree)); },
   /* --- um eixo: ax 0 = x, 1 = y. B = caixa {x,y,w,h}; devolve {d, at, kind, refs, gap} ou null --- */
@@ -76,8 +91,13 @@ const Align = {
       if (ax ? nearY : nearX) { a.al.hold[ax] = null; continue; }
       const B = { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h };
       const inner = (a.al.inner || []).map((ib) => ({ x: ib.x + dx, y: ib.y + dy, w: ib.w, h: ib.h })), s = this.axisSnap(E, a, B, ax, null, inner), g = this.gapSnap(E, a, B, ax);
-      const pick = s && (!g || Math.abs(s.d) <= Math.abs(g.d) + 0.5 / E.cam.z) ? s : g;
+      let pick = s && (!g || Math.abs(s.d) <= Math.abs(g.d) + 0.5 / E.cam.z) ? s : g;
+      { /* v2.6.2: célula da tabela sob o centro da seleção — x: meio da célula; y: base da escrita na linha guia (ímã um pouco maior: 10 px, segura 14) */
+        const A = a.al, cx = B.x + B.w / 2, cy = B.y + B.h / 2, c = A.cells.find((q) => cx >= q.x0 && cx <= q.x1 && cy >= q.y0 && cy <= q.y1);
+        if (c) { const at = ax ? c.gy : c.cx, d = at - (ax ? B.y + A.bOff : cx), held = A.hold[ax] != null && Math.abs(A.hold[ax] - at) < 1e-6, z = E.cam.z;
+          if (Math.abs(d) <= (held ? 14 : 10) / z && (!pick || Math.abs(d) <= Math.abs(pick.d) + 1 / z)) pick = { d, at, kind: 'cell', c }; } }
       if (!pick) { a.al.hold[ax] = null; continue; }
+      if (pick.kind === 'cell') { if (ax) dy += pick.d; else dx += pick.d; a.al.hold[ax] = pick.at; const c = pick.c; res.lines.push(ax ? [c.x0 + 4, c.gy, c.x1 - 4, c.gy] : [c.cx, c.y0 + 4, c.cx, c.y1 - 4]); continue; }
       if (ax) dy += pick.d; else dx += pick.d;
       a.al.hold[ax] = pick === s ? s.at : null;
       const NB = { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h };
