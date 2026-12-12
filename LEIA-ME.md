@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.6.5
+
+- Flashcards → Todos os cartões → **♻️ Recomeçar do zero**. Apaga todos os cartões e deixa as notas e questões virarem cartão de novo. O app guarda uma cópia: o botão "Restaurar cópia" traz a lista antiga de volta.
+- Regras novas para gerar cartões (API, chat e /flashcards). É revisão rápida: cada cartão se responde de cabeça em poucos segundos. Nada de cálculo, lançamento contábil, resolução escrita ou cartão vago.
+- Das questões erradas, só as conceituais viram cartão. Ao gerar, as notas já vêm marcadas e as questões desmarcadas.
+
 ## Novidades da v2.6.4
 
 - Flashcards mais misturados:

@@ -19,12 +19,15 @@ const Cards = {
     '- Nada de cartões triviais, sobre a organização da página ou sobre títulos soltos. Página sem conteúdo de estudo = nenhum cartão.\n' +
 '- O cartão precisa se sustentar SOZINHO, sem o texto da prova nem a questão: quem lê só a frente tem que conseguir responder. Nunca escreva "no texto", "o trecho", "o autor", "a linha 5", "o 2º parágrafo" nem cite palavras que só fazem sentido dentro do texto.\n' +
     '- Questões que dependem de um texto (interpretação, sentido de palavra no texto, a que termo um pronome se refere, reescrita de trecho, ideia do autor): faça o cartão da REGRA geral cobrada (crase, regência, concordância, pontuação, função do "que"/"se", conectivos, colocação pronominal…) com um exemplo curto escrito no próprio cartão. Se for pura interpretação daquele texto, sem regra geral por trás, NÃO crie cartão.\n' +
+    '- REVISÃO RÁPIDA (v2.6.5): cada cartão se responde de cabeça em poucos segundos. Verso curto (até ~20 palavras). NÃO faça cartão que peça cálculo, conta, montar lançamento/razonete, resolver passo a passo, desenhar ou escrever muito; nem cartão vago ou sem sentido ("O que diz esta página?", títulos soltos, frases genéricas). Na dúvida, não crie: menos e melhores.\n' +
     '- No máximo 6 cartões por página. Em "i" ponha o número da página de onde saiu o cartão.',
   SYS_Q: 'Você cria flashcards em português do Brasil para um estudante de concursos públicos (por exemplo, Polícia Federal e PRF).\n' +
     'Você recebe questões que ele ERROU ou em que teve DÚVIDA, com o gabarito oficial. O texto veio de um PDF e pode ter cabeçalhos e números soltos: ignore-os.\n' +
     'Para cada questão, crie 1 cartão (2 só se a questão cobrar dois pontos bem diferentes) que ensine o ponto cobrado, mirando a pegadinha que fez ele errar.\n' +
     '- Frente: uma pergunta direta sobre o conceito (não copie a questão inteira). Verso: a resposta correta em até 2 frases, com o porquê.\n' +
     '- Siga o gabarito oficial. Se o enunciado estiver ilegível ou incompleto, não crie cartão para ela.\n' +
+    '- SÓ questões CONCEITUAIS (v2.6.5): crie cartão apenas se a questão cobra um conceito, regra, exceção ou definição que dá para responder de cabeça. Questão de cálculo, de montar lançamento/razonete, de interpretação de texto ou que pede resolução escrita: NENHUM cartão.\n' +
+    '- REVISÃO RÁPIDA (v2.6.5): cada cartão se responde de cabeça em poucos segundos. Verso curto (até ~20 palavras). NÃO faça cartão que peça cálculo, conta, montar lançamento/razonete, resolver passo a passo, desenhar ou escrever muito; nem cartão vago ou sem sentido ("O que diz esta página?", títulos soltos, frases genéricas). Na dúvida, não crie: menos e melhores.\n' +
 '- O cartão precisa se sustentar SOZINHO, sem o texto da prova nem a questão: quem lê só a frente tem que conseguir responder. Nunca escreva "no texto", "o trecho", "o autor", "a linha 5", "o 2º parágrafo" nem cite palavras que só fazem sentido dentro do texto.\n' +
     '- Questões que dependem de um texto (interpretação, sentido de palavra no texto, a que termo um pronome se refere, reescrita de trecho, ideia do autor): faça o cartão da REGRA geral cobrada (crase, regência, concordância, pontuação, função do "que"/"se", conectivos, colocação pronominal…) com um exemplo curto escrito no próprio cartão. Se for pura interpretação daquele texto, sem regra geral por trás, NÃO crie cartão.\n' +
     '- Em "i" ponha o número da questão.',
@@ -135,11 +138,11 @@ const Cards = {
     await this.load(); await AI.init();
     const subs = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const notesOf = (fid) => Object.keys(Store.heads).filter((id) => subjectOfNote(id).key === fid && !Store.heads[id].tec && !Store.heads[id].hasPdf); /* v2.0.2: notas com PDF (aulas) não entram */
-    const pick = new Set(pre && pre.note ? ['note'] : ['q']), box = el('div', { class: 'fc-pick' });
+    const pick = new Set(pre && pre.note ? ['note'] : []), /* v2.6.5: notas marcadas por padrão; questões desmarcadas */ box = el('div', { class: 'fc-pick' });
     const opt = (k, label, sub) => { const b = el('button', { class: 'fc-opt' + (pick.has(k) ? ' on' : ''), onclick: () => { pick.has(k) ? pick.delete(k) : pick.add(k); b.classList.toggle('on', pick.has(k)); } }, el('b', {}, label), sub ? el('small', {}, sub) : null); return b; };
     if (pre && pre.note) box.append(opt('note', 'Esta nota', (Store.heads[pre.note] || {}).title || ''));
-    box.append(opt('q', 'Questões que errei ou marquei dúvida', 'Do caderno de erros e da revisão (o enunciado do TEC + gabarito)'));
-    for (const f of subs) { const n = notesOf(f.id).length; if (n) box.append(opt('f:' + f.id, 'Notas de ' + f.name, `${n} ${n === 1 ? 'nota' : 'notas'} (só as suas notas escritas; aulas em PDF ficam de fora)`)); }
+    box.append(opt('q', 'Questões que errei ou marquei dúvida', 'Só as conceituais viram cartão (cálculo, interpretação e resolução escrita ficam de fora)'));
+    for (const f of subs) { const n = notesOf(f.id).length; if (n && !(pre && pre.note)) pick.add('f:' + f.id); if (n) box.append(opt('f:' + f.id, 'Notas de ' + f.name, `${n} ${n === 1 ? 'nota' : 'notas'} (só as suas notas escritas; aulas em PDF ficam de fora)`)); }
     const ok = await openModal({ title: 'Gerar flashcards', body: el('div', {}, el('p', { class: 'muted' }, 'Escolha de onde tirar os cartões. O que já virou cartão antes não é enviado de novo (não paga duas vezes). ' + (AI.hasKey() ? 'Antes de enviar, o app mostra o custo, e também dá para fazer pelo chat do Claude, sem gastar créditos.' : 'Sem a chave da API, os cartões são feitos pelo chat do Claude (sem gastar créditos).')), box), buttons: [{ label: 'Cancelar', value: false }, { label: 'Calcular custo', cls: 'primary', value: true }] });
     if (!ok || !pick.size) return;
     const st = el('p', { class: 'muted' }, 'Preparando…'); openModal({ title: 'Calculando o custo', body: st, buttons: [] }); const say = (t) => { st.textContent = t; };
@@ -194,6 +197,7 @@ const Cards = {
     '2) <questao>: questão que errei ou em que tive dúvida, com o gabarito oficial. Faça 1 cartão (2 se cobrar dois pontos diferentes) que ensine o ponto cobrado, mirando a pegadinha; siga o gabarito oficial.\n' +
     'Página com trecho="novo": já fiz cartões dela antes; veio só o que escrevi depois. Página com <ja_existem>: são os cartões que já tenho dela, NÃO repita nem reescreva esses (faça só do que falta; se nada falta, nenhum cartão).\n' +
     'Cada cartão: um fato por cartão; frente = pergunta direta e curta; verso = resposta em até 2 frases (com o porquê, nas questões). Não invente fatos de fora do material.\n' +
+    'É para REVISÃO RÁPIDA: cada cartão se responde de cabeça em poucos segundos (verso de até ~20 palavras). NÃO faça cartão que peça cálculo, conta, montar lançamento/razonete, resolução passo a passo ou escrita longa, nem cartão vago ou sem sentido (títulos soltos, frases genéricas). Das <questao>, só as CONCEITUAIS (conceito, regra, exceção, definição): questão de cálculo, interpretação de texto ou que pede resolução escrita = nenhum cartão. Menos e melhores.\n' +
     'RESPONDA SOMENTE com um bloco de código JSON neste formato, copiando em "k" o código do item de onde o cartão saiu:\n' +
     '```json\n{"traco_cards":1,"cards":[{"k":"código do item","f":"frente","b":"verso"}]}\n```\n',
   haveTxt(x) { return x.have && x.have.length ? '\n<ja_existem>\n' + x.have.map((f) => '- ' + f).join('\n') + '\n</ja_existem>' : ''; },
@@ -342,7 +346,22 @@ const Cards = {
       const L = D.list.filter((c) => (fk == null || this.subj(c).key === fk) && (!this._ctx || this.ctxDep(c)) && (!s || (c.f + ' ' + c.b).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(s))).sort((a, b) => b.t - a.t);
       for (const c of L.slice(0, 300)) { const sb = this.subj(c); list.append(el('button', { class: 'fc-row' + (c.sus ? ' sus' : ''), onclick: () => this.edit(c, paint) }, el('i', { class: 'sr-dot', style: { background: sb.color } }), el('span', { class: 'fc-rf' }, c.f), el('span', { class: 'fc-rb' }, c.b), el('small', {}, c.sus ? 'suspenso' : c.r + c.l === 0 ? 'novo' : 'volta ' + new Date(c.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })))); }
       if (L.length > 300) list.append(el('p', { class: 'muted' }, `Mostrando 300 de ${L.length}. Use a busca.`)); if (!L.length) list.append(el('p', { class: 'muted' }, 'Nenhum cartão.')); };
-    q.oninput = debounce(paint, 200); paint(); out.append(q, list); return out;
+    q.oninput = debounce(paint, 200); paint(); out.append(q, list);
+    { const ft = el('div', { class: 'fc-reset' }, el('button', { class: 'btn ghost danger', onclick: () => this.resetAll() }, '♻️ Recomeçar do zero')); DB.get('meta', 'cardsBak').then((B) => { if (B && B.d) ft.append(el('button', { class: 'btn ghost', onclick: () => this.restoreBak() }, `Restaurar cópia de ${new Date(B.at).toLocaleDateString('pt-BR')} (${B.d.list.length})`)); }).catch(() => {}); out.append(ft); } /* v2.6.5 */
+    return out;
+  },
+  /* v2.6.5: recomeçar do zero (pedido: muitos cartões sem sentido ou que pediam escrita) — apaga a lista e o que já foi enviado (as
+     notas voltam a ser enviadas inteiras); guarda uma cópia em meta 'cardsBak' para restaurar. */
+  async resetAll() {
+    await this.load(); const n = this.D.list.length; if (!n) return toast('Não há cartões', 1500);
+    if (!(await confirmBox('Recomeçar do zero', `Os ${n} cartões saem da lista e o progresso deles some. As notas e questões voltam a poder virar cartão (envio completo). O app guarda uma cópia: dá para restaurar depois em Todos os cartões.`, 'Apagar e recomeçar', true))) return;
+    await DB.put('meta', { at: Date.now(), d: clone(this.D) }, 'cardsBak');
+    Object.assign(this.D, { list: [], src: {}, tx: {}, sent: {}, day: null }); await this.save(); this.refresh(); toast('Cartões apagados. Agora: ✨ Gerar cartões', 3000);
+  },
+  async restoreBak() {
+    const B = await DB.get('meta', 'cardsBak'); if (!B || !B.d) return toast('Não há cópia', 1500);
+    if (!(await confirmBox('Restaurar cartões antigos', `Volta a lista de ${new Date(B.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} (${B.d.list.length} cartões) no lugar da atual (${this.D.list.length}).`, 'Restaurar'))) return;
+    this.D = B.d; await this.save(); this.refresh(); toast('Cartões antigos restaurados', 2000);
   },
   async goSrc(c) {
     const s = c.src || {}; if (this._study) this._study.hold(); /* v2.5.2: a página dos flashcards fica guardada (App._held) */ /* v2.3.12: guarda a sessão; volta ao fechar */
