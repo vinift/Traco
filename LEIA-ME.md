@@ -153,6 +153,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.6.4
+
+- Flashcards mais misturados:
+  - Os cartões de cada sessão vêm em ordem embaralhada (novos, vencidos e antigos intercalados).
+  - Na revisão geral, "Todas misturadas" intercala as matérias; escolher uma matéria revisa só ela.
+  - Cartão novo que você acerta de primeira volta em 3 dias, não mais no dia seguinte. Depois de um erro, continua voltando no dia seguinte.
+  - Os cartões que já estavam marcados para hoje continuam para hoje; a mudança vale daqui para frente.
+
 ## Novidades da v2.6.3
 
 - Tabelas: botão **Alinhar a escrita**. Com a tabela selecionada, ele arruma a tabela toda. Com células selecionadas, só elas. Em cada célula, a escrita vai para o meio e a base das letras fica sobre a linha guia. Célula com várias linhas de escrita só fica centralizada no meio dela. A escrita nunca sai da célula, e um desfazer volta tudo.

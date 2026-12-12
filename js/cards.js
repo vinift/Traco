@@ -47,6 +47,7 @@ const Cards = {
     const nw = D.list.filter((c) => ok(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t).slice(0, this.newLeft());
     return { rev, nw };
   },
+  shuf(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, /* v2.6.4: sessões em ordem embaralhada */
   inSb(c, sb) { return sb == null || (Array.isArray(sb) ? sb.includes(c.sb || '~') : (c.sb || '~') === sb); }, /* v2.0.5: sb pode ser uma lista de matérias */
   dueCount() { const t = this.todo(); return t.rev.length + t.nw.length; },
 
@@ -55,7 +56,7 @@ const Cards = {
     const iv = c.iv || 0, ef = c.ef || 2.5;
     if (g === 0) return { iv: 0, ef: Math.max(1.3, ef - 0.2) };
     if (g === 1) return { iv: iv ? Math.max(iv + 1, Math.round(iv * 1.2)) : 1, ef: Math.max(1.3, ef - 0.15) };
-    if (g === 2) return { iv: iv === 0 ? 1 : iv === 1 ? 3 : Math.max(iv + 1, Math.round(iv * ef)), ef };
+    if (g === 2) return { iv: iv === 0 ? (c.r + c.l === 0 ? 3 : 1) : iv === 1 ? 3 : Math.max(iv + 1, Math.round(iv * ef)), ef }; /* v2.6.4: novo acertado de primeira volta em 3 dias (antes 1: a revisão do dia seguinte vinha só com os de ontem); depois de errar continua 1 */
     return { iv: iv === 0 ? 3 : Math.max(iv + 2, Math.round(iv * ef * 1.3)), ef: ef + 0.15 };
   },
   grade(c, g) {
@@ -365,10 +366,11 @@ const Cards = {
     if (opt.free) { const have = new Set(t.rev.map((c) => c.id)), ok1 = (c) => !c.sus && this.inSb(c, sb) && !have.has(c.id); /* v2.5.1: estudo livre — vencidos, depois TODOS os novos (sem o limite do dia), depois o resto pelo vencimento */
       q = [...t.rev, ...this.D.list.filter((c) => ok1(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t), ...this.D.list.filter((c) => ok1(c) && c.r + c.l > 0).sort((a, b) => a.due - b.due)]; }
     if (opt.rev && q.length < (opt.fill || 1)) { const have = new Set(q.map((c) => c.id)); q = q.concat(this.D.list.filter((c) => !c.sus && !have.has(c.id) && this.inSb(c, sb)).sort((a, b) => a.due - b.due).slice(0, Math.max(20, opt.fill || 0) - q.length)); } /* revisão: sem nada vencido (ou pouco, com fill) revisa os próximos */
+    this.shuf(q); /* v2.6.4: novos, vencidos e antigos intercalados (antes: vencidos primeiro, depois os novos) */
     if (!q.length) return toast(opt.rev || opt.free ? 'Nenhum flashcard aqui ainda' : 'Nada para hoje aqui ✓', 2200);
     /* v2.3.7: revisão geral (rev sem matéria) vai matéria por matéria: começa pela 1ª com cartões para hoje e, ao acabar, segue
        sozinha para a próxima (as do dia primeiro; depois as outras, com os próximos cartões delas) até acabarem as matérias. */
-    const chain = !!opt.rev && sb == null, pend = new Map(), order = []; let done = new Set();
+    const chain = !!opt.rev && sb == null && !opt.mix, pend /* v2.6.4: opt.mix = revisão geral com as matérias misturadas (sem ir uma por uma) */ = new Map(), order = []; let done = new Set();
     if (chain) { for (const c of q) { const k = c.sb || '~'; if (!pend.has(k)) { pend.set(k, []); order.push(k); } pend.get(k).push(c); }
       const cnt = new Map(); for (const c of this.D.list) if (!c.sus) { const k = c.sb || '~'; cnt.set(k, (cnt.get(k) || 0) + 1); }
       for (const k of [...cnt.keys()].sort((a, b) => (a === '~') - (b === '~') || cnt.get(b) - cnt.get(a))) if (!order.includes(k)) order.push(k);
@@ -376,14 +378,14 @@ const Cards = {
     let curK = chain ? null : sb; /* matéria em estudo (revisão) */
     /* v2.3.11: na revisão, ao acabar o lote, continua na MESMA matéria com os próximos 20 cartões dela (antes parava em 20 ou pulava
        de matéria); só passa para a próxima quando a matéria não tem mais cartão (ou pelo botão "Próxima matéria ⏭"). */
-    const moreSame = () => { if (!opt.rev || curK == null) return false; const inS = new Set([...q.map((c) => c.id), ...wait.map((x) => x.c.id)]), now = Date.now();
-      const L = this.D.list.filter((c) => !c.sus && !inS.has(c.id) && (chain ? (c.sb || '~') === curK : this.inSb(c, curK)) && !(c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3)).sort((a, b) => a.due - b.due).slice(0, 20);
-      if (!L.length) return false; q.push(...L); toast(`Mais ${L.length} ${L.length === 1 ? 'cartão' : 'cartões'} desta matéria`, 1600); return true; };
+    const moreSame = () => { if (!opt.rev || (curK == null && !opt.mix)) return false; const inS = new Set([...q.map((c) => c.id), ...wait.map((x) => x.c.id)]), now = Date.now();
+      const L = this.D.list.filter((c) => !c.sus && !inS.has(c.id) && (chain ? (c.sb || '~') === curK : opt.mix ? true : this.inSb(c, curK)) && !(c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3)).sort((a, b) => a.due - b.due).slice(0, 20);
+      if (!L.length) return false; q.push(...this.shuf(L)); toast(`Mais ${L.length} ${L.length === 1 ? 'cartão' : 'cartões'} desta matéria`, 1600); return true; };
     const nextSubj = (quiet) => { const inS = new Set([...q.map((c) => c.id)]); for (const k of order) { if (done.has(k)) continue; done.add(k);
         let L = (pend.get(k) || []).filter((c) => !inS.has(c.id)); if (!L.length) { const t2 = this.todo(k); L = [...t2.rev, ...t2.nw].filter((c) => !inS.has(c.id)); }
         if (!L.length) L = this.D.list.filter((c) => !c.sus && (c.sb || '~') === k && !inS.has(c.id) && !(c.l > 0 && c.due > Date.now())).sort((a, b) => a.due - b.due).slice(0, 20);
         { const now = Date.now(); L = L.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { if (!wait.some((x) => x.c === c)) wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco esperam o tempo */
-        if (L.length) { q.push(...L); curK = k; if (quiet) return true; toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
+        if (L.length) { q.push(...this.shuf(L)); curK = k; if (quiet) return true; toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
     if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && !Array.isArray(sb) && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
     let i = 0, flip = false, ok = 0, wait = [], wt = 0; const tot = q.length, hist = [], seen = new Set(); /* wait = [{c, at}]: cartões de "Não lembrei" esperando o tempo */
     if (chain) { q = []; if (!nextSubj(true) && !wait.length) return toast('Nenhum flashcard ainda', 2000); } else { const now = Date.now(); q = q.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco (sessão anterior) esperam o resto do tempo */
@@ -475,10 +477,10 @@ const Cards = {
     if (!by.size) return toast('Nenhum flashcard ainda', 2000);
     const rows = [...by.values()].map((o) => { const t = this.todo(o.k); o.hoje = t.rev.length + t.nw.length; o.s = o.k === '~' ? { name: 'Sem matéria', color: 'var(--muted)' } : subjectOfNote('f:' + o.k); return o; })
       .sort((a, b) => (a.k === '~') - (b.k === '~') || b.hoje - a.hoje || b.tot - a.tot);
-    const go = (k) => { closeModalTop(); this.study(null, { ...opt, picked: 1, first: k }); };
-    openModal({ title: '🃏 Flashcards de revisão', body: el('div', { class: 'fc-pickS' }, el('p', { class: 'muted' }, 'Escolha a matéria para começar. Quando ela acabar (ou no botão "Próxima matéria ⏭"), segue para as outras.'),
+    const go = (k) => { closeModalTop(); if (k === '*') this.study(null, { ...opt, picked: 1, mix: 1 }); else this.study(k, { ...opt, picked: 1 }); }; /* v2.6.4: 'Todas' = matérias misturadas; uma matéria = só ela */
+    openModal({ title: '🃏 Flashcards de revisão', body: el('div', { class: 'fc-pickS' }, el('p', { class: 'muted' }, 'Escolha uma matéria para revisar só ela, ou "Todas misturadas" para intercalar as matérias.'),
       ...rows.map((o) => el('button', { class: 'fc-srow', onclick: () => go(o.k) }, el('i', { class: 'sr-dot', style: { background: o.s.color } }), el('span', {}, o.s.name), el('small', {}, `${o.tot} ${o.tot === 1 ? 'cartão' : 'cartões'}`), el('b', {}, o.hoje ? o.hoje + ' hoje ▶' : '▶'))),
-      el('button', { class: 'fc-srow fc-all1', onclick: () => go('*') }, el('i', {}), el('span', {}, 'Todas, começando pela que tem mais para hoje'), el('small', {}, ''), el('b', {}, '▶'))),
+      el('button', { class: 'fc-srow fc-all1', onclick: () => go('*') }, el('i', {}), el('span', {}, 'Todas misturadas'), el('small', {}, ''), el('b', {}, '▶'))),
       buttons: [{ label: 'Cancelar' }] });
   },
 
