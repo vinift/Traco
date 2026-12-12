@@ -405,18 +405,23 @@ Object.assign(Editor, {
     const n = Tables.resizeRow(u, bl.r2, rh[bl.r2] + over + Math.max(4, rh[bl.r2] * 0.15)), pv = Tables.relayout(page, u, n, null, null, Tables.attached(page, u, new Set([el.id])));
     for (const [id, x] of pv.map) { const o = page.elements.find((y) => y.id === id); if (o) this.recReplace(page, o, x); }
   },
-  /* v2.6: enquanto escreve numa célula, a guia dela fica mais forte (desenhada na tela de cima; some ao levantar a caneta) */
+  /* v2.6: a guia da célula onde você escreve fica mais forte; v2.6.1: CONTINUA acesa depois de levantar a caneta, até escrever em
+     outro lugar (antes apagava a cada traço e piscava). Guarda tabela + célula e recalcula a posição a cada desenho (a linha pode crescer). */
   tgStart(pi, w) {
-    this._tg = null; const G = Tables.guide(); if (!G.on) return; const page = this.note.pages[pi], l = this.local(pi, w.x, w.y);
-    const t = [...page.elements].reverse().find((e) => e.type === 'table' && !e.rot && l.x >= e.x && l.x <= e.x + e.w && l.y >= e.y && l.y <= e.y + e.h); if (!t) return;
-    const u = Tables.up(t), c = Tables.cellAt(u, l.x, l.y); if (!c) return; const I = Tables.info(u), bl = I.blocks.get(I.own[c.r][c.c]); if (!bl || I.gone.has(bl.k)) return;
-    const g = tableGrid(u), x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], pad = Math.min(8, (x1 - x0) * 0.1);
-    this._tg = { pi, x0: x0 + pad, x1: x1 - pad, y: g.ys[bl.r] + (g.ys[bl.r2 + 1] - g.ys[bl.r]) * G.pos, c: u.bc || '#1c6b80', op: G.op }; this.requestRender();
+    const G = Tables.guide(), page = this.note.pages[pi], l = this.local(pi, w.x, w.y); let tg = null;
+    if (G.on) { const t = [...page.elements].reverse().find((e) => e.type === 'table' && !e.rot && l.x >= e.x && l.x <= e.x + e.w && l.y >= e.y && l.y <= e.y + e.h);
+      const u = t && Tables.up(t), c = u && Tables.cellAt(u, l.x, l.y); if (c) { const I = Tables.info(u), k = I.own[c.r][c.c]; if (!I.gone.has(k)) tg = { pi, id: t.id, k }; } }
+    const o = this._tg; if (o && tg && o.pi === tg.pi && o.id === tg.id && o.k === tg.k) return; /* mesma célula: nada muda */
+    if (!o && !tg) return; this._tg = tg; this.requestRender();
   },
   tgEnd() { if (this._tg) { this._tg = null; this.requestRender(); } },
   drawTgHi(ctx) {
-    const t = this._tg, o = this.layout[t.pi]; if (!o) return; const a = this.toScreen(t.x0 + o.x, t.y + o.y), b = this.toScreen(t.x1 + o.x, t.y + o.y), d = this.dpr;
-    ctx.save(); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.strokeStyle = t.c; ctx.globalAlpha = Math.min(0.9, Math.max(0.45, t.op * 2.4)); ctx.lineWidth = Math.max(1.4, Math.min(2.4, this.cam.z)); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
+    const T = this._tg, page = this.note && this.note.pages[T.pi], o = this.layout[T.pi], t = page && page.elements.find((e) => e.id === T.id), G = Tables.guide();
+    if (!t || !o || !G.on) { this._tg = null; return; }
+    const u = Tables.up(t), I = Tables.info(u), bl = I.blocks.get(T.k); if (!bl || I.gone.has(T.k)) { this._tg = null; return; }
+    const g = tableGrid(u), x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], pad = Math.min(8, (x1 - x0) * 0.1), y = g.ys[bl.r] + (g.ys[bl.r2 + 1] - g.ys[bl.r]) * G.pos;
+    const a = this.toScreen(x0 + pad + o.x, y + o.y), b = this.toScreen(x1 - pad + o.x, y + o.y), d = this.dpr;
+    ctx.save(); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.strokeStyle = u.bc || '#1c6b80'; ctx.globalAlpha = Math.min(0.9, Math.max(0.45, G.op * 2.4)); ctx.lineWidth = Math.max(1.4, Math.min(2.4, this.cam.z)); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
   },
   commitTablePreview() {
     const pv = this.tPreview; this.tPreview = null; const page = this.pageById(this.sel.pageId); if (!pv || !page) return this.requestRender();

@@ -73,7 +73,7 @@ const Editor = {
     const note = (pre && pre.note) || await Store.getNote(id); if (!note) { toast('Nota não encontrada'); return false; }
     this.resetTiles(); this._prevZ = undefined; this.lastInput = Date.now(); // nota recém-aberta conta como "em uso" (o backup pesado espera)
     { const L = Store.settings.tools.lasso; if (L && L.mode === 'shot') L.mode = 'free'; }
-    if (this.crop) this.cancelCrop(); this.note = note; this._mg = null; this.undoStack = (pre && pre.undo) || []; this.redoStack = (pre && pre.redo) || []; this.sel = null; this.selTf = null; this.action = null; this.editingId = null;
+    if (this.crop) this.cancelCrop(); this.note = note; this._mg = null; this.undoStack = (pre && pre.undo) || []; this.redoStack = (pre && pre.redo) || []; this.sel = null; this.selTf = null; this.action = null; this.editingId = null; this._tg = null; /* v2.6.1 */
     this.readOnly = false; $('#editor').classList.remove('reading'); { const rb = $('#btnRead'); if (rb) rb.classList.remove('soft-on'); }
     $('#noteTitle').value = note.title;
     this.desk = getComputedStyle(document.documentElement).getPropertyValue('--desk').trim() || '#d9dde3';
@@ -738,7 +738,6 @@ const Editor = {
     if (a.kind === 'plugin') { this.action = a; this.callPlugin('onUp', e, this.pt(e)); this.action = null; this.opCommit(); }
   },
   cancelAction() {
-    this.tgEnd();
     const a = this.action; this.action = null; if (!a) return;
     clearTimeout(a.holdT); clearTimeout(a.holdBk); this.clearLive(); if (this.inkOn) this.inkHide(); if (a.nat) Native.inkClear(a.nat);
     if (a.kind === 'crop' && this.crop) this.crop.c = a.fresh ? a.prev : a.c0;
@@ -885,7 +884,6 @@ const Editor = {
     a.drawn = n;
   },
   endDraw(a) {
-    this.tgEnd();
     clearTimeout(a.holdT); clearTimeout(a.holdBk); Focus.writingEnd();
     this._liveClear = true; this._liveT = performance.now(); this.requestRender(); // a prévia sai no próximo desenho completo (sem piscar)
     if (this.inkOn) { this._inkHide = true; this.requestRender(); } // some depois que os blocos já mostram o traço (sem piscar)

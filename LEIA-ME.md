@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.6.1
+
+- Tabelas: a guia da célula onde você escreve continua mais forte depois de levantar a caneta, até você escrever em outra célula ou fora da tabela (antes ela apagava e acendia a cada traço e piscava).
+
 ## Novidades da v2.6.0 — tabelas refeitas
 
 - **Escrever sem selecionar:** escrever, tocar com o dedo ou tocar com o laço dentro de uma célula não seleciona mais a tabela. Para selecionar: o quadradinho no canto de cima à esquerda (toque com o dedo ou a caneta, em qualquer ferramenta), o laço tocando numa linha da grade ou o laço em volta.
