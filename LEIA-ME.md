@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.6.9
+
+- **Cópia no tablet voltou a funcionar:** um PDF anexado já existia na pasta Documentos › Traço › Backup, sobra de uma instalação anterior do app. O Android não deixa o app atual mexer nesse arquivo, e a cópia parava nele toda vez, sem copiar o que vinha depois. Agora, se o nome estiver ocupado, o arquivo é gravado com um nome alternativo (ex.: `arquivo-…~2.pdf`), e um erro num arquivo não interrompe mais o resto. A restauração reconhece esses nomes.
+
 ## Novidades da v2.6.8
 
 - **As letras não mudam mais ao soltar a caneta (app nativo):** a tinta que aparece enquanto você escreve e o traço que fica gravado na página caíam em posições diferentes por até 1 pixel. Por isso, ao levantar a caneta, a letra parecia engrossar um pouco e andar para o lado. Agora, ao encostar a caneta, a página faz um ajuste invisível (menos de meio pixel) para que os dois coincidam.

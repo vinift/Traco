@@ -13,6 +13,11 @@ const LocalBak = {
   save() { return DB.put('meta', this.st, 'localBak').catch(() => {}); },
   list() { try { const r = JSON.parse(TracoNative.bakList()); r.files = r.files || []; return r; } catch (e) { return { files: [], src: 'own' }; } },
   async put(blob, name) { const id = await Native.put(blob, name); const err = TracoNative.bakWrite(id, name); if (err) throw new Error(err); },
+  /* v2.6.9: nome já ocupado por um arquivo que o app não "possui" (sobra de outra instalação: o Android não deixa ver nem apagar) →
+     "Failed to build unique file" ao renomear, e a cópia parava ali para sempre. Tenta "<nome>~2.ext", "~3"… (a restauração tira o ~N). */
+  async putAs(blob, base, ext) {
+    for (let k = 1; k <= 5; k++) { const name = base + (k > 1 ? '~' + k : '') + ext; try { await this.put(blob, name); return name; } catch (e) { if (k === 5 || !/unique|exists|UNIQUE/i.test(e.message || '')) throw e; } }
+  },
   sigOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + ':' + h; },
   async putJson(key, name, obj) { const js = JSON.stringify(obj.data), sig = this.sigOf(js); if (this.st.sig[key] === sig && obj.have.has(name)) return 0; await this.put(new Blob([JSON.stringify({ v: 1, ...obj.wrap(JSON.parse(js)), saved: Date.now() })], { type: 'application/json' }), name); this.st.sig[key] = sig; return 1; },
   schedule(ms = 90000) { if (!this.on()) return; clearTimeout(this._t); this._t = setTimeout(() => this.run(), ms); },
@@ -21,29 +26,31 @@ const LocalBak = {
     if (!this.on()) return 0;
     if (this.running) { this.again = true; return 0; }
     if (!manual && this.busy()) { this.schedule(30000); return 0; }
-    this.running = true; let n = 0;
+    this.running = true; let n = 0, bad = 0, err1 = null; const fail = (e, what) => { bad++; if (!err1) err1 = new Error(what + ': ' + (e.message || e)); };
     try {
       { const d = await Native.ask('diskStat', false); if (d && d.free >= 0 && d.free < this.MIN_FREE) { this.last = 'pouco espaço livre no tablet (' + fmtBytes(d.free) + ')'; if (manual) toast('Cópia no tablet parada: ' + this.last, 4000); return 0; } } /* não enche o tablet: falta de espaço é justamente o que derruba o banco */
       const st = await this.state(), have = new Set(this.list().files.map((f) => f.n));
       /* anexos (PDFs e imagens): não mudam depois de criados — grava uma vez */
       const keys = await DB.keys('blobs'), kset = new Set(keys);
       const todo = keys.filter((id) => !(st.b[id] && have.has(st.b[id])));
-      const notes = Object.entries(Store.heads).filter(([id, h]) => !(st.n[id] === (h.updated || 0) && have.has('nota-' + id + '.traco')));
+      st.nf = st.nf || {}; const nName = (id) => st.nf[id] || 'nota-' + id + '.traco'; /* v2.6.9: nome alternativo (~N) da nota, se o normal estava ocupado */
+      const notes = Object.entries(Store.heads).filter(([id, h]) => !(st.n[id] === (h.updated || 0) && have.has(nName(id))));
       const total = todo.length + notes.length; let done = 0;
       for (const id of todo) {
         if (!manual && this.busy()) { this.again = true; break; }
         const blob = await Store.getBlob(id); done++; if (!blob) continue;
-        const name = 'arquivo-' + id + (blob.type === 'application/pdf' ? '.pdf' : '.img');
-        await this.put(blob, name); st.b[id] = name; n++; await this.save(); onProg && onProg(done, total);
+        try { st.b[id] = await this.putAs(blob, 'arquivo-' + id, blob.type === 'application/pdf' ? '.pdf' : '.img'); n++; await this.save(); } catch (e) { fail(e, 'arquivo-' + id); } /* v2.6.9: um arquivo com erro não para o resto */
+        onProg && onProg(done, total);
       }
       for (const id of Object.keys(st.b)) if (!kset.has(id)) { try { TracoNative.bakDelete(st.b[id]); } catch (_) {} delete st.b[id]; }
       /* notas: só as que mudaram desde a última cópia */
       for (const [id, h] of notes) {
         if (!manual && this.busy()) { this.again = true; break; }
         const note = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id ? Editor.note : await Store.getNote(id); done++; if (!note) continue;
-        const nb = await noteFileBlob(note); await this.put(nb.blob, 'nota-' + id + '.traco'); st.n[id] = h.updated || 0; n++; await this.save(); onProg && onProg(done, total);
+        try { const nb = await noteFileBlob(note), nm = await this.putAs(nb.blob, 'nota-' + id, '.traco'); if (nm !== 'nota-' + id + '.traco') st.nf[id] = nm; else delete st.nf[id]; st.n[id] = h.updated || 0; n++; await this.save(); } catch (e) { fail(e, 'nota ' + ((h && h.title) || id)); }
+        onProg && onProg(done, total);
       }
-      for (const id of Object.keys(st.n)) if (!Store.heads[id] && !(Store.trash && Store.trash.notes && Store.trash.notes[id])) { try { TracoNative.bakDelete('nota-' + id + '.traco'); } catch (_) {} delete st.n[id]; } /* apagada de vez (fora da lixeira) */
+      for (const id of Object.keys(st.n)) if (!Store.heads[id] && !(Store.trash && Store.trash.notes && Store.trash.notes[id])) { try { TracoNative.bakDelete(nName(id)); } catch (_) {} delete st.n[id]; delete st.nf[id]; } /* apagada de vez (fora da lixeira) */
       /* lista de pastas/notas, histórico de estudo e configurações */
       if (Store.folders.length || Object.keys(Store.heads).length) {
         const heads = {}; for (const [k, v] of Object.entries(Store.heads)) heads[k] = { ...v, thumb: undefined, texts: undefined };
@@ -52,8 +59,9 @@ const LocalBak = {
       const L = await DB.get('meta', 'studyLog'); if (L && (L.sessions || L.days)) n += await this.putJson('study', 'estudo.json', { have, data: L, wrap: (d) => ({ log: d }) });
       { const P = await Drive.configPack(); n += await this.putJson('set', 'configuracoes.json', { have, data: P, wrap: (d) => d }); } /* v1.90.5: mesmo pacote do Drive (configurações, itens copiados, páginas, Lixeira) */
       { const I = await Drive.inkPack(); if (Object.keys(I.ink).length) n += await this.putJson('ink', 'rascunhos-erros.json', { have, data: I, wrap: (d) => d }); }
-      st.at = Date.now(); await this.save(); this.last = null;
-      if (manual) toast(n ? `Cópia no tablet atualizada (${n} ${n === 1 ? 'arquivo' : 'arquivos'})` : 'Cópia no tablet já estava em dia', 2400);
+      st.at = Date.now(); await this.save(); this.last = bad ? `${bad} ${bad === 1 ? 'arquivo' : 'arquivos'} com erro` : null;
+      if (err1) { console.warn('cópia no tablet', err1); logError(err1, 'cópia no tablet'); }
+      if (manual) toast((n ? `Cópia no tablet atualizada (${n} ${n === 1 ? 'arquivo' : 'arquivos'})` : 'Cópia no tablet já estava em dia') + (bad ? ` · ${bad} com erro: ${err1.message}` : ''), bad ? 6000 : 2400);
     } catch (e) { console.warn('cópia no tablet', e); logError(e, 'cópia no tablet'); if (manual) toast('Erro na cópia do tablet: ' + e.message, 5000); }
     finally { this.running = false; if (this.again) { this.again = false; this.schedule(60000); } }
     return n;
@@ -79,7 +87,7 @@ const LocalBak = {
     const local = new Set(await DB.keys('blobs')), st = await this.state();
     const sniff = (u8) => u8[0] === 0x89 && u8[1] === 0x50 ? 'image/png' : u8[0] === 0xff && u8[1] === 0xd8 ? 'image/jpeg' : u8[0] === 0x52 && u8[8] === 0x57 ? 'image/webp' : u8[0] === 0x47 && u8[1] === 0x49 ? 'image/gif' : 'application/octet-stream';
     for (const f of blobs) {
-      const id = f.n.replace(/^arquivo-/, '').replace(/\.(pdf|img)$/, '');
+      const id = f.n.replace(/^arquivo-/, '').replace(/\.(pdf|img)$/, '').replace(/~\d+$/, ''); /* v2.6.9: nome alternativo */
       if (!local.has(id)) { try { const buf = new Uint8Array(await (await get(f.n)).arrayBuffer()); await DB.put('blobs', new Blob([buf], { type: f.n.endsWith('.pdf') ? 'application/pdf' : sniff(buf) }), id); out.blobs++; } catch (e) { console.warn('anexo da cópia', f.n, e); out.fail++; } }
       st.b[id] = f.n; onProg && onProg(++done, total);
     }
