@@ -2,7 +2,7 @@
 /* ===== Ferramentas próprias (plugins em JavaScript) ===== */
 const EXAMPLE_PLUGINS = [
   {
-    id: 'ex-data', name: 'Carimbo de data', enabled: true, builtin: true, ver: 7,
+    id: 'ex-data', name: 'Carimbo de data', enabled: true, builtin: true, ver: 8, /* v2.8.0: marca dstamp + Recuperar das notas */
     code: `// Toque na página para inserir a data. Personalize o texto no painel de ajustes da ferramenta.
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -31,7 +31,7 @@ Traco.registerTool({
   id: 'carimbo-data', name: 'Carimbo de data', icon: 'calDate',
   onUp(p, api) {
     const c = cfg(api), txt = formatar(c.formato), w = Math.max(120, txt.length * c.size * 0.62), y = p.y - c.size * 0.6;
-    const els = [{ type: 'text', x: p.x, y, w, text: txt, size: c.size, color: c.color, bold: !!c.bold }];
+    const els = [{ type: 'text', x: p.x, y, w, text: txt, size: c.size, color: c.color, bold: !!c.bold, dstamp: c.id }];
     if (c.line) { /* linha ACIMA da data, em cima da linha da grade/pauta logo acima do texto; ocupa a largura toda da página (ou só a do texto) */
       const g = api.gridLineAbove(y + 1), ly = g != null ? g : y - c.size * 0.3;
       const full = c.lineLen !== 'texto', pw = api.page.w || 0;
@@ -115,13 +115,14 @@ Traco.registerTool({
       l.splice(l.indexOf(c), 1); api.store.set('cur', l[0].id); save(); Traco.openOptions();
     } }, 'Excluir esta predefinição');
     box.append(el('div', { class: 'tp-sec' }, 'Linha'), switchRow('Adicionar uma linha acima da data (na linha da grade de cima)', null, c.line, (v) => { c.line = v; lupd(); }), opts,
-      el('p', { style: { fontSize: '12px', color: 'var(--chmuted)', margin: '10px 0 0' } }, 'Esta é a predefinição escolhida na barra de baixo; o + de lá cria outra. Os tamanhos rápidos ficam na barra da esquerda.'), del);
+      el('p', { style: { fontSize: '12px', color: 'var(--chmuted)', margin: '10px 0 0' } }, 'Esta é a predefinição escolhida na barra de baixo; o + de lá cria outra. Os tamanhos rápidos ficam na barra da esquerda.'),
+      typeof StampRecover !== 'undefined' ? el('button', { class: 'btn', style: { marginTop: '12px', width: '100%' }, onclick: () => StampRecover.openDates(l, (novos) => { l.push(...novos); save(); Traco.openOptions(); }) }, 'Recuperar carimbos de data das notas') : null, del);
     lupd();
   },
 });`,
   },
   {
-    id: 'ex-texto', name: 'Carimbo de texto', enabled: true, builtin: true, ver: 7,
+    id: 'ex-texto', name: 'Carimbo de texto', enabled: true, builtin: true, ver: 8, /* v2.8.0: Recuperar carimbos das notas */
     code: `// Toque na página para inserir o texto do carimbo. Crie vários carimbos (barra de baixo) e ajuste texto, tamanho, cor e fonte no painel de ajustes.
 const NOVO = { txt: 'Importante!', size: 20, color: '#dc2626', font: 'sys', bold: true, i: false, u: false };
 const pad = (n) => String(n).padStart(2, '0');
@@ -258,12 +259,100 @@ Traco.registerTool({
       colorSection('Cor', c.color, (v) => { c.color = v; upd(); }),
       el('div', { class: 'tp-sec' }, 'Fonte'), fl,
       switchRow('Grudar na grade', 'O texto fica em cima da linha de baixo do quadrado tocado e começa onde você tocou', api.store.get('grudar') !== false, (v) => api.store.set('grudar', v)),
+      typeof StampRecover !== 'undefined' ? el('button', { class: 'btn', style: { marginTop: '12px', width: '100%' }, onclick: () => StampRecover.open(l, (novos) => { l.push(...novos); save(); Traco.openOptions(); }) }, 'Recuperar carimbos das notas') : null,
       del);
     upd();
   },
 });`,
   },
 ];
+
+/* v2.8.0: "Recuperar carimbos das notas" (painel do carimbo de texto) — depois de perder as configurações (ex.: notas perdidas do
+   Drive), os carimbos já colocados nas notas viram modelos de novo. Varre todas as notas, junta os textos com e.stamp (id do modelo,
+   desde a v1.42) e oferece os que não estão na lista, com o MESMO id (o "Aplicar nos já colocados" continua achando os antigos). */
+const StampRecover = {
+  /* passa por todas as notas (a aberta vem da memória) chamando fn(page, e, noteId) em cada item */
+  async each(H, fn) {
+    const ids = Object.keys(Store.heads);
+    for (let k = 0; k < ids.length; k++) {
+      const id = ids[k]; H.set({ done: k, total: ids.length, cur: (Store.heads[id] && Store.heads[id].title) || '' });
+      let note = null; try { note = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id ? Editor.note : await Store.getNote(id); } catch (_) {}
+      for (const page of (note && note.pages) || []) for (const e of page.elements || []) fn(page, e, id);
+      if (k % 4 === 3) await sleep(0);
+    }
+    H.set({ done: ids.length });
+  },
+  model(e, txt) { const sp = (e.spans && e.spans[0]) || {}; return { id: e.stamp, txt, size: e.size || 20, color: e.color || '#111827', font: e.font || 'sys', bold: !!e.bold, i: !!sp.i, u: !!sp.u }; },
+  /* carimbo de texto: os itens têm e.stamp (id do modelo, desde a v1.42) — volta com o MESMO id */
+  async scan(have, H) {
+    const known = new Set(have.map((c) => c.id)), found = new Map();
+    await this.each(H, (page, e, id) => {
+      if (e.type !== 'text' || !e.stamp || known.has(e.stamp)) return;
+      let f = found.get(e.stamp); if (!f) found.set(e.stamp, (f = { n: 0, notes: new Set(), texts: new Map(), last: e }));
+      f.n++; f.notes.add(id); f.texts.set(e.text || '', (f.texts.get(e.text || '') || 0) + 1); f.last = e;
+    });
+    return [...found.values()].map((f) => { const txt = [...f.texts.entries()].sort((a, b) => b[1] - a[1])[0][0]; const c = this.model(f.last, txt);
+      return { c, n: f.n, notes: f.notes.size, show: c.txt, info: 'tamanho ' + c.size + (f.texts.size > 1 ? ' · o texto variava (talvez tivesse data): confira o texto' : '') }; }).sort((a, b) => b.n - a.n);
+  },
+  /* carimbo de data: o texto colocado não guardava o modelo (só a partir da v2.8.0, e.dstamp). Reconhece a data no texto e volta a
+     pôr os códigos ({dd}/{mm}/{aaaa}, {Dia}, {mes}…); a linha logo acima (forma 'line' horizontal) vira a opção "linha". */
+  DIAS: ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'],
+  MESES: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
+  toFormat(t) {
+    if (!t || t.length > 80 || t.includes('\n')) return null; let f = t, hit = 0;
+    const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1), alt = (L) => L.map((w) => w + '|' + cap(w)).join('|');
+    f = f.replace(new RegExp('\\b(\\d{1,2}) de (' + alt(this.MESES) + ') de (\\d{4})\\b', 'g'), (_, d, m) => { hit++; return (d.length === 2 ? '{dd}' : '{d}') + ' de ' + (m[0] === m[0].toUpperCase() ? '{Mes}' : '{mes}') + ' de {aaaa}'; });
+    f = f.replace(new RegExp('\\b(\\d{1,2}) de (' + alt(this.MESES) + ')\\b', 'g'), (_, d, m) => { hit++; return (d.length === 2 ? '{dd}' : '{d}') + ' de ' + (m[0] === m[0].toUpperCase() ? '{Mes}' : '{mes}'); });
+    f = f.replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\b/g, (_, d, m, y) => { hit++; return (d.length === 2 ? '{dd}' : '{d}') + '/' + (m.length === 2 ? '{mm}' : '{m}') + (y ? '/' + (y.length === 4 ? '{aaaa}' : '{aa}') : ''); });
+    f = f.replace(new RegExp('(^|[^\\p{L}])(' + alt(this.DIAS) + ')(?![\\p{L}-])', 'gu'), (_, pre, w) => { hit++; return pre + (w[0] === w[0].toUpperCase() ? '{Dia}' : '{dia}'); });
+    f = f.replace(/\b([01]\d|2[0-3]):([0-5]\d)\b/g, () => '{hh}:{min}');
+    return hit ? f : null;
+  },
+  lineOver(page, e) {
+    const sz = e.size || 20;
+    for (const x of page.elements) { if (x.type !== 'shape' || x.kind !== 'line' || Math.abs(x.y1 - x.y2) > 0.5) continue; const y = x.y1, a = Math.min(x.x1, x.x2), b = Math.max(x.x1, x.x2);
+      if (y >= e.y - sz * 1.6 && y <= e.y + sz * 0.4 && a <= e.x + 6 && b >= e.x + 6) return { line: true, lineDash: x.dash || 'solid', lineW: x.width || 1.5, lineColor: x.color || e.color, lineLen: a <= 1 && page.w && b >= page.w - 1 ? 'margem' : 'texto' }; }
+    return { line: false };
+  },
+  async scanDates(have, H) {
+    const known = new Set(have.map((c) => [c.formato, c.size, c.color, !!c.bold].join('|'))), byId = new Map(have.map((c) => [c.id, 1])), found = new Map();
+    await this.each(H, (page, e, id) => {
+      if (e.type !== 'text' || e.stamp || (e.dstamp && byId.has(e.dstamp))) return;
+      const formato = this.toFormat(e.text); if (!formato) return;
+      const c = { formato, size: e.size || 20, color: e.color || '#2563eb', bold: !!e.bold, ...this.lineOver(page, e) }, key = [c.formato, c.size, c.color, c.bold].join('|');
+      if (known.has(key)) return;
+      let f = found.get(key); if (!f) found.set(key, (f = { c: { id: e.dstamp || uid(), ...c }, n: 0, notes: new Set(), lines: 0, sample: e.text, marked: !!e.dstamp }));
+      f.n++; f.notes.add(id); if (c.line) { f.lines++; if (!f.c.line) Object.assign(f.c, c); }
+    });
+    return [...found.values()].filter((f) => f.marked || f.n >= 2 || f.c.line).map((f) => { if (f.lines * 2 < f.n) f.c.line = false; /* linha só quando a maioria tinha */
+      return { c: f.c, n: f.n, notes: f.notes.size, show: f.sample, info: 'modelo: ' + f.c.formato + ' · tamanho ' + f.c.size + (f.c.line ? ' · com linha acima' : '') }; }).sort((a, b) => b.n - a.n);
+  },
+  async pick(title, L, have, onAdd, what) {
+    const pick = new Set(L.map((x) => x.c.id)), list = el('div', { class: 'stamp-rec' });
+    for (const x of L) {
+      const c = x.c, cb = el('input', { type: 'checkbox' }); cb.checked = true; cb.onchange = () => (cb.checked ? pick.add(c.id) : pick.delete(c.id));
+      const s = el('span', { class: 'stamp-rec-t', style: { fontFamily: Fonts.css(c.font || 'sys'), color: c.color, fontWeight: c.bold ? 700 : 400, fontStyle: c.i ? 'italic' : 'normal', textDecoration: c.u ? 'underline' : 'none', borderTop: c.line ? Math.max(1, Math.min(3, c.lineW)) + 'px ' + (c.lineDash === 'dot' ? 'dotted' : c.lineDash && c.lineDash !== 'solid' ? 'dashed' : 'solid') + ' ' + c.lineColor : '' } }, x.show || '(vazio)');
+      if (c.font && c.font !== 'sys') Fonts.link(c.font);
+      list.append(el('label', { class: 'stamp-rec-row' }, cb, el('div', {}, s, el('small', {}, `${x.n} ${x.n === 1 ? 'vez' : 'vezes'} em ${x.notes} ${x.notes === 1 ? 'nota' : 'notas'} · ${x.info}`))));
+    }
+    const ok = await openModal({ title, body: el('div', {}, el('p', { class: 'muted' }, `Marque os que devem voltar a ser ${what} (barra de baixo da ferramenta). Tamanho, cor e estilo vêm de como estão nas notas.`), list),
+      buttons: [{ label: 'Cancelar', value: false }, { label: 'Adicionar', cls: 'primary', value: true }] });
+    if (!ok) return; const novos = L.filter((x) => pick.has(x.c.id)).map((x) => x.c); if (!novos.length) return;
+    onAdd(novos); toast(`${novos.length} ${novos.length === 1 ? 'carimbo voltou' : 'carimbos voltaram'} para a lista`, 2400);
+  },
+  async open(have, onAdd) {
+    const H = Progress.open('Procurando carimbos nas notas', { unit: 'notas', delay: 0 }); let L;
+    try { L = await this.scan(have, H); } catch (e) { H.fail('Não deu para procurar: ' + e.message); return; }
+    if (!L.length) { H.ok('Nenhum carimbo novo: os que estão nas notas já são modelos (ou foram colocados antes da v1.42, sem marca de carimbo).'); return; }
+    H.close(); return this.pick('Carimbos achados nas notas', L, have, onAdd, 'modelos');
+  },
+  async openDates(have, onAdd) {
+    const H = Progress.open('Procurando carimbos de data nas notas', { unit: 'notas', delay: 0 }); let L;
+    try { L = await this.scanDates(have, H); } catch (e) { H.fail('Não deu para procurar: ' + e.message); return; }
+    if (!L.length) { H.ok('Não achei carimbos de data novos (procuro textos com data que aparecem pelo menos 2 vezes, ou com a linha acima).'); return; }
+    H.close(); return this.pick('Carimbos de data achados nas notas', L, have, onAdd, 'predefinições');
+  },
+};
 
 const PLUGIN_DOC = `Cada plugin é um trecho de JavaScript que recebe o objeto Traco.
 

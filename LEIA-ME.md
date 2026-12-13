@@ -153,6 +153,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.8.0
+
+- **Recuperar carimbos das notas:** quem perdeu os carimbos (ex.: ao perder as configurações) pode trazê-los de volta a partir dos que já estão nas notas.
+  - **Carimbo de texto:** painel de ajustes → "Recuperar carimbos das notas". O app procura em todas as notas, mostra cada carimbo diferente com prévia e quantas vezes aparece, e você marca os que voltam para a barra de baixo (texto, tamanho, cor, fonte, negrito/itálico/sublinhado).
+  - **Carimbo de data:** painel de ajustes → "Recuperar carimbos de data das notas". Reconhece a data no texto e volta a montar o modelo com os códigos (ex.: "Aula dia 05/12/2026" → "Aula dia {dd}/{mm}/{aaaa}"), inclusive a linha acima (tracejada, largura da página etc.). Confira a lista: algum texto seu com data pode aparecer.
+  - Daqui em diante os carimbos de data também ficam marcados na nota, para a próxima recuperação ser exata.
+
 ## Novidades da v2.7.1
 
 - **Tela preta ao mexer em tabela (corrigido):** depois de excluir uma linha/coluna (ou desfazer) com células selecionadas, a seleção apontava para células que não existiam mais e a nota inteira parava de ser desenhada. Agora a seleção se ajusta ao tamanho da tabela, e um erro na barra da seleção não apaga mais a nota.
