@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.9.1
+
+- **Questão com o texto de outra (corrigido):** nas aulas do Estratégia, quando o texto do caso ("Um aplicativo para edição de textos…") e o "Com referência a essa situação hipotética, julgue o próximo item." vinham um pouco mais afastados do número da questão seguinte, eles iam parar no fim da questão ANTERIOR — e a seguinte ficava sem o caso. Ex.: 03 Informática, DPDF/2022 (IaaS/PaaS) e PETROBRAS/2022 ("A situação descreve…"). Os cadernos com aulas do Estratégia se remontam sozinhos ao abrir (respostas, números e escrita continuam).
+
 ## Novidades da v2.9.0
 
 - **Degradê nas formas já desenhadas:** selecione formas (retângulo, círculo, seta, linha, colchete…) com o laço → botão de cor → cartão **"Degradês"**. Tocar num degradê aplica a cor ao longo do contorno (o preenchimento fica como está). Com várias formas, o degradê continua de uma para a outra. Também vale para traços da caneta selecionados; texto e marca-texto não mudam. O "+" do cartão cria um degradê novo e aplica ao tocar em Pronto. Desfaz com o desfazer.
