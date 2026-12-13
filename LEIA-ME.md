@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.12.2
+
+- **Causa do "Erro ao iniciar" (Plugins/Store is not defined):** enquanto o GitHub publica uma versão nova, o servidor responde "não encontrado" por alguns minutos para os arquivos novos, e o app aceitava essa resposta no lugar do arquivo. Agora, se o servidor responder erro, o app usa a cópia que já tem guardada no tablet e só troca quando o arquivo novo chegar de verdade. Na primeira falha ele só recarrega; o botão "Buscar os arquivos de novo" continua para o caso raro.
+
 ## Novidades da v2.12.1
 
 - **App que não abria com "Erro ao iniciar: Plugins is not defined":** aconteceu porque o app atualizou bem no meio da publicação do site e recebeu um arquivo incompleto. Agora, se faltar um arquivo ao abrir, o app apaga a cópia offline dos arquivos do programa e busca tudo de novo sozinho, uma vez. Se ainda assim falhar, aparece o erro com o botão **"Buscar os arquivos de novo"**. As notas, os PDFs recentes e as fontes não são apagados.

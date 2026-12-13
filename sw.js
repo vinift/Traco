@@ -1,5 +1,5 @@
 /* Service worker: deixa o app funcionando offline */
-const VERSION = 'traco-v2.12.1';
+const VERSION = 'traco-v2.12.2';
 /* backup em segundo plano: o mesmo código do app, rodando sem tela */
 self.window = self;
 self.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, createElement: () => ({ getContext: () => ({}) }), visibilityState: 'hidden' };
@@ -46,10 +46,13 @@ self.addEventListener('fetch', (e) => {
      e o app parava na tela de abertura. Agora, se a rede não responde em 2 s e há a MESMA versão do arquivo guardada
      (mesmo endereço, com o ?v=), usa a guardada; a da rede atualiza o cache quando chegar. Página inicial: qualquer cópia. */
   const nav = e.request.mode === 'navigate', net = fetch(new Request(e.request, { cache: 'no-cache' })).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); } return r; });
-  const fallback = () => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html'));
+  const fallback = () => caches.match(e.request, { ignoreSearch: true }).then((r) => r || (nav ? caches.match('index.html') : Response.error()));
+  /* v2.12.2: durante a publicação do site o servidor responde 404 por alguns minutos para arquivos novos; aceitar essa resposta fazia o
+     app abrir sem um script ("Plugins/Store is not defined"). Resposta de erro → qualquer cópia guardada do arquivo; script nunca vira index.html */
+  const netOk = net.then((r) => (r.ok || nav ? r : caches.match(e.request, { ignoreSearch: true }).then((h) => h || r)));
   e.respondWith((async () => {
     const hit = nav ? await fallback() : (await caches.match(e.request)) || (await caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true }))); /* cache desta versão do sw = mesma versão dos arquivos */
-    if (!hit) return net.catch(fallback);
-    return Promise.race([net.catch(() => hit), new Promise((res) => setTimeout(() => res(hit), 2000))]);
+    if (!hit) return netOk.catch(fallback);
+    return Promise.race([netOk.catch(() => hit), new Promise((res) => setTimeout(() => res(hit), 2000))]);
   })());
 });

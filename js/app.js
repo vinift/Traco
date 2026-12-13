@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.12.1',
+  version: '2.12.2',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -187,7 +187,7 @@ const App = {
 App.refetch = async () => { try { for (const k of await caches.keys()) if (/^traco-v/.test(k)) await caches.delete(k); } catch (e) { /* sem cache */ } location.replace(location.pathname + '?r=' + Date.now()); };
 App.init().catch((e) => {
   console.error(e); let auto = false; try { auto = e instanceof ReferenceError && !sessionStorage.getItem('traco-refetch'); if (auto) sessionStorage.setItem('traco-refetch', '1'); } catch (er) { /* sem sessionStorage */ }
-  if (auto) { App.refetch(); return; }
+  if (auto) { location.replace(location.pathname + '?r=' + Date.now()); return; } /* 1ª vez: só recarrega (o sw da v2.12.2 usa a cópia guardada se o servidor falhar) */
   document.body.innerHTML = '<div style="padding:20px;font:16px system-ui;color:#ddd"><p>Erro ao iniciar: ' + String(e && e.message || e).replace(/</g, '&lt;') + '</p><p style="opacity:.8">Suas notas continuam guardadas no aparelho. Se o app foi atualizado agora, um arquivo pode ter chegado incompleto.</p><button id="bootRetry" style="margin-top:8px;padding:10px 18px;border-radius:999px;border:0;background:#1c6b80;color:#fff;font-size:16px">Buscar os arquivos de novo</button></div>';
   const b = document.getElementById('bootRetry'); if (b) b.onclick = () => { try { sessionStorage.removeItem('traco-refetch'); } catch (er) { /* */ } App.refetch(); };
 });
