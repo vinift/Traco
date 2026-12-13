@@ -319,8 +319,8 @@ const Tec = {
     const ds = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }, add = (t, n) => { const d = new Date(ds(t)); d.setDate(d.getDate() + n); return d.getTime(); }, m = new Map();
     for (const [id, L] of H) {
       L.sort((a, b) => a[0] - b[0]); let lb = -1; for (let i = 0; i < L.length; i++) if (!L[i][1] || L[i][5]) lb = i; if (lb < 0) continue;
-      const B = L[lb]; let s = 0, due = add(B[0], this.REV[0]), out = false;
-      for (let i = lb + 1; i < L.length && !out; i++) if (L[i][0] >= due) { s++; if (s >= this.REV.length) out = true; else due = add(L[i][0], this.REV[s]); }
+      const B = L[lb], RV = (typeof PFoco !== 'undefined' && PFoco.rev(id, B[4])) || this.REV; let s = 0, due = add(B[0], RV[0]), out = false; /* v2.10.0: intervalos pelo foco (3 estrelas: mais vezes e antes; fora do foco: uma vez só) */
+      for (let i = lb + 1; i < L.length && !out; i++) if (L[i][0] >= due) { s++; if (s >= RV.length) out = true; else due = add(L[i][0], RV[s]); }
       const last = L[L.length - 1]; m.set(id, { id, st: B[1] ? 'duv' : 'err', s, due, out, nE: L.filter((x) => !x[1]).length, nD: L.filter((x) => x[1] && x[5]).length, n: L.length, t: last[0], note: last[2], num: last[7], ass: last[4] || B[4] || '', subj: typeof RevPlan !== 'undefined' ? RevPlan.subjFor(id, L) : StudyTimer.ansSubj(last), fixed: s > 0 }); /* v1.86: matéria também pelo caderno / matéria do TEC */
     }
     this._rev = { len: QA.length, day, m }; return m;
@@ -419,11 +419,11 @@ const Tec = {
       for (let i = items.length - 1; i >= 0; i--) if (items[i].q.est) { const k = kOf(items[i]); if (k && K.has(k)) items.splice(i, 1); } }
     /* v1.27: 'redo' = última resposta errada ou com dúvida (caderno de erros); 'everwrong' = já errou alguma vez */
     const ever = new Set(); if (filter === 'everwrong') for (const x of (StudyTimer.log && StudyTimer.log.qa) || []) if (x[6] === 'tec' && x[8] && !x[1]) ever.add(x[8]);
-    const stOk = ({ q }) => { const s = seen.get(q.id); return filter === 'new' ? !s : filter === 'newwrong' ? !s || !s.ok || s.d : filter === 'redo' ? this.revDue(q.id) /* v1.84: revisão espaçada */ : filter === 'everwrong' ? ever.has(q.id) || (!!s && !!s.d) : true; };
+    const stOk = ({ q }) => { const s = seen.get(q.id); return filter === 'new' ? !s : filter === 'newwrong' ? !s || !s.ok || s.d : filter === 'redo' ? this.revDue(q.id) /* v1.84: revisão espaçada */ : filter === 'everwrong' ? ever.has(q.id) || (!!s && !!s.d) : filter === 'focus' ? !PFoco.of(q).off /* v2.10.0 */ : true; };
     const matCount = {}; for (const it of items) if (stOk(it)) matCount[it.q.mat || '—'] = (matCount[it.q.mat || '—'] || 0) + 1; /* v1.26: matérias (para os chips do caderno de erros), já com o filtro de situação */
     let list = items.filter((it) => { if (skip && skip.has(it.q.id)) return false; if (only && !only.has(it.q.id)) return false; if (mats && mats.length && !mats.includes(it.q.mat || '—')) return false; return stOk(it); });
-    if (keep) list.sort((a, b) => (keep[a.q.id] || 1e9) - (keep[b.q.id] || 1e9)); else if (order === 'seq') list.sort((a, b) => a.si - b.si || +a.num - +b.num); /* v1.37: em ordem = a ordem dos PDFs (os novos no fim) e a de dentro de cada um */ else for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-    if (!keep && order !== 'seq') this.spreadHi(list); /* v1.49: PF/PRF espalhadas pelo caderno */
+    if (keep) list.sort((a, b) => (keep[a.q.id] || 1e9) - (keep[b.q.id] || 1e9)); else if (order === 'prio' && typeof PFoco !== 'undefined') list = PFoco.order(list); /* v2.10.0: mais estrelas primeiro, fora do foco no fim */ else if (order === 'seq') list.sort((a, b) => a.si - b.si || +a.num - +b.num); /* v1.37: em ordem = a ordem dos PDFs (os novos no fim) e a de dentro de cada um */ else for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    if (!keep && order !== 'seq' && order !== 'prio') this.spreadHi(list); /* v1.49: PF/PRF espalhadas pelo caderno */
     /* v1.68: questões com o MESMO enunciado (só muda o item final) ficam em sequência; as seguintes mostram só o item */
     const SG = group ? this.stemGroups(list) : new Map(); if (SG.size && !keep) list = this.groupOrder(list, SG);
     else if (SG.size && regroup) { const L2 = this.groupOrder(list, SG); if (L2.some((it, i) => it !== list[i])) { list = L2; keep = Object.fromEntries(list.map((it, i) => [it.q.id, i + 1])); } } /* v1.82: atualização com grupos novos — junta os itens e renumera na ordem de agora */
@@ -656,7 +656,10 @@ const Tec = {
     const M = this.seen(), ids = Object.values(T.q).map((q) => q.id), nNew = ids.filter((id) => !M.get(id)).length, nWrong = ids.filter((id) => { const s = M.get(id); return s && (!s.ok || s.d); }).length;
     const b = (lab, sub, fn) => { const x = el('button', { class: 'nm-item', onclick: fn }); x.append(iconEl('refresh'), el('span', {}, lab, el('small', {}, sub))); return x; };
     openPop(anchor, el('div', { class: 'nmenu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Reorganizar questões'), el('small', {}, 'remonta este caderno'))),
-      el('div', { class: 'nm-list' }, b('Só as que não fiz', `${nNew} questões`, () => go('new', 'só as não feitas')), b('As que não fiz + as que errei', `${nNew + nWrong} questões (erradas ou com dúvida: ${nWrong})`, () => go('newwrong', 'não feitas e erradas')), b('Todas, embaralhadas de novo', `${ids.length} questões`, () => go('all', 'embaralhadas')))));
+      el('div', { class: 'nm-list' }, b('Só as que não fiz', `${nNew} questões`, () => go('new', 'só as não feitas')), b('As que não fiz + as que errei', `${nNew + nWrong} questões (erradas ou com dúvida: ${nWrong})`, () => go('newwrong', 'não feitas e erradas')), b('Todas, embaralhadas de novo', `${ids.length} questões`, () => go('all', 'embaralhadas')),
+        ...(typeof PFoco !== 'undefined' && PFoco.on() ? (() => { const off = Object.values(T.q).filter((q) => PFoco.of(q).off).length; /* v2.10.0: foco do concurso */
+          return [b('Mais importantes primeiro (Prioridade PF)', 'mesmas questões: ★★★ no começo, fora do foco no fim', () => { closePop(); this.setOrder(note, 'prio'); }),
+            b('Tirar as fora do foco', off ? `${off} de ${ids.length} saem (voltam em "Todas")` : 'nenhuma fora do foco neste caderno', () => { closePop(); if (off) this.focusOut(note); })]; })() : []))));
   },
   /* ===== v1.26: caderno de respostas (nota "inteligente") =====
      note.bank = {mats: [matérias] | null (todas), st: 'all'|'new'|'newwrong', all: {matéria: nº}, ink: {idTEC: [elementos com y
@@ -688,7 +691,7 @@ const Tec = {
     const folder = typeof Library !== 'undefined' ? await Library.folderPicker('Onde fica o caderno de erros?', new Set(), Library.folder) : null; if (folder === undefined) return;
     let H = null; try {
       H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); /* v2.7.0 */ const srcs = await this.bankSources(); if (!srcs.length) { H.close(); toast('Nenhum caderno do TEC ainda — importe ou abra um PDF do TEC primeiro', 4000); return; }
-      const R = await this.build(srcs, { filter: 'redo', skip: srcs.drop, notes: this.noteMap() }, H.say); if (R.empty) { H.close(); toast('Nenhum erro para refazer nos cadernos do TEC 🎉', 3500); return; }
+      const R = await this.build(srcs, { filter: 'redo', skip: srcs.drop, notes: this.noteMap(), order: this.bankOrd() }, H.say); if (R.empty) { H.close(); toast('Nenhum erro para refazer nos cadernos do TEC 🎉', 3500); return; }
       const note = await this.makeNote(R, 'Caderno de erros', folder); this.noteEls(note.tec, note.pages);
       note.bank = { mats: null, st: 'redo', all: R.matCount, ink: {} }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); H.ok(`📕 Caderno de erros: ${R.n} questões para refazer`);
       if (typeof Library !== 'undefined') Library.render(); App.openNote(note.id);
@@ -704,7 +707,7 @@ const Tec = {
       const answered = new Set(Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean)), pk = this.inkPack(note), loose = pk.loose;
       for (const [id, els] of Object.entries(pk.byId)) if (!answered.has(id)) ink[id] = els;
       H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); const srcs = await this.bankSources(); /* v2.7.0 */
-      const R = await this.build(srcs, { filter: st, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap() }, H.say);
+      const R = await this.build(srcs, { filter: st, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap(), order: this.bankOrd() }, H.say);
       if (R.empty) { B.all = R.matCount; await Store.putNote(note); H.close(); toast('Nenhuma questão nesse filtro 🎉', 3500); return; }
       const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file), R.tec);
       const T2 = { ...R.tec, blob: pages[0].pdf.blobId };
@@ -881,7 +884,17 @@ const Tec = {
   },
   /* v1.37: ordem do caderno (interruptor no ⋯): 'seq' = como o TEC imprimiu (PDFs na ordem em que entraram), 'mix' = embaralhado.
      Sem T.ord: caderno com questões = 'mix' (era assim até a v1.36), vazio = 'seq'. Vale para o "Adicionar questões" também. */
-  ordOf(T) { return (T && T.ord) || 'mix'; }, /* v1.81: caderno novo já vem embaralhado */
+  ordOf(T) { return (T && T.ord) || 'mix'; },
+  /* v2.10.0: tira do caderno as questões fora do foco, mantendo números, respostas e escrita das que ficam (como "remover questões",
+     mas sem note.tecDrop: voltam no "Reorganizar → Todas") */
+  async focusOut(note) {
+    const T = note.tec; if (!T || !T.built || this._mounting) return; const ns = Object.keys(T.q).sort((a, b) => +a - +b), gone = ns.filter((n) => PFoco.of(T.q[n]).off);
+    if (!gone.length || gone.length === ns.length) return toast(gone.length ? 'Todas as questões deste caderno estão fora do foco' : 'Nenhuma fora do foco', 2500);
+    if (!(await confirmBox('Tirar as fora do foco', `${gone.length} de ${ns.length} questões saem deste caderno (antigas, de matéria que não cai ou de outro formato). As respostas e o que você escreveu nas que ficam continuam. Elas voltam em "Reorganizar → Todas".`, 'Tirar'))) return;
+    const G = new Set(gone), order = ns.filter((n) => !G.has(n)), only = new Set(order.map((n) => T.q[n].id)), keep = {}; order.forEach((n, i) => { keep[T.q[n].id] = i + 1; });
+    await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { only, keep, msg: 'Tirando as fora do foco…', fail: 'Não deu para tirar: ', after: () => {}, done: (R) => `${gone.length} fora do foco saíram · ${R.n} no caderno` });
+  },
+  bankOrd() { return typeof PFoco !== 'undefined' && PFoco.on() ? 'prio' : 'mix'; }, /* v2.10.0: caderno de erros com as mais importantes primeiro */ /* v1.81: caderno novo já vem embaralhado */
   /* troca a ordem SEM perder nada: mesmas questões (only), respostas, dúvidas, marcas e escrita vão junto (números trocados) */
   async setOrder(note, ord) {
     const T = note && note.tec; if (!T || !T.built || this._mounting || this.ordOf(T) === ord) return;
@@ -1181,6 +1194,7 @@ const Tec = {
         out.push({ id: uid(), type: 'shape', kind: 'line', x1, y1: ly, x2, y2: ly, color: '#64748b', width: 1.4, dash: 'dot', fill: null, tqs: num, act: 'divl' },
           { id: uid(), type: 'text', x: x1, y: ly - 20, w: 360, auto: true, text: '↑ vai para todos os itens do grupo', size: 10, color: '#64748b', bold: false, tqs: num, act: 'divt' },
           { id: uid(), type: 'text', x: x1, y: ly + 5, w: 360, auto: true, text: '↓ só deste item', size: 10, color: '#64748b', bold: false, tqs: num, act: 'divt' }); } }
+    if (typeof PFoco !== 'undefined' && PFoco.on()) { const f = PFoco.of(q), o = PFoco.label(f); out.push(this.pill(nx(o), yy, o, f.off ? 'gray' : f.st === 3 ? 'ok' : f.st === 2 ? 'amber' : 'gray', { tqs: num, act: 'pf' })); } /* v2.10.0: prioridade para o concurso (tocar = motivos) */
     if (q.qt && q.qt.length) { const on = this.termsOn(page), o = '🔎 Termos'; out.push(this.pill(nx(o), yy, o, 'gray', { tqs: num, act: 'find', ...(on ? this.LIT : {}) })); } /* v1.88.1: aceso com as marcas na tela; v1.88.2: azul, sem ▴ */
     return out;
   },
@@ -1214,6 +1228,7 @@ const Tec = {
       if (G[gid]) { delete G[gid]; this._divArm = null; this.rollSet(note, page, page.xc || 0, page.xs || 0); }
       else { this._divArm = { note, page, gid, t: Date.now() }; toast('Toque com a caneta no rascunho onde quer a linha: o que ficar acima vai para todos os itens do grupo; abaixo, só deste item.', 5000); }
       return true; }
+    if (sp.act === 'pf') { const q = note.tec.q[String(sp.tqs)]; if (q && typeof PFoco !== 'undefined') PFoco.explain(q); return true; } /* v2.10.0: motivos das estrelas */
     if (sp.act === 'find') { if (this.termsOn(page)) Editor.flashRects(null); else this.findTerms(note, page, String(sp.tqs)); } else if (sp.act === 'old') this.oldInk(note, String(sp.tqs)); else if (sp.act === 'more') this.rollSet(note, page, page.xc || 0, (page.xs || 0) + 320); else this.spToggle(note, page);
     return true;
   },

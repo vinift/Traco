@@ -2452,3 +2452,19 @@ html.booting,html.booting body{background:var(--home)}
 .stamp-rec-row small{color:var(--muted);font-size:12px}
 /* v2.9.0: degradês na janela de cor da seleção */
 .cpk-fade-new{display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600;color:var(--muted);background:var(--panel2)!important;border:1.5px dashed var(--line)!important}
+/* v2.10.0: foco do concurso (PFoco) */
+.pf-why ul{margin:6px 0 10px;padding-left:20px}
+.pf-why li{margin:2px 0}
+.pf-mats{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
+.pf-mat{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pf-mat>span{font-weight:600;min-width:140px}
+.pf-seg button{font-size:12.5px;padding:0 10px;letter-spacing:1px}
+.pf-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pl-pf{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.pl-pfl{display:flex;flex-wrap:wrap;gap:6px 12px}
+.pl-pfi{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.pl-pfi em{font-style:normal;color:#b45309;letter-spacing:1px}
+.pl-pfi.low{color:var(--danger);font-weight:600}
+.pl-pfi.off{color:var(--muted);text-decoration:line-through}
+.pl-pf small{color:var(--muted)}
+.pl-pfi.over{color:#c2410c;font-weight:600}

@@ -44,8 +44,8 @@ const RevPlan = {
       for (const k of sig ? sig.split(',') : []) { const id = k.slice(0, k.lastIndexOf(':')); let n = null; try { n = await DB.get('notes', id); } catch (_) {} const T = n && n.tec; if (!T || !T.q) continue;
         for (const [num, q] of Object.entries(T.q)) { if (!q || !q.id) continue; const r = q.nr || q.c; let pi = -1, pw = 0, ph = 0, y1 = 0, y2 = 0;
           if (r) { pi = n.pages.findIndex((p) => p.pdf && p.pdf.blobId === T.blob && p.pdf.index === r[0]); if (pi >= 0) { const P = n.pages[pi], b = q.e && q.e[0] === r[0] ? q.e : r; pw = P.pdfW && P.pdfW < P.w ? P.pdfW : P.w; ph = P.pdfH && P.pdfH < P.h ? P.pdfH : P.h; y1 = Math.max(0, r[2] - 48); y2 = Math.min(ph, b[2] + b[4] + 6); if (T.roll) { y1 = 0; y2 = ph; } } }
-          const o = { mat: q.mat || '', ass: q.ass || '', note: id, num, pi, pw, ph, r: [y1, y2], ref: pi >= 0 ? n.pages[pi].pdf : null, roll: !!T.roll };
-          const old = m.get(q.id); if (!old || (!old.ref && o.ref) || (o.ref && old.note !== id && n.tec.built && !old.mat)) m.set(q.id, o); else if (!old.mat && o.mat) old.mat = o.mat; }
+          const o = { mat: q.mat || '', ass: q.ass || '', banca: q.banca || '', ce: !!((q.c && q.e) || q.md === 'ce'), md: q.md, alts: q.alts ? 1 : 0, note: id, num, pi, pw, ph, r: [y1, y2], ref: pi >= 0 ? n.pages[pi].pdf : null, roll: !!T.roll }; /* v2.10.0: banca/formato para o foco (PFoco.ofId) */
+          const old = m.get(q.id); if (!old || (!old.ref && o.ref) || (o.ref && old.note !== id && n.tec.built && !old.mat)) m.set(q.id, o); else { if (!old.mat && o.mat) old.mat = o.mat; if (!old.banca && o.banca) Object.assign(old, { banca: o.banca, ce: o.ce, md: o.md, alts: o.alts }); } }
         await new Promise((r) => setTimeout(r, 0)); }
       this._qi = { sig, m }; if (typeof Tec !== 'undefined') Tec._rev = null; return true;
     })().finally(() => { this._qiP = null; });

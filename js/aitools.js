@@ -18,6 +18,7 @@ const AITools = {
     { k: 'sumario', ic: '📑', t: 'Sumário automático', d: 'Títulos por página para o sumário das notas escolhidas.', pick: 'notes' },
     { k: 'plano', ic: '📅', t: 'Ajuste do plano de estudos', d: 'Sugere quanto tempo dar a cada matéria na semana, pelo seu desempenho.' },
     { k: 'semana', ic: '📊', t: 'Resumo da semana', d: 'O que melhorou, o que piorou e onde focar.' },
+    { k: 'edital', ic: '🎯', t: 'Edital do concurso (foco das questões)', d: 'Escolha o PDF do edital novo: a IA monta os pesos das matérias e os assuntos que mais caem para as estrelas das questões.', pick: 'pdf' }, /* v2.10.0 */
   ],
   task(k) { return this.TASKS.find((x) => x.k === k); },
 
@@ -78,6 +79,13 @@ const AITools = {
         + '\n## Por matéria (esta semana × semana anterior)\n' + [...names].map((n) => `- ${n}: ${m(t1, n)} min × ${m(t0, n)} min · questões ${q(a1, n)} × ${q(a0, n)}`).join('\n')
         + `\n\nTotal: ${Math.round(t1.reduce((s, x) => s + x.v, 0) / 60000)} min × ${Math.round(t0.reduce((s, x) => s + x.v, 0) / 60000)} min\n${fc}\n${rev}\n\n## Assuntos com pior acerto nesta semana\n` + (worst.map((o) => `- ${o.sb.name} › ${o.a}: ${o.t} q., ${this.pc(o)}%`).join('\n') || '- sem questões');
     }
+    if (k === 'edital') { /* v2.10.0: texto do edital (a partir do conteúdo programático, se achar) → pesos do foco (PFoco.applyAI) */
+      const lib = await PdfCache.loadLib(), doc = await lib.getDocument({ data: new Uint8Array(await sel.file.arrayBuffer()) }).promise; let txt = '';
+      for (let i = 1; i <= doc.numPages; i++) { say && say(`Lendo o edital: página ${i} de ${doc.numPages}`); const tc = await (await doc.getPage(i)).getTextContent(); txt += tc.items.map((x) => x.str + (x.hasEOL ? '\n' : ' ')).join('') + '\n'; }
+      doc.destroy && doc.destroy(); const N = PFoco.N(txt), a = Math.max(0, N.search(/CONTEUDOS? PROGRAMATICOS?|OBJETOS? DE AVALIACAO/)), b = N.search(/DA PROVA OBJETIVA|PROVAS? OBJETIVAS?/);
+      const body = (b >= 0 && b < a ? txt.slice(b, b + 15000) + '\n[...]\n' : '') + txt.slice(a, a + 140000), P = PFoco.prof();
+      return this.HEAD('edital', `Leia o EDITAL abaixo e monte o perfil de foco para o cargo de ${sel.cargo || 'Agente de Polícia Federal'}. Para cada disciplina da prova objetiva: nome curto, "chaves" (palavras em MAIÚSCULAS e SEM acento que aparecem no nome da matéria nos cadernos de questões, ex.: ["INFORMATICA","TECNOLOGIA DA INFORMACAO"]), "peso" de 0 a 3 pelo número de itens/pontos (3 = as que mais pesam; 0 = não cai) e "itens" (número de itens, se o edital disser). Liste também até 60 "assuntos_mais_cobrados" (trechos curtos do conteúdo programático, MAIÚSCULAS sem acento) e "assuntos_fora" (assuntos comuns em outros concursos que NÃO estão neste edital, se houver). Explique em "fonte" (1 frase) de onde vieram os pesos.\nFormato: \`\`\`json\n{"traco_ia":"edital","nome":"Agente PF (edital 20XX)","fonte":"...","ano_min":2015,"ano_recente":2019,"materias":[{"nome":"Informática","chaves":["INFORMATICA"],"peso":3,"itens":36}],"assuntos_mais_cobrados":["REDES DE COMPUTADORES"],"assuntos_fora":[]}\n\`\`\`\nPerfil de agora (para comparar): ${JSON.stringify({ nome: P.name, materias: P.mats.map((m) => ({ nome: m[0], peso: m[2] })) })}`) + '\n\n## Edital\n' + body;
+    }
     throw new Error('tipo desconhecido');
   },
 
@@ -98,6 +106,9 @@ const AITools = {
       for (const f of subs) { const s = A.by.find((x) => x.sb.key === f.id), b = el('button', { class: 'fc-opt' + (sel.has(f.id) ? ' on' : ''), onclick: () => { sel.has(f.id) ? sel.delete(f.id) : sel.add(f.id); b.classList.toggle('on', sel.has(f.id)); } }, el('b', {}, f.name), el('small', {}, s ? `${s.t} questões em 60 dias · ${this.pc(s)}% de acerto` : 'sem questões recentes')); box.append(b); }
       const ok = await openModal({ title: t.ic + ' ' + t.t, body: el('div', {}, el('p', { class: 'muted' }, 'Matérias do simulado (já vêm marcadas as de pior acerto).'), box, el('div', { class: 'fc-krow' }, el('span', {}, 'Itens'), nIn)), buttons: [{ label: 'Cancelar', value: false }, { label: 'Continuar', cls: 'primary', value: true }] });
       if (!ok || !sel.size) return null; return { subjects: [...sel], n: clamp(+nIn.value || 20, 5, 40) };
+    }
+    if (t.pick === 'pdf') { /* v2.10.0: o edital (PDF) + o cargo */
+      const f = await pickPdf(); if (!f) return null; const cargo = await askText('Cargo do edital', 'Agente de Polícia Federal'); if (cargo == null) return null; return { file: f, cargo };
     }
     return {};
   },
@@ -149,6 +160,7 @@ const AITools = {
   nid(k) { return String(k || '').replace(/^n:/, ''); },
   async apply(j) {
     const k = j.traco_ia, R = (await DB.get('meta', 'aiRes')) || {}, save = async () => { R[k] = { at: Date.now(), d: j }; await DB.put('meta', R, 'aiRes'); };
+    if (k === 'edital') { const P = PFoco.applyAI(j); await save(); return `Foco atualizado: ${P.name} (${P.mats.length} matérias, ${P.alto.length} assuntos que mais caem)`; } /* v2.10.0 */
     if (k === 'ocr') {
       const by = new Map(); for (const p of j.paginas || []) { const [, nid, pid] = String(p.k || '').split(':'); if (nid && pid && p.texto) (by.get(nid) || by.set(nid, []).get(nid)).push([pid, String(p.texto)]); }
       let n = 0; for (const [nid, L] of by) { if (!Store.heads[nid]) continue; await this.withNote(nid, (note) => { for (const [pid, tx] of L) { const pg = note.pages.find((x) => x.id === pid); if (pg && pg.ocr) { pg.ocr.fix = { sig: pg.ocr.sig, text: tx, at: Date.now() }; n++; } } }); }

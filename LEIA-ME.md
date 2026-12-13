@@ -153,6 +153,15 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.10.0
+
+- **Foco do concurso (Agente da PF):** cada questão dos cadernos ganha uma pílula de prioridade — **★★★ / ★★☆ / ★☆☆ PF** ou **Fora do foco** (cinza). A nota soma o peso da matéria na prova da PF (Informática, Contabilidade e Estatística no topo; Raciocínio Lógico e Português no meio; jurídicas embaixo), banca Cebraspe, questão da PF (ou de outra carreira policial), ano recente e formato Certo/Errado. Toque na pílula para ver os motivos.
+  - **Fora do foco** = matéria que não cai, questão antiga (antes de 2015, menos as da PF) ou múltipla escolha de outra banca. Nada é apagado.
+  - **Reorganizar → "Mais importantes primeiro (Prioridade PF)"**: mesmas questões, ★★★ no começo e as fora do foco no fim. **"Tirar as fora do foco"**: saem do caderno mantendo as respostas e a escrita das que ficam (voltam em "Todas").
+  - **Revisão espaçada pelo peso:** as fora do foco voltam uma vez só (depois de uma semana); as ★★★ voltam mais vezes (1, 2, 5, 12 e 25 dias). O caderno de erros é montado com as mais importantes primeiro.
+  - **Plano de estudos:** embaixo da grade, o peso de cada matéria na prova e quanto da semana ela recebe (vermelho = peso alto com pouco tempo; laranja = peso baixo com muito tempo). Os seus números não mudam.
+  - **Configurações → Questões e concurso:** liga/desliga, peso de cada matéria (Não cai até ★★★) e os anos. O padrão vem do edital de 2025; quando sair o edital novo, **aba IA → "Edital do concurso"** (escolha o PDF) e cole a resposta: os pesos e os assuntos que mais caem passam a valer.
+
 ## Novidades da v2.9.1
 
 - **Questão com o texto de outra (corrigido):** nas aulas do Estratégia, quando o texto do caso ("Um aplicativo para edição de textos…") e o "Com referência a essa situação hipotética, julgue o próximo item." vinham um pouco mais afastados do número da questão seguinte, eles iam parar no fim da questão ANTERIOR — e a seguinte ficava sem o caso. Ex.: 03 Informática, DPDF/2022 (IaaS/PaaS) e PETROBRAS/2022 ("A situação descreve…"). Os cadernos com aulas do Estratégia se remontam sozinhos ao abrir (respostas, números e escrita continuam).

@@ -566,6 +566,7 @@ async function openSettings(focus) {
       B('Limpar', 'ghost', () => { localStorage.removeItem(ERRLOG_KEY); renderErr(); })),
     typeof BugRec !== 'undefined' ? BugRec.listEl() : null)); /* v0.54: relatórios de problema visual */
   body.append(el('div', { class: 'set-sec' }, el('h3', {}, 'Sobre'), el('p', {}, `Traço Notas · versão ${App.version}` + (Native.on ? ` · app nativo ${Native.info.ver || '?'}` : '')), Native.on ? el('div', { class: 'field' }, el('button', { class: 'btn', onclick: () => Native.appUpdate() }, 'Baixar a versão mais nova do app nativo'), el('p', { class: 'muted' }, 'A parte do Android só muda instalando o APK novo; o resto atualiza pelo "Verificar atualização".')) : null, el('p', {}, 'Caderno digital feito sob medida: escrita com caneta, PDFs, tabelas, importação do Notewise e backup no seu Google Drive. As notas ficam guardadas no aparelho.')));
+  if (typeof PFoco !== 'undefined') body.append(el('div', { class: 'set-sec' }, el('h3', {}, 'Foco do concurso'), el('p', { class: 'muted' }, 'Estrelas nas questões dos cadernos (★★★ = mais parecida com a prova), ordem "Prioridade" no Reorganizar e revisão pelo peso. Nada é excluído sozinho.'), PFoco.section())); /* v2.10.0 */
   /* v0.51: 7 grupos em abas que expandem; o resumo aparece com a aba fechada */
   const old = new Map([...body.querySelectorAll(':scope > .set-sec')].map((x) => [x.querySelector('h3').textContent, x]));
   const grp = (title, parts, sum) => {
@@ -580,13 +581,14 @@ async function openSettings(focus) {
     grp('Botões da caneta', [['Botões da caneta (Focus Pen)']], () => { const n = Object.keys(S.penMap || {}).length, d = typeof PEN_DOUBLE_ACTIONS !== 'undefined' && PEN_DOUBLE_ACTIONS.find(([k]) => k === (S.penDouble || 'lassoToggle')); return `${n ? n + (n > 1 ? ' botões configurados' : ' botão configurado') : 'nenhum botão configurado'} · toque duplo: ${S.penTriple === false || S.penDouble === 'none' ? 'desligado' : d ? d[1] : 'padrão'}`; }),
     grp('Tela e zoom', [['Aparência e barras', 'Aparência e barras'], ['Zoom', 'Zoom']], () => `Barras ${{ normal: 'normais', compact: 'compactas', mini: 'bem compactas' }[S.barSize || 'compact'] || 'compactas'} · tema ${{ auto: 'automático', light: 'claro', dark: 'escuro' }[S.theme || 'auto']} · zoom ${+S.zoomMin || 20}–${+S.zoomMax || 800}%`),
     grp('Leitura da escrita (OCR)', [['Leitura da escrita à mão (OCR)']], () => `Leitura automática ${S.ocr.enabled !== false ? 'ligada' : 'desligada'} · ${ocrLang.selectedOptions[0] ? ocrLang.selectedOptions[0].textContent : ''}`),
+    grp('Questões e concurso', [['Foco do concurso']], () => (typeof PFoco !== 'undefined' ? (PFoco.on() ? 'Foco: ' + PFoco.prof().name : 'Foco desligado') : '')), /* v2.10.0 */
     grp('Backup e dados', [['Backup automático no Google Drive', 'Google Drive'], ['Cópia local', 'Cópia local'], ['Armazenamento', 'Armazenamento'], ['Modelo padrão para novas notas', 'Modelo padrão para novas notas']], () => !Drive.configured() ? 'Drive desligado' : (Drive.hasAuth() ? 'Drive conectado' : 'Drive precisa conectar') + (D.lastSync ? ' · último backup ' + new Date(D.lastSync).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '')),
     grp('Avançado', [['Ferramentas próprias (plugins)', 'Ferramentas próprias (plugins)'], ['Diagnóstico', 'Diagnóstico'], ['Sobre', 'Sobre']], () => { const n = readErrors().length; return `${S.plugins.length} plugin${S.plugins.length === 1 ? '' : 's'} · ${n ? n + ' erro' + (n > 1 ? 's' : '') + ' registrado' + (n > 1 ? 's' : '') : 'sem erros'} · versão ${App.version}`; }),
   ];
   body.innerHTML = ''; body.append(...groups.filter(Boolean));
   return settingsPage(body, focus, () => { saveDrive(); applyBarSize(); if (Editor.note) { UI.buildToolbar(); UI.renderOptions(); Editor.requestRender(); } });
 }
-const SET_ORDER = [['Caneta e escrita', 'pen'], ['Formas e alinhamento', 'fit'], ['Botões da caneta', 'hand'], ['Tela e zoom', 'palette'], ['Leitura da escrita (OCR)', 'ocr'], ['Backup e dados', 'cloud'], ['Avançado', 'tune']];
+const SET_ORDER = [['Caneta e escrita', 'pen'], ['Formas e alinhamento', 'fit'], ['Botões da caneta', 'hand'], ['Tela e zoom', 'palette'], ['Leitura da escrita (OCR)', 'ocr'], ['Questões e concurso', 'sparkle'], ['Backup e dados', 'cloud'], ['Avançado', 'tune']];
 function settingsPage(body, focus, onClose) {
   return new Promise((resolve) => {
     const secs = [...body.querySelectorAll(':scope > .set-sec')];
