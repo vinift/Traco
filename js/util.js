@@ -267,3 +267,61 @@ const UI_ACC = '#1c6b80', UI_ACCA = (a) => `rgba(28,107,128,${a})`;
 const PALETTE = ['#111827', '#4b5563', '#9ca3af', '#ffffff', '#dc2626', '#ea580c', '#d97706', '#facc15', '#16a34a', '#0d9488', '#0284c7', '#2563eb', '#4f46e5', '#7c3aed', '#c026d3', '#db2777', '#92400e', '#065f46'];
 const HL_PALETTE = ['#fde047', '#fdba74', '#f9a8d4', '#86efac', '#7dd3fc', '#c4b5fd', '#fca5a5', '#d4d4d8'];
 /* colorPop fica em colorpicker.js */
+
+/* ===== v2.7.0: janela de progresso padrão (mesmo visual da restauração do Drive, RestorePanel): título, etapa, barra com %,
+   "x de y", tempo, quanto falta, velocidade, item atual, falhas, Parar, Minimizar (vira pílula) e Fechar. Várias tarefas ao mesmo
+   tempo ficam empilhadas no canto (#prgStack). Só aparece se a tarefa passar de 1 s (opts.delay); terminou sem erro → mostra o
+   resumo e fecha sozinha em 5 s (ok); com erro (fail) fica até fechar. Antes da janela aparecer, ok(msg) vira um toast comum.
+   const h = Progress.open('Gerando PDF', { stop?: fn, unit?: 'páginas', steps?: [[k, rótulo]], tip?, delay? });
+   h.set({ phase, done, total, frac, bytes, totalBytes, cur, fail, info: {rótulo: valor} }); h.step(k, 'run'|'ok'|'bad'|'', sub);
+   h.ok(resumo); h.fail(msg); h.close(); h.say('Lendo: página 3 de 10'); h.ask([[valor, rótulo, primary?]]) → Promise (botões na janela); h.stopped. */
+const Progress = {
+  list: new Set(),
+  stack() { let s = document.getElementById('prgStack'); if (!s) { s = el('div', { id: 'prgStack' }); document.body.append(s); } return s; },
+  dur(ms) { if (!(ms >= 0) || !isFinite(ms)) return '—'; const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}h${String(m).padStart(2, '0')}` : m ? `${m} min ${String(x).padStart(2, '0')} s` : `${x} s`; },
+  open(title, opts = {}) {
+    const P = this, h = { title, o: opts, t0: Date.now(), d: { phase: opts.phase || '', done: 0, total: 0, fail: 0 }, st: 'run', min: false, el: null, stopped: false, samp: [], steps: null, acts: null };
+    if (opts.steps) { h.steps = new Map(opts.steps.map(([k, t]) => [k, { t, s: '', sub: '' }])); }
+    const show = () => { if (h.el || h.st === 'gone') return; h.el = el('div', { class: 'rst prg' }); P.stack().append(h.el); P.list.add(h); h.paint(); h.iv = setInterval(() => h.paint(), 500); };
+    h.tShow = setTimeout(show, opts.delay ?? 1000);
+    h.frac = () => { const d = h.d; if (h.st === 'ok') return 1; if (d.frac != null) return clamp(d.frac, 0, 1); if (d.totalBytes > 0) return clamp((d.bytes || 0) / d.totalBytes, 0, 1); if (d.total > 0) return clamp(d.done / d.total, 0, 1); return null; };
+    h.set = (x) => { Object.assign(h.d, x); const f = h.frac(); if (f != null) { const now = Date.now(); h.samp.push([now, f, h.d.bytes || 0]); while (h.samp.length > 2 && now - h.samp[0][0] > 8000) h.samp.shift(); } if (h.el && !h._raf) h._raf = requestAnimationFrame(() => { h._raf = 0; h.paint(); }); return h; };
+    h.step = (k, s, sub) => { const r = h.steps && h.steps.get(k); if (!r) return h; r.s = s; if (sub != null) r.sub = sub; if (s === 'run') h.d.phase = r.t; return h.set({}); };
+    h.end = (st, msg) => { if (h.st === 'gone') return; clearTimeout(h.tShow); h.st = st; h.msg = msg; h.d.end = Date.now(); if (st === 'ok' && h.d.total) h.d.done = h.d.total; if (!h.el && st === 'ok') { if (msg) toast(msg, 2600); h.gone(); return; } if (!h.el) show(); h.min = h.min && st === 'ok'; h.paint(); if (st === 'ok') h.tClose = setTimeout(() => h.close(), 5000); };
+    h.ok = (msg) => h.end('ok', msg); h.fail = (msg) => h.end('bad', msg);
+    h.say = (m) => { const r = /(\d+)\s*(?:de|\/)\s*(\d+)/.exec(m || ''); return h.set(r ? { phase: m, done: +r[1], total: +r[2] } : { phase: m }); }; /* texto "… 3 de 10" → etapa + contagem */
+    h.gone = () => { h.st = 'gone'; clearTimeout(h.tShow); clearTimeout(h.tClose); clearInterval(h.iv); if (h.el) h.el.remove(); h.el = null; P.list.delete(h); if (h.waitRes) { const r = h.waitRes; h.waitRes = null; r(null); } };
+    h.close = () => h.gone();
+    h.ask = (btns) => new Promise((res) => { h.waitRes = res; h.acts = btns; h.min = false; if (!h.el) { clearTimeout(h.tShow); show(); } h.paint(); }).then((v) => { h.acts = null; h.paint(); return v; });
+    h.paint = () => {
+      const E = h.el; if (!E) return; const d = h.d, f = h.frac(), run = h.st === 'run', now = d.end || Date.now();
+      let rate = 0, brate = 0; if (h.samp.length > 1) { const a = h.samp[0], b = h.samp[h.samp.length - 1], dt = (b[0] - a[0]) / 1000; if (dt > 0.5) { rate = (b[1] - a[1]) / dt; brate = (b[2] - a[2]) / dt; } }
+      const eta = run && f != null && rate > 0 && f > 0.02 ? ((1 - f) / rate) * 1000 : NaN;
+      const title = h.st === 'ok' ? h.title + ' ✓' : h.st === 'bad' ? h.title + ' — erro' : h.stopped ? h.title + ' — parando…' : h.title;
+      E.classList.toggle('min', h.min); E.classList.toggle('done', h.st === 'ok'); E.classList.toggle('bad', h.st === 'bad'); E.innerHTML = '';
+      const pctTxt = f == null ? '' : Math.floor(f * 100) + '%';
+      if (h.min) { E.append(el('button', { class: 'rst-pill', onclick: () => { h.min = false; h.paint(); } }, el('i', { style: { width: ((f ?? 0) * 100).toFixed(1) + '%' } }), el('span', {}, run ? `${h.title}${pctTxt ? ' ' + pctTxt : '…'}` + (d.total ? ` · ${d.done}/${d.total}` : '') : title))); return; }
+      const kv = (k, v, cls = '') => el('div', { class: 'rst-kv ' + cls }, el('small', {}, k), el('b', {}, v));
+      const unit = h.o.unit || 'itens', info = Object.entries(d.info || {}).map(([k, v]) => kv(k, String(v)));
+      const grid = [d.total ? kv(unit[0].toUpperCase() + unit.slice(1), `${Math.min(d.done, d.total)} de ${d.total}`) : null, kv('Tempo', P.dur(now - h.t0)), kv('Falta', run ? (isNaN(eta) ? (f == null ? '—' : 'calculando…') : '~' + P.dur(eta)) : '—'),
+        d.totalBytes || d.bytes ? kv('Velocidade', run && brate > 0 ? fmtBytes(brate) + '/s' : '—') : null, d.fail ? kv('Falhas', String(d.fail), 'bad') : null, ...info].filter(Boolean);
+      E.append(...[
+        el('div', { class: 'rst-h' }, el('b', {}, title), el('span', { class: 'sp' }), el('button', { class: 'rst-x', title: 'Minimizar', onclick: () => { h.min = true; h.paint(); } }, '–'), !run || h.o.closable ? el('button', { class: 'rst-x', title: 'Fechar', onclick: () => h.close() }, '×') : null),
+        d.phase ? el('div', { class: 'rst-ph' }, d.phase) : null,
+        h.steps ? el('div', { class: 'prg-steps' }, ...[...h.steps.values()].map((r) => el('div', { class: 'prg-step ' + r.s }, el('span', {}, r.s === 'ok' ? '✓' : r.s === 'run' ? '◐' : r.s === 'bad' ? '✕' : '○'), el('div', {}, el('b', {}, r.t), r.sub ? el('small', {}, r.sub) : null)))) : null,
+        el('div', { class: 'rst-bar' + (f == null && run ? ' ind' : '') }, el('i', { style: { width: ((f ?? (run ? 0.3 : 1)) * 100).toFixed(1) + '%' } })),
+        el('div', { class: 'rst-pct' }, el('b', {}, pctTxt || (run ? '…' : '')), el('span', {}, d.totalBytes ? `${fmtBytes(Math.min(d.bytes || 0, d.totalBytes))} de ${fmtBytes(d.totalBytes)}` : '')),
+        grid.length ? el('div', { class: 'rst-grid' }, ...grid) : null,
+        d.cur ? el('div', { class: 'rst-cur' }, el('small', {}, 'Agora'), el('div', {}, el('span', {}, d.cur))) : null,
+        h.st === 'bad' && h.msg ? el('p', { class: 'rst-err' }, '⚠️ ' + h.msg) : null,
+        h.st === 'ok' && h.msg ? el('p', { class: 'rst-ok' }, h.msg) : null,
+        h.acts ? el('div', { class: 'rst-acts' }, ...h.acts.map(([v, t, pr]) => el('button', { class: 'btn' + (pr ? ' primary' : ' ghost'), onclick: () => { const r = h.waitRes; h.waitRes = null; r && r(v); } }, t))) : null,
+        run && h.o.stop && !h.stopped && !h.acts ? el('div', { class: 'rst-acts' }, el('button', { class: 'btn ghost danger', onclick: () => { h.stopped = true; try { h.o.stop(); } catch (_) {} h.paint(); } }, h.o.stopLabel || 'Parar')) : null,
+        !run ? el('div', { class: 'rst-acts' }, el('button', { class: 'btn ghost', onclick: () => h.close() }, 'Fechar')) : null,
+        run && h.o.tip ? el('p', { class: 'rst-tip' }, h.o.tip) : null].filter(Boolean));
+    };
+    return h;
+  },
+  /* atalho: roda fn(h) dentro de uma janela; erro → h.fail; o resumo do ok vem do retorno de fn se for texto */
+  async run(title, opts, fn) { const h = this.open(title, opts); try { const r = await fn(h); if (h.st === 'run') h.ok(typeof r === 'string' ? r : opts.okMsg || ''); return r; } catch (e) { if (h.st === 'run') h.fail(e && e.message ? e.message : String(e)); throw e; } },
+};

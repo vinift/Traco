@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.7.0
+
+- **Janela de progresso igual à da restauração do Drive em todo o app:** em vez de avisos que piscam embaixo, as tarefas demoradas mostram uma janela no canto com barra, %, "x de y", tempo, quanto falta, o que está fazendo agora, botão Parar (quando dá para parar) e **– para minimizar** (vira uma pílula com a %). Vale para gerar PDF/imagens, enviar o PDF ao Drive, importar/inserir PDF, copiar e restaurar do tablet, arrumar o Drive, cadernos do TEC (montar, atualizar, reorganizar, adicionar questões, questões das aulas), recortar o comentário do Estratégia, reconhecer escrita, envio da aba IA e gerar flashcards.
+- Só aparece se a tarefa passar de 1 segundo. Terminou bem → mostra o resumo e fecha sozinha em 5 s; com erro, fica aberta até você fechar. Várias ao mesmo tempo ficam empilhadas.
+
 ## Novidades da v2.6.9
 
 - **Cópia no tablet voltou a funcionar:** um PDF anexado já existia na pasta Documentos › Traço › Backup, sobra de uma instalação anterior do app. O Android não deixa o app atual mexer nesse arquivo, e a cópia parava nele toda vez, sem copiar o que vinha depois. Agora, se o nome estiver ocupado, o arquivo é gravado com um nome alternativo (ex.: `arquivo-…~2.pdf`), e um erro num arquivo não interrompe mais o resto. A restauração reconhece esses nomes.

@@ -56,43 +56,37 @@ const AIFiles = {
   /* v2.3.3: janela de progresso dos envios da aba IA — etapas (montar → pasta → enviar → pronto), barra com % e KB,
      e, se falhar, o motivo com "Tentar de novo" / "Continuar sem o Drive" (antes: só "Enviando ao Drive…" e o erro ia para o console).
      Devolve {text, sent, info} ou null se cancelou/falhou ao montar. */
-  async flow(title, file, build) {
+  async flow(title, file, build) { /* v2.7.0: na janela de progresso padrão (Progress), com as mesmas etapas */
     const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth();
     const S = [['build', 'Montar o material'], ['dir', 'Abrir a pasta Traço Notas › IA'], ['up', 'Enviar ' + file], ['done', 'Pronto no Drive']].filter((x) => drv || x[0] === 'build');
-    const rows = {}, list = el('div', { class: 'aip-steps' });
-    for (const [k, t] of S) { const r = { ic: el('span', { class: 'aip-ic' }, '○'), sub: el('small', { class: 'aip-sub' }) }; r.el = el('div', { class: 'aip-row' }, r.ic, el('div', {}, el('b', {}, t), r.sub)); rows[k] = r; list.append(r.el); }
-    const fill = el('i'), bar = el('div', { class: 'aip-bar' }, fill), pct = el('span', { class: 'aip-pct' }, '0%'), err = el('div', { class: 'aip-err' }), acts = el('div', { class: 'aih-btns' });
-    const box = el('div', { class: 'aip' }, list, el('div', { class: 'aip-barrow' }, bar, pct), err, acts);
-    let cancel = false, wake = null; openModal({ title, body: box, buttons: [{ label: 'Cancelar', action: () => { cancel = true; wake && wake('skip'); } }] });
-    const total = drv ? 0.25 : 1, setBar = (x) => { x = clamp(x, 0, 1); fill.style.width = (x * 100).toFixed(1) + '%'; pct.textContent = Math.round(x * 100) + '%'; };
-    const mark = (k, st, sub) => { const r = rows[k]; if (!r) return; r.el.className = 'aip-row ' + st; r.ic.textContent = st === 'ok' ? '✓' : st === 'run' ? '◐' : st === 'bad' ? '✕' : '○'; if (sub != null) r.sub.textContent = sub; };
-    const order = S.map((x) => x[0]), upTo = (k) => { for (const o of order) { if (o === k) break; if (!rows[o].el.classList.contains('ok')) mark(o, 'ok'); } };
-    mark('build', 'run', 'Preparando…'); setBar(0.03);
-    let text; try { text = await build((s) => { rows.build.sub.textContent = s; setBar(Math.min(total * 0.9, (parseFloat(fill.style.width) || 0) / 100 + 0.03)); }); }
-    catch (e) { if (!cancel) { closeModalTop(); toast('Não deu para montar: ' + (e.message || e), 4000); } return null; }
-    if (cancel) return null;
-    if (text == null) { closeModalTop(); return null; }
-    mark('build', 'ok', AIFiles.kb(new Blob([text]).size) + ' de texto'); setBar(total);
-    if (!drv) { closeModalTop(); return { text, sent: false }; }
+    let cancel = false; const H = Progress.open(title, { steps: S, delay: 0, stop: () => { cancel = true; }, stopLabel: 'Cancelar' });
+    const total = drv ? 0.25 : 1, order = S.map((x) => x[0]), done = new Set();
+    const mark = (k, st, sub) => { if (st === 'ok') done.add(k); else done.delete(k); H.step(k, st, sub); };
+    const upTo = (k) => { for (const o of order) { if (o === k) break; if (!done.has(o)) mark(o, 'ok'); } };
+    let fr = 0.03; mark('build', 'run', 'Preparando…'); H.set({ frac: fr });
+    let text; try { text = await build((s) => { fr = Math.min(total * 0.9, fr + 0.03); mark('build', 'run', s); H.set({ frac: fr }); }); }
+    catch (e) { if (!cancel) H.fail('Não deu para montar: ' + (e.message || e)); else H.close(); return null; }
+    if (cancel || text == null) { H.close(); return null; }
+    const bytes = new Blob([text]).size; mark('build', 'ok', AIFiles.kb(bytes) + ' de texto'); H.set({ frac: total });
+    if (!drv) { H.close(); return { text, sent: false }; }
     const send = () => new Promise((res) => {
-      err.textContent = ''; acts.innerHTML = ''; box.classList.remove('bad');
       AIFiles.put(file, text, (f, v) => {
         if (cancel) return;
         if (f === 'wait') mark('dir', 'run', 'Esperando a sincronização do backup terminar…');
-        else if (f === 'dir') { mark('dir', 'run', 'Conectando…'); setBar(0.3); }
-        else if (f === 'check') { mark('dir', 'ok', ''); mark('up', 'run', 'Conferindo o arquivo…'); setBar(0.4); }
-        else if (f === 'up') { upTo('up'); const b = new Blob([text]).size; mark('up', 'run', `${AIFiles.kb(b * v)} de ${AIFiles.kb(b)}`); setBar(0.4 + 0.58 * v); }
-        else if (f === 'done') { upTo('done'); mark('up', 'ok', `${AIFiles.kb(v.bytes)} em ${(v.ms / 1000).toFixed(1).replace('.', ',')} s`); mark('done', 'ok', 'às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · sempre o mesmo arquivo, reescrito'); setBar(1); }
+        else if (f === 'dir') { mark('dir', 'run', 'Conectando…'); H.set({ frac: 0.3 }); }
+        else if (f === 'check') { mark('dir', 'ok', ''); mark('up', 'run', 'Conferindo o arquivo…'); H.set({ frac: 0.4 }); }
+        else if (f === 'up') { upTo('up'); mark('up', 'run', `${AIFiles.kb(bytes * v)} de ${AIFiles.kb(bytes)}`); H.set({ frac: 0.4 + 0.58 * v, bytes: bytes * v, totalBytes: bytes }); }
+        else if (f === 'done') { upTo('done'); mark('up', 'ok', `${AIFiles.kb(v.bytes)} em ${(v.ms / 1000).toFixed(1).replace('.', ',')} s`); mark('done', 'ok', 'às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' · sempre o mesmo arquivo, reescrito'); H.set({ frac: 1 }); }
       }).then(() => res({ ok: true }), (e) => res({ ok: false, e }));
     });
     for (;;) {
-      const r = await send(); if (cancel) return null;
-      if (r.ok) { await sleep(650); if (cancel) return null; closeModalTop(); const f = Drive.entry('aif:' + file) || {}; return { text, sent: true, info: { bytes: f.bytes, at: f.at } }; }
-      console.warn('aifiles', r.e); const cur = order.find((o) => rows[o].el.classList.contains('run')) || 'up'; mark(cur, 'bad', 'falhou'); box.classList.add('bad');
-      err.textContent = 'Não deu para enviar: ' + AIFiles.why(r.e) + '.';
-      const choice = await new Promise((res) => { wake = res; acts.append(el('button', { class: 'btn primary', onclick: () => res('again') }, '↻ Tentar de novo'), el('button', { class: 'btn ghost', onclick: () => res('skip') }, 'Continuar sem o Drive')); });
-      if (cancel) return null; if (choice === 'skip') { closeModalTop(); return { text, sent: false, failed: AIFiles.why(r.e) }; }
-      for (const o of order.slice(1)) mark(o, '', ''); setBar(total);
+      const r = await send(); if (cancel) { H.close(); return null; }
+      if (r.ok) { H.ok(file + ' pronto no Drive'); const f = Drive.entry('aif:' + file) || {}; return { text, sent: true, info: { bytes: f.bytes, at: f.at } }; }
+      console.warn('aifiles', r.e); const cur = order.find((o) => !done.has(o)) || 'up'; mark(cur, 'bad', 'falhou');
+      H.set({ phase: 'Não deu para enviar: ' + AIFiles.why(r.e) + '.' });
+      const choice = await H.ask([['again', '↻ Tentar de novo', true], ['skip', 'Continuar sem o Drive']]);
+      if (cancel || choice == null) { H.close(); return null; } if (choice === 'skip') { H.close(); return { text, sent: false, failed: AIFiles.why(r.e) }; }
+      for (const o of order.slice(1)) mark(o, '', ''); H.set({ frac: total });
     }
   },
 };

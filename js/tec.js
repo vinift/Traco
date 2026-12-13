@@ -647,10 +647,11 @@ const Tec = {
       closePop(); if (this._mounting) return;
       if (!(await confirmBox('Reorganizar este caderno', filter === 'new' ? 'As questões que você já fez saem deste caderno (continuam no histórico e no caderno de erros). O que você escreveu nas que ficam vai junto com elas.' : 'As que você já respondeu aqui voltam limpas, para fazer de novo (o histórico continua). O que você escreveu nas não respondidas vai junto com elas.', 'Reorganizar'))) return;
       this._mounting = true;
+      this._H = Progress.open('Reorganizando o caderno', { unit: 'passos', phase: lab }); /* v2.7.0 */
       try { const r = await this.remount(note, srcs, { filter, keep: filter === 'all' || !T.built ? null : keep, skip: note.tecDrop && note.tecDrop.length ? new Set(note.tecDrop) : null });
-        toast(r.empty ? 'Nenhuma questão nesse filtro — você já fez todas 🎉' : `${r.R.n} questões no caderno (${lab})`, 3000);
-      } catch (e) { logError(e, 'reorganizar caderno'); toast('Não deu para reorganizar: ' + e.message, 6000); }
-      finally { this._mounting = false; }
+        if (r.empty) { this._H.close(); toast('Nenhuma questão nesse filtro — você já fez todas 🎉', 3000); } else this._H.ok(`${r.R.n} questões no caderno (${lab})`);
+      } catch (e) { logError(e, 'reorganizar caderno'); this._H.fail('Não deu para reorganizar: ' + e.message); }
+      finally { this._mounting = false; this._H = null; }
     };
     const M = this.seen(), ids = Object.values(T.q).map((q) => q.id), nNew = ids.filter((id) => !M.get(id)).length, nWrong = ids.filter((id) => { const s = M.get(id); return s && (!s.ok || s.d); }).length;
     const b = (lab, sub, fn) => { const x = el('button', { class: 'nm-item', onclick: fn }); x.append(iconEl('refresh'), el('span', {}, lab, el('small', {}, sub))); return x; };
@@ -685,26 +686,26 @@ const Tec = {
   async bankCreate() {
     const have = await this.bankFind(); if (have) { App.openNote(have); return; }
     const folder = typeof Library !== 'undefined' ? await Library.folderPicker('Onde fica o caderno de erros?', new Set(), Library.folder) : null; if (folder === undefined) return;
-    try {
-      toast('Juntando os cadernos do TEC…', 60000); const srcs = await this.bankSources(); if (!srcs.length) { toast('Nenhum caderno do TEC ainda — importe ou abra um PDF do TEC primeiro', 4000); return; }
-      const R = await this.build(srcs, { filter: 'redo', skip: srcs.drop, notes: this.noteMap() }, (m) => toast(m, 60000)); if (R.empty) { toast('Nenhum erro para refazer nos cadernos do TEC 🎉', 3500); return; }
+    let H = null; try {
+      H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); /* v2.7.0 */ const srcs = await this.bankSources(); if (!srcs.length) { H.close(); toast('Nenhum caderno do TEC ainda — importe ou abra um PDF do TEC primeiro', 4000); return; }
+      const R = await this.build(srcs, { filter: 'redo', skip: srcs.drop, notes: this.noteMap() }, H.say); if (R.empty) { H.close(); toast('Nenhum erro para refazer nos cadernos do TEC 🎉', 3500); return; }
       const note = await this.makeNote(R, 'Caderno de erros', folder); this.noteEls(note.tec, note.pages);
-      note.bank = { mats: null, st: 'redo', all: R.matCount, ink: {} }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); toast(`📕 Caderno de erros: ${R.n} questões para refazer`, 3500);
+      note.bank = { mats: null, st: 'redo', all: R.matCount, ink: {} }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); H.ok(`📕 Caderno de erros: ${R.n} questões para refazer`);
       if (typeof Library !== 'undefined') Library.render(); App.openNote(note.id);
-    } catch (e) { logError(e, 'caderno de respostas'); toast('Não deu para montar: ' + e.message, 6000); }
+    } catch (e) { logError(e, 'caderno de respostas'); if (H) H.fail('Não deu para montar: ' + e.message); else toast('Não deu para montar: ' + e.message, 6000); }
   },
   /* remonta com o filtro: guarda a escrita por questão, gera o PDF novo, põe a escrita de volta e reabre a nota */
   async bankMount(note, mats, st) {
-    if (this._mounting) return; this._mounting = true;
+    if (this._mounting) return; this._mounting = true; let H = null;
     try {
       this.reconcile(note); const T = note.tec, B = note.bank, ink = {};
       /* v1.31.2: sem spoiler — o caderno de erros não traz escrita antiga (nem da origem nem de tentativa anterior aqui); só
          fica a escrita das questões ainda NÃO respondidas nesta montagem (rascunho em andamento ao tocar em Atualizar) */
       const answered = new Set(Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean)), pk = this.inkPack(note), loose = pk.loose;
       for (const [id, els] of Object.entries(pk.byId)) if (!answered.has(id)) ink[id] = els;
-      const srcs = await this.bankSources(); toast('Montando o caderno…', 60000);
-      const R = await this.build(srcs, { filter: st, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap() }, (m) => toast(m, 60000));
-      if (R.empty) { B.all = R.matCount; await Store.putNote(note); toast('Nenhuma questão nesse filtro 🎉', 3500); return; }
+      H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); const srcs = await this.bankSources(); /* v2.7.0 */
+      const R = await this.build(srcs, { filter: st, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap() }, H.say);
+      if (R.empty) { B.all = R.matCount; await Store.putNote(note); H.close(); toast('Nenhuma questão nesse filtro 🎉', 3500); return; }
       const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file), R.tec);
       const T2 = { ...R.tec, blob: pages[0].pdf.blobId };
       try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
@@ -713,8 +714,8 @@ const Tec = {
       await Editor.close();
       note.pages = pages; note.tec = T2; note.bank = { mats: mats && mats.length ? mats : null, st, all: R.matCount, ink: {} }; this.reg(note);
       await Store.putNote(note); try { await DB.del('blobs', oldBlob); } catch (_) {}
-      App._busy = false; await App.openNote(note.id); toast(`📕 ${R.n} questões no caderno de erros`, 2500);
-    } catch (e) { logError(e, 'remontar caderno de respostas'); toast('Não deu para remontar: ' + e.message, 6000); }
+      App._busy = false; await App.openNote(note.id); H.ok(`📕 ${R.n} questões no caderno de erros`);
+    } catch (e) { logError(e, 'remontar caderno de respostas'); if (H) H.fail('Não deu para remontar: ' + e.message); else toast('Não deu para remontar: ' + e.message, 6000); }
     finally { this._mounting = false; }
   },
   /* barra do caderno de respostas: pílula no alto ("📚 Informática · não feitas · 120 ▾") → janela com os filtros */
@@ -864,7 +865,7 @@ const Tec = {
     const done = new Set(Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean)), oldIds = new Set(Object.values(T.q).map((q) => q.id));
     const { byId: ink, loose } = this.inkPack(note), out = { ...(note.tecOut || {}) };
     for (const id of done) if (ink[id]) { out[id] = ink[id]; delete ink[id]; } /* v1.31.1: a escrita das que saem vai junto com elas */
-    const R = await this.build(srcs, { sp: this.spOf(T), group: this.grpOf(T), ...bopts }, (m) => toast(m, 60000));
+    const R = await this.build(srcs, { sp: this.spOf(T), group: this.grpOf(T), ...bopts }, (m) => (this._H ? this._H.say(m) : toast(m, 60000))); /* v2.7.0: janela de quem chamou */
     if (!R || R.empty) return { empty: true };
     const novas = Object.values(R.tec.q).filter((q) => !oldIds.has(q.id)).length;
     const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file), R.tec);
@@ -983,17 +984,16 @@ const Tec = {
     if (ch && typeof StudyTimer !== 'undefined' && StudyTimer.log) StudyTimer.saveLog();
   },
   async _reorder(note, ord, keepNums, sp, dropSide, opt = {}) {
-    const T = note.tec;
+    const T = note.tec; let H = null;
     this._mounting = true;
     try {
       this.reconcile(note);
       const idOf = {}; for (const [n, q] of Object.entries(T.q)) idOf[n] = q.id;
       const { byId: ink, loose } = this.inkPack(note, true), srcs = opt.srcs || T.srcs || [{ name: note.title, blobId: T.blob }];
       const keep = opt.keep ? opt.keep : keepNums ? Object.fromEntries(Object.entries(idOf).map(([n, id]) => [id, +n])) : null;
-      if (keepNums) toast(sp && sp !== T.sp && T.sp ? 'Mudando o rascunho embaixo…' : 'Atualizando o caderno…', 60000);
-      if (opt.msg) toast(opt.msg, 60000);
-      const R = await this.build(srcs, { regroup: !!opt.regroup, order: ord, only: opt.only || new Set(Object.values(idOf)), keep, sp: sp || this.spOf(T), group: opt.group != null ? opt.group : this.grpOf(T), notes: note.bank ? this.noteMap() : null }, (m) => toast(m, 60000));
-      if (!R || R.empty) { if (opt.after) toast('Não sobraria nenhuma questão no caderno', 4000); return; }
+      H = Progress.open((opt.msg || (keepNums ? (sp && sp !== T.sp && T.sp ? 'Mudando o rascunho embaixo…' : 'Atualizando o caderno…') : ord === 'seq' ? 'Pondo as questões em ordem…' : 'Embaralhando as questões…')).replace(/…$/, ''), { unit: 'passos' }); /* v2.7.0 */
+      const R = await this.build(srcs, { regroup: !!opt.regroup, order: ord, only: opt.only || new Set(Object.values(idOf)), keep, sp: sp || this.spOf(T), group: opt.group != null ? opt.group : this.grpOf(T), notes: note.bank ? this.noteMap() : null }, H.say);
+      if (!R || R.empty) { H.close(); if (opt.after) toast('Não sobraria nenhuma questão no caderno', 4000); return; }
       const numOf = {}; for (const [n, q] of Object.entries(R.tec.q)) numOf[q.id] = n;
       const map = (k) => (idOf[k] != null && numOf[idOf[k]] != null ? numOf[idOf[k]] : null), remap = (o) => { const r = {}; for (const [k, v] of Object.entries(o || {})) { const n = map(k); if (n != null) r[n] = v; } return r; };
       for (const els of Object.values(ink)) for (const e of els) for (const k of this.TAGS) if (k !== 'tqg' && e[k] != null) { const n = map(String(e[k])); if (n != null) e[k] = typeof e[k] === 'number' ? +n : n; }
@@ -1007,8 +1007,8 @@ const Tec = {
       note.pages = pages; note.tec = T2; this.reg(note); if (opt.post) { try { opt.post(note); } catch (e) { logError(e, 'respostas'); } } try { this.redrawMarks(note, true); } catch (e) { logError(e, 'marcas'); }
       await Store.putNote(note); if (oldBlob && !srcs.some((x) => x.blobId === oldBlob)) { try { await DB.del('blobs', oldBlob); } catch (_) {} }
       App._busy = false; await App.openNote(note.id);
-      toast(opt.done ? opt.done(R) : keepNums ? '' : ord === 'seq' ? 'Questões em ordem' : 'Questões embaralhadas', 1600);
-    } catch (e) { logError(e, 'ordem do caderno'); if (keepNums) { T.hv = this.HV; T.ev = this.EV; T.sp = T.sp || 'none'; Editor.markChanged(); toast('', 1); } else toast((opt.fail || 'Não deu para mudar a ordem: ') + e.message, 6000); }
+      H.ok(opt.done ? opt.done(R) : keepNums ? '' : ord === 'seq' ? 'Questões em ordem' : 'Questões embaralhadas');
+    } catch (e) { logError(e, 'ordem do caderno'); if (keepNums) { T.hv = this.HV; T.ev = this.EV; T.sp = T.sp || 'none'; Editor.markChanged(); if (H) H.close(); } else if (H) H.fail((opt.fail || 'Não deu para mudar a ordem: ') + e.message); else toast((opt.fail || 'Não deu para mudar a ordem: ') + e.message, 6000); }
     finally { this._mounting = false; }
   },
   /* v1.58: de qual PDF de origem (índice em T.srcs) veio cada questão — pelo 1º pedaço do cartão em T.vis ([si, pg, u, v, left, y]) */
@@ -1105,14 +1105,14 @@ const Tec = {
     const files = await pickPdf(true); if (!files || !files.length) return;
     this._mounting = true;
     try {
-      toast('Lendo os PDFs…', 60000); const add = [], at = Date.now();
+      this._H = Progress.open('Adicionando questões', { unit: 'passos', phase: 'Lendo os PDFs' }); const add = [], at = Date.now(); /* v2.7.0 */
       for (const f of files) add.push({ name: f.name.replace(/\.pdf$/i, ''), at, blobId: await Store.putBlob(new Blob([await f.arrayBuffer()], { type: 'application/pdf' })) });
       const done = new Set([...Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean), ...(note.tecDrop || [])]);
       const r = await this.remount(note, [...(T.srcs || [{ name: note.title, blobId: T.blob }]), ...add], { skip: done, order: this.ordOf(T) }, (T2, novas) => { if (topic) T2.topics = [...T2.topics, { t: at, txt: topic, n: novas }].slice(-30); });
-      if (r.empty) { toast('Nenhuma questão para o caderno: as dos PDFs novos já estão nele ou já foram respondidas', 4000); return; }
-      toast(`➕ ${r.novas} questões novas · ${r.R.n} no caderno${this.ordOf(T) === 'seq' ? ', em ordem' : ', embaralhadas'}${r.done.size ? ` (as ${r.done.size} já respondidas saíram)` : ''}`, 5000);
-    } catch (e) { logError(e, 'adicionar questões'); toast('Não deu para adicionar: ' + e.message, 6000); }
-    finally { this._mounting = false; }
+      if (r.empty) { this._H.close(); toast('Nenhuma questão para o caderno: as dos PDFs novos já estão nele ou já foram respondidas', 4000); return; }
+      this._H.ok(`➕ ${r.novas} questões novas · ${r.R.n} no caderno${this.ordOf(T) === 'seq' ? ', em ordem' : ', embaralhadas'}${r.done.size ? ` (as ${r.done.size} já respondidas saíram)` : ''}`);
+    } catch (e) { logError(e, 'adicionar questões'); if (this._H) this._H.fail('Não deu para adicionar: ' + e.message); else toast('Não deu para adicionar: ' + e.message, 6000); }
+    finally { this._mounting = false; this._H = null; }
   },
   /* vai até a questão (abre a nota se precisar) e pisca o retângulo */
   async goTo(noteId, q, blob) {

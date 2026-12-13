@@ -59,18 +59,17 @@ const PdfOpen = {
     render();
     const ok = await openModal({ title: 'Abrir PDF no Traço', body: box, wide: true, buttons: [{ label: 'Cancelar', value: false }, { label: 'Abrir', cls: 'primary', action: () => { if (mode === 'add' && !target) { toast('Escolha a nota', 1500); return false; } return true; } }] });
     if (!ok) return;
-    toast('Importando PDF…', 15000);
     try {
-      const pages = await importPdfFile(file);
+      const pages = await importPdfUI(file); if (!pages) return; /* v2.7.0 */
       if (mode === 'new') {
         const note = newNote({ title: (box._name ?? title0).trim() || title0, folderId: folder, mode: 'pages', template: { ...Store.settings.template, type: 'blank' } });
-        note.pages = pages; await Store.putNote(note); toast(`PDF aberto: ${pages.length} página(s)`, 2000);
+        note.pages = pages; await Store.putNote(note);
         Library.folder = folder; Library.view = 'home'; await App.openNote(note.id);
       } else {
         let first;
         if (Editor.note && Editor.note.id === target) { first = Editor.note.pages.length; Editor.recPages(() => Editor.note.pages.push(...pages)); Editor.afterPagesChanged(); }
         else { const n = await Store.getNote(target); if (!n) throw new Error('nota não encontrada'); first = n.pages.length; n.pages.push(...pages); n.updated = Date.now(); await Store.putNote(n); await App.openNote(target); }
-        setTimeout(() => Editor.goToPage(first), 120); toast(`${pages.length} página(s) inseridas no fim`, 2000);
+        setTimeout(() => Editor.goToPage(first), 120);
       }
     } catch (e) { console.error(e); toast('Erro ao abrir o PDF: ' + e.message, 5000); }
   },

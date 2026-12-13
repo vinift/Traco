@@ -26,9 +26,10 @@ const LocalBak = {
     if (!this.on()) return 0;
     if (this.running) { this.again = true; return 0; }
     if (!manual && this.busy()) { this.schedule(30000); return 0; }
-    this.running = true; let n = 0, bad = 0, err1 = null; const fail = (e, what) => { bad++; if (!err1) err1 = new Error(what + ': ' + (e.message || e)); };
+    this.running = true; let n = 0, bad = 0, err1 = null; const H = manual ? Progress.open('Copiando para o tablet', { unit: 'arquivos', phase: 'Conferindo o que mudou' }) : null; /* v2.7.0 */
+    if (H) { const o = onProg; onProg = (i, t) => { H.set({ done: i, total: t, phase: 'Copiando anexos e notas', fail: bad }); o && o(i, t); }; } const fail = (e, what) => { bad++; if (!err1) err1 = new Error(what + ': ' + (e.message || e)); };
     try {
-      { const d = await Native.ask('diskStat', false); if (d && d.free >= 0 && d.free < this.MIN_FREE) { this.last = 'pouco espaço livre no tablet (' + fmtBytes(d.free) + ')'; if (manual) toast('Cópia no tablet parada: ' + this.last, 4000); return 0; } } /* não enche o tablet: falta de espaço é justamente o que derruba o banco */
+      { const d = await Native.ask('diskStat', false); if (d && d.free >= 0 && d.free < this.MIN_FREE) { this.last = 'pouco espaço livre no tablet (' + fmtBytes(d.free) + ')'; if (H) H.fail('Cópia parada: ' + this.last); return 0; } } /* não enche o tablet: falta de espaço é justamente o que derruba o banco */
       const st = await this.state(), have = new Set(this.list().files.map((f) => f.n));
       /* anexos (PDFs e imagens): não mudam depois de criados — grava uma vez */
       const keys = await DB.keys('blobs'), kset = new Set(keys);
@@ -61,8 +62,8 @@ const LocalBak = {
       { const I = await Drive.inkPack(); if (Object.keys(I.ink).length) n += await this.putJson('ink', 'rascunhos-erros.json', { have, data: I, wrap: (d) => d }); }
       st.at = Date.now(); await this.save(); this.last = bad ? `${bad} ${bad === 1 ? 'arquivo' : 'arquivos'} com erro` : null;
       if (err1) { console.warn('cópia no tablet', err1); logError(err1, 'cópia no tablet'); }
-      if (manual) toast((n ? `Cópia no tablet atualizada (${n} ${n === 1 ? 'arquivo' : 'arquivos'})` : 'Cópia no tablet já estava em dia') + (bad ? ` · ${bad} com erro: ${err1.message}` : ''), bad ? 6000 : 2400);
-    } catch (e) { console.warn('cópia no tablet', e); logError(e, 'cópia no tablet'); if (manual) toast('Erro na cópia do tablet: ' + e.message, 5000); }
+      if (H) { const m = n ? `Cópia no tablet atualizada (${n} ${n === 1 ? 'arquivo' : 'arquivos'})` : 'Cópia no tablet já estava em dia'; if (bad) H.fail(m + ` · ${bad} com erro: ${err1.message}`); else H.ok(m); }
+    } catch (e) { console.warn('cópia no tablet', e); logError(e, 'cópia no tablet'); if (H) H.fail('Erro na cópia do tablet: ' + e.message); }
     finally { this.running = false; if (this.again) { this.again = false; this.schedule(60000); } }
     return n;
   },
@@ -103,10 +104,16 @@ const LocalBak = {
   async restoreAsk(after) {
     const I = this.info(); if (!I.n) { toast('Nenhuma cópia encontrada no tablet. Se você reinstalou o app, toque em "Escolher a pasta da cópia…" e aponte para Documentos › Traço › Backup.', 6000); return false; }
     if (!(await confirmBox('Restaurar da cópia do tablet', `Trazer as notas da cópia guardada no tablet (${I.notes} ${I.notes === 1 ? 'nota' : 'notas'}, ${fmtBytes(I.size)}${I.t ? ', de ' + new Date(I.t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''})? Não precisa de internet. Notas mais novas na cópia substituem as daqui; as demais ficam como estão.`, 'Restaurar'))) return false;
-    try { const r = await this.restore((i, t) => toast(`Restaurando do tablet… ${i}/${t}`, 3000));
-      toast(`${r.notes} nota(s) restaurada(s) da cópia do tablet` + (r.blobs ? `, ${r.blobs} anexo(s)` : '') + (r.study ? `, ${r.study} sessão(ões) de estudo` : '') + (r.settings ? ', configurações de volta' : '') + (r.fail ? `; ${r.fail} com erro` : ''), 7000);
-      if (typeof Library !== 'undefined') Library.render(); after && after(); return true;
-    } catch (e) { toast('Não deu para restaurar: ' + e.message, 5000); return false; }
+    const ok = await this.restoreUI(); if (ok) after && after(); return ok;
+  },
+  /* v2.7.0: restauração com a janela de progresso padrão */
+  async restoreUI() {
+    const H = Progress.open('Restaurando do tablet', { unit: 'arquivos', phase: 'Lendo a cópia', tip: 'Não precisa de internet. Pode minimizar e continuar usando o app.' });
+    try { const r = await this.restore((i, t) => H.set({ done: i, total: t, phase: 'Trazendo anexos e notas' }));
+      const m = `${r.notes} nota(s) restaurada(s) da cópia do tablet` + (r.blobs ? `, ${r.blobs} anexo(s)` : '') + (r.study ? `, ${r.study} sessão(ões) de estudo` : '') + (r.settings ? ', configurações de volta' : '');
+      H.set({ fail: r.fail }); if (r.fail) H.fail(m + `; ${r.fail} com erro`); else H.ok(m);
+      if (typeof Library !== 'undefined') Library.render(); return true;
+    } catch (e) { H.fail('Não deu para restaurar: ' + e.message); return false; }
   },
   async pickFolder() { const r = await Native.ask('bakPick'); return !!(r && r.ok); },
   info() { const L = this.list(); let size = 0, notes = 0; for (const f of L.files) { size += f.s || 0; if (/^nota-/.test(f.n)) notes++; } const t = L.files.reduce((m, f) => Math.max(m, f.t || 0), 0); return { n: L.files.length, notes, size, t, src: L.src, tree: L.tree }; },

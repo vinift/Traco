@@ -325,11 +325,10 @@ const Library = {
 
   async importPdf() {
     const f = await pickPdf(); if (!f) return;
-    toast('Importando PDF…', 10000);
     try {
-      const pages = await importPdfFile(f);
+      const pages = await importPdfUI(f); if (!pages) return; /* v2.7.0 */
       const note = newNote({ title: f.name.replace(/\.pdf$/i, ''), folderId: this.folder, mode: 'pages', template: { ...Store.settings.template, type: 'blank' } });
-      note.pages = pages; await Store.putNote(note); toast(`PDF importado: ${pages.length} página(s)`);
+      note.pages = pages; await Store.putNote(note);
       App.openNote(note.id);
     } catch (e) { console.error(e); toast('Não foi possível abrir o PDF: ' + e.message, 5000); }
   },
@@ -339,8 +338,9 @@ const Library = {
 async function tidyDrive() {
   if (!Drive.configured() || !Drive.hasAuth()) return toast('Conecte o Drive primeiro', 3000);
   let plan;
-  try { toast('Analisando o Drive…', 60000); plan = await Drive.tidyPlan((n) => toast(`Analisando o Drive… ${n} pasta(s)`, 60000)); toast('Análise pronta', 1000); }
-  catch (e) { return toast((e.needAuth ? 'Conecte o Drive primeiro' : 'Não deu para analisar: ' + e.message), 6000); }
+  const HA = Progress.open('Analisando o Drive', { phase: 'Lendo as pastas do backup', delay: 0 }); /* v2.7.0 */
+  try { plan = await Drive.tidyPlan((n) => HA.set({ info: { 'Pastas lidas': n } })); HA.close(); }
+  catch (e) { return HA.fail(e.needAuth ? 'Conecte o Drive primeiro' : 'Não deu para analisar: ' + e.message); }
   const mv = plan.ops.filter((o) => o.op === 'move'), tr = plan.ops.filter((o) => o.op === 'trash'), trF = tr.filter((o) => o.folder), trA = tr.filter((o) => !o.folder);
   if (!plan.ops.length) return openModal({ title: 'Arrumar o Drive', body: el('p', {}, `Nada repetido: o Drive já está organizado (${plan.scanned} pastas analisadas).` + (plan.kept.length ? ` ${plan.kept.length} pasta(s) com o mesmo nome ficaram separadas porque são notas diferentes.` : '')), buttons: [{ label: 'Ok', cls: 'primary', value: true }] });
   const line = (txt, sub) => el('li', {}, el('span', {}, txt), sub ? el('small', { class: 'muted', style: { display: 'block' } }, sub) : null);
@@ -354,8 +354,9 @@ async function tidyDrive() {
       plan.kept.length ? sec('Ficam como estão (notas diferentes com o mesmo nome)', plan.kept.map((p) => line(p))) : null));
   const ok = await openModal({ title: 'Arrumar o Drive', body, wide: true, buttons: [{ label: 'Cancelar', value: false }, { label: 'Arrumar', cls: 'primary', value: true }] });
   if (!ok) return;
-  try { await Drive.tidyRun(plan, (i, t) => toast(`Arrumando o Drive… ${i}/${t}`, 60000)); toast(`Drive arrumado ✓ ${trF.length} pasta(s) juntada(s), ${trA.length} cópia(s) na lixeira do Drive`, 6000); }
-  catch (e) { toast('Parou no meio: ' + e.message + ' — toque em "Arrumar o Drive" de novo para continuar', 9000); }
+  const H = Progress.open('Arrumando o Drive', { unit: 'mudanças', phase: 'Juntando pastas e movendo itens', delay: 0 });
+  try { await Drive.tidyRun(plan, (i, t) => H.set({ done: i, total: t })); H.ok(`${trF.length} pasta(s) juntada(s), ${trA.length} cópia(s) na lixeira do Drive`); }
+  catch (e) { H.fail('Parou no meio: ' + e.message + ' — toque em "Arrumar o Drive" de novo para continuar'); }
 }
 /* ===== Configurações ===== */
 async function openSettings(focus) {
@@ -520,7 +521,7 @@ async function openSettings(focus) {
       UI.check('Guardar uma cópia automática no tablet (pasta Documentos/Traço/Backup). Se o app abrir vazio, ela volta sem internet.', S.localBak !== false, (v) => { S.localBak = v; Store.saveSettings(); if (v) LocalBak.schedule(3000); lbPaint(); }),
       el('p', { class: 'muted lb-st' }, I.n ? `${I.notes} ${I.notes === 1 ? 'nota' : 'notas'} e ${I.n - I.notes} outros arquivos · ${fmtBytes(I.size)}` + (st.at ? ' · atualizada ' + new Date(st.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '') + (I.src === 'tree' ? ' · (pasta escolhida)' : '') : 'Ainda não há cópia no tablet.', LocalBak.last ? el('b', { style: { color: 'var(--danger)' } }, ' · ' + LocalBak.last) : null),
       el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-        B('Copiar agora', '', async (e) => { const b = e && e.currentTarget; if (b) b.disabled = true; await LocalBak.run(true, (i, t) => toast(`Copiando para o tablet… ${i}/${t}`, 3000)); if (b) b.disabled = false; lbPaint(); }),
+        B('Copiar agora', '', async (e) => { const b = e && e.currentTarget; if (b) b.disabled = true; await LocalBak.run(true); /* v2.7.0: janela de progresso dentro do run */ if (b) b.disabled = false; lbPaint(); }),
         B('Restaurar da cópia do tablet', '', () => LocalBak.restoreAsk(lbPaint)),
         B('Escolher a pasta da cópia…', 'ghost', async () => { if (await LocalBak.pickFolder()) { toast('Pasta escolhida', 1800); lbPaint(); } })),
       el('p', { class: 'muted' }, '"Escolher a pasta" só é preciso depois de desinstalar e instalar o app de novo: aponte para Documentos › Traço › Backup.'));
@@ -924,7 +925,7 @@ const RestorePanel = {
   },
   keep(on) { try { if (typeof Native !== 'undefined' && Native.on && TracoNative.keepScreen) TracoNative.keepScreen(on);
     else if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { this.wl = w; }).catch(() => {}); else if (!on && this.wl) { this.wl.release().catch(() => {}); this.wl = null; } } catch (_) {} },
-  show() { if (!this.el) { this.el = el('div', { class: 'rst' }); document.body.append(this.el); } clearInterval(this.iv); this.iv = setInterval(() => this.paint(), 500); this.paint(); },
+  show() { if (!this.el) { this.el = el('div', { class: 'rst' }); Progress.stack().append(this.el); } /* v2.7.0: na pilha das janelas de progresso */ clearInterval(this.iv); this.iv = setInterval(() => this.paint(), 500); this.paint(); },
   close() { clearInterval(this.iv); this.iv = 0; if (this.el) this.el.remove(); this.el = null; if (Drive.rp && Drive.rp.settings && !Drive.restoring) { Drive.rp.settings = false; try { Store.saveSettings.flush && Store.saveSettings.flush(); } catch (_) {} setTimeout(() => location.reload(), 400); } }, /* v1.90.5: configurações voltaram → recarrega para valerem em tudo */
   dur(ms) { if (!(ms >= 0) || !isFinite(ms)) return '—'; const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}h${String(m).padStart(2, '0')}` : m ? `${m} min ${String(x).padStart(2, '0')} s` : `${x} s`; },
   paint() {

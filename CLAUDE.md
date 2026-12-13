@@ -14,7 +14,7 @@ Este arquivo é o "caderno de bordo" do projeto: qualquer sessão nova, de qualq
    Se o GitHub recusar o push, a conta da sessão precisa ter o GitHub conectado com acesso ao repositório `vinift/Traco` (o Vinicius conecta em claude.ai → Configurações → Conectores / app do Claude no GitHub).
 4. Projeto em andamento: **desenho nativo da nota** (seção 3d). Veja lá qual etapa está feita e o que falta antes de mexer em `tiles.js`/`natpage.js`/`android/`.
 5. O histórico de versões está em `HISTORICO.md` — NÃO leia inteiro (é grande); procure com `grep -n` pela versão/função quando for mexer numa parte. Várias decisões foram ida-e-volta (zoom, memória, palma, rolagem) e não devem ser desfeitas sem perguntar.
-6. **Pendências (última versão: v2.6.5, 12/12/2026):**
+6. **Pendências (última versão: v2.7.0, 13/12/2026):**
    - **Tabelas refeitas (v2.6.0; v2.6.1 guia acesa fica até escrever noutro lugar; v2.6.2 escrita movida gruda no meio da célula e na guia, `Align.baseline`/`a.al.cells`; v2.6.3 botão Alinhar a escrita `tableAlignInk`):** esperando o usuário testar no tablet. Antes de mexer, leia a linha v2.6.0 do `HISTORICO.md`.
    - **Alinhamento novo (v2.4.0–v2.4.2, `js/align.js`):** em ajuste com o usuário ("vou informando e ajustando"). Antes de mexer, leia as linhas v2.4.0–v2.4.2 do `HISTORICO.md`. O antigo saiu inteiro a pedido — não trazer de volta.
    - **Caderno de questões do Estratégia (prints de 11/12):** enunciado comum cortado no 1º item da aula (v2.4.2) e pílula Rascunho dos itens de grupo dentro do quadro (v2.4.3; v2.4.5: depois das pílulas da resposta, não em cima) — esperando o usuário testar no tablet. Etiquetas dos itens do grupo ("7 8", `gboxEls`) aumentadas a pedido na v2.4.4 (ele GOSTA delas; não tirar). Os PDFs das aulas estão no Drive do usuário ("00/01/02/03 Contabilidade.pdf"); teste com `Estr.read` + `Tec.stemGroups`/`Tec.rollPills` no Playwright (scratchpad).
@@ -194,6 +194,7 @@ Não confirmado (não deu para ler a doc do PWABuilder daqui): se há uma opçã
 - Comentários: prefira `/* */` em linhas longas — um `//` já engoliu código mais de uma vez. O código é denso (linhas longas); edite com substituições exatas e confira com `node --check`.
 - `vendor/`: pdf.js (`pdf.min.mjs` + worker) e `pdf-lib.min.js`.
 - Ícones: objeto de SVGs em `js/util.js` (`icon('nome')`, `iconEl`). Ícones já criados por nós: `timer`, `sparkle`, `nodes`, `lockSide`, `swapSides`, `stamp`.
+- **Progresso (v2.7.0):** toda tarefa demorada usa `Progress.open(título, opts)` (util.js; ver HISTORICO v2.7.0), NÃO toasts de "… i/t" nem modal sem botões.
 - UI utilitária (`js/util.js`): `el(tag, attrs, ...filhos)`, `$`, `$$`, `toast(msg, ms)`, `hint(chave, msg)` (v1.36.3: dica só na 1ª vez — use para instruções; `toast` só para erros/consequências que não se veem; NÃO avise o que já aparece na tela), `openModal`, `confirmBox`, `openPop(âncora, conteúdo, {onClose})` / `closePop()`, `menu`, `clamp`, `clone`, `uid`, `debounce`.
 
 ### Arquivos principais

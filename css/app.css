@@ -2429,3 +2429,18 @@ html.booting,html.booting body{background:var(--home)}
 #editor:not(.noglass) :is(.subrail,.hbar) .wchip .n{color:var(--chfg);font-weight:600;text-shadow:0 0 1px var(--ch),0 0 2px var(--ch),0 0 3px var(--ch),0 0 6px var(--ch)}
 #editor:not(.noglass) :is(.subrail,.hbar) .wchip .ln{box-shadow:0 0 0 1px var(--ch),0 0 4px var(--ch)}
 #editor:not(.noglass) :is(.subrail,.hbar) .wchip.sel .n{color:var(--chacc)}
+/* v2.7.0: janelas de progresso padrão (Progress, util.js) — mesmas peças da restauração do Drive (.rst), empilhadas no canto */
+#prgStack{position:fixed;right:max(16px,calc(var(--sar,0px) + 12px));bottom:max(16px,calc(var(--sab,0px) + 12px));z-index:100001;display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain;border-radius:18px}
+#prgStack>.rst{position:static;pointer-events:auto;flex:none;max-height:calc(100vh - 32px)}
+.rst.bad .rst-bar i{background:var(--danger)}
+.rst-bar.ind i{width:30%!important;animation:prgInd 1.3s ease-in-out infinite}
+@keyframes prgInd{0%{margin-left:-30%}100%{margin-left:100%}}
+.prg-steps{display:flex;flex-direction:column;gap:6px}
+.prg-step{display:flex;gap:10px;align-items:flex-start;color:var(--muted)}
+.prg-step>span{width:20px;text-align:center;flex:none}
+.prg-step b{display:block;font-weight:600;font-size:13.5px}
+.prg-step small{font-size:12px}
+.prg-step.run,.prg-step.ok{color:var(--text)}
+.prg-step.ok>span{color:#16a34a}
+.prg-step.bad>span,.prg-step.bad small{color:var(--danger)}
+.prg-step.run>span{color:var(--accent)}

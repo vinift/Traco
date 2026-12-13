@@ -199,10 +199,10 @@ async function recognizeSelection() {
   const strokes = els.filter((e) => e.type === 'stroke' && e.tool === 'pen');
   if (!strokes.length) return toast('Selecione escrita feita com a caneta');
   if (!navigator.onLine) return toast('O reconhecimento precisa de internet');
-  toast('Reconhecendo escrita…', 8000);
+  const H = Progress.open('Reconhecendo escrita', { phase: strokes.length + ' traço(s) da seleção' }); /* v2.7.0 */
   let text;
-  try { text = await OCR.recognize(strokes); } catch (e) { return toast('Não foi possível reconhecer: ' + e.message, 5000); }
-  toast('', 1);
+  try { text = await OCR.recognize(strokes); } catch (e) { return H.fail('Não foi possível reconhecer: ' + e.message); }
+  H.close();
   const ta = el('textarea', { style: { width: '100%', height: '160px', fontSize: '16px', fontFamily: 'inherit' } }); ta.value = text;
   const del = el('input', { type: 'checkbox' }); del.checked = true;
   const body = el('div', {}, el('div', { class: 'field' }, el('label', {}, 'Texto reconhecido (você pode corrigir antes de usar)'), ta),

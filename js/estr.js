@@ -180,23 +180,23 @@ const Estr = {
     return out;
   },
   async add(note, ids, f, withDone) {
-    const T = note.tec; Tec._mounting = true;
+    const T = note.tec; Tec._mounting = true; const H = Tec._H = Progress.open('Trazendo questões das aulas', { unit: 'passos', phase: 'Lendo as aulas' }); /* v2.7.0 */
     try {
       const at = Date.now(), add = [], none = [], lessonDone = new Set();
       for (const id of ids) { const h = Store.heads[id], blobId = await this.blobOf(id); if (!blobId) continue; const S0 = { name: (h && h.title) || 'Aula', blobId, kind: 'estr', mat: f ? f.name : '', note: id, at };
-        const R = await this.read(S0, (m) => toast(m, 60000)); if (!Object.keys(R.q).length) { none.push(S0.name); continue; } add.push(S0);
+        const R = await this.read(S0, H.say); if (!Object.keys(R.q).length) { none.push(S0.name); continue; } add.push(S0);
         if (!withDone) try { for (const x of await this.doneIn(id, blobId, R)) lessonDone.add(x); } catch (e) { logError(e, 'feitas na aula'); } }
-      if (!add.length) { toast(`Não achei a lista de questões ${none.length > 1 ? 'nessas aulas' : 'nessa aula'} (procuro "Lista de questões" e "Gabarito" no fim do PDF)`, 5000); return; }
+      if (!add.length) { H.close(); toast(`Não achei a lista de questões ${none.length > 1 ? 'nessas aulas' : 'nessa aula'} (procuro "Lista de questões" e "Gabarito" no fim do PDF)`, 5000); return; }
       const done = new Set([...Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean), ...(note.tecDrop || [])]);
       const have = new Set(Object.values(T.q || {}).map((q) => q.id)), fora = [...lessonDone].filter((x) => !have.has(x) && !done.has(x)).length;
       for (const x of lessonDone) if (!have.has(x)) done.add(x); /* feita na aula: não entra (a que já está no caderno fica) */
       let resp = 0; if (!withDone) for (const x of Tec.seen().keys()) if (!have.has(x) && !done.has(x)) { done.add(x); resp++; } /* v1.81: só as que ainda não fiz — respondidas em qualquer caderno ficam de fora */
       const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, order: Tec.ordOf(T) });
       const fz = (fora ? ` · ${fora} já ${fora > 1 ? 'feitas' : 'feita'} na aula ficaram de fora` : '') + (resp ? ` · ${resp} já ${resp > 1 ? 'respondidas' : 'respondida'} não ${resp > 1 ? 'vieram' : 'veio'}` : '');
-      if (r.empty) { toast('Nenhuma questão nova: as dessas aulas já estão no caderno, já foram respondidas' + (fora || resp ? ' ou você já fez' : ''), 4000); return; }
-      toast(`📘 ${r.novas} questões das aulas · ${r.R.n} no caderno${fz}${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`, 6000);
-    } catch (e) { logError(e, 'questões das aulas'); toast('Não deu para trazer as questões: ' + e.message, 6000); }
-    finally { Tec._mounting = false; }
+      if (r.empty) { H.close(); toast('Nenhuma questão nova: as dessas aulas já estão no caderno, já foram respondidas' + (fora || resp ? ' ou você já fez' : ''), 4000); return; }
+      H.ok(`📘 ${r.novas} questões das aulas · ${r.R.n} no caderno${fz}${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`);
+    } catch (e) { logError(e, 'questões das aulas'); H.fail('Não deu para trazer as questões: ' + e.message); }
+    finally { Tec._mounting = false; Tec._H = null; }
   },
   /* ⋯ de uma aula → manda as questões dela para o caderno da matéria (abre o caderno no fim) */
   async fromLesson(lesson) {
@@ -250,12 +250,12 @@ const Estr = {
     if (!(T.srcs || [])[q.src]) return toast('A aula desta questão não está mais no caderno', 2500);
     const G0 = this.cmGeom(note, q); if (!G0) return;
     if (typeof Tec !== 'undefined' && Tec.rollPage(note, G0.pg0)) { /* v1.84: rolo contínuo — a folha da questão cresce e o comentário fica logo embaixo dela */
-      this._cmBusy = true; const slow = setTimeout(() => toast('Recortando o comentário da aula…', 8000), 350);
-      try { const L = await this.cmPieces(note, q); clearTimeout(slow); toast('', 1); if (Editor.note !== note || !L) return; const P = G0.pg0; let y = P.pdfH + 4; const els = [];
+      this._cmBusy = true; const H = Progress.open('Recortando o comentário da aula', { phase: 'Questão ' + num }); /* v2.7.0 */
+      try { const L = await this.cmPieces(note, q); H.close(); if (Editor.note !== note || !L) return; const P = G0.pg0; let y = P.pdfH + 4; const els = [];
         for (const x of L) { const bid = await Store.putBlob(x.b); els.push({ id: uid(), type: 'image', x: G0.X, y, w: G0.W, h: x.h, blobId: bid, tqk: num, ...(L.length === 1 ? { frame: { color: '#f5b544', w: 1.2, r: 8, pad: 0 } } : {}) }); y += x.h; }
         Tec.rollSet(note, P, Math.ceil(y - P.pdfH + 8), P.xs || 0, els, []); this.cmPill(note, num);
         hint('estrcm', 'Comentário do professor recortado da aula, embaixo da questão. Toque em 💬 para fechar.');
-      } catch (e) { clearTimeout(slow); logError(e, 'comentário'); toast('Não deu para mostrar o comentário: ' + e.message, 4000); }
+      } catch (e) { logError(e, 'comentário'); H.fail('Não deu para mostrar o comentário: ' + e.message); }
       finally { this._cmBusy = false; }
       return;
     }

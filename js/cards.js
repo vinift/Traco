@@ -145,16 +145,16 @@ const Cards = {
     for (const f of subs) { const n = notesOf(f.id).length; if (n && !(pre && pre.note)) pick.add('f:' + f.id); if (n) box.append(opt('f:' + f.id, 'Notas de ' + f.name, `${n} ${n === 1 ? 'nota' : 'notas'} (só as suas notas escritas; aulas em PDF ficam de fora)`)); }
     const ok = await openModal({ title: 'Gerar flashcards', body: el('div', {}, el('p', { class: 'muted' }, 'Escolha de onde tirar os cartões. O que já virou cartão antes não é enviado de novo (não paga duas vezes). ' + (AI.hasKey() ? 'Antes de enviar, o app mostra o custo, e também dá para fazer pelo chat do Claude, sem gastar créditos.' : 'Sem a chave da API, os cartões são feitos pelo chat do Claude (sem gastar créditos).')), box), buttons: [{ label: 'Cancelar', value: false }, { label: 'Calcular custo', cls: 'primary', value: true }] });
     if (!ok || !pick.size) return;
-    const st = el('p', { class: 'muted' }, 'Preparando…'); openModal({ title: 'Calculando o custo', body: st, buttons: [] }); const say = (t) => { st.textContent = t; };
+    const H = Progress.open('Preparando os flashcards', { phase: 'Juntando o material' }), say = H.say; /* v2.7.0: janela de progresso padrão */
     let reqs = [], skipped = 0;
     try {
       if (pick.has('q')) { const r = await this.qItems(say); reqs.push(...r.reqs); skipped += r.skipped; }
       const ids = new Set(); if (pick.has('note')) ids.add(pre.note); for (const k of pick) if (k.startsWith('f:')) for (const id of notesOf(k.slice(2))) ids.add(id);
       if (ids.size) { const r = await this.notesItems([...ids], say); reqs.push(...r.reqs); skipped += r.skipped; }
-      if (!reqs.length) { closeModalTop(); toast(skipped ? 'Nada novo: tudo isso já virou cartão.' : 'Não achei texto para virar cartão (a escrita já foi lida pelo OCR?).', 3500); return; }
-      if (!AI.hasKey()) { closeModalTop(); return this.chatExport(reqs); }
+      if (!reqs.length) { H.close(); toast(skipped ? 'Nada novo: tudo isso já virou cartão.' : 'Não achei texto para virar cartão (a escrita já foi lida pelo OCR?).', 3500); return; }
+      if (!AI.hasKey()) { H.close(); return this.chatExport(reqs); }
       let tin = 0, k = 0; for (const r of reqs) { say(`Contando tokens (grátis)… ${++k}/${reqs.length}`); r.tin = await AI.count(r.p); tin += r.tin; }
-      closeModalTop();
+      H.close();
       const nPg = reqs.filter((r) => r.kind === 'n').reduce((a, r) => a + r.items.length, 0), nQ = reqs.filter((r) => r.kind === 'q').reduce((a, r) => a + r.items.length, 0);
       const estCards = Math.round(reqs.reduce((a, r) => a + r.est, 0)), tout = estCards * 75 + reqs.length * 600; /* cartão ~75 tokens + raciocínio e folga ~600 por pedido */
       const cNow = AI.cost({ input_tokens: tin, output_tokens: tout }), cB = cNow / 2, bal = AI.balance();
@@ -169,18 +169,17 @@ const Cards = {
       body.append(el('p', { class: 'muted' }, 'Sem gastar créditos: "Pelo chat" monta um texto para você colar no app do Claude (sua assinatura) e depois colar a resposta aqui.'));
       const how = await openModal({ title: 'Prévia do custo', body, buttons: [{ label: 'Cancelar', value: null }, { label: 'Pelo chat (sem créditos)', value: 'c' }, ...(this.D.batch ? [] : [{ label: 'Em lote (metade do preço)', value: 'b' }]), { label: 'Gerar agora', cls: 'primary', value: 'n' }] });
       if (how === 'n') await this.runNow(reqs); else if (how === 'b') await this.runBatch(reqs); else if (how === 'c') await this.chatExport(reqs);
-    } catch (e) { console.warn('cards', e); closeModalTop(); toast('Não deu para gerar: ' + AI.why(e), 6000); }
+    } catch (e) { console.warn('cards', e); if (H.st === 'run') H.fail('Não deu para gerar: ' + AI.why(e)); else toast('Não deu para gerar: ' + AI.why(e), 6000); }
   },
   async runNow(reqs) {
-    const st = el('p', {}, 'Enviando…'), bar = el('i', {}), stop = { v: false };
-    openModal({ title: 'Gerando flashcards', body: el('div', { class: 'fc-run' }, st, el('div', { class: 'fc-bar' }, bar)), buttons: [{ label: 'Parar', action: () => { stop.v = true; } }] });
+    const stop = { v: false }, H = Progress.open('Gerando flashcards', { unit: 'pedidos', phase: 'Enviando para a IA', delay: 0, stop: () => { stop.v = true; } }); H.set({ done: 0, total: reqs.length }); /* v2.7.0 */
     let made = 0, done = 0, err = null; const spent0 = AI.ledger().spent;
     const one = async (r) => { if (stop.v || err) return; try { const res = await AI.run(r.p, 'cards'); made += this.apply(r, res); await this.save(); } catch (e) { if (e.status === 401 || /credit|billing/i.test(e.message || '')) err = e; else console.warn('cards req', e); }
-      done++; st.textContent = `${done} de ${reqs.length} pedidos · ${made} cartões · gasto ${AI.usd(AI.ledger().spent - spent0)}`; bar.style.width = (done / reqs.length) * 100 + '%'; };
+      done++; H.set({ done, info: { Cartões: made, Gasto: AI.usd(AI.ledger().spent - spent0) } }); };
     const q = reqs.slice(); await Promise.all([0, 1].map(async () => { while (q.length && !stop.v && !err) await one(q.shift()); }));
-    closeModalTop(); this.refresh();
-    if (err) toast(AI.why(err) + (made ? ` (${made} cartões feitos antes)` : ''), 7000);
-    else toast(`${made} cartões novos · custou ${AI.usd(AI.ledger().spent - spent0)}`, 4000);
+    this.refresh();
+    if (err) H.fail(AI.why(err) + (made ? ` (${made} cartões feitos antes)` : ''));
+    else H.ok(`${made} cartões novos · custou ${AI.usd(AI.ledger().spent - spent0)}` + (stop.v ? ' (parado)' : ''));
   },
   async runBatch(reqs) {
     const map = {}, list = reqs.map((r, k) => { const id = 'r' + k; map[id] = { kind: r.kind, items: r.items.map((x) => ({ key: x.key, sig: x.sig, i: x.i, src: x.src, sb: x.sb, full: x.full })) }; return { custom_id: id, params: r.p }; });

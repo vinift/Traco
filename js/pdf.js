@@ -73,7 +73,13 @@ const PdfCache = {
   },
 };
 
-async function importPdfFile(file) {
+/* v2.7.0: importar com a janela de progresso padrão; devolve as páginas (ou null com o erro na janela) */
+async function importPdfUI(file, title = 'Importando PDF') {
+  const H = Progress.open(title, { unit: 'páginas', phase: file.name || '' });
+  try { const pages = await importPdfFile(file, (i, t) => H.set({ done: i, total: t })); H.ok(`${pages.length} página(s) de ${file.name || 'PDF'}`); return pages; }
+  catch (e) { H.fail('Erro ao abrir o PDF: ' + e.message); return null; }
+}
+async function importPdfFile(file, onProg) { /* v2.7.0: onProg(i, total) */
   const lib = await PdfCache.loadLib();
   const buf = await file.arrayBuffer();
   const doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
@@ -82,7 +88,7 @@ async function importPdfFile(file) {
   const pages = [];
   for (let i = 1; i <= doc.numPages; i++) {
     const p = await doc.getPage(i); const vp = p.getViewport({ scale: 96 / 72 });
-    pages.push({ id: uid(), w: Math.round(vp.width), h: Math.round(vp.height), template: null, pdf: { blobId, index: i - 1 }, elements: [] });
+    pages.push({ id: uid(), w: Math.round(vp.width), h: Math.round(vp.height), template: null, pdf: { blobId, index: i - 1 }, elements: [] }); if (onProg) onProg(i, doc.numPages);
   }
   return pages;
 }

@@ -443,8 +443,8 @@ const PageManager = {
     ]);
   },
   async insertPdf() {
-    const f = await pickPdf(); if (!f) return; toast('Importando PDF…', 8000);
-    try { const pages = await importPdfFile(f); Editor.recPages(() => Editor.note.pages.push(...pages)); toast(`${pages.length} página(s) inseridas`); this.render(); }
+    const f = await pickPdf(); if (!f) return;
+    try { const pages = await importPdfUI(f, 'Inserindo PDF'); if (!pages) return; Editor.recPages(() => Editor.note.pages.push(...pages)); this.render(); } /* v2.7.0 */
     catch (e) { toast('Erro ao abrir PDF: ' + e.message, 5000); }
   },
 };

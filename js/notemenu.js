@@ -107,21 +107,22 @@ const ExportPanel = {
     S.exportFmt = fmt; S.pdfQuality = q; Store.saveSettings();
     const idx = [...sel].sort((a, b) => a - b), sub = idx.length === n ? note : { ...note, pages: idx.map((i) => note.pages[i]) };
     const base = safeName(note.title) + (idx.length === n ? '' : ' (pág. ' + rangeText(sel, n) + ')');
+    const H = Progress.open(fmt === 'pdf' ? 'Gerando PDF' : 'Gerando imagens', { unit: 'páginas', phase: base }); /* v2.7.0 */
     try {
       if (fmt === 'pdf') {
-        const blob = await exportNotePdf(sub, (i, t) => toast(`Gerando PDF… ${i}/${t}`, 4000), (PDF_QUALITIES.find((x) => x.k === q) || PDF_QUALITIES[1]).opts);
-        const name = base + '.pdf'; await RecentPdfs.add(blob, name, note.id);
+        const blob = await exportNotePdf(sub, (i, t) => H.set({ done: i, total: t }), (PDF_QUALITIES.find((x) => x.k === q) || PDF_QUALITIES[1]).opts);
+        const name = base + '.pdf'; await RecentPdfs.add(blob, name, note.id); H.ok(`${name} · ${fmtSize(blob.size)}`);
         if (drvRow && drv.checked) { if (idx.length !== n) toast('Drive: só a nota inteira substitui o PDF do backup — este não foi enviado', 3500);
-          else { toast('Enviando o PDF para o Drive…', 3000); Drive.uploadExportPdf(note, blob).then(() => toast('PDF no Drive atualizado', 2200)).catch((e) => toast('Drive: ' + (e.needAuth ? 'conecte o Drive' : e.message), 4000)); } }
+          else { const HD = Progress.open('Enviando o PDF para o Drive', { phase: name }); HD.set({ info: { Tamanho: fmtSize(blob.size) } }); Drive.uploadExportPdf(note, blob).then(() => HD.ok('PDF no Drive atualizado')).catch((e) => HD.fail('Drive: ' + (e.needAuth ? 'conecte o Drive' : e.message))); } }
         if (act === 'share') return sharePdfReady(blob, name, note.title);
         downloadBlob(blob, name); toast('PDF salvo em Downloads (também fica em "Gerados recentemente")', 2600);
       } else {
         const files = [];
-        for (const [k, i] of idx.entries()) { toast(`Gerando imagens… ${k + 1}/${idx.length}`, 4000); const cv = await renderPageCanvas(note, note.pages[i], 2); const b = await new Promise((r) => cv.toBlob(r, 'image/png')); cv.width = cv.height = 0; files.push(new File([b], base + ' - página ' + (i + 1) + '.png', { type: 'image/png' })); }
-        if (act === 'share') return shareFilesReady(files, note.title);
+        for (const [k, i] of idx.entries()) { H.set({ done: k, total: idx.length, cur: 'Página ' + (i + 1) }); const cv = await renderPageCanvas(note, note.pages[i], 2); const b = await new Promise((r) => cv.toBlob(r, 'image/png')); cv.width = cv.height = 0; files.push(new File([b], base + ' - página ' + (i + 1) + '.png', { type: 'image/png' })); }
+        H.ok(files.length + ' imagem(ns) prontas'); if (act === 'share') return shareFilesReady(files, note.title);
         for (const f of files) downloadBlob(f, f.name); toast(files.length + ' imagem(ns) salvas em Downloads', 2200);
       }
-    } catch (e) { console.error(e); toast('Erro ao exportar: ' + e.message, 5000); }
+    } catch (e) { console.error(e); H.fail('Erro ao exportar: ' + e.message); }
   },
 };
 /* várias imagens: a janela "pronto" garante o toque recente que o Android exige para compartilhar */

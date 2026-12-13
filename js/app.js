@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.6.9',
+  version: '2.7.0',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -55,7 +55,7 @@ const App = {
       const lb = typeof LocalBak !== 'undefined' && LocalBak.ok() ? LocalBak.info() : null;
       if (Store.fresh && !Object.keys(Store.heads).length && !Store.folders.length && lb && lb.notes) { /* v1.90: há cópia no tablet → restaura dela, sem internet */
         const ok = await confirmBox('O app abriu vazio', `Achei uma cópia das suas notas no próprio tablet (${lb.notes} ${lb.notes === 1 ? 'nota' : 'notas'}, ${fmtBytes(lb.size)}). Quer trazer tudo de volta agora? Não precisa de internet.`, 'Restaurar do tablet');
-        if (ok) { await LocalBak.restore((i, t) => toast(`Restaurando do tablet… ${i}/${t}`, 3000)).then((r) => { toast(`${r.notes} nota(s) restaurada(s) da cópia do tablet` + (r.fail ? `; ${r.fail} com erro` : ''), 6000); Library.render(); }).catch((e) => toast('Não deu para restaurar: ' + e.message, 5000)); }
+        if (ok) await LocalBak.restoreUI(); /* v2.7.0: janela de progresso */
         return;
       }
       if (Store.fresh && wasUsed && !Object.keys(Store.heads).length && !Store.folders.length) {
