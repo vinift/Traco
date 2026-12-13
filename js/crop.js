@@ -493,12 +493,12 @@ Object.assign(Editor, {
         if (rows && rows.s > 0) { const s = rows.s, k = Math.round((cy - rows.o) / s - 0.5); size = Math.round(H / s * 100); drop = Math.round((cy - (rows.o + (k + 0.5) * s)) / s * 100); }
         if (cols && cols.s > 0) { const s = cols.s, cx = (r.x1 + r.x2) / 2, k = Math.floor((cx - cols.o) / s), c0 = cols.o + (k + 0.5) * s; if (r.x2 - r.x1 <= s * 0.92) align = Math.abs(cx - c0) < 0.06 * s ? 'center' : 'left'; }
         const key = [sty, r.suf, String(r.color).toLowerCase(), String(r.sc).toLowerCase(), Math.round(r.lw * 10), size != null ? Math.round(size / 5) : '-'].join('|');
-        const f = found.get(key) || found.set(key, { sty, suf: r.suf, color: r.color, sc: r.sc, lw: [], dash: r.dash, size: [], drop: [], gap: [], sg: [], k: [], al: [], ns: [], H: [], n: 0 }).get(key);
+        const f = found.get(key) || found.set(key, { sty, suf: r.suf, color: r.color, sc: r.sc, lw: [], dash: r.dash, size: [], drop: [], gap: [], sg: [], k: [], al: [], ns: [], H: [], n: 0, smp: pcs }).get(key);
         f.n++; f.lw.push(r.lw); f.size.push(size); f.drop.push(drop); f.gap.push(gap); f.sg.push(sg); f.k.push(r.k * 100); if (align) f.al.push(align); f.ns.push(r.n); f.H.push(H);
       }
     }
     return [...found.values()].map((f) => { const ca = f.al.filter((a) => a === 'center').length;
-      return { n: f.n, sty: f.sty, suf: f.suf, color: f.color, sc: f.sc, dash: f.dash, lw: Math.round(med(f.lw) * 100) / 100, size: med(f.size), drop: med(f.drop), gap: med(f.gap), sg: med(f.sg), sufK: Math.round(med(f.k) / 5) * 5, align: f.al.length ? (ca * 2 >= f.al.length ? 'center' : 'left') : null, nmax: Math.max(...f.ns), H: med(f.H) }; }).sort((a, b) => b.n - a.n);
+      return { n: f.n, sty: f.sty, suf: f.suf, color: f.color, sc: f.sc, dash: f.dash, lw: Math.round(med(f.lw) * 100) / 100, size: med(f.size), drop: med(f.drop), gap: med(f.gap), sg: med(f.sg), sufK: Math.round(med(f.k) / 5) * 5, align: f.al.length ? (ca * 2 >= f.al.length ? 'center' : 'left') : null, nmax: Math.max(...f.ns), H: med(f.H), smp: f.smp, kind: 'roman' }; }).sort((a, b) => b.n - a.n);
   },
   romanLearnApply(p) {
     const S = Store.settings, cl = (v, a, b) => clamp(Math.round(v), a, b);
@@ -506,22 +506,95 @@ Object.assign(Editor, {
     if (p.suf) { S.romanSufSize = cl(p.sufK, 10, 250); if (p.sg != null) S.romanSufGap = cl(p.sg, 0, 400); } if (p.align) S.seqAlign = p.align; Store.saveSettings();
     this.setQkPart('roman', 'a', 'c', p.color || null); this.setQkPart('roman', 'a', 'w', p.lw > 0 ? p.lw : null); this.setQkPart('roman', 's', 'c', p.sc && p.sc !== p.color ? p.sc : null);
   },
-  async romanLearnAsk(after) {
-    const L = this.romanLearn(); if (!L.length) { toast('Nenhum número romano do atalho nesta nota'); return; }
-    const nm = { hand: 'Serifa única', serif: 'Serifado', sans: 'Sem serifa' }, sfn = { '': 'sem sinal', '.': 'ponto', '-': 'hífen', ')': 'parêntese' }; let cur = L[0];
-    const list = el('div', { class: 'stamp-rec' });
+  romanLearnAsk(after) { return this.qkLearnAsk('roman', after); },
+
+  /* v2.12.0: recuperar o padrão dos OUTROS atalhos (hífen, bolinha, seta, caixa, número, letra) — mesma ideia do romano: lê os atalhos
+     já colocados nesta nota (e.qk), mede pelo quadrado da pauta e agrupa os iguais. Número e letra: o texto é achado comparando os
+     traços com strokeGlyph (forma normalizada), e daí altura, topo, sinal e distância do sinal. */
+  qkCellAt(page, x, y) {
+    const note = this.note, tpl = page.template || note.template, has = tpl && tpl.type !== 'blank', rows = has ? this.gridLines(tpl, page, 1) : null, cols = has ? this.gridLines(tpl, page, 0) : null, o = {};
+    if (rows && rows.s > 0) { const k = Math.round((y - rows.o) / rows.s - 0.5); o.s = rows.s; o.cy = rows.o + (k + 0.5) * rows.s; }
+    if (cols && cols.s > 0) { const k = Math.floor((x - cols.o) / cols.s); o.cs = cols.s; o.cx = cols.o + (k + 0.5) * cols.s; o.left = cols.o + k * cols.s; } return o;
+  },
+  seqMatch(kind, L) { /* L = traços das letras (página) → {str, H, x0, top, W (largura em unidades)} ou null */
+    const gap = 0.14, pts = (e) => { const P = []; for (let i = 0; i + 1 < e.pts.length; i += 3) P.push([e.pts[i], e.pts[i + 1]]); return P; }, M = L.map(pts), all = M.flat();
+    const bb = (A) => { const xs = A.map((q) => q[0]), ys = A.map((q) => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }, B = bb(all), mh = B[3] - B[1]; if (!(mh > 0)) return null;
+    const max = kind === 'alpha' ? 26 : 999;
+    for (let n = 1; n <= max; n++) {
+      const str = this.seqStr(kind, n), gl = [...str].map((ch) => this.strokeGlyph(ch)), C = []; let u = 0;
+      gl.forEach((g, i) => { for (const P of g.P) C.push(P.map(([x, y]) => [u + x, y])); u += g.w + (i < gl.length - 1 ? gap : 0); });
+      if (C.length !== M.length || C.some((P, i) => P.length !== M[i].length)) continue;
+      const cb = bb(C.flat()), ch = cb[3] - cb[1], H = mh / ch; if (!(H > 0)) continue; const x0 = B[0] - cb[0] * H, top = B[1] - cb[1] * H;
+      let err = 0; C.forEach((P, i) => P.forEach(([x, y], j) => { err = Math.max(err, Math.hypot(x0 + x * H - M[i][j][0], top + y * H - M[i][j][1])); }));
+      if (err <= Math.max(1, 0.04 * H)) return { str, n, H, x0, top, W: u };
+    }
+    return null;
+  },
+  qkLearn(kind) {
+    if (kind === 'roman') return this.romanLearn(); const note = this.note; if (!note) return [];
+    const med = (a) => { a = a.filter((x) => Number.isFinite(x)).sort((p, q) => p - q); return a.length ? a[a.length >> 1] : null; }, found = new Map(), seq = kind === 'num' || kind === 'alpha', R = (v) => (v == null ? null : Math.round(v));
+    for (const page of note.pages) {
+      const seen = new Set();
+      for (const e of page.elements) {
+        if (e.qk !== kind || seen.has(e)) continue; const pcs = seq ? (e.grp ? page.elements.filter((q) => q.grp === e.grp) : this.qkCluster(page, e)) : [e]; pcs.forEach((q) => seen.add(q));
+        const b = pcs.map(elBBox), x1 = Math.min(...b.map((v) => v.x)), x2 = Math.max(...b.map((v) => v.x + v.w)), y1 = Math.min(...b.map((v) => v.y)), y2 = Math.max(...b.map((v) => v.y + v.h));
+        const p = { color: e.color, lw: e.width || 2, v: {} }; let cy = (y1 + y2) / 2, cx = (x1 + x2) / 2, len = null;
+        if (kind === 'hyphen') { if (e.type !== 'stroke') continue; const xs = e.pts.filter((_, i) => i % 3 === 0), ys = e.pts.filter((_, i) => i % 3 === 1); len = Math.max(...xs) - Math.min(...xs); cy = (Math.max(...ys) + Math.min(...ys)) / 2; p.pen = e.pen; }
+        else if (kind === 'bullet' || kind === 'box') len = Math.abs(e.x2 - e.x1);
+        else if (kind === 'arrow') { len = Math.hypot(e.x2 - e.x1, e.y2 - e.y1); cy = (e.y1 + e.y2) / 2; p.hl = e.hl; }
+        const c = this.qkCellAt(page, cx, cy);
+        if (!seq) { const s = c.s || c.cs; if (s) { p.v.size = R(len / s * 100); if (c.s) p.v.drop = R((cy - c.cy) / c.s * 100); if (kind === 'arrow' && e.hl > p.lw * 1.5 + 0.05 && e.hl < len * 0.6 - 0.05) p.v.head = R(e.hl / s * 100); } }
+        else {
+          /* sinal = a última peça, se for bolinha (ponto) ou um traço de outra cor/forma que não fecha com as letras */
+          let suf = '', sp = null, L = pcs.filter((q) => q.type === 'stroke'), m = null; const dot = pcs.find((q) => q.type === 'shape' && q.kind === 'ellipse');
+          if (dot) { suf = '.'; sp = dot; m = this.seqMatch(kind, L); }
+          else { m = this.seqMatch(kind, L); if (!m && L.length > 1) { const last = L[L.length - 1], mm = this.seqMatch(kind, L.slice(0, -1)); if (mm) { m = mm; sp = last; suf = last.pts.length > 6 ? ')' : '-'; } } }
+          if (!m) continue; const H = m.H, gp = (bx) => (bx - m.x0) / H - m.W; p.lw = L[0] ? L[0].width || 2 : p.lw; p.color = L[0] ? L[0].color : p.color;
+          p.v.suf = suf; p.sc = sp ? sp.color : p.color; let k = null, sg = null;
+          if (suf === '.') { const D = (sp.x2 - sp.x1) + (sp.width || 0); k = D / (2 * Math.max(p.lw * 0.75, H * 0.06) + p.lw); const sufW = 0.22 * k; sg = (gp((sp.x1 + sp.x2) / 2) - sufW / 2) / 0.22; }
+          else if (suf === '-') { const xs = sp.pts.filter((_, i) => i % 3 === 0); k = (Math.max(...xs) - Math.min(...xs)) / (0.55 * H); sg = gp(Math.min(...xs)) / 0.22; }
+          else if (suf === ')') { const xs = sp.pts.filter((_, i) => i % 3 === 0); k = (Math.max(...xs) - Math.min(...xs)) / (0.225 * H); sg = gp(Math.min(...xs)) / 0.16; }
+          if (k != null) { p.v.sufK = Math.round(k * 20) * 5; p.v.sg = Math.round(sg * 20) * 5; }
+          const ccy = m.top + H / 2, cc = this.qkCellAt(page, m.x0, ccy); if (cc.s) { p.v.size = R(H / cc.s * 100); p.v.drop = R((ccy - cc.cy) / cc.s * 100); }
+          const Wp = (pcs.length ? x2 - x1 : 0); if (cc.cs && Wp <= cc.cs * 0.92) { const mid = (x1 + x2) / 2; p.v.align = Math.abs(mid - this.qkCellAt(page, mid, ccy).cx) < 0.06 * cc.cs ? 'center' : 'left'; }
+          p.ex = m.str;
+        }
+        const key = [String(p.color).toLowerCase(), String(p.sc || '').toLowerCase(), Math.round(p.lw * 10), p.v.suf ?? '', p.v.size != null ? Math.round(p.v.size / 5) : '-', p.v.drop != null ? Math.round(p.v.drop / 5) : '-'].join('|');
+        const f = found.get(key) || found.set(key, { color: p.color, sc: p.sc, lw: [], v: {}, n: 0, smp: pcs, ex: p.ex, pen: p.pen }).get(key);
+        f.n++; f.lw.push(p.lw); for (const [kk, vv] of Object.entries(p.v)) (f.v[kk] = f.v[kk] || []).push(vv);
+      }
+    }
+    return [...found.values()].map((f) => { const v = {}; for (const [kk, a] of Object.entries(f.v)) v[kk] = typeof a[0] === 'string' ? (a.filter((x) => x === a[0]).length * 2 >= a.length ? a[0] : a.sort()[a.length >> 1]) : med(a);
+      if (f.v.align) { const ca = f.v.align.filter((x) => x === 'center').length; v.align = ca * 2 >= f.v.align.length ? 'center' : 'left'; }
+      return { kind, n: f.n, color: f.color, sc: f.sc, lw: Math.round(med(f.lw) * 100) / 100, v, smp: f.smp, ex: f.ex }; }).sort((a, b) => b.n - a.n);
+  },
+  qkLearnApply(p) {
+    if (p.kind === 'roman' || !p.kind) return this.romanLearnApply(p);
+    const S = Store.settings, cl = (v, a, b) => clamp(Math.round(v), a, b), v = p.v, k = p.kind;
+    const KEY = { hyphen: ['hyphenLen', 'hyphenDrop', 5, 90], bullet: ['bulletSize', 'bulletDrop', 5, 90], arrow: ['arrowLen', 'arrowDrop', 20, 160], box: ['boxSize', 'boxDrop', 15, 95], num: ['romanSize', 'romanDrop', 15, 95], alpha: ['romanSize', 'romanDrop', 15, 95] }[k];
+    if (v.size != null) S[KEY[0]] = cl(v.size, KEY[2], KEY[3]); if (v.drop != null) S[KEY[1]] = cl(v.drop, -40, 40); if (k === 'arrow' && v.head != null) S.arrowHead = cl(v.head, 4, 80);
+    if (k === 'num' || k === 'alpha') { S[this.SEQ[k][2]] = v.suf || ''; if (v.suf && v.sufK != null) S.romanSufSize = cl(v.sufK, 10, 250); if (v.suf && v.sg != null) S.romanSufGap = cl(v.sg, 0, 400); if (v.align) S.seqAlign = v.align; }
+    Store.saveSettings(); this.setQkPart(k, 'a', 'c', p.color || null); this.setQkPart(k, 'a', 'w', p.lw > 0 ? p.lw : null); if (k === 'num' || k === 'alpha') this.setQkPart(k, 's', 'c', p.sc && p.sc !== p.color ? p.sc : null);
+  },
+  async qkLearnAsk(kind, after) {
+    const L = this.qkLearn(kind), nm = (this.QKN[kind] || ['Atalho'])[0];
+    if (!L.length) { toast(`Nenhum atalho "${nm}" nesta nota`); return; }
+    const sfn = { '': 'sem sinal', '.': 'ponto', '-': 'hífen', ')': 'parêntese' }, rn = { hand: 'Serifa única', serif: 'Serifado', sans: 'Sem serifa' }, pc = (x) => (x == null ? null : x + '%'), sg = (x) => (x > 0 ? '+' : '') + x + '%';
+    let cur = L[0]; const list = el('div', { class: 'stamp-rec' });
     L.slice(0, 8).forEach((p, i) => {
-      const cv = el('canvas', { class: 'rl-cv' }), Hh = 34, dpr = window.devicePixelRatio || 1, n = Math.min(Math.max(p.nmax, 3), 89);
-      const els = this.romanBuild(n, { H: Hh, top: 8, color: p.color, lw: Math.max(0.8, p.lw * Hh / Math.max(1, p.H)), sc: p.sc, suf: p.suf, k: (p.sufK || 100) / 100, sg: (p.sg ?? 100) / 100, gap: (p.gap ?? 30) / 100, sty: p.sty, place: () => 10 });
-      const W = Math.ceil(Math.max(...els.map((e) => { const b = elBBox(e); return b.x + b.w; })) + 10); cv.width = W * dpr; cv.height = 50 * dpr; cv.style.width = W + 'px'; cv.style.height = '50px';
-      const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 50); for (const e of els) { try { drawElement(ctx, e); } catch (er) { /* prévia */ } }
+      const smp = p.smp || [], bb = smp.map(elBBox), x1 = Math.min(...bb.map((b) => b.x)), y1 = Math.min(...bb.map((b) => b.y)), w = Math.max(...bb.map((b) => b.x + b.w)) - x1, h = Math.max(...bb.map((b) => b.y + b.h)) - y1;
+      const sc = Math.min(34 / Math.max(1, h), 120 / Math.max(1, w), 6), W = Math.ceil(w * sc + 20), dpr = window.devicePixelRatio || 1, cv = el('canvas', { class: 'rl-cv' });
+      cv.width = W * dpr; cv.height = 50 * dpr; cv.style.width = W + 'px'; cv.style.height = '50px'; const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 50);
+      ctx.translate(10, 25 - h * sc / 2); ctx.scale(sc, sc); ctx.translate(-x1, -y1); for (const e of smp) { try { drawElement(ctx, e); } catch (er) { /* prévia */ } }
+      const v = p.v || {}, info = (kind === 'roman' ? [rn[p.sty], pc(p.size) && 'tamanho ' + pc(p.size), p.drop != null && 'altura ' + sg(p.drop), p.gap != null && 'espaço ' + p.gap + '%', sfn[p.suf] + (p.suf ? ' ' + p.sufK + '%' : '')]
+        : [v.size != null && ({ hyphen: 'comprimento ', arrow: 'comprimento ' }[kind] || 'tamanho ') + v.size + '%', v.drop != null && 'altura ' + sg(v.drop), v.head != null && 'ponta ' + v.head + '%', v.suf != null && sfn[v.suf] + (v.suf && v.sufK != null ? ' ' + v.sufK + '%' : '')]).concat(['espessura ' + String(p.lw).replace('.', ',')]).filter(Boolean).join(' · ');
       const rb = el('input', { type: 'radio', name: 'rlpick' }); rb.checked = i === 0; rb.onchange = () => { if (rb.checked) cur = p; };
-      const info = [nm[p.sty], p.size != null ? 'tamanho ' + p.size + '%' : null, p.drop != null ? 'altura ' + (p.drop > 0 ? '+' : '') + p.drop + '%' : null, p.gap != null ? 'espaço ' + p.gap + '%' : null, sfn[p.suf] + (p.suf ? ' ' + p.sufK + '%' : ''), 'espessura ' + String(p.lw).replace('.', ',')].filter(Boolean).join(' · ');
-      list.append(el('label', { class: 'stamp-rec-row' }, rb, el('div', {}, cv, el('small', {}, `${p.n} ${p.n === 1 ? 'número' : 'números'} nesta nota · ${info}`))));
+      list.append(el('label', { class: 'stamp-rec-row' }, rb, el('div', {}, cv, el('small', {}, `${p.n} nesta nota · ${info}`))));
     });
-    const ok = await openModal({ title: 'Recuperar padrão dos romanos', body: el('div', {}, el('p', { class: 'muted' }, 'Padrões encontrados nos números romanos desta nota (o mais usado primeiro). O escolhido vira o ajuste do atalho: estilo, tamanho, altura, espaço entre letras, sinal, cor e espessura.'), list),
+    const shared = kind === 'num' || kind === 'alpha' ? ' Tamanho, altura e distância do sinal são os mesmos do número, da letra e do romano.' : '';
+    const ok = await openModal({ title: `Recuperar padrão: ${nm}`, body: el('div', {}, el('p', { class: 'muted' }, `Padrões encontrados nesta nota (o mais usado primeiro). O escolhido vira o ajuste do atalho, com cor e espessura.${shared}`), list),
       buttons: [{ label: 'Cancelar', value: false }, { label: 'Usar este padrão', cls: 'primary', value: true }] });
-    if (!ok || !cur) return; this.romanLearnApply(cur); toast('Padrão dos romanos recuperado', 2200); if (after) after();
+    if (!ok || !cur) return; this.qkLearnApply(cur); toast('Padrão recuperado', 2200); if (after) after();
   },
   /* v0.41 hífen rápido / v0.44 tópico rápido (chamados também pelo toque duplo) */
   placeHyphen(p) { return this.quickPlace('hyphen', p); },
@@ -683,6 +756,7 @@ Object.assign(Editor, {
         else if (k === 'box') body.append(sl('Tamanho', 'boxSize', 15, 95, 55, (v) => v + '%'), sl('Altura', 'boxDrop', -40, 40, S.hyphenDrop ?? 10, pct));
         if (seq) { body.append(sl('Tamanho', 'romanSize', 15, 95, 50, (v) => v + '%'), sl('Altura', 'romanDrop', -40, 40, S.hyphenDrop ?? 10, pct)); if (k === 'roman') body.append(sl('Espaço entre letras', 'romanGap', 5, 80, 30, (v) => v + '%')); qkKeys.push(['romanSufSize', 100]); }
         body.insertBefore(presetsRow(k, draw), body.children[1]);
+        body.append(el('div', { class: 'qk-row' }, el('span', {}, 'Nesta nota'), chip('Recuperar padrão', false, () => this.qkLearnAsk(k, draw), 'Lê os atalhos deste tipo já colocados nesta nota e volta os ajustes para o padrão que eles usam'))); /* v2.12 */
       } else if (tab === 'look') {
         /* v1.91: aba "Estilo" — atalho, escrita depois e colchete, cada um com cor e espessura, para todas as notas ou só nesta (pedido: o
            painel repetia espessura em 3 lugares e o padrão da nota não tinha cor) */
