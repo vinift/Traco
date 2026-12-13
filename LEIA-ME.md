@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.10.1
+
+- **Reorganizar com caixas de marcar:** "Mais importantes primeiro" e "Tirar as fora do foco" agora são caixas no topo do Reorganizar e valem JUNTO com a opção escolhida embaixo ("Só as que não fiz", "As que não fiz + as que errei" ou "Todas"). As caixas ficam lembradas para a próxima vez, e os números de cada opção já descontam as fora do foco quando a caixa está marcada.
+
 ## Novidades da v2.10.0
 
 - **Foco do concurso (Agente da PF):** cada questão dos cadernos ganha uma pílula de prioridade — **★★★ / ★★☆ / ★☆☆ PF** ou **Fora do foco** (cinza). A nota soma o peso da matéria na prova da PF (Informática, Contabilidade e Estatística no topo; Raciocínio Lógico e Português no meio; jurídicas embaixo), banca Cebraspe, questão da PF (ou de outra carreira policial), ano recente e formato Certo/Errado. Toque na pílula para ver os motivos.

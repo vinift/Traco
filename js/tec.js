@@ -399,7 +399,7 @@ const Tec = {
      última resposta errada/com dúvida) e gera um PDF: cada questão recortada do original (embedPage, continua vetor) com uma
      faixa de cabeçalho própria (número · assunto · banca) e o número novo por cima do antigo. Devolve {bytes, tec} — tec já
      com os retângulos no PDF novo (não precisa reconhecer de novo). */
-  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, order = 'mix', sp = 'none', notes = null, group = true, regroup = false } = {}, onStep = () => {}) {
+  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, order = 'mix', sp = 'none', notes = null, group = true, regroup = false, focus = false } = {}, onStep = () => {}) {
     const lib = await PdfCache.loadLib(), PL = await loadPdfLib(), out = await PL.PDFDocument.create(), seen = this.seen();
     const font = await out.embedFont(PL.StandardFonts.Helvetica), bold = await out.embedFont(PL.StandardFonts.HelveticaBold);
     const items = [], byId = new Set();
@@ -419,9 +419,9 @@ const Tec = {
       for (let i = items.length - 1; i >= 0; i--) if (items[i].q.est) { const k = kOf(items[i]); if (k && K.has(k)) items.splice(i, 1); } }
     /* v1.27: 'redo' = última resposta errada ou com dúvida (caderno de erros); 'everwrong' = já errou alguma vez */
     const ever = new Set(); if (filter === 'everwrong') for (const x of (StudyTimer.log && StudyTimer.log.qa) || []) if (x[6] === 'tec' && x[8] && !x[1]) ever.add(x[8]);
-    const stOk = ({ q }) => { const s = seen.get(q.id); return filter === 'new' ? !s : filter === 'newwrong' ? !s || !s.ok || s.d : filter === 'redo' ? this.revDue(q.id) /* v1.84: revisão espaçada */ : filter === 'everwrong' ? ever.has(q.id) || (!!s && !!s.d) : filter === 'focus' ? !PFoco.of(q).off /* v2.10.0 */ : true; };
+    const stOk = ({ q }) => { const s = seen.get(q.id); return filter === 'new' ? !s : filter === 'newwrong' ? !s || !s.ok || s.d : filter === 'redo' ? this.revDue(q.id) /* v1.84: revisão espaçada */ : filter === 'everwrong' ? ever.has(q.id) || (!!s && !!s.d) : true; };
     const matCount = {}; for (const it of items) if (stOk(it)) matCount[it.q.mat || '—'] = (matCount[it.q.mat || '—'] || 0) + 1; /* v1.26: matérias (para os chips do caderno de erros), já com o filtro de situação */
-    let list = items.filter((it) => { if (skip && skip.has(it.q.id)) return false; if (only && !only.has(it.q.id)) return false; if (mats && mats.length && !mats.includes(it.q.mat || '—')) return false; return stOk(it); });
+    let list = items.filter((it) => { if (skip && skip.has(it.q.id)) return false; if (focus && typeof PFoco !== 'undefined' && PFoco.of(it.q).off) return false; /* v2.10.1 */ if (only && !only.has(it.q.id)) return false; if (mats && mats.length && !mats.includes(it.q.mat || '—')) return false; return stOk(it); });
     if (keep) list.sort((a, b) => (keep[a.q.id] || 1e9) - (keep[b.q.id] || 1e9)); else if (order === 'prio' && typeof PFoco !== 'undefined') list = PFoco.order(list); /* v2.10.0: mais estrelas primeiro, fora do foco no fim */ else if (order === 'seq') list.sort((a, b) => a.si - b.si || +a.num - +b.num); /* v1.37: em ordem = a ordem dos PDFs (os novos no fim) e a de dentro de cada um */ else for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
     if (!keep && order !== 'seq' && order !== 'prio') this.spreadHi(list); /* v1.49: PF/PRF espalhadas pelo caderno */
     /* v1.68: questões com o MESMO enunciado (só muda o item final) ficam em sequência; as seguintes mostram só o item */
@@ -642,24 +642,29 @@ const Tec = {
   /* ⋯ da nota → "Reorganizar questões": monta OUTRO caderno com um filtro, a partir dos mesmos PDFs (o atual não muda) */
   /* v1.35: ⋯ → "Reorganizar questões" remonta ESTE caderno (antes criava outro) */
   reorgPop(note, anchor) {
-    const T = note.tec, srcs = T.srcs || [{ name: note.title, blobId: T.blob }], keep = {}; if (T.built) for (const [n, q] of Object.entries(T.q)) keep[q.id] = +n;
-    const go = async (filter, lab) => {
-      closePop(); if (this._mounting) return;
-      if (!(await confirmBox('Reorganizar este caderno', filter === 'new' ? 'As questões que você já fez saem deste caderno (continuam no histórico e no caderno de erros). O que você escreveu nas que ficam vai junto com elas.' : 'As que você já respondeu aqui voltam limpas, para fazer de novo (o histórico continua). O que você escreveu nas não respondidas vai junto com elas.', 'Reorganizar'))) return;
+    const T = note.tec, S = Store.settings, srcs = T.srcs || [{ name: note.title, blobId: T.blob }], keep = {}; if (T.built) for (const [n, q] of Object.entries(T.q)) keep[q.id] = +n;
+    const pfOn = typeof PFoco !== 'undefined' && PFoco.on(), prio = () => pfOn && !!S.reorgPrio, foc = () => pfOn && !!S.reorgFocus; /* v2.10.1: caixas que valem junto com a opção escolhida (lembradas) */
+    const go = async (filter, lab0) => {
+      closePop(); if (this._mounting) return; const P = prio(), F = foc(), lab = lab0 + (P ? ' · prioridade' : '') + (F ? ' · sem as fora do foco' : '');
+      if (!(await confirmBox('Reorganizar este caderno', (filter === 'new' ? 'As questões que você já fez saem deste caderno (continuam no histórico e no caderno de erros). O que você escreveu nas que ficam vai junto com elas.' : 'As que você já respondeu aqui voltam limpas, para fazer de novo (o histórico continua). O que você escreveu nas não respondidas vai junto com elas.')
+        + (P ? ' As mais importantes (★★★) vêm primeiro.' : '') + (F ? ' As fora do foco ficam de fora (voltam se você reorganizar sem marcar essa caixa).' : ''), 'Reorganizar'))) return;
       this._mounting = true;
       this._H = Progress.open('Reorganizando o caderno', { unit: 'passos', phase: lab }); /* v2.7.0 */
-      try { const r = await this.remount(note, srcs, { filter, keep: filter === 'all' || !T.built ? null : keep, skip: note.tecDrop && note.tecDrop.length ? new Set(note.tecDrop) : null });
+      try { const r = await this.remount(note, srcs, { filter, focus: F, order: P ? 'prio' : filter === 'all' || this.ordOf(T) === 'prio' ? 'mix' : undefined, keep: filter === 'all' || !T.built || P ? null : keep, skip: note.tecDrop && note.tecDrop.length ? new Set(note.tecDrop) : null });
         if (r.empty) { this._H.close(); toast('Nenhuma questão nesse filtro — você já fez todas 🎉', 3000); } else this._H.ok(`${r.R.n} questões no caderno (${lab})`);
       } catch (e) { logError(e, 'reorganizar caderno'); this._H.fail('Não deu para reorganizar: ' + e.message); }
       finally { this._mounting = false; this._H = null; }
     };
-    const M = this.seen(), ids = Object.values(T.q).map((q) => q.id), nNew = ids.filter((id) => !M.get(id)).length, nWrong = ids.filter((id) => { const s = M.get(id); return s && (!s.ok || s.d); }).length;
-    const b = (lab, sub, fn) => { const x = el('button', { class: 'nm-item', onclick: fn }); x.append(iconEl('refresh'), el('span', {}, lab, el('small', {}, sub))); return x; };
-    openPop(anchor, el('div', { class: 'nmenu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Reorganizar questões'), el('small', {}, 'remonta este caderno'))),
-      el('div', { class: 'nm-list' }, b('Só as que não fiz', `${nNew} questões`, () => go('new', 'só as não feitas')), b('As que não fiz + as que errei', `${nNew + nWrong} questões (erradas ou com dúvida: ${nWrong})`, () => go('newwrong', 'não feitas e erradas')), b('Todas, embaralhadas de novo', `${ids.length} questões`, () => go('all', 'embaralhadas')),
-        ...(typeof PFoco !== 'undefined' && PFoco.on() ? (() => { const off = Object.values(T.q).filter((q) => PFoco.of(q).off).length; /* v2.10.0: foco do concurso */
-          return [b('Mais importantes primeiro (Prioridade PF)', 'mesmas questões: ★★★ no começo, fora do foco no fim', () => { closePop(); this.setOrder(note, 'prio'); }),
-            b('Tirar as fora do foco', off ? `${off} de ${ids.length} saem (voltam em "Todas")` : 'nenhuma fora do foco neste caderno', () => { closePop(); if (off) this.focusOut(note); })]; })() : []))));
+    const M = this.seen(), b = (lab, sub, fn) => { const x = el('button', { class: 'nm-item', onclick: fn }); x.append(iconEl('refresh'), el('span', {}, lab, el('small', {}, sub))); return x; }, list = el('div', { class: 'nm-list' });
+    const paint = () => {
+      const Q = Object.values(T.q).filter((q) => !foc() || !PFoco.of(q).off), ids = Q.map((q) => q.id), nNew = ids.filter((id) => !M.get(id)).length, nWrong = ids.filter((id) => { const s = M.get(id); return s && (!s.ok || s.d); }).length, off = pfOn ? Object.values(T.q).filter((q) => PFoco.of(q).off).length : 0;
+      const box = (k, t, sub) => { const cb = el('input', { type: 'checkbox' }); cb.checked = !!S[k]; cb.onchange = () => { S[k] = cb.checked; Store.saveSettings(); paint(); }; return el('label', { class: 'nm-chk' }, cb, el('span', {}, t, el('small', {}, sub))); };
+      list.innerHTML = '';
+      if (pfOn) list.append(el('div', { class: 'nm-chks' }, box('reorgPrio', 'Mais importantes primeiro', '★★★ no começo, fora do foco no fim'), box('reorgFocus', 'Tirar as fora do foco', off ? `${off} deste caderno saem` : 'nenhuma fora do foco aqui')));
+      list.append(b('Só as que não fiz', `${nNew} questões`, () => go('new', 'só as não feitas')), b('As que não fiz + as que errei', `${nNew + nWrong} questões (erradas ou com dúvida: ${nWrong})`, () => go('newwrong', 'não feitas e erradas')), b(prio() ? 'Todas' : 'Todas, embaralhadas de novo', foc() ? `${ids.length} questões deste caderno (+ as das aulas/PDFs que estiverem no foco)` : `${Object.keys(T.q).length} questões`, () => go('all', prio() ? 'todas' : 'embaralhadas')));
+    };
+    paint();
+    openPop(anchor, el('div', { class: 'nmenu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Reorganizar questões'), el('small', {}, 'remonta este caderno'))), list));
   },
   /* ===== v1.26: caderno de respostas (nota "inteligente") =====
      note.bank = {mats: [matérias] | null (todas), st: 'all'|'new'|'newwrong', all: {matéria: nº}, ink: {idTEC: [elementos com y

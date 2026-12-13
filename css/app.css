@@ -2468,3 +2468,9 @@ html.booting,html.booting body{background:var(--home)}
 .pl-pfi.off{color:var(--muted);text-decoration:line-through}
 .pl-pf small{color:var(--muted)}
 .pl-pfi.over{color:#c2410c;font-weight:600}
+/* v2.10.1: caixas do Reorganizar (prioridade / sem as fora do foco) */
+.nm-chks{display:flex;flex-direction:column;gap:2px;padding:4px 6px 8px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.nm-chk{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:10px;cursor:pointer}
+.nm-chk input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.nm-chk span{display:flex;flex-direction:column;font-size:14px}
+.nm-chk small{color:var(--muted);font-size:12px}
