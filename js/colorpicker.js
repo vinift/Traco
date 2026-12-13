@@ -91,6 +91,13 @@ function colorPop(anchor, current, onPick, palette = PALETTE, opts = {}) {
       if (gc.length) { let gn = ''; try { gn = (UI.group() || {}).name || ''; } catch (_) {}
         body.append(card(el('span', { class: 'lbl-sm' }, 'Grupo atual', gn ? el('b', {}, ' · ' + gn) : null), gc, null, 'grp')); }
       { const r = recCard(); if (r) body.append(r); }
+      if (opts.fades && typeof Fades !== 'undefined') { /* v2.9.0: degradês (cor da seleção: formas e traços da caneta) */
+        const F = Object.entries(Fades.all()).filter(([, f]) => f && f.c && f.c.length > 1), g = el('div', { class: 'cpk-sw' });
+        for (const [id, f] of F) g.append(el('button', { class: 'cdot cpk-fade', style: { background: Fades.css(f) }, title: 'Degradê: ' + f.c.join(' → '), onclick: () => { closePop(); opts.fades(id); } }));
+        const nw = el('button', { class: 'cdot cpk-fade-new', title: 'Novo degradê', onclick: () => { closePop(); const id = Fades.create(current && current[0] === '#' ? current : '#1c6b80'); Fades.edit(id).then((r) => { if (r === 'del') delete Fades.all()[id]; else opts.fades(id); Store.saveSettings(); }); } }, '+'); /* aplica uma vez, ao tocar em Pronto */
+        g.append(nw);
+        body.append(el('div', { class: 'cpk-card' }, el('div', { class: 'cpk-pal' }, el('span', { class: 'lbl-sm' }, 'Degradês')), g));
+      }
       if (palette !== PALETTE && palette.length) body.append(card(el('span', { class: 'lbl-sm' }, 'Sugestões'), palette)); /* paletas próprias de quem chamou (pasta, post-it, células…) */
       for (const [name, cols] of READY_PALETTES) { if (hid().includes(name)) continue;
         const add = opts.tool && UI.colorList ? el('button', { class: 'btn ghost cpk-addall', title: 'Adicionar todas estas cores à barra', onclick: () => { let n = 0; for (const c of cols) n += UI.addColorTo(opts.tool, c) ? 1 : 0; UI.save(); UI.renderOptions(); toast(n ? `${n} cor(es) adicionadas à barra` : 'Essas cores já estão na barra', 1500); } }, '+ barra') : null;

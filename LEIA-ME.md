@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.9.0
+
+- **Degradê nas formas já desenhadas:** selecione formas (retângulo, círculo, seta, linha, colchete…) com o laço → botão de cor → cartão **"Degradês"**. Tocar num degradê aplica a cor ao longo do contorno (o preenchimento fica como está). Com várias formas, o degradê continua de uma para a outra. Também vale para traços da caneta selecionados; texto e marca-texto não mudam. O "+" do cartão cria um degradê novo e aplica ao tocar em Pronto. Desfaz com o desfazer.
+
 ## Novidades da v2.8.0
 
 - **Recuperar carimbos das notas:** quem perdeu os carimbos (ex.: ao perder as configurações) pode trazê-los de volta a partir dos que já estão nas notas.

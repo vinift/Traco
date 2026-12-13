@@ -1103,6 +1103,15 @@ const Editor = {
   },
   pasteElements(els) { const keep = this.clip; this.clip = clone(els); this.paste(); this.clip = keep; UI.renderOptions(); },
   /* recortar imagem: direto na página (js/crop.js) */
+  /* v2.9.0: degradê nos itens selecionados — formas (contorno, Fades.drawShape) e traços da caneta (Fades.draw), no modo "dentro do
+     traço" ('len'): começa na 1ª cor e continua de um item para o outro na ordem da página (como letras seguidas). Texto e
+     marca-texto ficam como estão. Um passo no desfazer. */
+  fadeable(e) { return !e.lock && ((e.type === 'shape' && Fades.shapeOutline(e)) || (e.type === 'stroke' && e.tool === 'pen' && e.pts && e.pts.length >= 3)); },
+  fadeSel(id) {
+    const f = Fades.get(id); if (!f || !f.c || f.c.length < 2) return; const page = this.pageById(this.sel.pageId), p = Math.max(10, f.p || 200), cyc = p * f.c.length; let o = 0, n = 0;
+    for (const e of this.selElements()) { if (!this.fadeable(e)) continue; this.recReplace(page, e, { ...e, color: f.c[0], fade: { c: f.c.slice(), p, o: Math.round(o * 10) / 10 } }); o = (o + (e.type === 'shape' ? Fades.shapeLen(e) : Fades.len(e.pts))) % cyc; n++; }
+    if (n) { this.opCommit(); this.requestRender(); }
+  },
   recolorSel(color) {
     const page = this.pageById(this.sel.pageId);
     for (const e of this.selElements()) if (!e.lock && ['stroke', 'shape', 'text'].includes(e.type) && !e.sticky) { /* v1.7: post-it muda pela cor do papel */ const { fade, ...r } = e; this.recReplace(page, e, { ...r, color }); } /* v0.38: cor nova tira o degradê */

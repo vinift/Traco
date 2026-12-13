@@ -802,7 +802,7 @@ const UI = {
       }
     }
     else {
-      const cb = B('palette', 'Mudar cor', () => colorPop(cb, (Editor.selElements()[0] || {}).color || '#000000', (c) => Editor.recolorSel(c), PALETTE, { alpha: true }));
+      const cb = B('palette', 'Mudar cor', () => colorPop(cb, (Editor.selElements()[0] || {}).color || '#000000', (c) => Editor.recolorSel(c), PALETTE, { alpha: true, fades: Editor.selElements().some((e) => Editor.fadeable(e)) ? (id) => Editor.fadeSel(id) : null }));
       if (Editor.selElements().some((e) => e.type === 'shape' && !['line', 'arrow', 'path'].includes(e.kind) && !(e.kind === 'poly' && !e.closed))) { const fb2 = B('fill', 'Preenchimento (cor e opacidade)', () => this.fillPop(fb2)); } /* v1.84 */
     }
     if (Editor.selElements().some((e) => (e.type === 'stroke' || e.type === 'shape') && !e.lock)) { const wb = B('line', 'Espessura e tipo de linha', () => this.selWidthPop(wb)); }
