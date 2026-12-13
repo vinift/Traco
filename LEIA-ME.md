@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.12.1
+
+- **App que não abria com "Erro ao iniciar: Plugins is not defined":** aconteceu porque o app atualizou bem no meio da publicação do site e recebeu um arquivo incompleto. Agora, se faltar um arquivo ao abrir, o app apaga a cópia offline dos arquivos do programa e busca tudo de novo sozinho, uma vez. Se ainda assim falhar, aparece o erro com o botão **"Buscar os arquivos de novo"**. As notas, os PDFs recentes e as fontes não são apagados.
+
 ## Novidades da v2.12.0
 
 - **Recuperar padrão em todos os atalhos:** hífen, bolinha, seta, caixa, número e letra ganharam o mesmo botão do romano. Fica na telinha do atalho → aba Tamanho → **"Recuperar padrão"**. O app lê os atalhos daquele tipo na nota aberta, mostra os padrões encontrados com uma prévia (o mais usado primeiro) e o escolhido volta a ser o ajuste: tamanho ou comprimento, altura no quadrado, ponta da seta, sinal do número/letra (ponto, hífen, parêntese) com tamanho e distância, posição, cor, cor do sinal e espessura. O romano também aparece nessa aba.
