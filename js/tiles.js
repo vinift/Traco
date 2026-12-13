@@ -9,6 +9,14 @@ const _oid = new WeakMap(); let _oidN = 1;
 function oid(o) { if (!o || typeof o !== 'object') return 0; let n = _oid.get(o); if (!n) { n = _oidN++; _oid.set(o, n); } return n; }
 
 Object.assign(Editor, {
+  /* v2.6.8: a tinta ao vivo do Android fica na posição EXATA; os blocos ficam em pixels inteiros (câmera e página arredondadas cada uma
+     por si, placeTile/natScene) → o traço gravado aparecia até 1 px do aparelho ao lado e "mudava" ao soltar a caneta. Ao encostar a
+     caneta, a câmera anda < 0,5 px do aparelho para que, nesta página, round(o·s) + round(−cam·s) = (o − cam)·s. */
+  pxSnap(pi) {
+    const s = this.cam.z * this.dpr, L = this._curLvl; if (L != null && Math.abs(L - s) > 1e-6) return; const inf = this.note.mode === 'infinite', o = inf ? { x: 0, y: 0 } : this.layout[pi]; if (!o) return;
+    const fix = (ov, c) => { const a = ov * s, g = a - Math.round(a), t0 = -c * s; let t = Math.round(t0 + g) - g; if (g < -0.499) t -= 1e-4; /* round(t) − t = g */ return Math.abs(t - t0) < 1e-4 ? c : -t / s; };
+    const x = fix(o.x, this.cam.x), y = fix(o.y, this.cam.y); if (x === this.cam.x && y === this.cam.y) return; this.cam.x = x; this.cam.y = y; this.requestRender();
+  },
   // memória: cada bloco tem 1 MB; o Chrome do Android derruba a tela (barras somem) se a memória de desenho estoura
   /* v0.23.3: limite de blocos (cada um ~1 MB). "Alta" (padrão) dá espaço para a página atual inteira ficar nítida ao tirar o zoom; "econômica" = limite antigo */
   /* v0.24.1: "Econômica" (padrão) volta à memória de antes da v0.23.1 — as barras piscavam no zoom com dois dedos (memória de desenho cheia no Android).

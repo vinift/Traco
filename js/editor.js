@@ -767,7 +767,7 @@ const Editor = {
       const q = a.pts; a.straight = true;
       a.shape = { id: uid(), type: 'shape', kind: 'line', x1: q[0], y1: q[1], x2: q[0], y2: q[1], color: a.color, width: a.width, fill: null, dash: a.dash };
     }
-    if (a.tool === 'pen' && e.pointerType === 'pen' && a.inc && !a.fade && !a.snap && !a.straight && Native.inkOk()) a.nat = Native.inkGo(this, a); /* v1.0: app nativo — a tinta ao vivo é desenhada pelo Android */
+    if (a.tool === 'pen' && e.pointerType === 'pen' && a.inc && !a.fade && !a.snap && !a.straight && Native.inkOk()) { if (this.pxSnap) this.pxSnap(pi); a.nat = Native.inkGo(this, a); } /* v1.0: app nativo — a tinta ao vivo é desenhada pelo Android */
     this.drawLiveStroke();
   },
   addDrawPoint(ev) {

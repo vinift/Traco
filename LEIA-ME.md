@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.6.8
+
+- **As letras não mudam mais ao soltar a caneta (app nativo):** a tinta que aparece enquanto você escreve e o traço que fica gravado na página caíam em posições diferentes por até 1 pixel. Por isso, ao levantar a caneta, a letra parecia engrossar um pouco e andar para o lado. Agora, ao encostar a caneta, a página faz um ajuste invisível (menos de meio pixel) para que os dois coincidam.
+
 ## Novidades da v2.6.7
 
 - **Barra da seleção nunca fica por baixo das barras da esquerda:** ao selecionar algo perto da margem, a barra preta (copiar, recortar, excluir…) e as setinhas de ajuste começam sempre à direita da barra de ferramentas e da de cores. O mesmo vale para a barra do recorte de imagem.
