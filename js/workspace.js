@@ -614,7 +614,13 @@ Object.assign(Editor, {
     const b0 = elBBox(strokes[idx]); let left = b0.x, top = b0.y, bot = b0.y + b0.h, right = b0.x + b0.w;
     for (let i = idx - 1; i >= 0 && idx - i < 80; i--) { const c = elBBox(strokes[i]); if (!c) continue; const h = Math.max(8, bot - top), ov = Math.min(bot, c.y + c.h) - Math.max(top, c.y); if (ov < -0.15 * h) break;
       const gap = left - (c.x + c.w); if (gap > Math.max(5, 0.32 * h)) break; if (c.x > left + 2 * h) break; left = Math.min(left, c.x); right = Math.max(right, c.x + c.w); top = Math.min(top, c.y); bot = Math.max(bot, c.y + c.h); }
-    return { page, left, right };
+    /* v2.6.6: o avançar mede pela ÚLTIMA LETRA DA LINHA (a mais à direita), não pelo último traço feito — corrigir/acentuar uma
+       palavra anterior não muda mais onde a página para. Traços da mesma linha = centro dentro da faixa da palavra e altura ≤ 2,5×
+       a linha; vai para a direita enquanto o vão for ≤ 3× a altura (não pula para outra coluna). */
+    const h = Math.max(8, bot - top), mid = [];
+    for (const s of strokes) { const c = elBBox(s); if (!c || c.h > 2.5 * h) continue; const cy = c.y + c.h / 2; if (cy < top - 0.15 * h || cy > bot + 0.15 * h) continue; mid.push(c); }
+    mid.sort((a, b) => a.x - b.x); let end = right; for (const c of mid) { if (c.x + c.w <= end) continue; if (c.x > end + 3 * h) break; end = c.x + c.w; }
+    return { page, left, right: end, word: right };
   },
   advanceWrite(auto) {
     const w = this.lastWordLeft(); if (!w) { if (!auto) toast('Escreva algo com a caneta primeiro', 1600); return; }

@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.6.6
+
+- **Botão de avançar a escrita mede pela última letra da linha:** antes ele usava o último traço que você fez — se você voltava para corrigir ou pôr acento numa palavra anterior, a página parava no lugar errado. Agora ele procura a letra mais à direita da linha em que você está escrevendo, então o espaço livre para continuar fica sempre no mesmo ponto da tela. A opção em Configurações passou a se chamar "Onde a última letra da linha para ao avançar".
+
 ## Novidades da v2.6.5
 
 - Flashcards → Todos os cartões → **♻️ Recomeçar do zero**. Apaga todos os cartões e deixa as notas e questões virarem cartão de novo. O app guarda uma cópia: o botão "Restaurar cópia" traz a lista antiga de volta.
