@@ -2425,3 +2425,7 @@ html.booting,html.booting body{background:var(--home)}
 .fc-freeall{align-self:flex-start;margin-bottom:4px}
 /* v2.6.5: recomeçar flashcards do zero */
 .fc-reset{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:22px 0 8px}
+/* v2.6.7: espessuras (traço + número) com o mesmo halo dos ícones nas barras de vidro — no tema escuro sobre a folha branca os números cinza sumiam */
+#editor:not(.noglass) :is(.subrail,.hbar) .wchip .n{color:var(--chfg);font-weight:600;text-shadow:0 0 1px var(--ch),0 0 2px var(--ch),0 0 3px var(--ch),0 0 6px var(--ch)}
+#editor:not(.noglass) :is(.subrail,.hbar) .wchip .ln{box-shadow:0 0 0 1px var(--ch),0 0 4px var(--ch)}
+#editor:not(.noglass) :is(.subrail,.hbar) .wchip.sel .n{color:var(--chacc)}

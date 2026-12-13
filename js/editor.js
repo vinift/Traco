@@ -178,6 +178,8 @@ const Editor = {
   },
   /* quanto as barras da esquerda (ferramentas + cores) entram por cima de uma tela (px a partir da borda esquerda dela) */
   barsOver(st) { let x = 0; for (const id of ['rail', 'subrail']) { const n = document.getElementById(id); if (!n || !n.offsetWidth || getComputedStyle(n).display === 'none') continue; const r = n.getBoundingClientRect(); if (r.right > st.left && r.left < st.left + 40 + (r.width || 0) * 2) x = Math.max(x, r.right - st.left); } return x; },
+  /* v2.6.7: borda esquerda livre para barras flutuantes (selBar/cropBar): à direita do rail/subrail visíveis agora */
+  barsLeft() { const st = this.stage.getBoundingClientRect(), x = this.barsOver(st); return Math.max(6, x + 8); },
   resetMargins() { this._mg = null; this._mgMax = 0; },
   /* a folha (na largura atual) cabe entre as margens? então a rolagem lateral trava */
   /* v0.33: tela infinita → volta ao ponto de partida (origem no canto de cima, como ao criar a nota), animando e mantendo o zoom */
@@ -397,7 +399,7 @@ const Editor = {
     bar.classList.remove('hidden'); bar.dataset.n = this.sel.ids.size;
     const bw = bar.offsetWidth, bh = bar.offsetHeight;
     let y = box.y - bh - 52; if (y < 6) y = box.y + box.h + 16; if (y + bh > this.H - 6) y = clamp(box.y + 10, 6, this.H - bh - 6);
-    bar.style.left = clamp(box.x + box.w / 2 - bw / 2, 6, this.W - bw - 6) + 'px'; bar.style.top = y + 'px';
+    const lo = this.barsLeft(); bar.style.left = Math.max(lo, Math.min(box.x + box.w / 2 - bw / 2, this.W - bw - 6)) + 'px'; bar.style.top = y + 'px'; /* v2.6.7: nunca por baixo das barras da esquerda */
     if (pad && !this.readOnly && !this.selLocked() && !this.vEditEl() && !this.tableCells()) this.placePad(pad, box, { x: parseFloat(bar.style.left), y, w: bw, h: bh });
   },
   /* v1.78: setinhas (cruz) embaixo da seleção; sem espaço, à direita, à esquerda ou em cima — sem cobrir a barra da seleção */
@@ -407,7 +409,7 @@ const Editor = {
     const over = (x, y) => x < sb.x + sb.w && x + pw > sb.x && y < sb.y + sb.h && y + ph > sb.y;
     const cx = box.x + box.w / 2 - pw / 2, cy = box.y + box.h / 2 - ph / 2;
     const opts = [[cx, box.y + box.h + g], [box.x + box.w + g, cy], [box.x - pw - g, cy], [cx, box.y - ph - g - 34]];
-    let pos = opts.find(([x, y]) => x >= 6 && y >= 6 && x + pw <= W - 6 && y + ph <= H - 6 && !over(x, y));
+    let pos = opts.find(([x, y]) => x >= this.barsLeft() && y >= 6 && x + pw <= W - 6 && y + ph <= H - 6 && !over(x, y));
     if (!pos) pos = [clamp(opts[0][0], 6, W - pw - 6), clamp(opts[0][1], 6, H - ph - 6)];
     pad.style.left = pos[0] + 'px'; pad.style.top = pos[1] + 'px';
   },

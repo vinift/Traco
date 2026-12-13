@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.6.7
+
+- **Barra da seleção nunca fica por baixo das barras da esquerda:** ao selecionar algo perto da margem, a barra preta (copiar, recortar, excluir…) e as setinhas de ajuste começam sempre à direita da barra de ferramentas e da de cores. O mesmo vale para a barra do recorte de imagem.
+- **Espessuras mais legíveis no vidro:** os números e os tracinhos das espessuras (barra de baixo e barra de cores) ganharam o mesmo brilho em volta que os ícones já tinham. No tema escuro, por cima da folha branca, eles não somem mais.
+
 ## Novidades da v2.6.6
 
 - **Botão de avançar a escrita mede pela última letra da linha:** antes ele usava o último traço que você fez — se você voltava para corrigir ou pôr acento numa palavra anterior, a página parava no lugar errado. Agora ele procura a letra mais à direita da linha em que você está escrevendo, então o espaço livre para continuar fica sempre no mesmo ponto da tela. A opção em Configurações passou a se chamar "Onde a última letra da linha para ao avançar".

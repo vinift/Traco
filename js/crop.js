@@ -160,7 +160,7 @@ Object.assign(Editor, {
     const hs = this.cropHandles(), xs = hs.map((q) => q[1]), ys = hs.map((q) => q[2]);
     const bx1 = Math.min(...xs), bx2 = Math.max(...xs), by1 = Math.min(...ys), by2 = Math.max(...ys), bw = bar.offsetWidth, bh = bar.offsetHeight;
     let y = by1 - bh - 22; if (y < 6) y = by2 + 22; if (y + bh > this.H - 6) y = clamp(by1 + 10, 6, this.H - bh - 6);
-    bar.style.left = clamp((bx1 + bx2) / 2 - bw / 2, 6, Math.max(6, this.W - bw - 6)) + 'px'; bar.style.top = y + 'px';
+    bar.style.left = Math.max(this.barsLeft(), Math.min((bx1 + bx2) / 2 - bw / 2, this.W - bw - 6)) + 'px'; /* v2.6.7 */ bar.style.top = y + 'px';
   },
   buildCropBar() {
     this.removeCropBar();
