@@ -395,7 +395,7 @@ const Editor = {
     ctx.restore();
     }
     if (this.selTf || this.tPreview) { bar.classList.add('hidden'); return; } /* v1.78: as setinhas também somem enquanto move */
-    if (bar.classList.contains('hidden') || bar.dataset.n !== String(this.sel.ids.size)) UI.buildSelBar();
+    if (bar.classList.contains('hidden') || bar.dataset.n !== String(this.sel.ids.size)) { try { UI.buildSelBar(); } catch (err) { logError(err, 'barra da seleção'); this.tsel = null; } } /* v2.7.1: erro na barra não apaga mais o desenho da nota */
     bar.classList.remove('hidden'); bar.dataset.n = this.sel.ids.size;
     const bw = bar.offsetWidth, bh = bar.offsetHeight;
     let y = box.y - bh - 52; if (y < 6) y = box.y + box.h + 16; if (y + bh > this.H - 6) y = clamp(box.y + 10, 6, this.H - bh - 6);

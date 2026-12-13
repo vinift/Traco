@@ -659,6 +659,15 @@ const UI = {
       }
       draw();
     };
+    if (!isTool && cur()) { /* v2.7.1: linha de título também numa tabela já criada */
+      const has = Tables.hasTitle(cur());
+      p.append(el('div', { class: 'tp-sub' }, 'Peças'));
+      p.append(this.switchRow('Linha de título', 'Uma célula de ponta a ponta em cima', has, async (v) => {
+        const e = cur(); if (!e || v === Tables.hasTitle(e)) return;
+        if (!v && Tables.inkInRow(page, e, 0) && !(await confirmBox('A linha de título tem escrita. Tirar a linha e apagar essa escrita?', 'Tirar'))) { this.buildPanel(); return; }
+        Editor.tableOp((t) => (v ? Tables.addTitle(t) : Tables.delTitle(t))); this.buildPanel();
+      }));
+    }
     p.append(...this.sliderRows('Contagem de colunas', T.cols, 1, 20, 1, (v) => v, count('c')));
     p.append(...this.sliderRows('Contagem de linhas', T.rows, 1, 40, 1, (v) => v, count('r')));
     p.append(...this.sliderRows('Largura da borda', T.bw, 0.5, 10, 0.5, (v) => fmtW(v), (v) => set({ bw: v })));
@@ -778,7 +787,7 @@ const UI = {
   buildSelBar() {
     const bar = $('#selBar'); bar.innerHTML = '';
     const B = (ic, title, fn) => { const b = el('button', { class: 'icon-btn', title, onclick: fn }); b.innerHTML = icon(ic); bar.append(b); return b; };
-    const te = Editor.tableCells(), ts = Editor.tsel;
+    const te = Editor.tableCells(), ts = te ? Editor.tselFit(Tables.up(te)) : Editor.tsel; /* v2.7.1 */
     if (te && ts && ts.id === te.id) return this.buildCellBar(bar, B, te, ts);
     if (Editor.selLocked()) { // bloqueados: só desbloquear ou copiar
       B('unlock', 'Desbloquear', () => Editor.lockSel(false));

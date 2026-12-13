@@ -171,6 +171,17 @@ const Tables = {
   delCol(e) { if (e.cols < 2) return null; return this.deleteCols(e, e.cols - 1, e.cols - 1); },
   addRow(e) { const res = this.insertRows(this.up(e), e.rows, 1); for (const m of res.n.merges) if (m.rs > 1 && m.r + m.rs === e.rows) m.rs += 1; return res; }, /* coluna única (mesclada de cima a baixo) acompanha */
   delRow(e) { if (e.rows < 2) return null; return this.deleteRows(e, e.rows - 1, e.rows - 1); },
+  /* v2.7.1: linha de título numa tabela pronta — uma célula de ponta a ponta EM CIMA, marcada como título (e.cells t). A escrita
+     desce junto (tableOp → relayout). hasTitle: a 1ª linha já é uma célula só, de ponta a ponta, de título. */
+  hasTitle(e) { const u = this.up(e), I = this.info(u), b = I.blocks.get('0,0'); return !!(b && b.r2 === 0 && b.c2 === u.cols - 1 && I.cells['0,0'] && I.cells['0,0'].t && !I.gone.has('0,0')); },
+  addTitle(e) {
+    const res = this.insertRows(this.up(e), 0, 1), n = res.n, C = n.cols;
+    n.merges = (n.merges || []).filter((m) => m.r !== 0); if (C > 1) n.merges.push({ r: 0, c: 0, rs: 1, cs: C });
+    const cs = {}; for (const [k, v] of Object.entries(n.cells || {})) if (!k.startsWith('0,')) cs[k] = v; cs['0,0'] = { t: 1 }; n.cells = cs;
+    return { ...res, keepSel: false };
+  },
+  delTitle(e) { const r = this.deleteRows(this.up(e), 0, 0); return r && { ...r, keepSel: false }; },
+  inkInRow(page, e, row) { const u = this.up(e); return this.attached(page, u).some((x) => { const b = elBBox(x), cell = this.cellAt(u, b.x + b.w / 2, b.y + b.h / 2); return cell && cell.r === row; }); },
   hasInkAt(page, e, k) {
     const c = e.cols - 1, r = e.rows - 1;
     return this.attached(page, e).some((x) => { const b = elBBox(x), cell = this.cellAt(e, b.x + b.w / 2, b.y + b.h / 2); return cell && (k === 'c' ? cell.c === c : cell.r === r); });
@@ -420,7 +431,9 @@ Object.assign(Editor, {
     if (!t || !o || !G.on) { this._tg = null; return; }
     const u = Tables.up(t), I = Tables.info(u), bl = I.blocks.get(T.k); if (!bl || I.gone.has(T.k)) { this._tg = null; return; }
     const g = tableGrid(u), x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], pad = Math.min(8, (x1 - x0) * 0.1), y = g.ys[bl.r] + (g.ys[bl.r2 + 1] - g.ys[bl.r]) * G.pos;
-    const a = this.toScreen(x0 + pad + o.x, y + o.y), b = this.toScreen(x1 - pad + o.x, y + o.y), d = this.dpr;
+    let mx = 0, my = 0; const tf = this.selTf; if (tf && this.sel && this.sel.ids.has(T.id)) { if (tf.node || tf.rot != null || tf.sx !== 1 || tf.sy !== 1) return; mx = tf.dx; my = tf.dy; } /* v2.7.1: a guia acesa anda junto com a tabela (antes ficava no lugar antigo até soltar); redimensionando/girando some */
+    if (this.tPreview && this.tPreview.map.has(T.id)) return;
+    const a = this.toScreen(x0 + pad + o.x + mx, y + o.y + my), b = this.toScreen(x1 - pad + o.x + mx, y + o.y + my), d = this.dpr;
     ctx.save(); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.strokeStyle = u.bc || '#1c6b80'; ctx.globalAlpha = Math.min(0.9, Math.max(0.45, G.op * 2.4)); ctx.lineWidth = Math.max(1.4, Math.min(2.4, this.cam.z)); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
   },
   /* v2.6.3: botão "Alinhar a escrita" — em cada célula (ou só nas selecionadas, rng = tsel), a escrita vai para o meio na horizontal
@@ -533,9 +546,17 @@ Object.assign(Editor, {
     if (res.keepSel === false || !this.tsel) this.tsel = null; else if (res.tsel) this.tsel = { ...this.tsel, ...res.tsel };
     UI.buildSelBar(); this.requestRender();
   },
+  /* v2.7.1: seleção de células fora da tabela (excluiu linha/coluna, desfez…) → ajusta ao tamanho atual ou some. Antes a barra
+     quebrava (I.own[r] indefinido) dentro do desenho e a nota inteira ficava PRETA (relatório de 13/12, 12:05). */
+  tselFit(e) {
+    const t = this.tsel; if (!t) return null; if (!e || t.id !== e.id) return (this.tsel = null);
+    const R = e.rows, C = e.cols; if (t.r1 > R - 1 || t.c1 > C - 1 || t.r1 < 0 || t.c1 < 0) return (this.tsel = null);
+    if (t.mode === 'col') { t.r1 = 0; t.r2 = R - 1; } else if (t.mode === 'row') { t.c1 = 0; t.c2 = C - 1; }
+    t.r2 = Math.min(Math.max(t.r2, t.r1), R - 1); t.c2 = Math.min(Math.max(t.c2, t.c1), C - 1); return t;
+  },
   drawTableOverlay(box) {
     const e = this.selTable(); if (!e) { this.tsel = null; return; }
-    if (this.tsel && this.tsel.id !== e.id) this.tsel = null;
+    this.tselFit(e);
     const ctx = this.ctx, S = this.tableScreen(e), xs = S.xs, ys = S.ys, x0 = xs[0], y0 = ys[0], x1 = xs[xs.length - 1], y1 = ys[ys.length - 1];
     ctx.save();
     // faixas de seleção de colunas (em cima) e linhas (à esquerda)

@@ -144,8 +144,9 @@ Object.assign(Editor, {
     this.selTf = { ox: 0, oy: 0, sx: 1, sy: 1, dx: 0, dy: 0, free: true, node: n }; this.requestRender();
   },
   drawVEdit(box) {
-    const ctx = this.ctx, t = this.selTf, e = (t && t.node) || this.vEditEl(); if (!e) return;
+    const ctx = this.ctx, t = this.selTf, base = this.vEditEl(); let e = (t && t.node) || base; if (!e) return;
     ctx.save(); ctx.strokeStyle = VEDIT_COLOR; ctx.lineWidth = 1.2; ctx.setLineDash([6, 4]); ctx.strokeRect(box.x, box.y, box.w, box.h); ctx.setLineDash([]);
+    if (t && !t.node) { if (t.rot != null) { ctx.restore(); return; } e = transformEl(base, t); } /* v2.7.1: mover/redimensionar a forma inteira — os pontos laranjas acompanham (antes ficavam no lugar antigo até soltar) */
     const N = this.vNodesScreen(e);
     if (e.kind === 'poly' && !e.br || e.kind === 'path' || e.kind === 'rect' || e.kind === 'diamond' || e.kind === 'triangle') { /* contorno fino ligando os vértices */
       const V = N.filter((n) => n.t === 'v'); if (V.length > 1) { ctx.beginPath(); V.forEach((n, i) => (i ? ctx.lineTo(n.sx, n.sy) : ctx.moveTo(n.sx, n.sy))); if ((e.kind !== 'poly' && e.kind !== 'path') || e.closed) ctx.closePath(); ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 1.5; }

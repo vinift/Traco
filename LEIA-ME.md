@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.7.1
+
+- **Tela preta ao mexer em tabela (corrigido):** depois de excluir uma linha/coluna (ou desfazer) com células selecionadas, a seleção apontava para células que não existiam mais e a nota inteira parava de ser desenhada. Agora a seleção se ajusta ao tamanho da tabela, e um erro na barra da seleção não apaga mais a nota.
+- **Linha de título em tabela já criada:** no painel da tabela selecionada, "Peças → Linha de título" põe (ou tira) uma célula de ponta a ponta em cima; a escrita desce junto e dá para desfazer.
+- **Mover sem deixar rastro:** ao arrastar uma tabela, a guia acesa da célula vai junto (antes ficava no lugar antigo até soltar); o mesmo com as linhas e pontos laranjas de "editar pontos" das formas.
+
 ## Novidades da v2.7.0
 
 - **Janela de progresso igual à da restauração do Drive em todo o app:** em vez de avisos que piscam embaixo, as tarefas demoradas mostram uma janela no canto com barra, %, "x de y", tempo, quanto falta, o que está fazendo agora, botão Parar (quando dá para parar) e **– para minimizar** (vira uma pílula com a %). Vale para gerar PDF/imagens, enviar o PDF ao Drive, importar/inserir PDF, copiar e restaurar do tablet, arrumar o Drive, cadernos do TEC (montar, atualizar, reorganizar, adicionar questões, questões das aulas), recortar o comentário do Estratégia, reconhecer escrita, envio da aba IA e gerar flashcards.
