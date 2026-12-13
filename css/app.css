@@ -2474,3 +2474,5 @@ html.booting,html.booting body{background:var(--home)}
 .nm-chk input{width:20px;height:20px;accent-color:var(--accent);flex:none}
 .nm-chk span{display:flex;flex-direction:column;font-size:14px}
 .nm-chk small{color:var(--muted);font-size:12px}
+/* v2.11.0: recuperar padrão dos romanos */
+.rl-cv{border-radius:6px;align-self:flex-start;max-width:100%}

@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.11.0
+
+- **Recuperar o padrão dos números romanos:** na telinha do atalho → Romano → aba Sinal, botão **"Recuperar padrão"**. O app lê os números romanos do atalho na nota aberta e mostra os padrões que encontrou, o mais usado primeiro, com uma prévia de cada um. O escolhido volta a ser o ajuste do atalho: estilo (serifa única, serifado, sem serifa), tamanho, altura no quadrado, espaço entre letras, sinal (ponto, hífen, parêntese), tamanho e distância do sinal, posição, cor do número, cor do sinal e espessura.
+
 ## Novidades da v2.10.2
 
 - **Fim das linhas cortado no caderno de questões:** nos cadernos que misturam questões do TEC com as aulas do Estratégia, a largura do cartão saía da 1ª questão. Com "Mais importantes primeiro", uma questão da aula ia para a frente e as do TEC perdiam o fim das linhas à direita. Agora a largura é a maior entre as origens. Os cadernos com aula são remontados uma vez sozinhos ao abrir (respostas, escrita e ordem ficam).
