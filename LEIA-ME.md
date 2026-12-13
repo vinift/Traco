@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.10.2
+
+- **Fim das linhas cortado no caderno de questões:** nos cadernos que misturam questões do TEC com as aulas do Estratégia, a largura do cartão saía da 1ª questão. Com "Mais importantes primeiro", uma questão da aula ia para a frente e as do TEC perdiam o fim das linhas à direita. Agora a largura é a maior entre as origens. Os cadernos com aula são remontados uma vez sozinhos ao abrir (respostas, escrita e ordem ficam).
+
 ## Novidades da v2.10.1
 
 - **Reorganizar com caixas de marcar:** "Mais importantes primeiro" e "Tirar as fora do foco" agora são caixas no topo do Reorganizar e valem JUNTO com a opção escolhida embaixo ("Só as que não fiz", "As que não fiz + as que errei" ou "Todas"). As caixas ficam lembradas para a próxima vez, e os números de cada opção já descontam as fora do foco quando a caixa está marcada.
