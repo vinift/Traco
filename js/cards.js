@@ -42,10 +42,21 @@ const Cards = {
   newLimit() { const v = Store.settings.fcNew; return v == null ? this.NEW_DEF : Math.max(0, +v); },
   newLeft() { const D = this.D, k = this.dk(Date.now()); return Math.max(0, this.newLimit() - (D.day && D.day.d === k ? D.day.n : 0)); },
   subj(c) { return c.sb ? subjectOfNote('f:' + c.sb) : { key: '~', name: 'Sem matéria', color: 'var(--muted)' }; },
+  /* v2.13.0: efeito de desintegrar — o cartão vira poeira (pedaços da cor do cartão e do texto que voam para o lado e somem) */
+  dust(cd, done) {
+    try { const r = cd.getBoundingClientRect(), cs = getComputedStyle(cd.querySelector('.fc-face') || cd), bg = cs.backgroundColor || '#fff', fg = cs.color || '#333', N = 140, box = el('div', { class: 'fc-dust' });
+      box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+      for (let k = 0; k < N; k++) { const p = el('i'), sz = 4 + Math.random() * 9, x = Math.random() * r.width, y = Math.random() * r.height, d = (x / r.width) * 0.45 + Math.random() * 0.25;
+        p.style.cssText = `left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;background:${Math.random() < 0.18 ? fg : bg};--dx:${60 + Math.random() * 160}px;--dy:${-40 - Math.random() * 120}px;--r:${Math.random() * 360}deg;animation-delay:${d}s`; box.append(p); }
+      document.body.append(box); cd.classList.add('fc-dusting'); setTimeout(() => { box.remove(); done(); }, 1250); }
+    catch (e) { done(); }
+  },
   /* o que tem para hoje: revisões vencidas + novos até o limite do dia */
+  /* v2.13.0: pulado (⤼) = matéria que ainda não estudei → fica fora de tudo por SKIP_D dias (c.sk), sem nota */
+  SKIP_D: 7, skd(c) { return !!(c.sk && c.sk > Date.now()); },
   todo(sb) {
     const D = this.D; if (!D) return { rev: [], nw: [] }; const end = this.d0(Date.now()) + 864e5;
-    const ok = (c) => !c.sus && this.inSb(c, sb);
+    const ok = (c) => !c.sus && !this.skd(c) && this.inSb(c, sb);
     const rev = D.list.filter((c) => ok(c) && c.r + c.l > 0 && c.due < end).sort((a, b) => a.due - b.due);
     const nw = D.list.filter((c) => ok(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t).slice(0, this.newLeft());
     return { rev, nw };
@@ -381,9 +392,9 @@ const Cards = {
   study(sb, opt = {}) {
     if (opt.rev && sb == null && !opt.picked) return this.pickSubj(opt); /* v2.3.10: revisão geral começa escolhendo a matéria */
     const t = this.todo(sb); let q = [...t.rev, ...t.nw];
-    if (opt.free) { const have = new Set(t.rev.map((c) => c.id)), ok1 = (c) => !c.sus && this.inSb(c, sb) && !have.has(c.id); /* v2.5.1: estudo livre — vencidos, depois TODOS os novos (sem o limite do dia), depois o resto pelo vencimento */
+    if (opt.free) { const have = new Set(t.rev.map((c) => c.id)), ok1 = (c) => !c.sus && !this.skd(c) && this.inSb(c, sb) && !have.has(c.id); /* v2.5.1: estudo livre — vencidos, depois TODOS os novos (sem o limite do dia), depois o resto pelo vencimento */
       q = [...t.rev, ...this.D.list.filter((c) => ok1(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t), ...this.D.list.filter((c) => ok1(c) && c.r + c.l > 0).sort((a, b) => a.due - b.due)]; }
-    if (opt.rev && q.length < (opt.fill || 1)) { const have = new Set(q.map((c) => c.id)); q = q.concat(this.D.list.filter((c) => !c.sus && !have.has(c.id) && this.inSb(c, sb)).sort((a, b) => a.due - b.due).slice(0, Math.max(20, opt.fill || 0) - q.length)); } /* revisão: sem nada vencido (ou pouco, com fill) revisa os próximos */
+    /* v2.13.0: no tempo de revisão, sem nada vencido NÃO puxa mais os próximos (repetia sempre os mesmos cartões) */
     this.shuf(q); /* v2.6.4: novos, vencidos e antigos intercalados (antes: vencidos primeiro, depois os novos) */
     if (!q.length) return toast(opt.rev || opt.free ? 'Nenhum flashcard aqui ainda' : 'Nada para hoje aqui ✓', 2200);
     /* v2.3.7: revisão geral (rev sem matéria) vai matéria por matéria: começa pela 1ª com cartões para hoje e, ao acabar, segue
@@ -397,11 +408,11 @@ const Cards = {
     /* v2.3.11: na revisão, ao acabar o lote, continua na MESMA matéria com os próximos 20 cartões dela (antes parava em 20 ou pulava
        de matéria); só passa para a próxima quando a matéria não tem mais cartão (ou pelo botão "Próxima matéria ⏭"). */
     const moreSame = () => { if (!opt.rev || (curK == null && !opt.mix)) return false; const inS = new Set([...q.map((c) => c.id), ...wait.map((x) => x.c.id)]), now = Date.now();
-      const L = this.D.list.filter((c) => !c.sus && !inS.has(c.id) && (chain ? (c.sb || '~') === curK : opt.mix ? true : this.inSb(c, curK)) && !(c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3)).sort((a, b) => a.due - b.due).slice(0, 20);
+      const L = this.D.list.filter((c) => !c.sus && !this.skd(c) && !inS.has(c.id) && (chain ? (c.sb || '~') === curK : opt.mix ? true : this.inSb(c, curK)) && !(c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3)).sort((a, b) => a.due - b.due).slice(0, 20);
       if (!L.length) return false; q.push(...this.shuf(L)); toast(`Mais ${L.length} ${L.length === 1 ? 'cartão' : 'cartões'} desta matéria`, 1600); return true; };
     const nextSubj = (quiet) => { const inS = new Set([...q.map((c) => c.id)]); for (const k of order) { if (done.has(k)) continue; done.add(k);
         let L = (pend.get(k) || []).filter((c) => !inS.has(c.id)); if (!L.length) { const t2 = this.todo(k); L = [...t2.rev, ...t2.nw].filter((c) => !inS.has(c.id)); }
-        if (!L.length) L = this.D.list.filter((c) => !c.sus && (c.sb || '~') === k && !inS.has(c.id) && !(c.l > 0 && c.due > Date.now())).sort((a, b) => a.due - b.due).slice(0, 20);
+        if (!L.length) L = this.D.list.filter((c) => !c.sus && !this.skd(c) && (c.sb || '~') === k && !inS.has(c.id) && !(c.l > 0 && c.due > Date.now())).sort((a, b) => a.due - b.due).slice(0, 20);
         { const now = Date.now(); L = L.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { if (!wait.some((x) => x.c === c)) wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco esperam o tempo */
         if (L.length) { q.push(...this.shuf(L)); curK = k; if (quiet) return true; toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
     if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && !Array.isArray(sb) && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
@@ -413,8 +424,8 @@ const Cards = {
     const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? Math.ceil(s / 60) + ' min' : s + ' s'; };
     const backB = el('button', { class: 'cbtn round', title: 'Sair', onclick: close }); backB.innerHTML = icon('arrowLeft');
     const B = (cls, lab, tip, fn) => el('button', { class: 'fc-cb ' + cls, title: tip, onclick: fn }, lab);
-    const ctr = el('div', { class: 'fc-ctrl' }, B('sm', '↶', 'Voltar ao anterior (arraste para baixo)', () => undo()), B('no', '✗', 'Não lembrei (arraste para a esquerda)', () => out(0)), B('sm fl', '⟲', 'Virar', () => turn()), B('yes', '✓', 'Lembrei (arraste para a direita)', () => out(2)), B('sm', '⤼', 'Próximo, sem responder (arraste para cima)', () => skip()));
-    const hint = el('div', { class: 'fc-hint' }, 'Toque para virar · ← não lembrei · lembrei → · ↑ próximo · ↓ anterior');
+    const ctr = el('div', { class: 'fc-ctrl' }, B('sm', '↶', 'Voltar ao anterior (arraste para baixo)', () => undo()), B('no', '✗', 'Não lembrei (arraste para a esquerda)', () => out(0)), B('sm fl', '⟲', 'Virar', () => turn()), B('yes', '✓', 'Lembrei (arraste para a direita)', () => out(2)), B('sm', '⤼', 'Pular: ainda não vi essa matéria (volta em ' + this.SKIP_D + ' dias; arraste para cima)', () => skip()), B('sm del', '🗑', 'Apagar este cartão (↶ desfaz)', () => del()));
+    const hint = el('div', { class: 'fc-hint' }, 'Toque para virar · ← não lembrei · lembrei → · ↑ pular (' + this.SKIP_D + ' dias) · ↓ anterior · 🗑 apagar');
     const wrap = el('div', { class: 'settings-page fc-study' }, el('header', { class: 'sp-head' }, backB, top, typeof StudyTimer !== 'undefined' ? StudyTimer.widget() : null), el('div', { class: 'fc-pbar' }, bar), el('div', { class: 'fc-stage' }, stack), ctr, hint);
     const face = (c, back) => { const sbj = this.subj(c); return el('div', { class: 'fc-face' + (back ? ' back' : '') }, el('div', { class: 'fc-fh' }, el('span', {}, back ? 'Resposta' : 'Pergunta'), el('span', { class: 'fc-fs' }, el('i', { class: 'sr-dot', style: { background: sbj.color } }), sbj.name)),
       el('div', { class: (back ? 'fc-b' : 'fc-f') + ((back ? c.b : c.f).length > 260 ? ' xlong' : (back ? c.b : c.f).length > 130 ? ' long' : '') }, back ? c.b : c.f), back ? null : el('div', { class: 'fc-tap' }, 'toque para virar'),
@@ -445,12 +456,17 @@ const Cards = {
       if (!(opt.free && g > 0 && c.r + c.l > 0 && c.due >= this.d0(Date.now()) + 864e5)) this.grade(c, g); /* v2.5.1: no estudo livre, "Lembrei" num cartão que ainda não venceu não mexe na data (não infla o intervalo); "Não lembrei" conta */ if (g === 0) { q.splice(i, 1); i--; wait.push({ c, at: c.due }); } /* v2.3.6: volta pelo tempo (fora da fila até c.due) */
       const v = [[-W, 40], [0, W], [W, 40], [0, -W]][g]; fly(v[0], v[1], () => { i++; paint(); }); };
     /* v2.3.8: pular (↑) também deixa o cartão de fora pelo tempo do "Não lembrei" (sem nota; volta depois, como os errados) */
-    const skip = () => { const c = q[i]; if (!c || !card) return; hist.push({ c: null, q: q.slice(), w: wait.map((x) => ({ ...x })), d: new Set(done), i, ok }); fly(0, -window.innerHeight, () => { q.splice(i, 1); wait.push({ c, at: Date.now() + this.againMin() * 60000 }); paint(); }); };
+    /* v2.13.0: pular = "ainda não vi essa matéria" → fora por SKIP_D dias (antes voltava em 10 min) */
+    const skip = () => { const c = q[i]; if (!c || !card) return; hist.push({ c, s: { sk: c.sk, due: c.due }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), w: wait.map((x) => ({ ...x })), d: new Set(done), i, ok });
+      c.sk = this.d0(Date.now()) + this.SKIP_D * 864e5; if (c.r + c.l > 0 && c.due < c.sk) c.due = c.sk; this.save(); fly(0, -window.innerHeight, () => { q.splice(i, 1); paint(); }); };
+    /* v2.13.0: apagar o cartão (🗑) com efeito de desintegrar; ↶ desfaz */
+    const del = () => { const c = q[i]; if (!c || !card) return; const at = this.D.list.indexOf(c); hist.push({ del: c, at, q: q.slice(), w: wait.map((x) => ({ ...x })), d: new Set(done), i, ok });
+      const cd = card; card = null; this.dust(cd, () => { q.splice(i, 1); this.D.list = this.D.list.filter((x) => x !== c); this.save(); paint(); }); };
     /* v2.3.8: revisão geral — passar para a próxima matéria quando quiser (os cartões que faltavam desta ficam para depois) */
     const skipSubj = () => { const c = q[i]; if (!c) return; const k = c.sb || '~'; const h = { c: null, q: q.slice(), w: wait.map((x) => ({ ...x })), d: new Set(done), i, ok };
       const q2 = q.slice(0, i).concat(q.slice(i).filter((x) => (x.sb || '~') !== k)), w2 = wait.filter((x) => (x.c.sb || '~') !== k), q0 = q, w0 = wait; q = q2; wait = w2;
       if (q.length <= i && !nextSubj()) { q = q0; wait = w0; return toast('É a última matéria', 1500); } hist.push(h); paint(); };
-    const undo = () => { const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); if (h.c) { Object.assign(h.c, h.s); this.D.day = h.day; this.save(); } q = h.q; if (h.w) wait = h.w; if (h.d) done = h.d; i = h.i; ok = h.ok; paint(); };
+    const undo = () => { const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); if (h.del) { if (!this.D.list.includes(h.del)) this.D.list.splice(Math.max(0, Math.min(h.at, this.D.list.length)), 0, h.del); this.save(); } if (h.c) { Object.assign(h.c, h.s); if (h.c.sk == null) delete h.c.sk; this.D.day = h.day; this.save(); } q = h.q; if (h.w) wait = h.w; if (h.d) done = h.d; i = h.i; ok = h.ok; paint(); };
     /* v2.0.4: o cartão segue o dedo 1:1 (pedido: "segurar e levar pro lado e ele acompanha"). Antes o texto do cartão tinha rolagem
        própria e o navegador tomava o gesto (pointercancel → o cartão voltava). Agora touch-action:none no cartão inteiro, posição
        aplicada a cada quadro (rAF), giro conforme o ponto pego, o cartão de trás cresce enquanto arrasta, e soltar rápido arremessa. */

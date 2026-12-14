@@ -153,6 +153,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.13.0
+
+- **Menos repetição no caderno de erros:** questão errada volta em **3 dias** (não mais no dia seguinte), depois 7 e 15, e sai. As ★★★ PF têm mais uma volta, aos 25 dias. Acertar antes da data agora conta (se for em outro dia que o erro), e acertar com dúvida só volta uma etapa em vez de recomeçar.
+- **Flashcards:**
+  - Botão **🗑 apagar** na tela de estudo, com o cartão se desintegrando. O ↶ desfaz.
+  - **Pular (⤼ ou arrastar para cima)** agora significa "ainda não vi essa matéria": o cartão some por **7 dias**. Antes voltava em 10 minutos.
+  - No **tempo de revisão** do plano, se não houver cartão vencido, o app não puxa mais os "próximos" (que repetiam sempre os mesmos).
+
 ## Novidades da v2.12.3
 
 - **Cópia no tablet com erro "Failed to build unique file" (configuracoes.json e estudo.json):** na pasta Documentos/Traço/Backup havia arquivos com esses nomes que o app não consegue substituir (sobra de outra instalação). Agora ele grava `configuracoes~2.json` e `estudo~2.json` ao lado e continua usando esses, sem erro a cada cópia. Restaurar da cópia do tablet pega sempre o mais novo. Os arquivos antigos podem ficar lá ou ser apagados pelo gerenciador de arquivos.

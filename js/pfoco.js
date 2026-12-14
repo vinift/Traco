@@ -65,7 +65,7 @@ const PFoco = {
   /* pela id (revisão espaçada / caderno de erros): índice da RevPlan (matéria, assunto, banca) */
   ofId(id, ass) { const I = typeof RevPlan !== 'undefined' && RevPlan.qi ? RevPlan.qi(id) : null; if (!I) return null; return this.of({ banca: I.banca, mat: I.mat, ass: I.ass || ass, md: I.md, alts: I.alts, c: I.ce ? 1 : 0, e: I.ce ? 1 : 0 }); },
   /* intervalos (dias) da revisão espaçada: 3 estrelas voltam antes e mais vezes; fora do foco, uma vez só, depois de uma semana */
-  REV: { 3: [1, 2, 5, 12, 25], off: [7] },
+  REV: { 3: [3, 7, 15, 25], off: [7] }, /* v2.13.0: ★★★ = o normal (3, 7, 15) + uma volta aos 25 dias; antes 1, 2, 5, 12, 25 */
   rev(id, ass) { if (!this.on()) return null; const o = this.ofId(id, ass); if (!o) return null; return o.off ? this.REV.off : o.st === 3 ? this.REV[3] : null; },
   /* ordem "Prioridade": mais estrelas primeiro, fora do foco no fim; dentro de cada faixa, embaralhado */
   order(list) {

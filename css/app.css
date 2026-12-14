@@ -2476,3 +2476,9 @@ html.booting,html.booting body{background:var(--home)}
 .nm-chk small{color:var(--muted);font-size:12px}
 /* v2.11.0: recuperar padrão dos romanos */
 .rl-cv{border-radius:6px;align-self:flex-start;max-width:100%}
+/* v2.13.0: flashcards — apagar com efeito de desintegrar */
+.fc-cb.del{color:#b91c1c}
+.fc-dusting{transition:opacity .9s ease-in .15s, filter .9s ease-in;opacity:0!important;filter:blur(3px);-webkit-mask-image:linear-gradient(90deg,#000 0%,transparent 100%);mask-image:linear-gradient(90deg,#000 0%,transparent 100%)}
+.fc-dust{position:fixed;pointer-events:none;z-index:9999}
+.fc-dust i{position:absolute;border-radius:2px;opacity:0;animation:fcDust .85s ease-out forwards}
+@keyframes fcDust{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.3)}}

@@ -312,15 +312,20 @@ const Tec = {
      Lê log.qa (qa[8] = id do TEC, a partir da v1.22); para respostas da v1.21 (sem id), procura o id na nota quando ela é a aberta. */
   /* v1.84: revisão espaçada — por questão que já foi errada ou respondida com dúvida: errou/dúvida → volta em 1 dia; acertou sem
      dúvida → 3, depois 7, depois 15 dias, depois sai (out). Resposta certa antes do dia marcado não avança. Lido de log.qa. */
-  REV: [1, 3, 7, 15],
+  REV: [3, 7, 15], /* v2.13.0: sem a volta no dia seguinte (pedido de 14/12: "pule essa etapa, já para o dia 3") */
   rev() {
     const QA = (typeof StudyTimer !== 'undefined' && StudyTimer.log && StudyTimer.log.qa) || [], day = StudyTimer.dayKey(Date.now()); if (this._rev && this._rev.len === QA.length && this._rev.day === day) return this._rev.m;
     const H = new Map(); for (const x of QA) { if (x[6] !== 'tec' || !x[8]) continue; let o = H.get(x[8]); if (!o) H.set(x[8], (o = [])); o.push(x); }
     const ds = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }, add = (t, n) => { const d = new Date(ds(t)); d.setDate(d.getDate() + n); return d.getTime(); }, m = new Map();
     for (const [id, L] of H) {
-      L.sort((a, b) => a[0] - b[0]); let lb = -1; for (let i = 0; i < L.length; i++) if (!L[i][1] || L[i][5]) lb = i; if (lb < 0) continue;
-      const B = L[lb], RV = (typeof PFoco !== 'undefined' && PFoco.rev(id, B[4])) || this.REV; let s = 0, due = add(B[0], RV[0]), out = false; /* v2.10.0: intervalos pelo foco (3 estrelas: mais vezes e antes; fora do foco: uma vez só) */
-      for (let i = lb + 1; i < L.length && !out; i++) if (L[i][0] >= due) { s++; if (s >= RV.length) out = true; else due = add(L[i][0], RV[s]); }
+      /* v2.13.0 (pedido de 14/12, "estou fazendo as mesmas coisas muito repetitivamente"): começa no último ERRO (sem erro: na 1ª
+         dúvida); acerto com dúvida volta UMA etapa (antes zerava); acerto sem dúvida avança mesmo antes da data, se for noutro dia
+         que a última resposta que contou (antes só contava depois de vencer) */
+      L.sort((a, b) => a[0] - b[0]); let lb = -1; for (let i = 0; i < L.length; i++) if (!L[i][1]) lb = i; if (lb < 0) lb = L.findIndex((x) => x[5]); if (lb < 0) continue;
+      const B = L[lb], RV = (typeof PFoco !== 'undefined' && PFoco.rev(id, B[4])) || this.REV; let s = 0, due = add(B[0], RV[0]), out = false, lastD = ds(B[0]); /* v2.10.0: intervalos pelo foco (3 estrelas: mais vezes; fora do foco: uma vez só) */
+      for (let i = lb + 1; i < L.length && !out; i++) { const x = L[i];
+        if (x[5]) { s = Math.max(0, s - 1); due = add(x[0], RV[s]); lastD = ds(x[0]); }
+        else if (x[1] && (x[0] >= due || ds(x[0]) > lastD)) { s++; lastD = ds(x[0]); if (s >= RV.length) out = true; else due = add(x[0], RV[s]); } }
       const last = L[L.length - 1]; m.set(id, { id, st: B[1] ? 'duv' : 'err', s, due, out, nE: L.filter((x) => !x[1]).length, nD: L.filter((x) => x[1] && x[5]).length, n: L.length, t: last[0], note: last[2], num: last[7], ass: last[4] || B[4] || '', subj: typeof RevPlan !== 'undefined' ? RevPlan.subjFor(id, L) : StudyTimer.ansSubj(last), fixed: s > 0 }); /* v1.86: matéria também pelo caderno / matéria do TEC */
     }
     this._rev = { len: QA.length, day, m }; return m;
@@ -748,7 +753,7 @@ const Tec = {
         el('div', { class: 'tm-hint' }, 'Situação'),
         el('div', { class: 'pl-chips' }, ...[['redo', 'Para refazer hoje'], ['everwrong', 'Todas que já errei']].map(([k, l]) => chip(l, st === k, () => { st = k; }))),
         (() => { const R = [...this.rev().values()].filter((x) => !x.out), now = Date.now(), tm = new Date(); tm.setHours(24, 0, 0, 0); const today = R.filter((x) => x.due <= now).length, tom = R.filter((x) => x.due > now && x.due <= tm.getTime()).length;
-          return el('small', { class: 'tm-hint' }, `Revisão espaçada: errou ou ficou com dúvida → volta amanhã; acertou → volta em 3, depois 7, depois 15 dias, e sai. Hoje: ${today} · amanhã: ${tom} · em revisão: ${R.length}.`); })(),
+          return el('small', { class: 'tm-hint' }, `Revisão espaçada: errou → volta em 3 dias; acertou → 7, depois 15 dias, e sai (★★★ PF: mais uma aos 25); acerto com dúvida volta uma etapa. Hoje: ${today} · amanhã: ${tom} · em revisão: ${R.length}.`); })(),
         el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost', onclick: () => closePop() }, 'Cancelar'), el('button', { class: 'btn primary', onclick: () => { closePop(); this.bankMount(note, [...sel], st); } }, 'Montar (embaralhado)')),
         el('small', { class: 'tm-hint' }, 'O que você escreveu em cada questão fica guardado e volta quando ela aparecer de novo.'));
     };
