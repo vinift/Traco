@@ -19,7 +19,12 @@ const LocalBak = {
     for (let k = 1; k <= 5; k++) { const name = base + (k > 1 ? '~' + k : '') + ext; try { await this.put(blob, name); return name; } catch (e) { if (k === 5 || !/unique|exists|UNIQUE/i.test(e.message || '')) throw e; } }
   },
   sigOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + ':' + h; },
-  async putJson(key, name, obj) { const js = JSON.stringify(obj.data), sig = this.sigOf(js); if (this.st.sig[key] === sig && obj.have.has(name)) return 0; await this.put(new Blob([JSON.stringify({ v: 1, ...obj.wrap(JSON.parse(js)), saved: Date.now() })], { type: 'application/json' }), name); this.st.sig[key] = sig; return 1; },
+  /* v2.12.3: os .json também podem esbarrar num arquivo de mesmo nome que o app não possui (relato de 14/12: configuracoes.json e
+     estudo.json falhando a cada cópia) → grava como "<nome>~2.json"… e lembra o nome em st.jn; a restauração pega o mais novo */
+  async putJson(key, name, obj) { const js = JSON.stringify(obj.data), sig = this.sigOf(js), jn = this.st.jn || (this.st.jn = {}), cur = jn[key] || name; if (this.st.sig[key] === sig && obj.have.has(cur)) return 0;
+    const blob = new Blob([JSON.stringify({ v: 1, ...obj.wrap(JSON.parse(js)), saved: Date.now() })], { type: 'application/json' }); let used = cur;
+    try { await this.put(blob, cur); } catch (e) { if (!/unique|exists|UNIQUE/i.test(e.message || '')) throw e; used = await this.putAs(blob, name.replace(/\.json$/, ''), '.json'); }
+    jn[key] = used; this.st.sig[key] = sig; return 1; },
   schedule(ms = 90000) { if (!this.on()) return; clearTimeout(this._t); this._t = setTimeout(() => this.run(), ms); },
   busy() { return typeof Drive !== 'undefined' && Drive.userBusy && Drive.userBusy(); },
   async run(manual = false, onProg) {
@@ -70,8 +75,11 @@ const LocalBak = {
   /* restaura da cópia do tablet (sem internet). Mesmas regras do "Restaurar do Drive": nota mais nova substitui; o resto fica. */
   async restore(onProg) {
     const L = this.list(), files = L.files; if (!files.length) throw new Error('nenhuma cópia encontrada no tablet');
-    const get = async (name) => { const r = await fetch('__native/bak/' + encodeURIComponent(name), { cache: 'no-store' }); if (!r.ok) throw new Error(name + ': ' + r.status); return r; };
+    let get = async (name) => { const r = await fetch('__native/bak/' + encodeURIComponent(name), { cache: 'no-store' }); if (!r.ok) throw new Error(name + ': ' + r.status); return r; };
     const names = new Set(files.map((f) => f.n)), out = { notes: 0, blobs: 0, fail: 0, study: 0, settings: false };
+    { /* v2.12.3: "<nome>~N.json" (nome alternativo) → vale o mais novo de cada .json, lido pelo nome normal */
+      const alt = new Map(); for (const f of files) { const m = /^(.+?)~\d+\.json$/.exec(f.n) || /^(.+)\.json$/.exec(f.n); if (!m) continue; const b = m[1] + '.json', o = alt.get(b); if (!o || (f.t || 0) > (o.t || 0)) alt.set(b, f); }
+      const real = new Map([...alt].map(([b, f]) => [b, f.n])), get0 = get; for (const b of real.keys()) names.add(b); get = (name) => get0(real.get(name) || name); }
     const wasFresh = Store.fresh && !Object.keys(Store.heads).length;
     if (names.has('configuracoes.json')) { try { const j = await (await get('configuracoes.json')).json(); if (j) { const full = wasFresh || !!Store.settings.cfgFresh; await Drive.configApply(j, full); out.settings = full; } } catch (e) { console.warn('configurações da cópia', e); } }
     if (names.has('rascunhos-erros.json')) { try { await Drive.inkApply(await (await get('rascunhos-erros.json')).json()); } catch (e) { console.warn('rascunhos da cópia', e); } }

@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.12.3
+
+- **Cópia no tablet com erro "Failed to build unique file" (configuracoes.json e estudo.json):** na pasta Documentos/Traço/Backup havia arquivos com esses nomes que o app não consegue substituir (sobra de outra instalação). Agora ele grava `configuracoes~2.json` e `estudo~2.json` ao lado e continua usando esses, sem erro a cada cópia. Restaurar da cópia do tablet pega sempre o mais novo. Os arquivos antigos podem ficar lá ou ser apagados pelo gerenciador de arquivos.
+
 ## Novidades da v2.12.2
 
 - **Causa do "Erro ao iniciar" (Plugins/Store is not defined):** enquanto o GitHub publica uma versão nova, o servidor responde "não encontrado" por alguns minutos para os arquivos novos, e o app aceitava essa resposta no lugar do arquivo. Agora, se o servidor responder erro, o app usa a cópia que já tem guardada no tablet e só troca quando o arquivo novo chegar de verdade. Na primeira falha ele só recarrega; o botão "Buscar os arquivos de novo" continua para o caso raro.
