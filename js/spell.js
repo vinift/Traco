@@ -28,6 +28,7 @@ const Spell = {
       for (const w of W) { if (!w) continue; if (w === '#') { nf = k; continue; } out.push(w); R.set(w, k++); }
       this.words = out; this.rank = R; this.nf = nf < 0 ? out.length : nf; this.en = new Set(en.split('\n').filter(Boolean));
       if (!out.length) { this.words = null; this._p = null; }
+      else setTimeout(() => { try { this.buckets(); this.firsts(); this.accentOf('x'); } catch (_) {} }, 3000); /* v2.16.2: prepara as listas fora da hora de escrever (a 1ª ondinha travava montando) */
     });
     this.loadHand(); this.loadLM(); return this._p;
   },
@@ -145,7 +146,9 @@ const Spell = {
          ela também estiver errada; as sugestões vêm dessa leitura */
       for (const m of cand) { let c1; try { c1 = await this.read(m.w, page); } catch (_) { continue; } if (this.page(pid) !== page) return;
         const T = c1.map((x) => this.tok(x)).filter((x) => x && !/\s/.test(x)); if (!T.length || !this.checkable(T[0]) || this.known(T[0]) || ((/\p{Ll}\p{Lu}/u.test(T[0]) || this.maxGap(m.w) > 0.3 * m.w.xh) && this.glued(T[0]))) continue; /* a 1ª leitura da palavra sozinha já é certa → a divisão da linha estava errada */
-        const t = T[0], cap = /^\p{Lu}/u.test(t), ac = this.accentOf(this.norm(t)), sug = [...new Set([...(ac ? [ac] : []), ...this.suggest(T.slice(0, 3), cap ? 1 : 2)])].slice(0, 4).map((x) => (cap ? x[0].toUpperCase() + x.slice(1) : x)); if (!sug.length) continue;
+        const t = T[0], cap = /^\p{Lu}/u.test(t), ac = this.accentOf(this.norm(t)), kn = T.slice(1).filter((a) => this.checkable(a) && this.known(a) && this.dist(this.norm(t), this.norm(a), 2) <= 2).map((a) => this.norm(a));
+        const sug = [...new Set([...(ac ? [ac] : []), ...kn, ...(await this.suggestA(T.slice(0, 3), cap ? 1 : 2))])].slice(0, 4).map((x) => (cap ? x[0].toUpperCase() + x.slice(1) : x)); if (!sug.length) continue;
+        if (this.page(pid) !== page) return;
         const M = this.marks.get(page.id) || []; delete m.w; M.push({ ...m, word: t, sug }); this.marks.set(page.id, M); bad.push(t); }
       this.note({ t: r.c[0] || '', bad, n: r.W.length }); }
     Editor.requestRender();
@@ -158,9 +161,7 @@ const Spell = {
     if (!this.spellOn() || !this.checkable(t) || this.known(t)) return false;
     if ((/\p{Ll}\p{Lu}/u.test(t) || this.maxGap(w) > 0.3 * w.xh) && this.glued(t)) return false; /* v2.16: duas palavras certas coladas na leitura ("doPassivo") — foi o reconhecedor que juntou */
     if (w.last && w.items.some((o) => o.e.id === this._lastId) && this.isPrefix(t)) return false; /* palavra ainda pela metade (a última que você escreveu) */
-    const cap = /^\p{Lu}/u.test(t), lim = cap ? 1 : 2, kn = w.alts.filter((a) => this.checkable(a) && this.known(a) && this.dist(this.norm(t), this.norm(a), 2) <= 2).map((a) => this.norm(a));
-    const ac = this.accentOf(this.norm(t)); if (ac) kn.unshift(ac); /* v2.15.2: sem acento → a forma com acento primeiro */
-    const sug = [...new Set([...kn, ...this.suggest([t, ...w.alts.filter((a) => !this.known(a))].slice(0, 3), lim)])].slice(0, 4).map((s) => (cap ? s[0].toUpperCase() + s.slice(1) : s)); if (!sug.length) return false;
+    const sug = []; /* v2.16.2: as sugestões são calculadas UMA vez, na conferência da palavra sozinha (checkWords), em pedaços — antes travava a tela */
     return { ids: [...ids], word: t, sug, box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: w.xh, w }; /* v2.16.1: a marca só entra depois de conferir a palavra sozinha (checkWords) */
   },
   strip(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, ''); },
@@ -179,6 +180,19 @@ const Spell = {
     if (!this.words) return; if (this.byLen && this._bkN === this.words.length) return; this._bkN = this.words.length; const L = [], P = new Map(); /* v2.16: refaz se foi montado antes do dicionário chegar */
     for (let i = 0; i < this.nf; i++) { const w = this.words[i], n = w.length; (L[n] || (L[n] = [])).push(i); if (n >= 4) { const k = w.slice(0, 3); let a = P.get(k); if (!a) P.set(k, (a = [])); a.push(i); } }
     this.byLen = L; this.byPre = P;
+  },
+  /* v2.16.2: 1ª e 2ª letra sem acento de cada palavra, pré-calculadas (antes: normalize() em dezenas de milhares de palavras por busca) */
+  ACC: { 'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'é': 'e', 'ê': 'e', 'í': 'i', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ú': 'u', 'ü': 'u', 'ç': 'c' },
+  firsts() { if (this._f0 && this._f0.length === this.nf) return; const A = this.ACC, n = this.nf, f0 = new Array(n), f1 = new Array(n); for (let i = 0; i < n; i++) { const w = this.words[i]; f0[i] = A[w[0]] || w[0]; f1[i] = A[w[1]] || w[1]; } this._f0 = f0; this._f1 = f1; },
+  /* a mesma busca do suggest, mas devolvendo a vez para a tela a cada ~6 ms */
+  async suggestA(cs, lim) {
+    this.buckets(); this.firsts(); const best = new Map(), A = this.ACC; let t0 = performance.now();
+    for (let ci = 0; ci < cs.length; ci++) { const n = this.norm(cs[ci]); if (n.length < 2) continue; const a0 = A[n[0]] || n[0], a1 = A[n[1]] || n[1];
+      for (let len = n.length - lim; len <= n.length + lim; len++) for (const i of this.byLen[len] || []) {
+        if (this._f0[i] !== a0 && this._f1[i] !== a1) continue; const w = this.words[i], d = this.dist(n, w, lim); if (d > lim || w === n) continue;
+        const sc = d + 0.2 * ci + Math.log10(i + 10) * 0.12; if (!best.has(w) || best.get(w) > sc) best.set(w, sc);
+        if (performance.now() - t0 > 6) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } } }
+    return [...best.entries()].sort((a, b) => a[1] - b[1]).slice(0, 4).map((x) => x[0]);
   },
   suggest(cs, lim) {
     this.buckets(); const best = new Map();
