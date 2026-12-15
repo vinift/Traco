@@ -79,7 +79,10 @@ const Spell = {
   toks(s) { return String(s || '').split(/\s+/).filter(Boolean); },
   async read(L, page) {
     const key = L.items.map((o) => o.e.id).sort().join(','), c = this.cache.get(key); if (c) return c;
-    const order = new Map(); page.elements.forEach((e, i) => order.set(e, i));
+    /* v2.15.8: ordem = grupo de traços da esquerda para a direita, e a ordem de escrita só DENTRO do grupo (pingo/acento continuam com a
+       letra). Antes era só a ordem de escrita: uma letra escrita depois (o "P" de "Passivo") ia para o fim → lido "assivop" (print de 15/12). */
+    const idx = new Map(); page.elements.forEach((e, i) => idx.set(e, i)); const order = new Map();
+    this.runs(L).forEach((r, k) => { for (const o of r.items) order.set(o.e, k * 1e6 + (idx.get(o.e) ?? 0)); });
     const r = ((await OCR.recognizeLine(L, order, '', true)) || []).filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim());
     this.cache.set(key, r); if (this.cache.size > 500) this.cache.delete(this.cache.keys().next().value); return r;
   },
