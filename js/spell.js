@@ -29,7 +29,7 @@ const Spell = {
       this.words = out; this.rank = R; this.nf = nf < 0 ? out.length : nf; this.en = new Set(en.split('\n').filter(Boolean));
       if (!out.length) { this.words = null; this._p = null; }
     });
-    this.loadHand(); return this._p;
+    this.loadHand(); this.loadLM(); return this._p;
   },
   loadHand() { if (!this._hp) this._hp = DB.get('meta', 'myHand').then((h) => { this.hand = h && h.g ? h : { v: 1, g: {}, gap: 0.22 }; }).catch(() => { this.hand = { v: 1, g: {}, gap: 0.22 }; }); return this._hp; },
   saveHand: debounce(function () { if (Spell.hand) DB.put('meta', Spell.hand, 'myHand').catch(() => {}); }, 2000),
@@ -99,10 +99,10 @@ const Spell = {
   /* ---------- entrada (Editor.endDraw) ---------- */
   onStroke(page, el) {
     if (!this.active() || !page) { this.ghost = null; return; }
-    if (this.ghost) { this.ghost = null; Editor.requestRender(); }
+    const g0 = this.ghost; if (this.ghost) { this.ghost = null; Editor.requestRender(); }
     this.load(); const b = elBBox(el), L = this._last; this._lastId = el.id;
     if (this._pendPg && this._pendPg !== page.id && this._pend.size) this.flush(); /* outra página: confere a de antes */
-    else if (L && L.pg === page.id && this._pend.size) { const th = Math.max(L.h, 6); if (b.x - L.x2 > th * 0.9 || Math.abs(b.y + b.h / 2 - L.cy) > th * 1.6 || b.x + b.w < L.x1 - th * 2) this.flush(); } /* começou outra palavra */
+    else if (L && L.pg === page.id && this._pend.size) { const th = Math.max(L.h, 6); if (b.x - L.x2 > th * 0.9 || Math.abs(b.y + b.h / 2 - L.cy) > th * 1.6 || b.x + b.w < L.x1 - th * 2) this.flush(); if (g0 && g0.pg === page.id) this.feedback(g0.word, -1); } /* começou outra palavra (v2.16: sugestão que estava na tela foi ignorada) */
     this._pend.add(el.id); this._pendPg = page.id;
     if (b.h > 1.5) this._last = { pg: page.id, x1: b.x, x2: b.x + b.w, cy: b.y + b.h / 2, h: b.h };
     clearTimeout(this.spT); this.spT = setTimeout(() => this.flush(), 1000);
@@ -164,22 +164,60 @@ const Spell = {
     const page = this.page(pid); if (!page) return; const L = this.lines(page, new Set([id]))[0]; if (!L) return;
     let r; try { r = await this.lineWords(L, page); } catch (_) { return; } if (this._lastId !== id || Editor.action) return; /* escreveu mais enquanto lia */
     const w = r.W[r.W.length - 1]; if (!w || !w.items.some((o) => o.e.id === id)) return;
-    this.buckets(); let best = null;
-    for (const p of [w.t, ...w.alts.slice(0, 1)]) { if (!p || !/^[\p{L}]+$/u.test(p) || [...p].length < 3) continue; const n = this.norm(p), A = this.byPre.get(n.slice(0, 3)) || [];
-      const i = A.find((k) => k < 60000 && this.words[k].length >= n.length + 2 && this.words[k].startsWith(n)); if (i == null) continue; const ri = this.rank.get(n); if (ri != null && ri <= i) continue; if (!best || i < best.i) best = { i, p }; }
+    const prev = r.W.length > 1 ? this.norm(r.W[r.W.length - 2].t) : '';
+    const best = this.pickCompletion([w.t, ...w.alts.slice(0, 1)], prev);
     if (!best) return;
-    let rest = this.words[best.i].slice(best.p.length); if (best.p === best.p.toUpperCase()) rest = rest.toUpperCase();
+    let rest = best.w.slice(best.p.length); if (best.p === best.p.toUpperCase()) rest = rest.toUpperCase();
     const est = this.est(w, best.p), st = this.styleOf(w.items), gap = (this.hand.gap || 0.22) * est.xh;
     const sy = this.synth(rest, { x: w.x2 + gap, base: est.base, xh: est.xh, ...st }); if (!sy.els.length) return;
     const b = bboxUnion(sy.els), pad = est.xh * 0.35;
-    this.ghost = { pg: page.id, els: sy.els, word: best.p + rest, box: { x: b.x - pad, y: Math.min(b.y, est.base - est.xh) - pad, w: b.w + 2 * pad, h: Math.max(b.h, est.xh) + 2 * pad } }; Editor.requestRender();
+    this.ghost = { pg: page.id, els: sy.els, word: best.w, box: { x: b.x - pad, y: Math.min(b.y, est.base - est.xh) - pad, w: b.w + 2 * pad, h: Math.max(b.h, est.xh) + 2 * pad } }; Editor.requestRender();
+  },
+
+  /* ---------- v2.16: vocabulário das suas notas (palavras + pares de palavras), refeito 1×/dia em segundo plano ----------
+     meta 'spellLM' = {at, u: {palavra: n}, b: {"ant prox": n}} (derivado, não vai no backup); S.completeFb = {palavra: −3…6} (aceitas/ignoradas, vai). */
+  lm: null, _lmP: null,
+  loadLM() {
+    if (!this._lmP) this._lmP = DB.get('meta', 'spellLM').then((m) => { if (m && m.u) this.setLM(m); if (!m || Date.now() - (m.at || 0) > 864e5) setTimeout(() => this.buildLM().catch((e) => logError(e, 'vocabulário do completar')), 20000); }).catch(() => {});
+    return this._lmP;
+  },
+  setLM(m) { this.lm = m; const P = new Map(); for (const w of Object.keys(m.u)) { if (w.length < 4) continue; const k = w.slice(0, 3); let a = P.get(k); if (!a) P.set(k, (a = [])); a.push(w); } this.lmPre = P; },
+  async buildLM() {
+    if (this._lmBusy) return; this._lmBusy = 1;
+    try {
+      const U = new Map(), B = new Map(), RX = /[\p{L}]+(?:-[\p{L}]+)*/gu;
+      const add = (t) => { let prev = null; for (const w0 of String(t || '').toLowerCase().normalize('NFC').match(RX) || []) { const w = w0; if (w.length < 2) { prev = null; continue; } U.set(w, (U.get(w) || 0) + 1); if (prev) { const k = prev + ' ' + w; B.set(k, (B.get(k) || 0) + 1); } prev = w; } };
+      const ids = Object.keys(Store.heads || {}); let n = 0;
+      for (const id of ids) { const h = Store.heads[id]; if (!h) continue; add(h.title); for (const t of h.texts || []) add(t[2]);
+        let note = null; try { note = await DB.get('notes', id); } catch (_) {} /* só o registro da nota (com a leitura de cada página), sem carregar os traços; textos digitados vêm do h.texts */
+        if (note) for (const pg of note.pages || []) if (pg.ocr) add((pg.ocr.fix) || pg.ocr.text);
+        if (++n % 5 === 0) await sleep(30); }
+      for (const k of await DB.keys('meta')) { if (typeof k !== 'string' || !k.startsWith('pdftxt:')) continue; const I = await DB.get('meta', k); if (I && I.pages) for (const ls of Object.values(I.pages)) { add((ls || []).map((l) => l[0]).join(' ')); } await sleep(20); }
+      const top = (M, min, max) => Object.fromEntries([...M.entries()].filter((x) => x[1] >= min).sort((a, b) => b[1] - a[1]).slice(0, max));
+      const m = { at: Date.now(), u: top(U, 2, 40000), b: top(B, 2, 40000) }; await DB.put('meta', m, 'spellLM'); this.setLM(m);
+    } finally { this._lmBusy = 0; }
+  },
+  feedback(w, d) { if (!w) return; const S = this.S, F = (S.completeFb = S.completeFb || {}), n = this.norm(w); F[n] = clamp((F[n] || 0) + d, -3, 6); const ks = Object.keys(F); if (ks.length > 2000) delete F[ks[0]]; Store.saveSettings(); },
+  /* melhor fim de palavra: vocabulário das suas notas + palavra anterior + o que você aceitou/ignorou + frequência geral */
+  pickCompletion(ps, prev) {
+    this.buckets(); const U = (this.lm && this.lm.u) || {}, Bg = (this.lm && this.lm.b) || {}, F = this.S.completeFb || {};
+    const score = (w) => { const r = this.rank.get(w), gen = r != null && r < this.nf ? -0.35 * Math.log10(r + 10) : r != null ? -2.2 : -3;
+      return gen + 1.1 * Math.log1p(U[w] || 0) + (prev ? 2.2 * Math.log1p(Bg[prev + ' ' + w] || 0) : 0) + 0.8 * (F[w] || 0); };
+    let best = null;
+    for (const p of ps) { if (!p || !/^[\p{L}]+$/u.test(p) || [...p].length < 3) continue; const n = this.norm(p), k = n.slice(0, 3), C = new Set();
+      for (const i of (this.byPre.get(k) || [])) { if (i >= 60000) break; const x = this.words[i]; if (x.length >= n.length + 2 && x.startsWith(n)) { C.add(x); if (C.size > 80) break; } }
+      for (const x of (this.lmPre && this.lmPre.get(k)) || []) if (x.length >= n.length + 2 && x.startsWith(n) && (this.rank.has(x) || this.en.has(x) || (U[x] || 0) >= 3) && !this.accentOf(x)) C.add(x);
+      if (!C.size) continue; let bw = null, bs = -Infinity; for (const x of C) { const sc = score(x); if (sc > bs) { bs = sc; bw = x; } }
+      if (this.known(n) && score(n) >= bs) continue; /* o que já está escrito é uma palavra mais provável que completar */
+      if (!best || bs > best.s) best = { w: p === p.toUpperCase() ? bw.toUpperCase() : bw, p, s: bs }; }
+    return best;
   },
 
   /* ---------- toques ---------- */
   tap(page, x, y, pen) {
     const G = this.ghost;
     if (G && G.pg === page.id && x >= G.box.x && x <= G.box.x + G.box.w && y >= G.box.y && y <= G.box.y + G.box.h) { /* aceita a sugestão */
-      for (const e of G.els) Editor.recAdd(page, e); Editor.opCommit(); this.ghost = null; this._last = null; Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10); return true;
+      for (const e of G.els) Editor.recAdd(page, e); Editor.opCommit(); this.feedback(G.word, 2); this.ghost = null; this._last = null; Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10); return true;
     }
     const M = this.marks.get(page.id); if (!M || !M.length) return false;
     const m = M.find((m) => { const b = m.box, k = m.xh; return x >= b.x - k * 0.15 && x <= b.x + b.w + k * 0.15 && (pen ? y >= b.y + b.h - k * 0.1 && y <= b.y + b.h + k * 0.7 : y >= b.y - k * 0.2 && y <= b.y + b.h + k * 0.7); });
