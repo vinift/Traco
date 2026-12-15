@@ -36,7 +36,13 @@ const Align = {
     const b0 = a.b0 || bboxUnion(els);
     /* v2.16: caixa da seleção para alinhar = contorno das LETRAS nas caixas de texto (não a caixa com o espaço da linha) */
     let tb = null; if (b0 && els.some((e) => e.type === 'text')) { let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity; for (const e of els) { const q = this.box(e); if (!q) continue; x1 = Math.min(x1, q.x); y1 = Math.min(y1, q.y); x2 = Math.max(x2, q.x + q.w); y2 = Math.max(y2, q.y + q.h); } if (isFinite(x1)) tb = { ox: x1 - b0.x, oy: y1 - b0.y, w: x2 - x1, h: y2 - y1 }; }
-    a.al = { objs, inner, lite, inf, pw: page.w, ph: page.h, grid, hold: [null, null], cells, tb, bOff: cells.length && b0 ? this.baseline(els, b0) - b0.y : 0 };
+    /* v2.16.2: linha de base da escrita vizinha (alvo leve) e da escrita selecionada */
+    const wb = []; let sbOff = null;
+    if (!lite && this.opt('snapObjects') && typeof OCR !== 'undefined') { try {
+      const ink = page.elements.filter((x) => x.type === 'stroke' && x.tool === 'pen' && !E.sel.ids.has(x.id) && !this.isLine(x) && !(typeof Tec !== 'undefined' && Tec.uiTag && Tec.uiTag(x)) && rectsHit(elBBox(x), view));
+      if (ink.length <= 1500) for (const L of OCR.groupLines(ink).slice(0, 80)) { if (L.items.length < 2) continue; wb.push({ y: this.baseline(L.items.map((o) => o.e), { y: L.y1, h: L.h }), x1: L.x1, x2: L.x2 }); } /* mesma conta da escrita selecionada */
+      const mine = els.filter((e) => e.type === 'stroke' && e.tool === 'pen' && !this.isLine(e)); if (mine.length >= 2 && b0) sbOff = this.baseline(mine, b0) - b0.y; } catch (_) {} }
+    a.al = { objs, inner, lite, inf, pw: page.w, ph: page.h, grid, hold: [null, null], cells, tb, wb, sbOff, bOff: cells.length && b0 ? this.baseline(els, b0) - b0.y : 0 };
   },
   /* v2.16: caixa de alinhamento de um item. Caixa de texto comum (sem moldura, post-it ou giro): do topo da letra mais alta até a LINHA DE
      BASE da última linha (as pernas do p/g não contam — a palavra assenta na linha), e da 1ª à última tinta na horizontal. Antes: a caixa
@@ -67,23 +73,24 @@ const Align = {
   free(a) { return !!(a && (a.noSnap || a.penFree)); },
   /* --- um eixo: ax 0 = x, 1 = y. B = caixa {x,y,w,h}; devolve {d, at, kind, refs, gap} ou null --- */
   pos(b, ax) { return ax ? [b.y, b.y + b.h / 2, b.y + b.h] : [b.x, b.x + b.w / 2, b.x + b.w]; },
-  axisSnap(E, a, B, ax, allow, inner) {
-    const A = a.al, z = E.cam.z, tol = this.TOL / z, hold = this.HOLD / z, P = this.pos(B, ax);
+  axisSnap(E, a, B, ax, allow, inner, strict) {
+    const A = a.al, z = E.cam.z, tol = (strict ? 3 : this.TOL) / z, hold = this.HOLD / z, P = this.pos(B, ax);
     /* v2.16: linha fina (no eixo da espessura) só alinha pelo CENTRO, e o centro dela tem preferência — as bordas de cima/baixo de uma
        linha de 2 px não servem de referência (pedido de 15/12) */
     const thin = (b) => (ax ? b.h : b.w) <= Math.max(6, 0.12 * Math.max(b.w, b.h)), Bt = thin(B), cb = 1.5 / z;
     let vals = allow || [0, 1, 2]; if (Bt && vals.includes(1)) vals = [1];
     let best = null; const take = (d, at, kind, extra, pen = 0) => { const held = A.hold[ax] && Math.abs(A.hold[ax] - at) < 1e-6, lim = held ? hold : tol, sc = Math.abs(d) + pen; if (Math.abs(d) <= lim && (!best || sc < best.sc - 1e-9)) best = { d, at, kind, sc, ...extra }; }, xp = 2.5 / z; /* v2.4.1: topo↔topo, centro↔centro, base↔base têm preferência (linhas finas: não gruda topo na base) */
-    if (!A.inf && this.opt('snapPage')) {
+    if (!strict && !A.inf && this.opt('snapPage')) {
       const L = ax ? A.ph : A.pw; take(L / 2 - P[1], L / 2, 'pc', { vi: 1 });
       if (!A.lite) for (const vi of vals) for (const t of [0, L]) take(t - P[vi], t, 'pe', { vi });
     }
     const IN = (inner || []).map((ib) => this.pos(ib, ax));
     const INt = (inner || []).map((ib) => thin(ib));
     for (const ob of A.objs) { const Q = this.pos(ob, ax), ot = thin(ob), ks = ot ? [1] : [0, 1, 2];
-      for (const vi of vals) for (const k of ks) take(Q[k] - P[vi], Q[k], 'o', { vi }, (k === vi || ot || Bt ? 0 : xp) - (k === 1 && vi === 1 && (ot || Bt) ? cb : 0));
-      IN.forEach((IP, n) => { const js = INt[n] ? [1] : [0, 1, 2]; for (const j of js) for (const k of ks) take(Q[k] - IP[j], Q[k], 'o', { vi: -1, inr: 1 }, (k === j || ot || INt[n] ? 0 : xp) - (k === 1 && j === 1 && (ot || INt[n]) ? cb : 0)); }); }
-    if (A.grid && A.grid[ax] && A.grid[ax].s) { const g = A.grid[ax]; for (const vi of vals) { const t = g.o + Math.round((P[vi] - g.o) / g.s) * g.s; take(t - P[vi], t, 'g', { vi }); } }
+      for (const vi of vals) for (const k of ks) if (!strict || k === vi) take(Q[k] - P[vi], Q[k], 'o', { vi }, (k === vi || ot || Bt ? 0 : xp) - (k === 1 && vi === 1 && (ot || Bt) ? cb : 0));
+      IN.forEach((IP, n) => { const js = INt[n] ? [1] : [0, 1, 2]; for (const j of js) for (const k of ks) if (!strict || k === j) take(Q[k] - IP[j], Q[k], 'o', { vi: -1, inr: 1 }, (k === j || ot || INt[n] ? 0 : xp) - (k === 1 && j === 1 && (ot || INt[n]) ? cb : 0)); }); }
+    if (ax && !strict && A.sbCur != null && A.wb) for (const L of A.wb) take(L.y - A.sbCur, L.y, 'wb', { vi: -2, L }, 1.5 / z); /* v2.16.2: escrita na mesma linha de base (mais fraco que as formas) */
+    if (!strict && A.grid && A.grid[ax] && A.grid[ax].s) { const g = A.grid[ax]; for (const vi of vals) { const t = g.o + Math.round((P[vi] - g.o) / g.s) * g.s; take(t - P[vi], t, 'g', { vi }); } }
     return best;
   },
   /* espaçamento igual no eixo ax (só ao mover): vizinhos que se sobrepõem no outro eixo */
@@ -106,11 +113,13 @@ const Align = {
     if (!a.al || this.free(a)) { this.set(E, a, null); return { dx, dy }; }
     const res = { lines: [], refs: [], gaps: [], pc: [null, null] };
     for (const ax of [0, 1]) {
-      if (ax ? nearY : nearX) { a.al.hold[ax] = null; continue; }
+      const near = ax ? nearY : nearX; a.al.sbCur = a.al.sbOff == null ? null : b.y + dy + a.al.sbOff;
       const T = a.al.tb, B = T ? { x: b.x + T.ox + dx, y: b.y + T.oy + dy, w: T.w, h: T.h } : { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h };
-      const inner = (a.al.inner || []).map((ib) => ({ x: ib.x + dx, y: ib.y + dy, w: ib.w, h: ib.h })), s = this.axisSnap(E, a, B, ax, null, inner), g = this.gapSnap(E, a, B, ax);
+      const inner = (a.al.inner || []).map((ib) => ({ x: ib.x + dx, y: ib.y + dy, w: ib.w, h: ib.h })), s = this.axisSnap(E, a, B, ax, null, inner, near), g = near ? null : this.gapSnap(E, a, B, ax);
+      /* v2.16.2: nos primeiros 14 px (ajuste fino) só gruda no EXATO de outra forma: topo↔topo, centro↔centro, base↔base, até 3 px de tela (vídeo de 15/12: empurrões pequenos nunca alinhavam) */
+      if (near && !s) { a.al.hold[ax] = null; continue; }
       let pick = s && (!g || Math.abs(s.d) <= Math.abs(g.d) + 0.5 / E.cam.z) ? s : g;
-      { /* v2.6.2: célula da tabela sob o centro da seleção — x: meio da célula; y: base da escrita na linha guia (ímã um pouco maior: 10 px, segura 14) */
+      if (!near) { /* v2.6.2: célula da tabela sob o centro da seleção — x: meio da célula; y: base da escrita na linha guia (ímã um pouco maior: 10 px, segura 14) */
         const A = a.al, cx = B.x + B.w / 2, cy = B.y + B.h / 2, c = A.cells.find((q) => cx >= q.x0 && cx <= q.x1 && cy >= q.y0 && cy <= q.y1);
         if (c) { const at = ax ? c.gy : c.cx, d = at - (ax ? B.y + A.bOff : cx), held = A.hold[ax] != null && Math.abs(A.hold[ax] - at) < 1e-6, z = E.cam.z;
           if (Math.abs(d) <= (held ? 14 : 10) / z && (!pick || Math.abs(d) <= Math.abs(pick.d) + 1 / z)) pick = { d, at, kind: 'cell', c }; } }
@@ -143,6 +152,7 @@ const Align = {
   lineFor(a, res, NB, ax, s) {
     const A = a.al;
     if (s.kind === 'pc' || s.kind === 'pe') { res.lines.push(ax ? [0, s.at, A.pw, s.at, s.kind === 'pc'] : [s.at, 0, s.at, A.ph, s.kind === 'pc']); if (s.kind === 'pc') res.pc[ax] = s.at; return; }
+    if (s.kind === 'wb') { res.lines.push([Math.min(NB.x, s.L.x1), s.at, Math.max(NB.x + NB.w, s.L.x2), s.at]); return; }
     const hit = A.objs.filter((ob) => this.pos(ob, ax).some((v) => Math.abs(v - s.at) < 0.5));
     let c0 = ax ? NB.x : NB.y, c1 = c0 + (ax ? NB.w : NB.h);
     for (const ob of hit) { c0 = Math.min(c0, ax ? ob.x : ob.y); c1 = Math.max(c1, ax ? ob.x + ob.w : ob.y + ob.h); res.refs.push(ob); }
