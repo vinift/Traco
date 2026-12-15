@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.15.5
+- **App fechando sozinho (precisa do APK novo):** a previsão do traço podia derrubar o app. A previsão e a tinta ao vivo agora engolem qualquer erro em vez de fechar o app.
+- **Motivo da queda fica registrado:** se o app fechar de novo, na próxima abertura o motivo aparece nos erros do Diagnóstico e dos relatórios de problema (queda do código, falta de memória, travamento).
+- **Completar palavra mais discreto:** o fim da palavra sugerido aparece mais claro (16%). Para ajustar: Configurações → "Quão visível fica a sugestão".
+- **Complemento no tamanho certo:** ele usa o tamanho da palavra que você está escrevendo, não o da linha toda. Também dá preferência às letras que você escreveu com espessura parecida com a da caneta atual.
+
 ## Novidades da v2.15.4
 - **Linha branca fina cortando a escrita (precisa do APK novo):** com zoom alto, aparecia às vezes uma linha horizontal atravessando o traço, sempre na mesma altura da tela. Era a emenda entre dois pedaços (blocos) da página desenhada pelo app. Agora as bordas dos blocos se encaixam no pixel da tela e não deixam fresta.
 - **Previsão do traço ligada de novo** por padrão (as linhas não eram dela). Para desligar: Configurações → "Previsão do traço".
