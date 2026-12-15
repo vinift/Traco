@@ -44,6 +44,8 @@ const Spell = {
   },
   /* v2.15.2: a palavra sem acento é a forma sem acento de uma palavra comum do dicionário? (nao → não) */
   accentOf(n) { if (!this._acc) { const A = new Map(); for (let i = 0; i < Math.min(this.nf, 60000); i++) { const w = this.words[i], s = this.strip(w); if (s !== w && !A.has(s)) A.set(s, w); } this._acc = A; } const a = this._acc.get(n); return a && a !== n ? a : null; },
+  maxGap(w) { const R = this.runs({ items: w.items }); let g = 0; for (let i = 1; i < R.length; i++) g = Math.max(g, R[i].x1 - R[i - 1].x2); return g; },
+  glued(t) { const n = this.norm(t), ok = (x) => /^[aeoéà]$/.test(x) || (x.length >= 2 && ((this.rank.get(x) ?? 1e9) < 30000 || (x.length >= 4 && (this.rank.has(x) || OCR.vocab.has(x))))); for (let i = 1; i < n.length; i++) if (ok(n.slice(0, i)) && ok(n.slice(i)) && n.length - i >= 2) return true; return false; },
   checkable(t) { return /^[\p{L}][\p{L}-]*$/u.test(t) && [...t].length >= 3 && t !== t.toUpperCase(); },
 
   /* ---------- palavras na página ---------- */
@@ -87,7 +89,20 @@ const Spell = {
     this.cache.set(key, r); if (this.cache.size > 500) this.cache.delete(this.cache.keys().next().value); return r;
   },
   /* linha lida → palavras com o texto de cada uma (t) e as outras leituras da mesma posição (alts) */
+  /* v2.16: parêntese = traço alto e fino, curvado para UM lado só (o "l" é reto ou tem laço que cruza a corda) — fica fora da leitura
+     (antes o "(" virava "l" no começo da palavra de dentro) */
+  isParen(o, xh, base) {
+    const e = o.e, b = o.b, p = e.pts; if (!p || p.length < 15 || b.h < 1.2 * xh || b.w > 0.5 * b.h) return false;
+    if (base != null && !(b.y < base - 1.1 * xh && b.y + b.h > base + 0.12 * xh)) return false; /* sobe acima das letras altas E desce abaixo da linha (o "j", o "t" e o "g" não fazem as duas coisas) */
+    const n = p.length / 3, x0 = p[0], y0 = p[1], x1 = p[n * 3 - 3], y1 = p[n * 3 - 2], dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy); if (L < 0.8 * b.h || Math.abs(dx) > 0.35 * b.h) return false;
+    let pos = 0, neg = 0, mx = 0; for (let i = 0; i < n; i++) { const d = ((p[i * 3] - x0) * dy - (p[i * 3 + 1] - y0) * dx) / L; if (d > 0.02 * b.h) pos++; else if (d < -0.02 * b.h) neg++; mx = Math.max(mx, Math.abs(d)); }
+    return mx >= 0.07 * b.h && mx <= 0.45 * b.h && Math.min(pos, neg) <= 0.06 * n;
+  },
+  noParens(L) { const xh = this.xhOf(L), bt = L.items.filter((o) => o.b.h >= 0.6 * xh && o.b.h <= 1.35 * xh).map((o) => o.b.y + o.b.h).sort((a, b) => a - b), base = bt.length ? bt[bt.length >> 1] : null;
+    const it = L.items.filter((o) => !this.isParen(o, xh, base)); if (!it.length || it.length === L.items.length) return L;
+    const B = it.map((o) => o.b), y1 = Math.min(...B.map((b) => b.y)), y2 = Math.max(...B.map((b) => b.y + b.h)); return { ...L, items: it, x1: Math.min(...B.map((b) => b.x)), x2: Math.max(...B.map((b) => b.x + b.w)), y1, y2, h: y2 - y1 }; },
   async lineWords(L, page) {
+    L = this.noParens(L);
     const c = await this.read(L, page), T0 = this.toks(c[0]); if (!T0.length) return { c, W: [] };
     let W = this.splitN(L, T0.length); if (!W) { const g = this.splitLine(L); if (g.length !== T0.length) return { c, W: [] }; W = g; }
     W.forEach((w, i) => { w.t = this.tok(T0[i]); w.alts = []; for (const s of c.slice(1)) { const T = this.toks(s); if (T.length === T0.length) { const a = this.tok(T[i]); if (a && a !== w.t && !w.alts.includes(a)) w.alts.push(a); } } w.last = i === W.length - 1; });
@@ -126,6 +141,7 @@ const Spell = {
     const t = w.t; if (!t) return false;
     if (/^[\p{L}]+$/u.test(t) && this.known(t)) { this.learn(w, t); return false; }
     if (!this.spellOn() || !this.checkable(t) || this.known(t)) return false;
+    if ((/\p{Ll}\p{Lu}/u.test(t) || this.maxGap(w) > 0.3 * w.xh) && this.glued(t)) return false; /* v2.16: duas palavras certas coladas na leitura ("doPassivo") — foi o reconhecedor que juntou */
     if (w.last && w.items.some((o) => o.e.id === this._lastId) && this.isPrefix(t)) return false; /* palavra ainda pela metade (a última que você escreveu) */
     const cap = /^\p{Lu}/u.test(t), lim = cap ? 1 : 2, kn = w.alts.filter((a) => this.checkable(a) && this.known(a) && this.dist(this.norm(t), this.norm(a), 2) <= 2).map((a) => this.norm(a));
     const ac = this.accentOf(this.norm(t)); if (ac) kn.unshift(ac); /* v2.15.2: sem acento → a forma com acento primeiro */
@@ -145,7 +161,7 @@ const Spell = {
   },
   isPrefix(t) { this.buckets(); const n = this.norm(t), A = this.byPre.get(n.slice(0, 3)) || []; return A.some((k) => this.words[k].length > n.length && this.words[k].startsWith(n)); },
   buckets() {
-    if (this.byLen) return; const L = [], P = new Map();
+    if (!this.words) return; if (this.byLen && this._bkN === this.words.length) return; this._bkN = this.words.length; const L = [], P = new Map(); /* v2.16: refaz se foi montado antes do dicionário chegar */
     for (let i = 0; i < this.nf; i++) { const w = this.words[i], n = w.length; (L[n] || (L[n] = [])).push(i); if (n >= 4) { const k = w.slice(0, 3); let a = P.get(k); if (!a) P.set(k, (a = [])); a.push(i); } }
     this.byLen = L; this.byPre = P;
   },
