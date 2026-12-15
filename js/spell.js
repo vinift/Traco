@@ -56,8 +56,17 @@ const Spell = {
   lines(page, ids) {
     const all = this.pens(page), foc = all.filter((e) => ids.has(e.id)); if (!foc.length) return [];
     const fb = bboxUnion(foc), hs = foc.map((e) => elBBox(e).h).sort((a, b) => a - b), h0 = Math.max(4, hs[hs.length >> 1] || 10);
-    const y1 = fb.y - 2.5 * h0, y2 = fb.y + fb.h + 2.5 * h0, near = all.filter((e) => { const b = elBBox(e); return b.y + b.h > y1 && b.y < y2; });
-    return OCR.groupLines(near).filter((L) => L.items.some((o) => ids.has(o.e.id)));
+    const band = (h) => { const y1 = fb.y - 2.5 * h, y2 = fb.y + fb.h + 2.5 * h; return all.filter((e) => { const b = elBBox(e); return b.y + b.h > y1 && b.y < y2; }); };
+    let near = band(h0); /* v2.16.1: o traço novo pode ser só um pingo/corte do "z" (3 px): a faixa usa a altura das letras em volta, senão as altas ficavam de fora */
+    { const H = near.map((e) => elBBox(e).h).filter((h) => h > h0).sort((a, b) => a - b); if (H.length) { const h1 = H[H.length >> 1]; if (h1 > h0 * 1.5) near = band(h1); } }
+    const G = OCR.groupLines(near), sel = G.filter((L) => L.items.some((o) => ids.has(o.e.id)));
+    /* v2.16.1: pingos/acentos que o agrupamento deixou como "linha" à parte voltam para a linha (sem eles abria um buraco que parecia espaço
+       entre palavras e a divisão saía errada) */
+    for (const L of sel) { const xh = this.xhOf(L);
+      for (const T of G) { if (sel.includes(T) || T.items.length > 2) continue;
+        for (const o of T.items) { const cx = o.b.x + o.b.w / 2, cy = o.b.y + o.b.h / 2; if (o.b.h > 0.9 * xh || cx < L.x1 - xh || cx > L.x2 + xh || cy < L.y1 - 0.7 * xh || cy > L.y2 + 0.2 * xh) continue;
+          L.items.push(o); L.y1 = Math.min(L.y1, o.b.y); L.h = L.y2 - L.y1; } } }
+    return sel;
   },
   /* grupos de traços que se sobrepõem na horizontal (uma letra, ou uma palavra emendada) */
   runs(L) {
@@ -131,7 +140,13 @@ const Spell = {
     if (!this.active()) return; await this.load(); if (!this.words) return this.note({ err: 'dicionário não carregou' }); await this._hp; OCR.refreshVocab();
     const page = this.page(pid); if (!page) return;
     for (const L of this.lines(page, ids)) { let r; try { r = await this.lineWords(L, page); } catch (e) { return this.note({ err: 'leitura falhou: ' + ((e && e.message) || e) }); }
-      if (this.page(pid) !== page) return; const bad = []; for (const w of r.W) if (w.items.some((o) => ids.has(o.e.id)) && this.judge(page, w)) bad.push(w.t);
+      if (this.page(pid) !== page) return; const bad = [], cand = []; for (const w of r.W) if (w.items.some((o) => ids.has(o.e.id))) { const m = this.judge(page, w); if (m) cand.push(m); }
+      /* v2.16.1: a linha lida inteira às vezes divide errado (o "bopoldo" caía em cima do "da", print de 15/12): relê a palavra SOZINHA e só marca se
+         ela também estiver errada; as sugestões vêm dessa leitura */
+      for (const m of cand) { let c1; try { c1 = await this.read(m.w, page); } catch (_) { continue; } if (this.page(pid) !== page) return;
+        const T = c1.map((x) => this.tok(x)).filter((x) => x && !/\s/.test(x)); if (!T.length || !this.checkable(T[0]) || this.known(T[0]) || ((/\p{Ll}\p{Lu}/u.test(T[0]) || this.maxGap(m.w) > 0.3 * m.w.xh) && this.glued(T[0]))) continue; /* a 1ª leitura da palavra sozinha já é certa → a divisão da linha estava errada */
+        const t = T[0], cap = /^\p{Lu}/u.test(t), ac = this.accentOf(this.norm(t)), sug = [...new Set([...(ac ? [ac] : []), ...this.suggest(T.slice(0, 3), cap ? 1 : 2)])].slice(0, 4).map((x) => (cap ? x[0].toUpperCase() + x.slice(1) : x)); if (!sug.length) continue;
+        const M = this.marks.get(page.id) || []; delete m.w; M.push({ ...m, word: t, sug }); this.marks.set(page.id, M); bad.push(t); }
       this.note({ t: r.c[0] || '', bad, n: r.W.length }); }
     Editor.requestRender();
   },
@@ -146,7 +161,7 @@ const Spell = {
     const cap = /^\p{Lu}/u.test(t), lim = cap ? 1 : 2, kn = w.alts.filter((a) => this.checkable(a) && this.known(a) && this.dist(this.norm(t), this.norm(a), 2) <= 2).map((a) => this.norm(a));
     const ac = this.accentOf(this.norm(t)); if (ac) kn.unshift(ac); /* v2.15.2: sem acento → a forma com acento primeiro */
     const sug = [...new Set([...kn, ...this.suggest([t, ...w.alts.filter((a) => !this.known(a))].slice(0, 3), lim)])].slice(0, 4).map((s) => (cap ? s[0].toUpperCase() + s.slice(1) : s)); if (!sug.length) return false;
-    M.push({ ids: [...ids], word: t, sug, box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: w.xh }); return true;
+    return { ids: [...ids], word: t, sug, box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: w.xh, w }; /* v2.16.1: a marca só entra depois de conferir a palavra sozinha (checkWords) */
   },
   strip(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, ''); },
   /* Damerau-Levenshtein com acento trocado custando 0,25; para cedo acima de lim */
@@ -182,6 +197,7 @@ const Spell = {
     const w = r.W[r.W.length - 1]; if (!w || !w.items.some((o) => o.e.id === id)) return;
     const prev = r.W.length > 1 ? this.norm(r.W[r.W.length - 2].t) : '';
     const best = this.pickCompletion([w.t, ...w.alts.slice(0, 1)], prev);
+    if (best && this.misread(w, best.p)) return; /* v2.16.1: a leitura perdeu letras ("Ativ" no "Ativo" → sugeria "os") */
     if (!best) return;
     let rest = best.w.slice(best.p.length); if (best.p === best.p.toUpperCase()) rest = rest.toUpperCase();
     const est = this.est(w, best.p), st = this.styleOf(w.items), gap = (this.hand.gap || 0.22) * est.xh;
@@ -190,6 +206,15 @@ const Spell = {
     this.ghost = { pg: page.id, els: sy.els, word: best.w, box: { x: b.x - pad, y: Math.min(b.y, est.base - est.xh) - pad, w: b.w + 2 * pad, h: Math.max(b.h, est.xh) + 2 * pad } }; Editor.requestRender();
   },
 
+  /* v2.16.1: a leitura parece ter menos letras do que a escrita tem? (largura da palavra ÷ largura média de uma letra sua) — ou uma das outras
+     leituras já é uma palavra inteira mais comprida */
+  misread(w, p) {
+    const n = [...p].length; if (w.alts.some((a) => [...a].length > n && this.known(a))) return true;
+    const H = this.hand && this.hand.g, ws = []; if (H) for (const L of Object.values(H)) for (const x of L) if (x.w) ws.push(x.w); ws.sort((a, b) => a - b);
+    if (ws.length < 8) return false; /* sem letras suas aprendidas o tamanho de uma letra não é confiável */
+    const k = ws[ws.length >> 1] + ((this.hand && this.hand.gap) || 0.22), xh = this.est(w, p).xh, nEst = (w.x2 - w.x1) / Math.max(1, xh * k);
+    return n < nEst - 0.8;
+  },
   /* ---------- v2.16: vocabulário das suas notas (palavras + pares de palavras), refeito 1×/dia em segundo plano ----------
      meta 'spellLM' = {at, u: {palavra: n}, b: {"ant prox": n}} (derivado, não vai no backup); S.completeFb = {palavra: −3…6} (aceitas/ignoradas, vai). */
   lm: null, _lmP: null,
@@ -224,7 +249,7 @@ const Spell = {
       for (const i of (this.byPre.get(k) || [])) { if (i >= 60000) break; const x = this.words[i]; if (x.length >= n.length + 2 && x.startsWith(n)) { C.add(x); if (C.size > 80) break; } }
       for (const x of (this.lmPre && this.lmPre.get(k)) || []) if (x.length >= n.length + 2 && x.startsWith(n) && (this.rank.has(x) || this.en.has(x) || (U[x] || 0) >= 3) && !this.accentOf(x)) C.add(x);
       if (!C.size) continue; let bw = null, bs = -Infinity; for (const x of C) { const sc = score(x); if (sc > bs) { bs = sc; bw = x; } }
-      if (this.known(n) && score(n) >= bs) continue; /* o que já está escrito é uma palavra mais provável que completar */
+      if (this.known(n) && (score(n) + 1 >= bs || bw.length - n.length < 3)) continue; /* o que já está escrito é palavra: só completa se a outra for bem mais provável e não só um plural (v2.16.1) */
       if (!best || bs > best.s) best = { w: p === p.toUpperCase() ? bw.toUpperCase() : bw, p, s: bs }; }
     return best;
   },
