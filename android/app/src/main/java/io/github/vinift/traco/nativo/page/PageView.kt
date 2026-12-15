@@ -43,6 +43,11 @@ class PageView(ctx: Context) : View(ctx) {
     private var lingerT = 0L
     private val LINGER_MS = 1500L
     private val pBmp = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    /* v2.15.4: blocos sem borda suavizada e com as bordas presas ao pixel da tela — com zoom fracionário a borda AA de dois blocos vizinhos deixava passar o papel (linha branca fina cortando o traço; vídeo de 15/12) */
+    private val pTile = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val dst = RectF()
+    private var offX = 0f
+    private var offY = 0f
     private val pPaper = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     /* v1.46.7: bitmap trocado/apagado só é liberado (recycle) ~0,6 s depois. Com bitmaps de HARDWARE (v1.46.2), liberar na hora
@@ -207,6 +212,7 @@ class PageView(ctx: Context) : View(ctx) {
             if (cb > height - 3f) cb = height.toFloat()
             c.clipRect(cl, ct, cr, cb)
             c.drawColor(s.desk)
+            offX = ((s.sl + s.tx) * d).toFloat(); offY = ((s.st + s.ty) * d).toFloat()
             c.translate((s.sl + s.tx) * d, (s.st + s.ty) * d)
             val k = s.z * d
             val sd = (2.2f * k).coerceIn(1f, 14f); pShadow.strokeWidth = sd
@@ -248,7 +254,10 @@ class PageView(ctx: Context) : View(ctx) {
             if (b.isRecycled) continue
             val x = p.x * d; val y = p.y * d
             if (c.quickReject(x, y, x + b.width, y + b.height, Canvas.EdgeType.AA)) continue // v1.46.2: bloco fora da tela não é desenhado (antes iam os ~130 a cada quadro)
-            c.drawBitmap(b, x, y, pBmp)
+            /* borda de cada bloco arredondada ao pixel do aparelho (mesma conta para os dois vizinhos → sem fresta nem sobreposição) */
+            val l = (Math.round(offX + x * sc) - offX) / sc; val t = (Math.round(offY + y * sc) - offY) / sc
+            val rr = (Math.round(offX + (x + b.width) * sc) - offX) / sc; val bb = (Math.round(offY + (y + b.height) * sc) - offY) / sc
+            dst.set(l, t, rr, bb); c.drawBitmap(b, null, dst, pTile)
         }
         c.restore()
     }
