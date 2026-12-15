@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.15.4
+- **Linha branca fina cortando a escrita (precisa do APK novo):** com zoom alto, aparecia às vezes uma linha horizontal atravessando o traço, sempre na mesma altura da tela. Era a emenda entre dois pedaços (blocos) da página desenhada pelo app. Agora as bordas dos blocos se encaixam no pixel da tela e não deixam fresta.
+- **Previsão do traço ligada de novo** por padrão (as linhas não eram dela). Para desligar: Configurações → "Previsão do traço".
+
 ## Novidades da v2.15.3
 - **Falhas e linhas horizontais enquanto escreve:** vinham da **previsão do traço** da v2.15.0. Ela agora vem **desligada**; o traço volta a ser desenhado como antes. Quem quiser testar liga em Configurações → "Previsão do traço" (experimental).
 
