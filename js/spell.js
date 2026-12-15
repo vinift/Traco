@@ -223,7 +223,7 @@ const Spell = {
   },
   est(w, t) {
     const s = t && this.seg(w, t); if (s) return { xh: s.xh, base: s.base };
-    const big = w.items.filter((o) => o.b.h >= w.xh * 0.5).map((o) => o.b.y + o.b.h).sort((a, b) => a - b); return { xh: w.xh, base: big.length ? big[big.length >> 1] : w.y2 };
+    const xh = this.xhOf(w), big = w.items.filter((o) => o.b.h >= xh * 0.5).map((o) => o.b.y + o.b.h).sort((a, b) => a - b); return { xh, base: big.length ? big[big.length >> 1] : w.y2 }; /* v2.15.5: tamanho da PRÓPRIA palavra (antes o da linha: palavra maior/menor que as vizinhas → complemento errado) */
   },
   learn(w, t) {
     if (!this.hand || this._learned.has(w.key)) return; this._learned.add(w.key); if (this._learned.size > 2000) this._learned.clear();
@@ -233,18 +233,20 @@ const Spell = {
       const st = k.items.slice().sort((a, b) => w.items.indexOf(a) - w.items.indexOf(b)).map(({ e }) => { const p = e.pts, n = p.length / 3, step = Math.max(1, Math.ceil(n / 60)), o = [];
         for (let j = 0; j < n; j += step) o.push(+((p[j * 3] - k.x1) / s.xh).toFixed(3), +((p[j * 3 + 1] - s.base) / s.xh).toFixed(3), +(p[j * 3 + 2] ?? 0.5).toFixed(2));
         if ((n - 1) % step) o.push(+((p[n * 3 - 3] - k.x1) / s.xh).toFixed(3), +((p[n * 3 - 2] - s.base) / s.xh).toFixed(3), +(p[n * 3 - 1] ?? 0.5).toFixed(2)); return o; });
-      arr.push({ src, w: +((k.x2 - k.x1) / s.xh).toFixed(3), s: st, t: Date.now() }); while (arr.length > 8) arr.shift();
+      const ew = k.items[0] && k.items[0].e.width; arr.push({ src, w: +((k.x2 - k.x1) / s.xh).toFixed(3), s: st, t: Date.now(), ...(ew ? { sw: +(ew / s.xh).toFixed(3) } : {}) }); /* v2.15.5: espessura relativa (sw) */ while (arr.length > 8) arr.shift();
     });
     for (let i = 0; i + 1 < s.C.length; i++) { const g = (s.C[i + 1].x1 - s.C[i].x2) / s.xh; if (g > -0.3 && g < 1) H.gap = clamp((H.gap ?? 0.22) * 0.92 + g * 0.08, 0.04, 0.7); }
     H.n = (H.n || 0) + 1; this.saveHand();
   },
   fontGlyph(c) { const F = HAND_FONT[c]; if (!F) return null; return { w: F[0], s: F[1].split('|').map((str) => { const a = str.split(' ').map(Number), o = []; for (let i = 0; i < a.length; i += 2) o.push(a[i] / 100, a[i + 1] / 100, 0.5); return o; }) }; },
   MARKS: { '́': [[-0.1, 0, 0.15, -0.3]], '̀': [[0.1, 0, -0.15, -0.3]], '̂': [[-0.22, 0, 0, -0.28, 0.22, 0]], '̃': [[-0.28, -0.05, -0.14, -0.2, 0, -0.1, 0.14, 0, 0.28, -0.15]], '̈': [[-0.16, -0.08, -0.14, -0.1], [0.14, -0.08, 0.16, -0.1]] },
-  glyph(c) {
-    const L = this.hand && this.hand.g[c]; if (L && L.length) { const s = L[Math.floor(Math.random() * L.length)]; return { w: s.w, s: s.s }; }
+  glyph(c, sw) {
+    const L = this.hand && this.hand.g[c]; if (L && L.length) { /* v2.15.5: prefere amostras escritas com espessura parecida (a letra muda de tamanho/forma com a caneta) */
+      let P = L; if (sw) { const near = L.filter((x) => x.sw && Math.abs(Math.log(x.sw / sw)) < 0.35); if (near.length) P = near; }
+      const s = P[Math.floor(Math.random() * P.length)]; return { w: s.w, s: s.s }; }
     const f = this.fontGlyph(c); if (f) return f;
     const d = c.normalize('NFD'), b = d[0], mk = d.slice(1); if (!mk || b === c) return null;
-    let g = this.glyph(b); if (!g) return null; g = { w: g.w, s: g.s.slice() };
+    let g = this.glyph(b, sw); if (!g) return null; g = { w: g.w, s: g.s.slice() };
     if (mk.includes('̧')) g.s.push([g.w * 0.5, 0.02, 0.5, g.w * 0.5 + 0.12, 0.18, 0.5, g.w * 0.5 - 0.02, 0.34, 0.5]); /* cedilha */
     const M = [...mk].map((m) => this.MARKS[m]).filter(Boolean); if (!M.length) return g;
     if (b === 'i' || b === 'j') g.s = g.s.filter((st) => { for (let i = 1; i < st.length; i += 3) if (st[i] > -1.05) return true; return false; }); /* tira o pingo */
@@ -254,7 +256,7 @@ const Spell = {
   },
   synth(text, o) {
     const out = [], gap = (this.hand && this.hand.gap) || 0.22; let x = o.x;
-    for (const c of text) { if (c === ' ') { x += 0.6 * o.xh; continue; } const g = this.glyph(c); if (!g) { x += 0.5 * o.xh; continue; }
+    for (const c of text) { if (c === ' ') { x += 0.6 * o.xh; continue; } const g = this.glyph(c, o.width && o.xh ? o.width / o.xh : 0); if (!g) { x += 0.5 * o.xh; continue; }
       for (const s of g.s) { const pts = []; for (let i = 0; i < s.length; i += 3) pts.push(r2(x + s[i] * o.xh), r2(o.base + s[i + 1] * o.xh), s[i + 2] ?? 0.5); if (pts.length === 3) pts.push(pts[0] + 0.05, pts[1], pts[2]);
         const e = { id: uid(), type: 'stroke', tool: 'pen', color: o.color, width: o.width, pts }; if (o.pen) e.pen = o.pen; out.push(e); }
       x += (g.w + gap) * o.xh; }
