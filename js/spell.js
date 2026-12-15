@@ -262,7 +262,8 @@ const Spell = {
   },
 
   /* ---------- desenho (Editor.draw) ---------- */
-  fade(c) { const m = /^#([0-9a-f]{6})/i.exec(c || ''); return m ? '#' + m[1] + '4d' : 'rgba(80,80,80,.3)'; },
+  /* v2.15.5: sugestão mais clara (pedido: "muito forte"); S.ghostAlpha 0,05–0,5, padrão 0,16 */
+  fade(c) { const a = clamp(this.S.ghostAlpha ?? 0.16, 0.05, 0.5), h = Math.round(a * 255).toString(16).padStart(2, '0'), m = /^#([0-9a-f]{6})/i.exec(c || ''); return m ? '#' + m[1] + h : `rgba(80,80,80,${a})`; },
   need() { if (this.ghost) return true; for (const M of this.marks.values()) if (M.length) return true; return false; },
   draw(ctx) {
     const E = Editor; if (!E.note || (!this.marks.size && !this.ghost)) return; const z = E.cam.z, px = 1 / z;
@@ -298,6 +299,7 @@ const Spell = {
     const S = this.S, chk = (t, k) => UI.check(t, S[k] !== false, (v) => { S[k] = v; Store.saveSettings(); if (!v) this.clearMarks(); this.syncBtn(); });
     return el('div', {}, chk('Corretor da escrita (ondinha vermelha na palavra manuscrita errada; botão na barra da esquerda, entre o bloqueio e a mãozinha)', 'spell'),
       chk('Completar palavra (o fim da palavra aparece claro enquanto escreve; toque nele com a caneta para escrever na sua letra)', 'wordComplete'),
+      UI.slider('Quão visível fica a sugestão do Completar palavra', 5, 50, 1, Math.round((S.ghostAlpha ?? 0.16) * 100), (v) => { S.ghostAlpha = v / 100; Store.saveSettings(); Editor.requestRender && Editor.requestRender(); }, (v) => v + '%'),
       el('button', { class: 'btn', onclick: () => this.handPage() }, '✍️ Minha letra — conferir as letras aprendidas'));
   },
   async handPage() {
