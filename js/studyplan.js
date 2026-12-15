@@ -50,7 +50,7 @@ const StudyPlan = {
   /* v1.60: também estudo ('e:' + pasta) e revisão ('v:' + pasta) — "encerrar por hoje": a meta do dia vira o tempo feito */
   endKey(f, kind = 'q') { return kind === 'q' ? f : kind + ':' + f; },
   qEnded(t, f, kind = 'q') { const L = StudyTimer.log, k = this.dk(t); return !!(L && L.qEnd && (L.qEnd[k] || []).includes(this.endKey(f, kind))); },
-  setQEnd(t, f, on, kind = 'q') { f = this.endKey(f, kind); const L = StudyTimer.log, k = this.dk(t), Q = (L.qEnd = L.qEnd || {}), a = new Set(Q[k] || []); on ? a.add(f) : a.delete(f); if (a.size) Q[k] = [...a]; else delete Q[k]; if (!on && kind === 'q') this.setComp(t, f, null, true); if (on) { const kd = kind, fd = f.includes(':') ? f.split(':')[1] : f; L.defer = (L.defer || []).filter((d) => !(d.from === k && d.f === fd && d.k === kd)); }
+  setQEnd(t, f, on, kind = 'q') { if (on) { const D = this.dfrOf(t, f, kind).filter((d) => !d.end); if (D.length) this.setDfrEnd(D, true); } /* v2.17.1: acabou hoje → o adiado de ontem também acaba */ f = this.endKey(f, kind); const L = StudyTimer.log, k = this.dk(t), Q = (L.qEnd = L.qEnd || {}), a = new Set(Q[k] || []); on ? a.add(f) : a.delete(f); if (a.size) Q[k] = [...a]; else delete Q[k]; if (!on && kind === 'q') this.setComp(t, f, null, true); if (on) { const kd = kind, fd = f.includes(':') ? f.split(':')[1] : f; L.defer = (L.defer || []).filter((d) => !(d.from === k && d.f === fd && d.k === kd)); }
     const ks = Object.keys(Q).sort(); while (ks.length > 120) delete Q[ks.shift()]; this.save(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); },
   /* v1.69: o que fazer com o resto quando as questões acabam — StudyTimer.log.qComp = {'AAAA-MM-DD': {idPasta: 'e'|'r'}}:
      'e' = vira tempo de estudo da mesma matéria, 'r' = vira tempo de caderno de erros; sem entrada = só considera cumprida (v1.59) */
@@ -162,7 +162,7 @@ const StudyPlan = {
   /* v1.62: botões de um item do dia — Encerrar/Acabaram e Adiar (só hoje, e não num item que já é o adiado de ontem) */
   endBtns(t, f, k, v, g, en, df, after, ic) {
     if (df) return [this.deferBtn(t, f, true, after, k, ic, df)];
-    const out = [], dfr = this.hasDfr(t, f, k); if (en || (!dfr && g && !reached(v, g) && (k === 'q' || v > 0))) out.push(this.endBtn(t, f, !!en, after, k, ic));
+    const out = [], dfr = this.hasDfr(t, f, k); if (en || (g && !reached(v, g) && (k === 'q' || v > 0))) /* v2.17.1: com item adiado hoje o Acabaram/Encerrar continua (antes sumia e a matéria não acabava) */ out.push(this.endBtn(t, f, !!en, after, k, ic));
     if (!en && g && !reached(v, g) && this.dk(t) === this.dk(Date.now()) && !dfr) out.push(this.deferBtn(t, f, false, after, k, ic)); return out;
   },
   deferBtn(t, f, on, after, kind, ic, df) {

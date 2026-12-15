@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.17.1
+- **"Acabaram" com item adiado:** quando uma matéria tinha um pedaço adiado de ontem, o item de hoje ficava sem o botão "Acabaram" e não dava para encerrar. Agora o botão aparece, e marcar "Acabaram" hoje também encerra o que veio adiado.
+
 ## Novidades da v2.17.0
 - **Flashcards num lugar só:** para estudar, use o 🃏 do painel inicial (no item de revisão do plano e em "flashcards para hoje"). Saíram os botões de flashcards do relatório (aba Revisão), do "Ontem e hoje", do "O que revisar", do cronômetro e da Orientação da IA. A aba IA ficou só com **Gerar cartões** e **Todos os cartões**.
 - **Menos repetição:** quando os cartões do dia acabam e a revisão continua, o app não puxa mais os que você viu hoje ou ontem. Ele adianta primeiro os que estão há mais tempo sem ver.
