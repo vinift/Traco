@@ -64,13 +64,19 @@ const Cards = {
   shuf(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, /* v2.6.4: sessões em ordem embaralhada */
   inSb(c, sb) { return sb == null || (Array.isArray(sb) ? sb.includes(c.sb || '~') : (c.sb || '~') === sb); }, /* v2.0.5: sb pode ser uma lista de matérias */
   dueCount() { const t = this.todo(); return t.rev.length + t.nw.length; },
+  /* v2.17: adiantar cartões (acabaram os do dia e a revisão continua) — antes pegava os próximos pelo vencimento, que são sempre os
+     vistos ontem/hoje (os errados voltam amanhã) → "iguais aos de ontem". Agora: nunca os vistos hoje ou ontem; primeiro os que já
+     andaram mais do intervalo ((agora − última vez) / (vencimento − última vez)); novos no meio. */
+  ahead(ok, n = 20) { const now = Date.now(), y0 = this.d0(now) - 864e5;
+    const fr = (c) => c.r + c.l === 0 ? 0.6 : (now - (c.u || 0)) / Math.max(1, c.due - (c.u || 0));
+    return this.D.list.filter((c) => !c.sus && !this.skd(c) && ok(c) && !(c.r + c.l > 0 && (c.u || 0) >= y0)).sort((a, b) => fr(b) - fr(a) || a.t - b.t).slice(0, n); },
 
   /* ---------- repetição espaçada (g: 0 errei, 1 difícil, 2 bom, 3 fácil) ---------- */
   next(c, g) {
     const iv = c.iv || 0, ef = c.ef || 2.5;
     if (g === 0) return { iv: 0, ef: Math.max(1.3, ef - 0.2) };
     if (g === 1) return { iv: iv ? Math.max(iv + 1, Math.round(iv * 1.2)) : 1, ef: Math.max(1.3, ef - 0.15) };
-    if (g === 2) return { iv: iv === 0 ? (c.r + c.l === 0 ? 3 : 1) : iv === 1 ? 3 : Math.max(iv + 1, Math.round(iv * ef)), ef }; /* v2.6.4: novo acertado de primeira volta em 3 dias (antes 1: a revisão do dia seguinte vinha só com os de ontem); depois de errar continua 1 */
+    if (g === 2) return { iv: iv === 0 ? (c.r + c.l === 0 ? 3 : 2) : iv === 1 ? 3 : Math.max(iv + 1, Math.round(iv * ef)), ef }; /* v2.6.4: novo acertado de primeira volta em 3 dias (antes 1: a revisão do dia seguinte vinha só com os de ontem); depois de errar continua 1 */ /* v2.17: errado e lembrado volta em 2 dias (antes 1: metade da revisão do dia eram os errados de ontem) */
     return { iv: iv === 0 ? 3 : Math.max(iv + 2, Math.round(iv * ef * 1.3)), ef: ef + 0.15 };
   },
   grade(c, g) {
@@ -393,7 +399,7 @@ const Cards = {
     if (opt.rev && sb == null && !opt.picked) return this.pickSubj(opt); /* v2.3.10: revisão geral começa escolhendo a matéria */
     const t = this.todo(sb); let q = [...t.rev, ...t.nw];
     if (opt.free) { const have = new Set(t.rev.map((c) => c.id)), ok1 = (c) => !c.sus && !this.skd(c) && this.inSb(c, sb) && !have.has(c.id); /* v2.5.1: estudo livre — vencidos, depois TODOS os novos (sem o limite do dia), depois o resto pelo vencimento */
-      q = [...t.rev, ...this.D.list.filter((c) => ok1(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t), ...this.D.list.filter((c) => ok1(c) && c.r + c.l > 0).sort((a, b) => a.due - b.due)]; }
+      q = [...t.rev, ...this.D.list.filter((c) => ok1(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t), ...this.ahead((c) => ok1(c) && c.r + c.l > 0, 1e9)]; }
     /* v2.13.0: no tempo de revisão, sem nada vencido NÃO puxa mais os próximos (repetia sempre os mesmos cartões) */
     this.shuf(q); /* v2.6.4: novos, vencidos e antigos intercalados (antes: vencidos primeiro, depois os novos) */
     if (!q.length) return toast(opt.rev || opt.free ? 'Nenhum flashcard aqui ainda' : 'Nada para hoje aqui ✓', 2200);
@@ -408,11 +414,11 @@ const Cards = {
     /* v2.3.11: na revisão, ao acabar o lote, continua na MESMA matéria com os próximos 20 cartões dela (antes parava em 20 ou pulava
        de matéria); só passa para a próxima quando a matéria não tem mais cartão (ou pelo botão "Próxima matéria ⏭"). */
     const moreSame = () => { if (!opt.rev || (curK == null && !opt.mix)) return false; const inS = new Set([...q.map((c) => c.id), ...wait.map((x) => x.c.id)]), now = Date.now();
-      const L = this.D.list.filter((c) => !c.sus && !this.skd(c) && !inS.has(c.id) && (chain ? (c.sb || '~') === curK : opt.mix ? true : this.inSb(c, curK)) && !(c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3)).sort((a, b) => a.due - b.due).slice(0, 20);
+      const L = this.ahead((c) => !inS.has(c.id) && (chain ? (c.sb || '~') === curK : opt.mix ? true : this.inSb(c, curK)) && !(c.l > 0 && c.due > now));
       if (!L.length) return false; q.push(...this.shuf(L)); toast(`Mais ${L.length} ${L.length === 1 ? 'cartão' : 'cartões'} desta matéria`, 1600); return true; };
     const nextSubj = (quiet) => { const inS = new Set([...q.map((c) => c.id)]); for (const k of order) { if (done.has(k)) continue; done.add(k);
         let L = (pend.get(k) || []).filter((c) => !inS.has(c.id)); if (!L.length) { const t2 = this.todo(k); L = [...t2.rev, ...t2.nw].filter((c) => !inS.has(c.id)); }
-        if (!L.length) L = this.D.list.filter((c) => !c.sus && !this.skd(c) && (c.sb || '~') === k && !inS.has(c.id) && !(c.l > 0 && c.due > Date.now())).sort((a, b) => a.due - b.due).slice(0, 20);
+        if (!L.length) L = this.ahead((c) => (c.sb || '~') === k && !inS.has(c.id) && !(c.l > 0 && c.due > Date.now()));
         { const now = Date.now(); L = L.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { if (!wait.some((x) => x.c === c)) wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco esperam o tempo */
         if (L.length) { q.push(...this.shuf(L)); curK = k; if (quiet) return true; toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
     if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && !Array.isArray(sb) && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
@@ -453,7 +459,7 @@ const Cards = {
     const out = (g) => { const c = q[i]; if (!c || !card) return; const W = window.innerWidth;
       hist.push({ c, s: { iv: c.iv, ef: c.ef, due: c.due, r: c.r, l: c.l, u: c.u }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), w: wait.map((x) => ({ ...x })), i, ok });
       if (g > 0 && !seen.has(c.id)) ok++; seen.add(c.id);
-      if (!(opt.free && g > 0 && c.r + c.l > 0 && c.due >= this.d0(Date.now()) + 864e5)) this.grade(c, g); /* v2.5.1: no estudo livre, "Lembrei" num cartão que ainda não venceu não mexe na data (não infla o intervalo); "Não lembrei" conta */ if (g === 0) { q.splice(i, 1); i--; wait.push({ c, at: c.due }); } /* v2.3.6: volta pelo tempo (fora da fila até c.due) */
+      if (!(opt.free && g > 0 && c.r + c.l > 0 && c.due >= this.d0(Date.now()) + 864e5)) this.grade(c, g); else { c.u = Date.now(); this.save(); } /* v2.17: marca a última vez (não repete no próximo estudo livre) */ /* v2.5.1: no estudo livre, "Lembrei" num cartão que ainda não venceu não mexe na data (não infla o intervalo); "Não lembrei" conta */ if (g === 0) { q.splice(i, 1); i--; wait.push({ c, at: c.due }); } /* v2.3.6: volta pelo tempo (fora da fila até c.due) */
       const v = [[-W, 40], [0, W], [W, 40], [0, -W]][g]; fly(v[0], v[1], () => { i++; paint(); }); };
     /* v2.3.8: pular (↑) também deixa o cartão de fora pelo tempo do "Não lembrei" (sem nota; volta depois, como os errados) */
     /* v2.13.0: pular = "ainda não vi essa matéria" → fora por SKIP_D dias (antes voltava em 10 min) */

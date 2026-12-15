@@ -300,15 +300,12 @@ const RevPlan = {
       el('span', { class: 'rv-due' + (x.due <= now ? ' now' : '') }, x.due <= now ? 'hoje' : new Date(x.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })));
     if (!S.length) body.append(el('p', { class: 'tm-hint rp-empty' }, 'Nenhuma matéria estudada ontem nem hoje (com tempo no cronômetro ou questões respondidas).'));
     else {
-      const nC = keys.reduce((t, k) => t + cardsOf(k).length, 0);
-      body.append(el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `${S.length} ${S.length === 1 ? 'matéria' : 'matérias'} · ${R.length} ${R.length === 1 ? 'questão' : 'questões'} · ${nC} flashcards`), el('small', {}, 'Comece pelos flashcards dessas matérias; depois refaça as questões abaixo. O cronômetro entra em revisão.')),
-        nC ? el('button', { class: 'btn primary', onclick: () => { Cards.study(keys, { rev: true, fill: 30, after: () => {}, afterLabel: 'Ir para as questões' }); } }, '▶ Começar pelos flashcards') : null));
+      body.append(el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `${S.length} ${S.length === 1 ? 'matéria' : 'matérias'} · ${R.length} ${R.length === 1 ? 'questão' : 'questões'}`), el('small', {}, 'Refaça as questões abaixo. Os flashcards ficam no 🃏 da tela inicial.')))); /* v2.17: flashcards só pelo painel inicial */
       for (const o of S) {
         const L = R.filter((x) => x.subj.key === o.sb.key).sort((x, y) => (x.due > now) - (y.due > now) || x.due - y.due), C = cardsOf(o.sb.key), open = { n: 6 };
         const list = el('div', { class: 'rv-ql' }), paint = () => { list.innerHTML = ''; list.append(...L.slice(0, open.n).map(qRow)); if (L.length > open.n) list.append(el('button', { class: 'btn ghost', onclick: () => { open.n = L.length; paint(); } }, `Ver as ${L.length} questões`)); };
         paint();
         body.append(el('div', { class: 'rp-card rcv-s' }, el('div', { class: 'rcv-h' }, el('i', { class: 'sr-dot', style: { background: o.sb.color } }), el('b', {}, o.sb.name), el('small', {}, o.ms ? StudyReport.shortDur(o.ms) + ' estudados' : 'questões respondidas'),
-          C.length ? el('button', { class: 'btn', onclick: () => { Cards.study(o.sb.key, { rev: true, fill: 20 }); } }, `🃏 ${C.length}`) : null,
           el('button', { class: 'btn ghost', onclick: () => { this.open(o.sb.key); } }, '🧭 O que revisar')),
           L.length ? list : el('p', { class: 'tm-hint' }, 'Nenhuma questão errada ou com dúvida nesta matéria.')));
       }
@@ -415,7 +412,7 @@ const RevPlan = {
         el('ol', { class: 'rt-ol' }, ...sg.map(([t, m]) => el('li', {}, el('button', { class: 'rt-sl', onclick: () => { openS.clear(); openS.add(sk + '|' + t.k); render(); requestAnimationFrame(() => { const x = body.querySelector('.rt.open'); if (x) x.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } }, el('b', {}, t.n), el('small', {}, `~${m} min · ${t.pages.filter((p) => !this.isRead(p)).length} pág. para reler · ${t.due || 0} questões para hoje`)))))));
       body.append(this.card(sb, act, { qRow, leave, render, open: openS, first: true }));
     };
-    page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Plano de revisão'), el('span', { class: 'rt-sub' }, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name), typeof Cards !== 'undefined' && Cards.D && Cards.D.list.some((c) => c.sb === sk && !c.sus) ? el('button', { class: 'btn primary', style: { marginLeft: 'auto' }, onclick: () => { leave(); Cards.study(sk, { rev: true }); } }, '🃏 Revisar com flashcards') : null), body); /* v2.0.3 */
+    page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Plano de revisão'), el('span', { class: 'rt-sub' }, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name)), body); /* v2.17: botão de flashcards saiu (fica no painel inicial) */
     document.body.append(page); render();
   },
 };

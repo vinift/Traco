@@ -207,7 +207,6 @@ const Coach = {
       const sb = this.subjByName(p.materia), card = el('div', { class: 'rp-card co-pr' });
       if (sb) card.style.setProperty('--sc', sb.color);
       card.append(el('div', { class: 'rcv-h' }, el('b', { class: 'co-n' }, String(i + 1)), sb ? el('i', { class: 'sr-dot', style: { background: sb.color } }) : null, el('b', {}, p.materia || ''), el('span', { style: { marginLeft: 'auto' } }),
-        sb && typeof Cards !== 'undefined' && Cards.D && Cards.D.list.some((c) => c.sb === sb.key) ? el('button', { class: 'btn', onclick: leave(() => Cards.study(sb.key, { rev: true })) }, '🃏 Flashcards') : null,
         sb && typeof RevPlan !== 'undefined' ? el('button', { class: 'btn ghost', onclick: leave(() => RevPlan.open(sb.key)) }, '🧭 O que revisar') : null));
       if (p.por_que) card.append(el('p', { class: 'co-why' }, p.por_que));
       for (const a of p.acoes || []) {
@@ -249,7 +248,7 @@ const AIHub = {
       /* Flashcards */
       if (typeof Cards !== 'undefined') { const D = Cards.D, t = Cards.todo(null), n = t.rev.length + t.nw.length, tot = D.list.filter((c) => !c.sus).length;
         parts.push(el('section', { class: 'aih-card' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '🃏'), el('div', {}, el('b', {}, 'Flashcards'), el('small', {}, tot ? `${tot} cartões · ${n ? n + ' para hoje' : 'tudo em dia'}` + (D.batch ? ' · ⏳ gerando em lote' : '') : 'Nenhum cartão ainda: gere das suas notas e das questões que você erra.'))),
-          el('div', { class: 'aih-btns' }, n ? el('button', { class: 'btn primary', onclick: go(() => Cards.study(null)) }, `▶ Estudar (${n})`) : null, el('button', { class: 'btn' + (n ? '' : ' primary'), onclick: go(() => Cards.genPanel()) }, '✨ Gerar cartões'), tot ? el('button', { class: 'btn ghost', onclick: go(() => { Cards.tab = 'hoje'; Cards.open(); }) }, 'Por matéria e todos os cartões') : null))); }
+          el('div', { class: 'aih-btns' }, el('button', { class: 'btn primary', onclick: go(() => Cards.genPanel()) }, '✨ Gerar cartões'), tot ? el('button', { class: 'btn ghost', onclick: go(() => { Cards.tab = 'todos'; Cards.open(); }) }, 'Todos os cartões') : null /* v2.17: estudar só pelo painel inicial */))); }
       /* Ferramentas */
       if (typeof AITools !== 'undefined') parts.push(el('section', { class: 'aih-card' }, el('div', { class: 'aih-h' }, el('span', { class: 'aih-ic' }, '🧰'), el('div', {}, el('b', {}, 'Ferramentas'), el('small', {}, 'Cada pedido usa o mesmo arquivo no Drive (traco-pedido.txt), reescrito.'))), await AITools.section(close)));
       /* Ponte */
