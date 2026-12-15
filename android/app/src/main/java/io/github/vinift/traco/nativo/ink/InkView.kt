@@ -39,6 +39,7 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
         @Volatile var dead = false
         var sent = 0
         var predRect: RectF? = null // v2.15: onde a previsão foi desenhada (só a linha de renderização mexe)
+        @Volatile var endAt = 0L // v2.15.6: quando foi para a camada guardada (commit)
     }
     /* p = pontos reais novos; pr = pontos previstos (desenhados até o próximo quadro, depois apagados) */
     class Seg(val s: Stroke, val p: FloatArray, val pr: FloatArray? = null)
@@ -171,7 +172,7 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
         if (pt != null) { if (P.size >= 3) P.add(pt[0], pt[1], P[P.size - 1]) } else c.f.finish()
         flushStroke(c)
         try { remember(c, rawCount) } catch (_: Exception) {}
-        done.add(c); r?.commit() // o traço passa para a camada "guardada" até a web pedir para tirar
+        c.endAt = android.os.SystemClock.uptimeMillis(); done.add(c); r?.commit() // o traço passa para a camada "guardada" até a web pedir para tirar
     }
     fun endFrom(id: Int, x: Float, y: Float) { main.post { val c = ending; if (c != null && c.id == id) finalizeEnd(c, floatArrayOf(x, y)) } }
 
@@ -254,7 +255,12 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
         val old = s.predRect; s.predRect = null
         canvas.save(); canvas.clipRect(s.st.clip)
         if (old != null) { /* apaga a previsão anterior e redesenha ali o traço real (o front buffer só tem o traço atual) */
-            canvas.save(); canvas.clipRect(old); canvas.drawPaint(clr); for (p in s.segs) draw(canvas, p, s.st.color, pF, dF); canvas.restore()
+            canvas.save(); canvas.clipRect(old); canvas.drawPaint(clr); for (p in s.segs) draw(canvas, p, s.st.color, pF, dF)
+            /* v2.15.6: o traço anterior pode ainda estar no front buffer (o commit é assíncrono): apagar o retângulo fazia buraco nele
+               ("faixas brancas"/falhas nas letras de antes). Redesenha também os traços que acabaram de terminar. */
+            val now = android.os.SystemClock.uptimeMillis()
+            for (o in done) { if (o === s || o.dead || now - o.endAt > 400) continue; canvas.save(); canvas.clipRect(o.st.clip); for (p in o.segs) draw(canvas, p, o.st.color, pF, dF); canvas.restore() }
+            canvas.restore()
             canvas.clipOutRect(old) // o pedaço novo já foi redesenhado dentro do retângulo (não escurecer a borda)
         }
         draw(canvas, param.p, s.st.color, pF, dF); canvas.restore()

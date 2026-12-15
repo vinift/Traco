@@ -103,7 +103,7 @@ const Spell = {
     this._pend.add(el.id); this._pendPg = page.id;
     if (b.h > 1.5) this._last = { pg: page.id, x1: b.x, x2: b.x + b.w, cy: b.y + b.h / 2, h: b.h };
     clearTimeout(this.spT); this.spT = setTimeout(() => this.flush(), 1000);
-    clearTimeout(this.cpT); if (this.compOn()) { const id = el.id, pg = page.id; this.cpT = setTimeout(() => this.complete(pg, id), 280); }
+    clearTimeout(this.cpT); if (this.compOn()) { const id = el.id, pg = page.id; this.cpT = setTimeout(() => this.complete(pg, id), Math.round((this.S.completeWait ?? 1) * 1000)); } /* v2.15.6: só depois de parar a caneta (padrão 1 s; antes 0,28 s) */
   },
   flush() { clearTimeout(this.spT); const ids = new Set(this._pend), pg = this._pendPg; this._pend.clear(); if (ids.size && pg) this.checkWords(pg, ids); },
   page(pid) { return Editor.note && Editor.note.pages.find((p) => p.id === pid); },
@@ -301,6 +301,7 @@ const Spell = {
     const S = this.S, chk = (t, k) => UI.check(t, S[k] !== false, (v) => { S[k] = v; Store.saveSettings(); if (!v) this.clearMarks(); this.syncBtn(); });
     return el('div', {}, chk('Corretor da escrita (ondinha vermelha na palavra manuscrita errada; botão na barra da esquerda, entre o bloqueio e a mãozinha)', 'spell'),
       chk('Completar palavra (o fim da palavra aparece claro enquanto escreve; toque nele com a caneta para escrever na sua letra)', 'wordComplete'),
+      UI.slider('Completar palavra aparece depois de parar a caneta por', 0.5, 3, 0.1, S.completeWait ?? 1, (v) => { S.completeWait = v; Store.saveSettings(); }, (v) => String(v).replace('.', ',') + ' s'),
       UI.slider('Quão visível fica a sugestão do Completar palavra', 5, 50, 1, Math.round((S.ghostAlpha ?? 0.16) * 100), (v) => { S.ghostAlpha = v / 100; Store.saveSettings(); Editor.requestRender && Editor.requestRender(); }, (v) => v + '%'),
       el('button', { class: 'btn', onclick: () => this.handPage() }, '✍️ Minha letra — conferir as letras aprendidas'));
   },
