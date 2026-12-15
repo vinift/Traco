@@ -25,6 +25,7 @@ Este arquivo é o "caderno de bordo" do projeto: qualquer sessão nova, de qualq
 
 - **Responda sempre em português (pt-BR).** Ele é destro, estuda (informática, redes…) e usa o app diariamente no Pad 7.
 - **Publicar (pedido de 15/12/2026, substitui a autorização antiga de publicar sem perguntar):** PERGUNTE antes de publicar na `main` (cada publicação gasta crédito). Não publique ajustes pequenos em versão nova enquanto ainda houver pendência no mesmo assunto: junte. Salvar no branch da sessão sem publicar é ok.
+- **Versão do APK (pedido de 15/12/2026):** sempre que publicar algo que gera APK novo, diga no relatório o número do APK (Release `nativo-1.0.<run>`; aparece no app como `TracoNativo/1.0.<run>` no diagnóstico). Pegue com `gh api repos/vinift/Traco/releases?per_page=1 --jq '.[0].tag_name'` depois que o CI terminar.
 - **Vários pedidos seguidos (pedido de 05/12/2026):** quando ele manda pedidos novos enquanto você trabalha, faça todos e publique UMA vez só no final (uma versão com tudo), para gastar menos crédito.
 - **Depois de um `/clear`:** tudo o que importa da sessão está neste arquivo e no fim do `HISTORICO.md` (o usuário costuma limpar a conversa entre rodadas).
 - **Pedido de sugestões/melhorias (pedido de 11/12/2026, vale para QUALQUER sessão do Traço):** quando ele pedir para sugerir melhorias, apresente as sugestões em caixas de opções (A, B, C… + "outro") com a ferramenta de perguntas (AskUserQuestion; `multiSelect` quando der para escolher várias), não só em texto.
