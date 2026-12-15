@@ -153,6 +153,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.16.1
+- **Corretor mais certeiro:**
+  - Antes de marcar, relê a palavra **sozinha**: não marca mais uma palavra certa por causa de outra lida errada na mesma linha (o "bopoldo" em cima do "da").
+  - Pingos e acentos soltos voltam para a linha.
+  - Quando o último traço é pequeno (um pingo, o corte do "z"), as letras altas não ficam mais de fora da linha.
+- **Completar palavra:** não sugere quando a leitura perdeu letras (o "Ativo" virando "Ativ" + "os") nem só para pôr no plural uma palavra que já está inteira.
+- **Alinhamento das caixas de texto:** usa o contorno das letras, do topo da letra mais alta até a linha de base, e não a caixa inteira com o espaço da linha. A palavra assenta direitinho numa linha (ex.: o título do razonete).
+
 ## Novidades da v2.16.0
 - **Completar palavra mais esperto:**
   - Usa as palavras das **suas notas** (texto lido da sua escrita, títulos, caixas de texto e PDFs das aulas) antes do dicionário geral. Exemplo: "patri" → patrimônio, não patriota.
