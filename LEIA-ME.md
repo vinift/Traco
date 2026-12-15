@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.15.1
+- **Corretor consertado:** quando as palavras ficavam perto ou eram emendadas, o app juntava várias numa só e o corretor desistia sem marcar nada. Agora ele lê a linha inteira, vê quantas palavras o Google achou e divide a escrita nos maiores espaços.
+- O corretor não depende mais da "Leitura automática para a busca" estar ligada.
+- **Para ver o que ele está lendo:** segure o botão Ab✓. Embaixo aparecem as últimas leituras (ex.: leu "hoje voce estudou" → marcou: voce) ou o motivo de não ter marcado (sem internet, leitura falhou, dicionário baixando).
+
 ## Novidades da v2.15.0
 - **Corretor da escrita:** quando você termina uma palavra escrita à mão, o app lê a palavra e, se ela não existe no dicionário, coloca uma **ondinha vermelha** embaixo. Aparece só na tela, não sai no PDF. Toque na palavra com o dedo (ou na ondinha com a caneta) para ver as sugestões:
   - **Trocar:** escreve a palavra certa na sua letra e empurra o resto da linha, se precisar.

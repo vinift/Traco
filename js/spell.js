@@ -20,7 +20,7 @@ const Spell = {
   get S() { return Store.settings; },
   spellOn() { return this.S.spell !== false; },
   compOn() { return this.S.wordComplete !== false; },
-  active() { return (this.spellOn() || this.compOn()) && OCR.enabled() && navigator.onLine; },
+  active() { return (this.spellOn() || this.compOn()) && navigator.onLine; }, /* v2.15.1: não depende mais da leitura automática da busca */
   load() {
     if (this.words) return Promise.resolve();
     if (!this._p) this._p = Promise.all(['vendor/palavras-ptbr.txt', 'vendor/palavras-en.txt'].map((u) => fetch(u).then((r) => (r.ok ? r.text() : '')).catch(() => ''))).then(([pt, en]) => {
@@ -45,28 +45,50 @@ const Spell = {
 
   /* ---------- palavras na página ---------- */
   pens(page) { return page.elements.filter((e) => e.type === 'stroke' && e.tool === 'pen' && !uiTag(e)); },
-  wordsAround(page, ids) {
+  /* v2.15.1: a LINHA é lida inteira e a quantidade de palavras da leitura decide onde dividir (os maiores espaços entre grupos de
+     traços). Antes a divisão era só pelo espaço (spellGap) e, com letra emendada ou espaço curto, várias palavras viravam uma e o
+     corretor desistia (relato: "não saiu ondinha nenhuma"). */
+  lines(page, ids) {
     const all = this.pens(page), foc = all.filter((e) => ids.has(e.id)); if (!foc.length) return [];
     const fb = bboxUnion(foc), hs = foc.map((e) => elBBox(e).h).sort((a, b) => a - b), h0 = Math.max(4, hs[hs.length >> 1] || 10);
     const y1 = fb.y - 2.5 * h0, y2 = fb.y + fb.h + 2.5 * h0, near = all.filter((e) => { const b = elBBox(e); return b.y + b.h > y1 && b.y < y2; });
-    const out = [];
-    for (const L of OCR.groupLines(near)) { if (!L.items.some((o) => ids.has(o.e.id))) continue; const W = this.splitLine(L); W.forEach((w, i) => { w.last = i === W.length - 1; }); out.push(...W.filter((w) => w.items.some((o) => ids.has(o.e.id)))); }
-    return out;
+    return OCR.groupLines(near).filter((L) => L.items.some((o) => ids.has(o.e.id)));
   },
-  splitLine(L) {
-    const it = L.items.slice().sort((a, b) => a.b.x - b.b.x), hs = it.map((o) => o.b.h).sort((a, b) => a - b), mx = hs[hs.length - 1] || 1;
-    const big = hs.filter((h) => h >= mx * 0.3), xh = Math.max(2, big[Math.floor(big.length * 0.4)] || mx), T = xh * (this.S.spellGap ?? 0.6);
-    const W = []; let cur = null, x2 = -Infinity;
-    for (const o of it) { if (!cur || o.b.x - x2 > T) { cur = { items: [] }; W.push(cur); x2 = -Infinity; } cur.items.push(o); x2 = Math.max(x2, o.b.x + o.b.w); }
-    for (const w of W) { const B = w.items.map((o) => o.b); w.x1 = Math.min(...B.map((b) => b.x)); w.x2 = Math.max(...B.map((b) => b.x + b.w)); w.y1 = Math.min(...B.map((b) => b.y)); w.y2 = Math.max(...B.map((b) => b.y + b.h)); w.h = w.y2 - w.y1; w.xh = xh; w.key = w.items.map((o) => o.e.id).sort().join(','); }
-    return W;
+  /* grupos de traços que se sobrepõem na horizontal (uma letra, ou uma palavra emendada) */
+  runs(L) {
+    const it = L.items.slice().sort((a, b) => a.b.x - b.b.x), R = [];
+    for (const o of it) { const k = R[R.length - 1]; if (k && o.b.x <= k.x2 + 0.5) { k.items.push(o); k.x2 = Math.max(k.x2, o.b.x + o.b.w); } else R.push({ items: [o], x1: o.b.x, x2: o.b.x + o.b.w }); }
+    return R;
   },
-  async read(w, page) {
-    const c = this.cache.get(w.key); if (c) return c;
+  mkWord(items, xh) { const B = items.map((o) => o.b), w = { items }; w.x1 = Math.min(...B.map((b) => b.x)); w.x2 = Math.max(...B.map((b) => b.x + b.w)); w.y1 = Math.min(...B.map((b) => b.y)); w.y2 = Math.max(...B.map((b) => b.y + b.h)); w.h = w.y2 - w.y1; w.xh = xh; w.key = items.map((o) => o.e.id).sort().join(','); return w; },
+  xhOf(L) { const hs = L.items.map((o) => o.b.h).sort((a, b) => a - b), mx = hs[hs.length - 1] || 1, big = hs.filter((h) => h >= mx * 0.3); return Math.max(2, big[Math.floor(big.length * 0.4)] || mx); },
+  splitLine(L) { const xh = this.xhOf(L), T = xh * (this.S.spellGap ?? 0.6), W = []; let cur = null;
+    for (const r of this.runs(L)) { if (!cur || r.x1 - cur.x2 > T) { cur = { items: [], x2: -Infinity }; W.push(cur); } cur.items.push(...r.items); cur.x2 = Math.max(cur.x2, r.x2); }
+    return W.map((g) => this.mkWord(g.items, xh)); },
+  /* divide a linha em n palavras pelos n−1 maiores espaços */
+  splitN(L, n) {
+    const xh = this.xhOf(L), R = this.runs(L); if (n <= 1) return [this.mkWord(L.items, xh)]; if (R.length < n) return null;
+    const gaps = []; for (let i = 1; i < R.length; i++) gaps.push([R[i].x1 - R[i - 1].x2, i]);
+    const cutAt = new Set(gaps.sort((a, b) => b[0] - a[0]).slice(0, n - 1).map((g) => g[1])), W = []; let cur = [];
+    R.forEach((r, i) => { if (cutAt.has(i)) { W.push(cur); cur = []; } cur.push(...r.items); }); W.push(cur);
+    return W.map((it) => this.mkWord(it, xh));
+  },
+  toks(s) { return String(s || '').split(/\s+/).filter(Boolean); },
+  async read(L, page) {
+    const key = L.items.map((o) => o.e.id).sort().join(','), c = this.cache.get(key); if (c) return c;
     const order = new Map(); page.elements.forEach((e, i) => order.set(e, i));
-    const r = ((await OCR.recognizeLine({ items: w.items, x1: w.x1, x2: w.x2, y1: w.y1, h: Math.max(1, w.h) }, order, '', true)) || []).filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim());
-    this.cache.set(w.key, r); if (this.cache.size > 500) this.cache.delete(this.cache.keys().next().value); return r;
+    const r = ((await OCR.recognizeLine(L, order, '', true)) || []).filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim());
+    this.cache.set(key, r); if (this.cache.size > 500) this.cache.delete(this.cache.keys().next().value); return r;
   },
+  /* linha lida → palavras com o texto de cada uma (t) e as outras leituras da mesma posição (alts) */
+  async lineWords(L, page) {
+    const c = await this.read(L, page), T0 = this.toks(c[0]); if (!T0.length) return { c, W: [] };
+    let W = this.splitN(L, T0.length); if (!W) { const g = this.splitLine(L); if (g.length !== T0.length) return { c, W: [] }; W = g; }
+    W.forEach((w, i) => { w.t = this.tok(T0[i]); w.alts = []; for (const s of c.slice(1)) { const T = this.toks(s); if (T.length === T0.length) { const a = this.tok(T[i]); if (a && a !== w.t && !w.alts.includes(a)) w.alts.push(a); } } w.last = i === W.length - 1; });
+    return { c, W };
+  },
+  diag: [],
+  note(x) { this.diag.unshift({ at: Date.now(), ...x }); this.diag.length = Math.min(this.diag.length, 8); },
 
   /* ---------- entrada (Editor.endDraw) ---------- */
   onStroke(page, el) {
@@ -85,20 +107,23 @@ const Spell = {
 
   /* ---------- corretor ---------- */
   async checkWords(pid, ids) {
-    if (!this.active()) return; await this.load(); if (!this.words) return; await this._hp; OCR.refreshVocab();
+    if (!this.active()) return; await this.load(); if (!this.words) return this.note({ err: 'dicionário não carregou' }); await this._hp; OCR.refreshVocab();
     const page = this.page(pid); if (!page) return;
-    for (const w of this.wordsAround(page, ids)) { let c; try { c = await this.read(w, page); } catch (_) { return; } if (this.page(pid) === page) this.judge(page, w, c); }
+    for (const L of this.lines(page, ids)) { let r; try { r = await this.lineWords(L, page); } catch (e) { return this.note({ err: 'leitura falhou: ' + ((e && e.message) || e) }); }
+      if (this.page(pid) !== page) return; const bad = []; for (const w of r.W) if (w.items.some((o) => ids.has(o.e.id)) && this.judge(page, w)) bad.push(w.t);
+      this.note({ t: r.c[0] || '', bad, n: r.W.length }); }
+    Editor.requestRender();
   },
-  judge(page, w, c) {
-    const M = this.marks.get(page.id) || [], ids = new Set(w.items.map((o) => o.e.id)); for (let k = M.length - 1; k >= 0; k--) if (M[k].ids.some((i) => ids.has(i))) M.splice(k, 1);
-    const toks = c.map((s) => s.split(/\s+/).map((t) => this.tok(t)).filter(Boolean)), t0 = toks[0]; if (!t0 || !t0.length) return;
-    if (t0.length === 1 && /^[\p{L}]+$/u.test(t0[0]) && this.known(t0[0])) this.learn(w, t0[0]);
-    if (!this.spellOn() || toks.some((ts) => ts.every((t) => !this.checkable(t) || this.known(t)))) { this.marks.set(page.id, M); return Editor.requestRender(); }
-    if (t0.length !== 1 || !this.checkable(t0[0])) return;
-    if (w.last && w.items.some((o) => o.e.id === this._lastId) && this.isPrefix(t0[0])) return; /* palavra ainda pela metade (a última que você escreveu) */
-    const t = t0[0], cap = /^\p{Lu}/u.test(t), sug = this.suggest(c.map((s) => this.tok(s)).filter((s) => s && !/\s/.test(s)).slice(0, 3), cap ? 1 : 2)
-      .map((s) => (cap ? s[0].toUpperCase() + s.slice(1) : s)); if (!sug.length) return;
-    M.push({ ids: [...ids], word: t, sug, box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: w.xh }); this.marks.set(page.id, M); Editor.requestRender();
+  /* devolve true se marcou */
+  judge(page, w) {
+    const M = this.marks.get(page.id) || [], ids = new Set(w.items.map((o) => o.e.id)); for (let k = M.length - 1; k >= 0; k--) if (M[k].ids.some((i) => ids.has(i))) M.splice(k, 1); this.marks.set(page.id, M);
+    const t = w.t; if (!t) return false;
+    if (/^[\p{L}]+$/u.test(t) && this.known(t)) { this.learn(w, t); return false; }
+    if (!this.spellOn() || !this.checkable(t) || this.known(t)) return false;
+    if (w.last && w.items.some((o) => o.e.id === this._lastId) && this.isPrefix(t)) return false; /* palavra ainda pela metade (a última que você escreveu) */
+    const cap = /^\p{Lu}/u.test(t), lim = cap ? 1 : 2, kn = w.alts.filter((a) => this.checkable(a) && this.known(a) && this.dist(this.norm(t), this.norm(a), 2) <= 2).map((a) => this.norm(a));
+    const sug = [...new Set([...kn, ...this.suggest([t, ...w.alts.filter((a) => !this.known(a))].slice(0, 3), lim)])].slice(0, 4).map((s) => (cap ? s[0].toUpperCase() + s.slice(1) : s)); if (!sug.length) return false;
+    M.push({ ids: [...ids], word: t, sug, box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: w.xh }); return true;
   },
   strip(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, ''); },
   /* Damerau-Levenshtein com acento trocado custando 0,25; para cedo acima de lim */
@@ -129,11 +154,11 @@ const Spell = {
   /* ---------- completar palavra ---------- */
   async complete(pid, id) {
     if (!this.compOn() || !this.active()) return; await this.load(); if (!this.words) return; await this._hp;
-    const page = this.page(pid); if (!page) return;
-    const w = this.wordsAround(page, new Set([id]))[0]; if (!w || !w.last) return;
-    let c; try { c = await this.read(w, page); } catch (_) { return; } if (this._lastId !== id || Editor.action) return; /* escreveu mais enquanto lia */
+    const page = this.page(pid); if (!page) return; const L = this.lines(page, new Set([id]))[0]; if (!L) return;
+    let r; try { r = await this.lineWords(L, page); } catch (_) { return; } if (this._lastId !== id || Editor.action) return; /* escreveu mais enquanto lia */
+    const w = r.W[r.W.length - 1]; if (!w || !w.items.some((o) => o.e.id === id)) return;
     this.buckets(); let best = null;
-    for (const p of c.slice(0, 2).map((s) => this.tok(s))) { if (!p || !/^[\p{L}]+$/u.test(p) || [...p].length < 3) continue; const n = this.norm(p), A = this.byPre.get(n.slice(0, 3)) || [];
+    for (const p of [w.t, ...w.alts.slice(0, 1)]) { if (!p || !/^[\p{L}]+$/u.test(p) || [...p].length < 3) continue; const n = this.norm(p), A = this.byPre.get(n.slice(0, 3)) || [];
       const i = A.find((k) => k < 60000 && this.words[k].length >= n.length + 2 && this.words[k].startsWith(n)); if (i == null) continue; const ri = this.rank.get(n); if (ri != null && ri <= i) continue; if (!best || i < best.i) best = { i, p }; }
     if (!best) return;
     let rest = this.words[best.i].slice(best.p.length); if (best.p === best.p.toUpperCase()) rest = rest.toUpperCase();
@@ -255,7 +280,14 @@ const Spell = {
     const n = this.hand ? Object.values(this.hand.g).filter((a) => a.length).length : 0;
     openPop(anchor, el('div', { class: 'spl-menu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Corretor da escrita'), el('small', {}, 'precisa de internet (lê a escrita pelo Google)'))),
       row('Corretor', 'spell', 'ondinha vermelha na palavra errada; toque com o dedo para as sugestões'), row('Completar palavra', 'wordComplete', 'o fim da palavra aparece claro; toque nele com a caneta para escrever'),
-      el('button', { class: 'btn', style: { width: '100%', marginTop: '6px' }, onclick: () => { closePop(); this.handPage(); } }, `✍️ Minha letra (${n} ${n === 1 ? 'letra aprendida' : 'letras aprendidas'})`)));
+      el('button', { class: 'btn', style: { width: '100%', marginTop: '6px' }, onclick: () => { closePop(); this.handPage(); } }, `✍️ Minha letra (${n} ${n === 1 ? 'letra aprendida' : 'letras aprendidas'})`),
+      this.diagEl()));
+  },
+  /* v2.15.1: o que o corretor leu por último (para entender quando não marca) */
+  diagEl() {
+    const st = !navigator.onLine ? 'sem internet — o corretor fica parado' : this.words ? `dicionário: ${Math.round(this.words.length / 1000)} mil palavras` : this._p ? 'baixando o dicionário…' : 'dicionário ainda não carregado (escreva algo)';
+    const hm = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return el('div', { class: 'spl-diag' }, el('small', {}, st), ...(this.diag.length ? this.diag.slice(0, 5).map((d) => el('small', {}, `${hm(d.at)} · ` + (d.err ? '⚠ ' + d.err : `leu “${d.t}” (${d.n} ${d.n === 1 ? 'palavra' : 'palavras'})` + (d.bad.length ? ' → marcou: ' + d.bad.join(', ') : ' → nada errado')))) : [el('small', {}, 'nenhuma leitura ainda nesta sessão')]));
   },
   syncBtn() { const b = $('#btnSpell'); if (b) b.classList.toggle('soft-on', this.spellOn() || this.compOn()); },
   section() {
