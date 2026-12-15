@@ -153,6 +153,19 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.16.0
+- **Completar palavra mais esperto:**
+  - Usa as palavras das **suas notas** (texto lido da sua escrita, títulos, caixas de texto e PDFs das aulas) antes do dicionário geral. Exemplo: "patri" → patrimônio, não patriota.
+  - Olha a **palavra anterior**. Exemplo: "ativo" + "circu" → circulante.
+  - **Aprende com você:** a sugestão que você aceita sobe; a que você ignora, desce.
+  - A lista das suas palavras é montada em segundo plano uma vez por dia, uns 20 s depois de abrir o app.
+- **Corretor:**
+  - Lê a palavra na ordem da esquerda para a direita (o "Passivo" com o "P" feito depois não vira mais "assivop").
+  - Ignora parênteses (o "(" não vira "l").
+  - Não marca duas palavras certas que a leitura juntou.
+  - Também foi corrigido um defeito que às vezes deixava o Completar palavra sem nenhuma sugestão.
+- **Alinhamento com linhas finas:** uma linha fina alinha só pelo **centro**, com preferência. As bordas de cima e de baixo dela deixaram de servir de referência.
+
 ## Novidades da v2.15.7
 - **Faixas brancas e falhas no traço enquanto escreve (precisa do APK novo):** havia duas causas, e as duas foram corrigidas, sem desligar a previsão.
   - A previsão trocava o pedacinho adiantado apagando e redesenhando, e às vezes a tela mostrava o instante apagado. Agora a troca é feita de uma vez só.
