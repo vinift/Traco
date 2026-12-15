@@ -56,15 +56,21 @@ const Align = {
   /* --- um eixo: ax 0 = x, 1 = y. B = caixa {x,y,w,h}; devolve {d, at, kind, refs, gap} ou null --- */
   pos(b, ax) { return ax ? [b.y, b.y + b.h / 2, b.y + b.h] : [b.x, b.x + b.w / 2, b.x + b.w]; },
   axisSnap(E, a, B, ax, allow, inner) {
-    const A = a.al, z = E.cam.z, tol = this.TOL / z, hold = this.HOLD / z, vals = allow || [0, 1, 2], P = this.pos(B, ax);
+    const A = a.al, z = E.cam.z, tol = this.TOL / z, hold = this.HOLD / z, P = this.pos(B, ax);
+    /* v2.16: linha fina (no eixo da espessura) só alinha pelo CENTRO, e o centro dela tem preferência — as bordas de cima/baixo de uma
+       linha de 2 px não servem de referência (pedido de 15/12) */
+    const thin = (b) => (ax ? b.h : b.w) <= Math.max(6, 0.12 * Math.max(b.w, b.h)), Bt = thin(B), cb = 1.5 / z;
+    let vals = allow || [0, 1, 2]; if (Bt && vals.includes(1)) vals = [1];
     let best = null; const take = (d, at, kind, extra, pen = 0) => { const held = A.hold[ax] && Math.abs(A.hold[ax] - at) < 1e-6, lim = held ? hold : tol, sc = Math.abs(d) + pen; if (Math.abs(d) <= lim && (!best || sc < best.sc - 1e-9)) best = { d, at, kind, sc, ...extra }; }, xp = 2.5 / z; /* v2.4.1: topo↔topo, centro↔centro, base↔base têm preferência (linhas finas: não gruda topo na base) */
     if (!A.inf && this.opt('snapPage')) {
       const L = ax ? A.ph : A.pw; take(L / 2 - P[1], L / 2, 'pc', { vi: 1 });
       if (!A.lite) for (const vi of vals) for (const t of [0, L]) take(t - P[vi], t, 'pe', { vi });
     }
     const IN = (inner || []).map((ib) => this.pos(ib, ax));
-    for (const ob of A.objs) { const Q = this.pos(ob, ax); for (const vi of vals) for (let k = 0; k < 3; k++) take(Q[k] - P[vi], Q[k], 'o', { vi }, k === vi ? 0 : xp);
-      for (const IP of IN) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) take(Q[k] - IP[j], Q[k], 'o', { vi: -1, inr: 1 }, k === j ? 0 : xp); }
+    const INt = (inner || []).map((ib) => thin(ib));
+    for (const ob of A.objs) { const Q = this.pos(ob, ax), ot = thin(ob), ks = ot ? [1] : [0, 1, 2];
+      for (const vi of vals) for (const k of ks) take(Q[k] - P[vi], Q[k], 'o', { vi }, (k === vi || ot || Bt ? 0 : xp) - (k === 1 && vi === 1 && (ot || Bt) ? cb : 0));
+      IN.forEach((IP, n) => { const js = INt[n] ? [1] : [0, 1, 2]; for (const j of js) for (const k of ks) take(Q[k] - IP[j], Q[k], 'o', { vi: -1, inr: 1 }, (k === j || ot || INt[n] ? 0 : xp) - (k === 1 && j === 1 && (ot || INt[n]) ? cb : 0)); }); }
     if (A.grid && A.grid[ax] && A.grid[ax].s) { const g = A.grid[ax]; for (const vi of vals) { const t = g.o + Math.round((P[vi] - g.o) / g.s) * g.s; take(t - P[vi], t, 'g', { vi }); } }
     return best;
   },
