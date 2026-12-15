@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.15.3
+- **Falhas e linhas horizontais enquanto escreve:** vinham da **previsão do traço** da v2.15.0. Ela agora vem **desligada**; o traço volta a ser desenhado como antes. Quem quiser testar liga em Configurações → "Previsão do traço" (experimental).
+
 ## Novidades da v2.15.2
 - **Corretor pega palavra sem acento:** "nao", "voce", "tambem" passavam como certas porque apareciam digitadas assim nos títulos ou nas caixas de texto das suas notas. Agora, se a palavra é só a forma sem acento de uma palavra comum, ela ganha a ondinha, e a versão com acento vem como 1ª sugestão (nao → não).
 - **Minha letra no backup:** as letras aprendidas vão no backup do Drive e na cópia do tablet (configuracoes.json). Ao restaurar, elas se JUNTAM às que já estiverem no tablet (antes só entravam com o app vazio). As palavras que você adicionou ao dicionário também voltam.

@@ -41,7 +41,7 @@ const Native = {
       const z = ed.cam.z, r = ed.stage.getBoundingClientRect(); let cl = [r.left, r.top, r.right, r.bottom];
       if (!a.inf) { const o = ed.layout[a.pi], pg = ed.note.pages[a.pi]; const x1 = r.left + (o.x - ed.cam.x) * z, y1 = r.top + (o.y - ed.cam.y) * z; cl = [Math.max(cl[0], x1), Math.max(cl[1], y1), Math.min(cl[2], x1 + pg.w * z), Math.min(cl[3], y1 + pg.h * z)]; }
       const S = Store.settings;
-      return TracoNative.inkGo(JSON.stringify({ color: a.color, w: a.width * z, pen: a.pen, sens: S.pressureSens ?? 0.6, stab: a.stab ?? 10, dpr: devicePixelRatio || 1, clip: cl, pred: S.inkPredict !== false })) | 0;
+      return TracoNative.inkGo(JSON.stringify({ color: a.color, w: a.width * z, pen: a.pen, sens: S.pressureSens ?? 0.6, stab: a.stab ?? 10, dpr: devicePixelRatio || 1, clip: cl, pred: S.inkPredict === true }) /* v2.15.3: desligada por padrão — apagar a previsão no front buffer rasga a tela (linhas horizontais no meio do traço) */) | 0;
     } catch (e) { console.warn('tinta nativa', e); return 0; }
   },
   /* v1.43.2: no fim do traço, adota os pontos que o Android desenhou (mesmo filtro da web), se o começo bate com o da página.
