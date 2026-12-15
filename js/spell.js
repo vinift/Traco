@@ -36,11 +36,14 @@ const Spell = {
   norm(w) { return String(w || '').toLowerCase().normalize('NFC'); },
   tok(s) { return String(s || '').trim().replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, ''); },
   known(w) {
-    const n = this.norm(w); if (!n) return true; if (this.rank.has(n) || this.en.has(n) || OCR.vocab.has(n)) return true;
+    const n = this.norm(w); if (!n) return true; if (this.rank.has(n) || this.en.has(n)) return true;
     const U = this.S.spellWords; if (U && U.includes(n)) return true;
+    if (OCR.vocab.has(n) && !this.accentOf(n)) return true; /* v2.15.2: palavra das suas notas digitada sem acento ("nao", "voce") NÃO vale como certa */
     if (n.includes('-')) return n.split('-').every((p) => !p || this.rank.has(p) || this.en.has(p) || OCR.vocab.has(p));
     return false;
   },
+  /* v2.15.2: a palavra sem acento é a forma sem acento de uma palavra comum do dicionário? (nao → não) */
+  accentOf(n) { if (!this._acc) { const A = new Map(); for (let i = 0; i < Math.min(this.nf, 60000); i++) { const w = this.words[i], s = this.strip(w); if (s !== w && !A.has(s)) A.set(s, w); } this._acc = A; } const a = this._acc.get(n); return a && a !== n ? a : null; },
   checkable(t) { return /^[\p{L}][\p{L}-]*$/u.test(t) && [...t].length >= 3 && t !== t.toUpperCase(); },
 
   /* ---------- palavras na página ---------- */
@@ -122,6 +125,7 @@ const Spell = {
     if (!this.spellOn() || !this.checkable(t) || this.known(t)) return false;
     if (w.last && w.items.some((o) => o.e.id === this._lastId) && this.isPrefix(t)) return false; /* palavra ainda pela metade (a última que você escreveu) */
     const cap = /^\p{Lu}/u.test(t), lim = cap ? 1 : 2, kn = w.alts.filter((a) => this.checkable(a) && this.known(a) && this.dist(this.norm(t), this.norm(a), 2) <= 2).map((a) => this.norm(a));
+    const ac = this.accentOf(this.norm(t)); if (ac) kn.unshift(ac); /* v2.15.2: sem acento → a forma com acento primeiro */
     const sug = [...new Set([...kn, ...this.suggest([t, ...w.alts.filter((a) => !this.known(a))].slice(0, 3), lim)])].slice(0, 4).map((s) => (cap ? s[0].toUpperCase() + s.slice(1) : s)); if (!sug.length) return false;
     M.push({ ids: [...ids], word: t, sug, box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: w.xh }); return true;
   },

@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.15.2
+- **Corretor pega palavra sem acento:** "nao", "voce", "tambem" passavam como certas porque apareciam digitadas assim nos títulos ou nas caixas de texto das suas notas. Agora, se a palavra é só a forma sem acento de uma palavra comum, ela ganha a ondinha, e a versão com acento vem como 1ª sugestão (nao → não).
+- **Minha letra no backup:** as letras aprendidas vão no backup do Drive e na cópia do tablet (configuracoes.json). Ao restaurar, elas se JUNTAM às que já estiverem no tablet (antes só entravam com o app vazio). As palavras que você adicionou ao dicionário também voltam.
+
 ## Novidades da v2.15.1
 - **Corretor consertado:** quando as palavras ficavam perto ou eram emendadas, o app juntava várias numa só e o corretor desistia sem marcar nada. Agora ele lê a linha inteira, vê quantas palavras o Google achou e divide a escrita nos maiores espaços.
 - O corretor não depende mais da "Leitura automática para a busca" estar ligada.
