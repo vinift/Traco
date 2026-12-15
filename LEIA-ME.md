@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.15.7
+- **Faixas brancas e falhas no traço enquanto escreve (precisa do APK novo):** havia duas causas, e as duas foram corrigidas, sem desligar a previsão.
+  - A previsão trocava o pedacinho adiantado apagando e redesenhando, e às vezes a tela mostrava o instante apagado. Agora a troca é feita de uma vez só.
+  - Quando a página terminava de mostrar uma letra anterior, a letra que você estava escrevendo perdia o pedaço já feito até você levantar a caneta. Não perde mais.
+
 ## Novidades da v2.15.6
 - **Faixas brancas e falhas nas letras ao escrever (precisa do APK novo):** a previsão do traço, ao apagar o pedacinho adiantado, às vezes abria um buraco na letra que você tinha acabado de escrever. Agora ela redesenha também esse traço.
 - **Completar palavra mais calmo:** a sugestão só aparece depois de parar a caneta por 1 segundo no meio da palavra (antes, logo depois de cada traço). Para ajustar de 0,5 a 3 s: Configurações → "Completar palavra aparece depois de parar a caneta por".
