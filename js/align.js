@@ -21,12 +21,12 @@ const Align = {
     if (!lite && this.opt('snapObjects')) for (const x of page.elements) {
       if (E.sel.ids.has(x.id) || (a.attached && a.attached.has(x.id)) || (x.type === 'stroke' && !this.isLine(x))) continue;
       if (typeof Tec !== 'undefined' && Tec.uiTag && Tec.uiTag(x)) continue;
-      const b = elBBox(x); if (!b || !rectsHit(b, view)) continue; objs.push(b);
+      const b = elBBox(x); if (!b || !rectsHit(b, view)) continue; objs.push(this.box(x) || b);
     }
     let grid = null;
     if (!lite && this.opt('alignGrid') && !inf) { const tpl = page.template || E.note.template; if (tpl && tpl.type !== 'blank') { try { grid = [E.gridLines(tpl, page, 0), E.gridLines(tpl, page, 1)]; } catch (_) {} } }
     /* v2.4.1: itens de DENTRO da seleção (formas, textos, imagens) também alinham com as bordas/centros deles — ex.: a linha de um "T" com a linha do outro */
-    const inner = lite || els.length < 2 ? [] : els.filter((e) => e.type !== 'stroke' || this.isLine(e)).map((e) => elBBox(e)).filter(Boolean).slice(0, 16);
+    const inner = lite || els.length < 2 ? [] : els.filter((e) => e.type !== 'stroke' || this.isLine(e)).map((e) => this.box(e)).filter(Boolean).slice(0, 16);
     /* v2.6.2: células das tabelas visíveis — a escrita (e qualquer seleção sem tabela) centraliza na célula e assenta na linha guia */
     const cells = [];
     if (typeof Tables !== 'undefined' && this.opt('snapTable') && !els.some((e) => e.type === 'table')) { const G = Tables.guide();
@@ -34,7 +34,19 @@ const Align = {
         const u = Tables.up(t), I = Tables.info(u), g = tableGrid(u);
         for (const bl of I.blocks.values()) { if (I.gone.has(bl.k)) continue; const x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], y0 = g.ys[bl.r], y1 = g.ys[bl.r2 + 1]; cells.push({ x0, x1, y0, y1, cx: (x0 + x1) / 2, gy: y0 + (y1 - y0) * G.pos }); } } }
     const b0 = a.b0 || bboxUnion(els);
-    a.al = { objs, inner, lite, inf, pw: page.w, ph: page.h, grid, hold: [null, null], cells, bOff: cells.length && b0 ? this.baseline(els, b0) - b0.y : 0 };
+    /* v2.16: caixa da seleção para alinhar = contorno das LETRAS nas caixas de texto (não a caixa com o espaço da linha) */
+    let tb = null; if (b0 && els.some((e) => e.type === 'text')) { let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity; for (const e of els) { const q = this.box(e); if (!q) continue; x1 = Math.min(x1, q.x); y1 = Math.min(y1, q.y); x2 = Math.max(x2, q.x + q.w); y2 = Math.max(y2, q.y + q.h); } if (isFinite(x1)) tb = { ox: x1 - b0.x, oy: y1 - b0.y, w: x2 - x1, h: y2 - y1 }; }
+    a.al = { objs, inner, lite, inf, pw: page.w, ph: page.h, grid, hold: [null, null], cells, tb, bOff: cells.length && b0 ? this.baseline(els, b0) - b0.y : 0 };
+  },
+  /* v2.16: caixa de alinhamento de um item. Caixa de texto comum (sem moldura, post-it ou giro): do topo da letra mais alta até a LINHA DE
+     BASE da última linha (as pernas do p/g não contam — a palavra assenta na linha), e da 1ª à última tinta na horizontal. Antes: a caixa
+     inteira, com o espaço reservado da linha em cima e embaixo (print de 15/12: "Empréstimos" não encostava na linha do razonete). */
+  box(e) {
+    if (!e || e.type !== 'text' || e.sticky || e.folded || e.frame || e.rot || typeof layoutText !== 'function' || typeof measureCtx === 'undefined') return e ? elBBox(e) : null;
+    try { const L = layoutText(e); let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      for (const ln of L.lines) for (const it of ln.items) { if (it.sp || !it.t.trim()) continue; measureCtx.font = it.f; const m = measureCtx.measureText(it.t);
+        x1 = Math.min(x1, e.x + it.x - (m.actualBoundingBoxLeft || 0)); x2 = Math.max(x2, e.x + it.x + (m.actualBoundingBoxRight ?? it.w)); y1 = Math.min(y1, e.y + ln.base - (m.actualBoundingBoxAscent ?? L.A)); y2 = Math.max(y2, e.y + ln.base); }
+      return isFinite(x1) && y2 > y1 ? { x: x1, y: y1, w: x2 - x1, h: y2 - y1 } : elBBox(e); } catch (_) { return elBBox(e); }
   },
   /* v2.4.2: traço da caneta RETO (linha endireitada: fino e comprido na horizontal ou vertical) conta como objeto — alinha e serve de referência */
   isLine(e) {
@@ -95,7 +107,7 @@ const Align = {
     const res = { lines: [], refs: [], gaps: [], pc: [null, null] };
     for (const ax of [0, 1]) {
       if (ax ? nearY : nearX) { a.al.hold[ax] = null; continue; }
-      const B = { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h };
+      const T = a.al.tb, B = T ? { x: b.x + T.ox + dx, y: b.y + T.oy + dy, w: T.w, h: T.h } : { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h };
       const inner = (a.al.inner || []).map((ib) => ({ x: ib.x + dx, y: ib.y + dy, w: ib.w, h: ib.h })), s = this.axisSnap(E, a, B, ax, null, inner), g = this.gapSnap(E, a, B, ax);
       let pick = s && (!g || Math.abs(s.d) <= Math.abs(g.d) + 0.5 / E.cam.z) ? s : g;
       { /* v2.6.2: célula da tabela sob o centro da seleção — x: meio da célula; y: base da escrita na linha guia (ímã um pouco maior: 10 px, segura 14) */
