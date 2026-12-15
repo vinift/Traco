@@ -16,6 +16,15 @@ const Native = {
     try { this.info = JSON.parse(TracoNative.info()) || {}; } catch (_) { this.info = {}; }
     document.documentElement.classList.add('native');
     this.polyfill();
+    setTimeout(() => this.exits(), 1500);
+  },
+  /* v2.15.5: por que o app fechou da última vez (queda do código, falta de memória, travamento) → vai para os erros do Diagnóstico e dos relatórios */
+  EXIT: { 2: 'fechado pelo sistema (sinal)', 3: 'falta de memória', 4: 'queda do app (erro)', 5: 'queda nativa', 6: 'travou (ANR)', 7: 'falha ao iniciar', 9: 'uso excessivo de recursos', 12: 'dependência caiu', 13: 'outro motivo', 14: 'congelado pelo sistema' },
+  exits() {
+    try { if (!TracoNative.lastExit) return; const j = JSON.parse(TracoNative.lastExit() || '{}');
+      if (j.crash) { const [t, th, ...st] = String(j.crash).split('\n'); const e = new Error((st[0] || 'queda').slice(0, 280)); e.stack = st.slice(0, 6).join('\n'); logError(e, `app nativo fechou (${new Date(+t).toLocaleString('pt-BR')}, linha ${th})`); }
+      for (const x of j.saidas || []) { const why = this.EXIT[x.motivo]; if (!why) continue; logError(new Error(`${why}${x.desc ? ' — ' + x.desc : ''} · memória ${x.pss} MB`), `app nativo fechou (${new Date(x.at).toLocaleString('pt-BR')})`); }
+    } catch (e) { logError(e, 'lastExit'); }
   },
   /* v1.88: cor do fundo da abertura — o Android guarda e usa na próxima vez que o app abre (sem tela branca) */
   bootBg() { try { if (!TracoNative.bootBg) return; const c = getComputedStyle(document.documentElement).getPropertyValue('--home').trim(); if (/^#[0-9a-f]{6}$/i.test(c)) TracoNative.bootBg(c); } catch (_) {} },

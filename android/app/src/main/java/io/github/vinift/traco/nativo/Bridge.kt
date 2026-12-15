@@ -31,6 +31,21 @@ class Bridge(private val a: MainActivity) {
     fun event(type: String, data: String?) = a.js("window.Native&&Native._ev(${a.quote(type)},${a.quote(data)})")
     private fun reply(id: Int, o: JSONObject) = a.js("window.Native&&Native._cb($id,${a.quote(o.toString())})")
 
+    /* v2.15.5: por que o app fechou da última vez — crash.txt (erro do código) + ApplicationExitInfo do Android (falta de memória, queda nativa, travamento…) */
+    @JavascriptInterface fun lastExit(): String = try {
+        val o = JSONObject(); val f = java.io.File(a.filesDir, "crash.txt")
+        if (f.exists()) { o.put("crash", f.readText()); f.delete() }
+        if (Build.VERSION.SDK_INT >= 30) {
+            val am = a.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val pr = a.getSharedPreferences("traco", android.content.Context.MODE_PRIVATE); val seen = pr.getLong("exitSeen", 0L); var top = seen
+            val arr = org.json.JSONArray()
+            for (x in am.getHistoricalProcessExitReasons(null, 0, 5)) { if (x.timestamp <= seen) continue; top = maxOf(top, x.timestamp)
+                arr.put(JSONObject().put("at", x.timestamp).put("motivo", x.reason).put("desc", x.description ?: "").put("pss", x.pss / 1024).put("rss", x.rss / 1024).put("status", x.status)) }
+            pr.edit().putLong("exitSeen", top).apply(); o.put("saidas", arr)
+        }
+        o.toString()
+    } catch (e: Throwable) { "{\"erro\":\"" + (e.message ?: "").replace("\"", "'") + "\"}" }
+
     @JavascriptInterface fun info(): String = JSONObject()
         .put("app", "nativo").put("ver", BuildConfigLite.version(a)).put("sdk", Build.VERSION.SDK_INT)
         .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).toString()

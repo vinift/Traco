@@ -90,6 +90,9 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        /* v2.15.5: se o app cair por erro do código (Kotlin), guarda o motivo em crash.txt; a página lê no próximo início (TracoNative.lastExit) */
+        try { val prev = Thread.getDefaultUncaughtExceptionHandler(); val f = java.io.File(filesDir, "crash.txt")
+            Thread.setDefaultUncaughtExceptionHandler { t, e -> try { f.writeText("${System.currentTimeMillis()}\n${t.name}\n" + android.util.Log.getStackTraceString(e).take(6000)) } catch (_: Throwable) {}; prev?.uncaughtException(t, e) } } catch (_: Throwable) {}
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) window.attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         immersive()
@@ -232,7 +235,7 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {}
         if (ev.pointerCount > 0 && ev.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) {
             if (ev.actionMasked == MotionEvent.ACTION_DOWN) web.requestUnbufferedDispatch(ev) // pontos chegam assim que o sensor lê, sem esperar o quadro
-            ink.onPen(ev)
+            try { ink.onPen(ev) } catch (_: Throwable) {} /* v2.15.5 */
         }
         return super.dispatchTouchEvent(ev)
     }

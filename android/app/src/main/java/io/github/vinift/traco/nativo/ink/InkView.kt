@@ -104,7 +104,7 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
     private fun predict() {
         val c = cur ?: return; if (c.dead || !c.st.pred) return
         val pe = try { predictor?.predict() } catch (_: Throwable) { null } ?: return
-        try {
+        try { /* v2.15.5: nada aqui pode derrubar o app (queda relatada em 15/12); o evento previsto NÃO é reciclado por nós */
             val f = c.f.tail() ?: return; val d = c.st.dpr
             for (h in 0 until pe.historySize) f.add(pe.getHistoricalX(0, h) / d, pe.getHistoricalY(0, h) / d, pe.getHistoricalPressure(0, h))
             f.add(pe.x / d, pe.y / d, pe.pressure)
@@ -112,7 +112,7 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
             val out = FloatArray(n * 3)
             for (k in 0 until n) { out[k * 3] = P[k * 3] * d; out[k * 3 + 1] = P[k * 3 + 1] * d; out[k * 3 + 2] = radius(c.st, P[k * 3 + 2]) * d }
             r?.renderFrontBufferedLayer(Seg(c, FloatArray(0), out))
-        } finally { pe.recycle() }
+        } catch (_: Throwable) {}
     }
     /* tira a previsão da tela (caneta levantou: o fim real é o que vale) */
     private fun unpredict(c: Stroke) { if (c.st.pred && !c.dead) r?.renderFrontBufferedLayer(Seg(c, FloatArray(0))) }
@@ -248,7 +248,8 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
         }
     }
 
-    override fun onDrawFrontBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, param: Seg) {
+    override fun onDrawFrontBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, param: Seg) { try { front(canvas, param) } catch (_: Throwable) {} }
+    private fun front(canvas: Canvas, param: Seg) {
         val s = param.s; if (s.dead) return
         val old = s.predRect; s.predRect = null
         canvas.save(); canvas.clipRect(s.st.clip)
@@ -266,7 +267,8 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
         }
     }
 
-    override fun onDrawMultiBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, params: Collection<Seg>) {
+    override fun onDrawMultiBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, params: Collection<Seg>) { try { multi(canvas) } catch (_: Throwable) {} }
+    private fun multi(canvas: Canvas) {
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
         for (s in done) {
             if (s.dead) continue
