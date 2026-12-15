@@ -61,6 +61,7 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
     private val dF = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val dM = Paint(dF)
     private val clr = Paint().apply { xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
+    private val pSrc = Paint().apply { xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.SRC) }
     /* v2.15: previsão do traço (androidx.input motion prediction): alguns ms à frente da caneta, apagada a cada quadro */
     private var predictor: MotionEventPredictor? = null
 
@@ -255,12 +256,14 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
         val old = s.predRect; s.predRect = null
         canvas.save(); canvas.clipRect(s.st.clip)
         if (old != null) { /* apaga a previsão anterior e redesenha ali o traço real (o front buffer só tem o traço atual) */
-            canvas.save(); canvas.clipRect(old); canvas.drawPaint(clr); for (p in s.segs) draw(canvas, p, s.st.color, pF, dF)
+            /* v2.15.7: troca ATÔMICA — monta o pedaço numa camada fora da tela e cola de uma vez com SRC (antes: limpar + redesenhar
+               direto no front buffer, que não espera o vsync; a tela pegava o instante limpo = faixas brancas horizontais) */
+            canvas.save(); canvas.clipRect(old); canvas.saveLayer(old, pSrc); for (p in s.segs) draw(canvas, p, s.st.color, pF, dF)
             /* v2.15.6: o traço anterior pode ainda estar no front buffer (o commit é assíncrono): apagar o retângulo fazia buraco nele
                ("faixas brancas"/falhas nas letras de antes). Redesenha também os traços que acabaram de terminar. */
             val now = android.os.SystemClock.uptimeMillis()
             for (o in done) { if (o === s || o.dead || now - o.endAt > 400) continue; canvas.save(); canvas.clipRect(o.st.clip); for (p in o.segs) draw(canvas, p, o.st.color, pF, dF); canvas.restore() }
-            canvas.restore()
+            canvas.restore(); canvas.restore()
             canvas.clipOutRect(old) // o pedaço novo já foi redesenhado dentro do retângulo (não escurecer a borda)
         }
         draw(canvas, param.p, s.st.color, pF, dF); canvas.restore()
@@ -276,7 +279,10 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
     override fun onDrawMultiBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, params: Collection<Seg>) { try { multi(canvas) } catch (_: Throwable) {} }
     private fun multi(canvas: Canvas) {
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-        for (s in done) {
+        /* v2.15.7: renderMultiBufferedLayer (o inkClear de um traço antigo) ESCONDE e LIMPA o front buffer — o traço que está sendo
+           escrito tem de ir para a camada guardada também, senão some o pedaço já feito (falhas no meio do traço) */
+        val live = listOfNotNull(cur, ending).filter { !it.dead && it !in done }
+        for (s in done + live) {
             if (s.dead) continue
             canvas.save(); canvas.clipRect(s.st.clip)
             for (p in s.segs) draw(canvas, p, s.st.color, pM, dM)
