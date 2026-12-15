@@ -451,6 +451,7 @@ async function openSettings(focus) {
           UI.slider('Bloqueio de todo toque na folha logo depois da caneta', 0, 1000, 50, S.penGuardMs ?? 300, (v) => { S.penGuardMs = v; Store.saveSettings(); }, (v) => v ? v + ' ms' : 'desligado'),
           el('div', { style: { marginTop: '8px' } }, cal)); })(),
       chk('Rabiscar para apagar (zigue-zague com a caneta por cima do que quer apagar)', 'scribbleErase'),
+      typeof Spell !== 'undefined' ? Spell.section() : null, /* v2.15 */
       UI.slider('Sensibilidade à pressão', 0, 1, 0.05, S.pressureSens ?? 0.6, (v) => { S.pressureSens = v; S.pressure = v > 0; Store.saveSettings(); }, (v) => (v === 0 ? 'sem' : Math.round(v * 100) + '%')),
       (() => { /* v0.23: mão que escreve → onde valem os toques de 2/3 dedos (desfazer/refazer) */
         const sel = el('select', { onchange: () => { S.hand = sel.value; Store.saveSettings(); } }, el('option', { value: 'right' }, 'Destro (vale só na metade esquerda)'), el('option', { value: 'left' }, 'Canhoto (vale só na metade direita)'), el('option', { value: 'none' }, 'Tela toda'));
@@ -460,6 +461,7 @@ async function openSettings(focus) {
       UI.slider('Melhorar escrita automático (ao levantar a caneta)', 0, 10, 1, autoBeautifyLevel(), (v) => { S.autoBeautify = v; Store.saveSettings(); }, (v) => (v === 0 ? 'desligado' : String(v))),
       el('p', { class: 'muted' }, 'Arredonda as curvas e tira o tremido sem apagar os cantos das letras.'),
       Native.on ? UI.check('Tinta nativa do Android (a escrita aparece com o mínimo de atraso; desligue se algo parecer estranho ao escrever)', S.nativeInk !== false, (v) => { S.nativeInk = v; Store.saveSettings(); }) : null, /* v1.0 */
+      Native.on ? UI.check('Previsão do traço (a tinta vai alguns milissegundos à frente da caneta e parece colar na ponta; precisa da Tinta nativa e do app atualizado)', S.inkPredict !== false, (v) => { S.inkPredict = v; Store.saveSettings(); }) : null, /* v2.15 */
       Native.on && Native.info && Native.info.page ? UI.check('Desenho nativo da nota (a página é mostrada pelo Android, fora do navegador: os botões e barras não piscam por falta de memória; desligue se a página aparecer errada)', S.nativePage !== false, (v) => { S.nativePage = v; Store.saveSettings(); if (typeof Editor !== 'undefined' && Editor.note) Editor.requestRender(); }) : null, /* v1.46 */
       Native.on ? null : UI.check('Modo de baixa latência para a caneta (a tinta aparece mais rápido; reabra o app depois de mudar)', S.lowLatency === true, (v) => { S.lowLatency = v; Store.saveSettings(); toast('Reabra o app para aplicar'); }),
       )));

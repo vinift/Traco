@@ -277,7 +277,7 @@ const Editor = {
     if (dom) {
       skipPages = new Set(); if (skip.size) for (const p of note.pages) if (p.elements.some((e) => skip.has(e.id))) skipPages.add(p.id);
       allDone = this.drawDom(vis, st, skipPages);
-      const needOv = skipPages.size || this.sel || this.msel || this.flash || this.guides || pv || this._tg;
+      const needOv = skipPages.size || this.sel || this.msel || this.flash || this.guides || pv || this._tg || (typeof Spell !== 'undefined' && Spell.need()); /* v2.15: ondinha do corretor / completar palavra */
       this._wantMain = !!(needOv || this.crop || this.textEl || this.action); if (this._wantMain) this.mainOn(); /* v0.58.3: a liberação é agendada no fim do draw */
       if (needOv || this._ovDirty) ctx.clearRect(0, 0, this.cMain.width, this.cMain.height);
       this._ovDirty = !!needOv;
@@ -333,7 +333,7 @@ const Editor = {
         else this.clearLive(); }
     }
     this.idleCanvases(this._wantMain); /* v0.58.3: agenda liberar as telas paradas (depois de limpar a prévia do traço) */
-    this.drawSelection(); if (this.msel) this.drawMsel(ctx); this.drawFlash(ctx); this.drawGuides(); if (this._tg) this.drawTgHi(ctx); this.updateHud(); this.positionText(); this.placePull(); this.updateScroll();
+    this.drawSelection(); if (this.msel) this.drawMsel(ctx); this.drawFlash(ctx); if (typeof Spell !== 'undefined') Spell.draw(ctx); this.drawGuides(); if (this._tg) this.drawTgHi(ctx); this.updateHud(); this.positionText(); this.placePull(); this.updateScroll();
     if (!allDone && !st.zooming) this.requestRender(); // ainda há blocos a desenhar: continua no próximo quadro
     this._drawnCam = { ...this.cam }; this._drawnComplete = allDone && !st.zooming;
     if (st.rendered && !this.inkOn) this._inkKey = null; /* blocos novos: o fundo da tela rápida precisa ser refeito */
@@ -918,7 +918,7 @@ const Editor = {
     if (a.tool === 'pen') { el.pen = a.pen; if (a.pen === 'calli') el.nib = a.nib; if (a.fade) Fades.end(a, el); }
     if (a.nat) Native.inkNote(this, a, el); /* v1.2.3: diagnóstico da tinta nativa (vai no relatório de problema visual) */
     this.recAdd(page, el); if (a.tool === 'pen') this.tableGrow(page, el); this.opCommit(); /* v2.6: a linha da tabela cresce com a escrita */
-    if (a.tool === 'pen') { this._lastInk = { pg: page.id, id: el.id }; if (typeof AdvBtn !== 'undefined') AdvBtn.afterStroke(page, el); } /* v1.84: botão de avançar a escrita */
+    if (a.tool === 'pen') { this._lastInk = { pg: page.id, id: el.id }; if (typeof AdvBtn !== 'undefined') AdvBtn.afterStroke(page, el); if (typeof Spell !== 'undefined') Spell.onStroke(page, el); } /* v2.15: corretor e completar palavra */ /* v1.84: botão de avançar a escrita */
   },
 
   /* --- Borracha --- */

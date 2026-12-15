@@ -44,5 +44,6 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.graphics:graphics-core:1.0.1")
+    implementation("androidx.input:input-motionprediction:1.0.0") /* v2.15: previsão do traço */
     implementation("com.google.android.gms:play-services-auth:21.2.0")
 }

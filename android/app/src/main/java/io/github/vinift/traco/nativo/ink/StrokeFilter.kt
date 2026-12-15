@@ -10,7 +10,7 @@ import kotlin.math.min
  * Se mudar lá, mude aqui (e vice-versa) para a tinta ao vivo bater com o traço gravado.
  * Pensado para ser reaproveitado se um dia o editor inteiro virar nativo.
  */
-class StrokeFilter(stab: Int, private val sens: Float) {
+class StrokeFilter(private val stab: Int, private val sens: Float) {
     private val L = stab.coerceIn(0, 20)
     private val X = max(0, L - 10)
     private val rope = max(0, min(L, 10) - 8) * 0.45f + X * 1.1f
@@ -44,6 +44,9 @@ class StrokeFilter(stab: Int, private val sens: Float) {
         pts.add(nx, ny, lp + (pr - lp) * 0.45f); rawX = x0; rawY = y0
         return true
     }
+
+    /** v2.15: cópia só com o último ponto aceito e a posição real — para passar os pontos PREVISTOS pela mesma estabilização sem mexer no traço */
+    fun tail(): StrokeFilter? { val n = pts.size; if (n < 3) return null; val f = StrokeFilter(stab, sens); f.pts.add(pts[n - 3], pts[n - 2], pts[n - 1]); f.rawX = rawX; f.rawY = rawY; return f }
 
     /** v1.43.2: onde a caneta realmente está (px CSS) — a web usa para completar o traço gravado */
     fun raw(): FloatArray? = if (rawX.isNaN()) null else floatArrayOf(rawX, rawY)

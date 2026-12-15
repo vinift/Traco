@@ -153,6 +153,17 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.15.0
+- **Corretor da escrita:** quando você termina uma palavra escrita à mão, o app lê a palavra e, se ela não existe no dicionário, coloca uma **ondinha vermelha** embaixo. Aparece só na tela, não sai no PDF. Toque na palavra com o dedo (ou na ondinha com a caneta) para ver as sugestões:
+  - **Trocar:** escreve a palavra certa na sua letra e empurra o resto da linha, se precisar.
+  - **Ignorar.**
+  - **Adicionar ao dicionário.**
+  - O botão novo na barra da esquerda (**Ab✓**, entre o bloqueio do lado da mão e a mãozinha) liga e desliga o corretor. Segurando o botão aparecem as outras opções.
+- **Completar palavra:** enquanto você escreve, o fim da palavra mais provável aparece em **cinza claro** logo depois. Toque nele com a caneta e ele é escrito na sua letra. Se continuar escrevendo, a sugestão some. Liga e desliga segurando o botão Ab✓ ou em Configurações.
+- **Minha letra:** o app aprende as suas letras sozinho, com as palavras que ele leu com certeza. Letra que ainda não aprendeu sai numa letra simples de reserva. Para conferir e apagar amostras erradas: segure o botão Ab✓ → "Minha letra". As letras aprendidas vão no backup.
+- Corretor e completar precisam de internet, porque a leitura é feita pelo Google, a mesma da busca. Na 1ª vez o app baixa o dicionário (~1,6 MB).
+- **Previsão do traço (Traço Nativo):** a tinta vai alguns milissegundos à frente da caneta e parece mais colada na ponta. Usa a biblioteca oficial do Android. Precisa instalar o APK novo. Para desligar: Configurações → Tinta nativa → "Previsão do traço".
+
 ## Novidades da v2.14.0
 - **"Acabaram" também no que foi adiado:** o item "adiado de ontem" no Hoje no plano ganhou o botão **Acabaram** (questões) / **Encerrar** (estudo e revisão). O dia de origem conta como cumprido e o item fica no tempo que você fez a mais hoje. Tocar de novo desfaz.
 - **Transformar em revisão geral:** ao tocar em "Acabaram" (no item normal ou no adiado), a janelinha tem a opção nova **🔄 Revisão geral**: o tempo que faltava vira um item de revisão geral no plano de hoje, com as questões para refazer e os flashcards (o cronômetro já entra em revisão).

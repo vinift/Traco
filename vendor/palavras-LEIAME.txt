@@ -3,3 +3,8 @@ lista em português), em ordem de frequência — usadas pelo Traço só para es
 
 Fonte: FrequencyWords, de Hermit Dave (https://github.com/hermitdave/FrequencyWords), listas 2018 pt_br_50k e en_50k,
 derivadas das legendas do OpenSubtitles. Conteúdo sob licença CC BY-SA 4.0. Filtradas para conter só palavras (letras/hífen).
+
+palavras-ptbr.txt (v2.15, corretor da escrita e completar palavra): 140 mil palavras da lista completa pt_br do FrequencyWords (2018,
+em ordem de frequência, CC BY-SA 4.0) que o verificador hunspell pt_BR (VERO, LibreOffice, LGPL/MPL) aceita, seguidas das demais
+formas de base do dicionário VERO (sem frequência). Palavras escritas erradas das legendas (voce, nao, tambem) ficam de fora.
+A letra de reserva do Completar palavra (spell.js, HAND_FONT) é a Hershey "Sans 1-stroke" do pacote hersheytext (MIT).

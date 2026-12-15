@@ -467,6 +467,7 @@ Object.assign(Editor, {
     if (this.textEl) return this.commitText();
     const { page, l, hit } = this.hitAt(p, true, true); /* v2.6: o dedo nunca seleciona tabela (laço ou botãozinho do canto) */
     if (!page) { this.sel = null; return this.requestRender(); }
+    if (typeof Spell !== 'undefined' && Spell.tap(page, l.x, l.y, false)) return; /* v2.15: sugestões do corretor */
     if (this.tapFolded(page, l.x, l.y)) { this.sel = null; return; } /* v1.8 */
     if (this.note && this.note.tec && typeof Tec !== 'undefined' && Tec.tap(this.note, page, l.x, l.y)) { this.sel = null; return; } /* v1.25: responder/dúvida/limpar com o dedo também */
     const ck = this.checkAt(page, l); if (ck) return this.toggleCheck(page, ck.e, ck.ci);
@@ -495,6 +496,7 @@ Object.assign(Editor, {
     if (a.tool !== 'pen' || a.shape || a.snap) return false;
     const b = bboxUnion([{ type: 'stroke', tool: 'pen', width: 0, pts: a.pts }]); if (!b || Math.max(b.w, b.h) * this.cam.z > 4) return false;
     const x = a.pts[0], y = a.pts[1];
+    if (typeof Spell !== 'undefined' && Spell.tap(page, x, y, true)) return true; /* v2.15: aceitar o completar palavra / sugestões do corretor */
     if (this.tapFolded(page, x, y)) return true; /* v1.8: toque da caneta abre o post-it recolhido (sem deixar ponto) */
     if (this.note && this.note.tec && typeof Tec !== 'undefined' && Tec.tap(this.note, page, x, y)) return true; /* v1.21: Certo/Errado do caderno do TEC */
     if (this.bracketChain(null, { page, l: { x, y } })) { if (navigator.vibrate) navigator.vibrate(12); this.requestRender(); return true; } /* v1.64: um toque da caneta no colchete ou no atalho rápido → colchete embaixo (antes só toque duplo) */

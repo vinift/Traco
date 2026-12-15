@@ -115,6 +115,10 @@ const UI = {
     const sb = B('sideBlock', 'Bloquear toques no lado direito (segure para ajustar)', () => { if (sb._held) { sb._held = false; return; } S.sideBlock = !S.sideBlock; this.save(); sb.classList.toggle('soft-on', !!S.sideBlock); this.flashSideBlock(); }, S.sideBlock ? 'soft-on' : '');
     sb.id = 'btnSideBlock';
     { let t = 0; sb.addEventListener('pointerdown', () => { clearTimeout(t); sb._held = false; t = setTimeout(() => { sb._held = true; this.sideBlockPop(sb); }, 450); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) sb.addEventListener(ev, () => clearTimeout(t)); }
+    /* v2.15: corretor da escrita (toque = liga/desliga; segurar = completar palavra e minha letra) */
+    const spb = B('spell', 'Corretor da escrita (segure: completar palavra e minha letra)', () => { if (spb._held) { spb._held = false; return; } S.spell = S.spell === false; this.save(); if (typeof Spell !== 'undefined') { if (S.spell === false) Spell.clearMarks(); Spell.syncBtn(); } toast(S.spell !== false ? 'Corretor ligado' : 'Corretor desligado', 1400); }, S.spell !== false || S.wordComplete !== false ? 'soft-on' : '');
+    spb.id = 'btnSpell';
+    { let t = 0; spb.addEventListener('pointerdown', () => { clearTimeout(t); spb._held = false; t = setTimeout(() => { spb._held = true; if (typeof Spell !== 'undefined') Spell.menu(spb); }, 450); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) spb.addEventListener(ev, () => clearTimeout(t)); }
     const fb = B('hand', 'Escrever com o dedo', () => { S.fingerDraws = !S.fingerDraws; this.save(); fb.classList.toggle('soft-on', S.fingerDraws); toast(S.fingerDraws ? 'Dedo escreve (2 dedos movem a página)' : 'Dedo só navega', 1600); }, S.fingerDraws ? 'soft-on' : '');
     fb.id = 'btnFinger';
     r.append(el('div', { class: 'sep' }));

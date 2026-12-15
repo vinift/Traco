@@ -12,6 +12,7 @@ import android.os.Looper
 import android.view.MotionEvent
 import android.view.SurfaceView
 import androidx.graphics.lowlatency.CanvasFrontBufferedRenderer
+import androidx.input.motionprediction.MotionEventPredictor
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -31,14 +32,16 @@ import java.util.concurrent.TimeUnit
  */
 class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Callback<InkView.Seg> {
 
-    class Style(val color: Int, val w: Float, val natural: Boolean, val sens: Float, val stab: Int, val dpr: Float, val clip: RectF)
+    class Style(val color: Int, val w: Float, val natural: Boolean, val sens: Float, val stab: Int, val dpr: Float, val clip: RectF, val pred: Boolean = false)
     class Stroke(val id: Int, val st: Style) {
         val f = StrokeFilter(st.stab, st.sens)
         val segs = CopyOnWriteArrayList<FloatArray>() // pedaços já desenhados: x, y, raio (px do aparelho)
         @Volatile var dead = false
         var sent = 0
+        var predRect: RectF? = null // v2.15: onde a previsão foi desenhada (só a linha de renderização mexe)
     }
-    class Seg(val s: Stroke, val p: FloatArray)
+    /* p = pontos reais novos; pr = pontos previstos (desenhados até o próximo quadro, depois apagados) */
+    class Seg(val s: Stroke, val p: FloatArray, val pr: FloatArray? = null)
 
     @Volatile private var ok = false
     private var r: CanvasFrontBufferedRenderer<Seg>? = null
@@ -56,6 +59,9 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
     private val pM = Paint(pF)
     private val dF = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val dM = Paint(dF)
+    private val clr = Paint().apply { xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
+    /* v2.15: previsão do traço (androidx.input motion prediction): alguns ms à frente da caneta, apagada a cada quadro */
+    private var predictor: MotionEventPredictor? = null
 
     init {
         setZOrderOnTop(true)
@@ -68,6 +74,7 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         try { r = CanvasFrontBufferedRenderer(this, this); ok = true } catch (_: Throwable) { ok = false }
+        try { predictor = MotionEventPredictor.newInstance(this) } catch (_: Throwable) { predictor = null }
     }
     override fun onDetachedFromWindow() { ok = false; try { r?.release(true) } catch (_: Throwable) {}; r = null; super.onDetachedFromWindow() }
     override fun dispatchTouchEvent(event: MotionEvent?) = false
@@ -75,12 +82,13 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
 
     /* ---------- entrada (linha da tela, chamada pela MainActivity antes do WebView) ---------- */
     fun onPen(e: MotionEvent) {
+        try { predictor?.record(e) } catch (_: Throwable) {}
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { ending?.let { finalizeEnd(it, null) }; down = true; buf.clear(); cur = null; rawCount = 0; collect(e) }
             MotionEvent.ACTION_MOVE -> collect(e)
             /* v1.2.4: as amostras que chegam junto com o ACTION_UP NÃO entram — a página (WebView) não as recebe (o pointerup traz a
                posição do último movimento), e o traço gravado terminava até ~5 px antes da tinta nativa ("voltava" ao levantar; medido no relatório) */
-            MotionEvent.ACTION_UP -> { end(); down = false }
+            MotionEvent.ACTION_UP -> { cur?.let { unpredict(it) }; end(); down = false }
             MotionEvent.ACTION_CANCEL -> { down = false; cur?.let { kill(it) }; cur = null }
         }
     }
@@ -89,7 +97,25 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
         for (h in 0 until e.historySize) point(e.getHistoricalX(0, h), e.getHistoricalY(0, h), e.getHistoricalPressure(0, h))
         point(e.x, e.y, e.pressure)
         flush()
+        predict()
     }
+
+    /* v2.15: pontos previstos passam por uma cópia da estabilização (mesmo jeito do traço) e vão para a tela só até o próximo quadro */
+    private fun predict() {
+        val c = cur ?: return; if (c.dead || !c.st.pred) return
+        val pe = try { predictor?.predict() } catch (_: Throwable) { null } ?: return
+        try {
+            val f = c.f.tail() ?: return; val d = c.st.dpr
+            for (h in 0 until pe.historySize) f.add(pe.getHistoricalX(0, h) / d, pe.getHistoricalY(0, h) / d, pe.getHistoricalPressure(0, h))
+            f.add(pe.x / d, pe.y / d, pe.pressure)
+            val P = f.pts; val n = P.size / 3; if (n < 2) return
+            val out = FloatArray(n * 3)
+            for (k in 0 until n) { out[k * 3] = P[k * 3] * d; out[k * 3 + 1] = P[k * 3 + 1] * d; out[k * 3 + 2] = radius(c.st, P[k * 3 + 2]) * d }
+            r?.renderFrontBufferedLayer(Seg(c, FloatArray(0), out))
+        } finally { pe.recycle() }
+    }
+    /* tira a previsão da tela (caneta levantou: o fim real é o que vale) */
+    private fun unpredict(c: Stroke) { if (c.st.pred && !c.dead) r?.renderFrontBufferedLayer(Seg(c, FloatArray(0))) }
 
     private fun point(x: Float, y: Float, p: Float) {
         rawCount++
@@ -186,7 +212,8 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
             val o = JSONObject(json); val d = o.optDouble("dpr", 1.0).toFloat(); val c = o.getJSONArray("clip")
             Style(Color.parseColor(o.getString("color")), o.getDouble("w").toFloat(), o.optString("pen") == "natural",
                 o.optDouble("sens", 0.6).toFloat(), o.optInt("stab", 10), d,
-                RectF(c.getDouble(0).toFloat() * d, c.getDouble(1).toFloat() * d, c.getDouble(2).toFloat() * d, c.getDouble(3).toFloat() * d))
+                RectF(c.getDouble(0).toFloat() * d, c.getDouble(1).toFloat() * d, c.getDouble(2).toFloat() * d, c.getDouble(3).toFloat() * d),
+                o.optBoolean("pred", false) && predictor != null)
         } catch (_: Exception) { return 0 }
         val s = Stroke(nextId++, st)
         for (i in 0 until buf.size step 3) s.f.add(buf[i] / st.dpr, buf[i + 1] / st.dpr, buf[i + 2])
@@ -223,7 +250,20 @@ class InkView(ctx: Context) : SurfaceView(ctx), CanvasFrontBufferedRenderer.Call
 
     override fun onDrawFrontBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, param: Seg) {
         val s = param.s; if (s.dead) return
-        canvas.save(); canvas.clipRect(s.st.clip); draw(canvas, param.p, s.st.color, pF, dF); canvas.restore()
+        val old = s.predRect; s.predRect = null
+        canvas.save(); canvas.clipRect(s.st.clip)
+        if (old != null) { /* apaga a previsão anterior e redesenha ali o traço real (o front buffer só tem o traço atual) */
+            canvas.save(); canvas.clipRect(old); canvas.drawPaint(clr); for (p in s.segs) draw(canvas, p, s.st.color, pF, dF); canvas.restore()
+            canvas.clipOutRect(old) // o pedaço novo já foi redesenhado dentro do retângulo (não escurecer a borda)
+        }
+        draw(canvas, param.p, s.st.color, pF, dF); canvas.restore()
+        val pr = param.pr
+        if (pr != null && pr.size >= 6) {
+            canvas.save(); canvas.clipRect(s.st.clip); draw(canvas, pr, s.st.color, pF, dF); canvas.restore()
+            var x1 = pr[0]; var y1 = pr[1]; var x2 = x1; var y2 = y1; var rm = 0f; var i = 0
+            while (i < pr.size) { x1 = minOf(x1, pr[i]); x2 = maxOf(x2, pr[i]); y1 = minOf(y1, pr[i + 1]); y2 = maxOf(y2, pr[i + 1]); rm = maxOf(rm, pr[i + 2]); i += 3 }
+            s.predRect = RectF(x1 - rm - 2, y1 - rm - 2, x2 + rm + 2, y2 + rm + 2)
+        }
     }
 
     override fun onDrawMultiBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, params: Collection<Seg>) {

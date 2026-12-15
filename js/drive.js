@@ -546,7 +546,7 @@ const Drive = {
      `fresh` = app começou vazio e ainda não restaurou: a restauração prefere o arquivo de um app que NÃO estava zerado. */
   cfgSettings() { const S = clone(Store.settings), D = S.drive || {}; S.drive = { pdf: D.pdf, pdfDpi: D.pdfDpi, auto: D.auto }; delete S.cfgFresh; return S; },
   async configPack() {
-    return { settings: this.cfgSettings(), clips: (await DB.get('meta', 'clips')) || [], views: (await DB.get('meta', 'views')) || {}, trash: Store.trash || {}, fresh: !!Store.settings.cfgFresh, cards: (await DB.get('meta', 'cards')) || null, aiLedger: (await DB.get('meta', 'aiLedger')) || null, coach: (await DB.get('meta', 'coach')) || null, aiQuiz: (await DB.get('meta', 'aiQuiz')) || null, aiRes: (await DB.get('meta', 'aiRes')) || null }; /* v2.0: flashcards e saldo estimado da IA (a chave da API NÃO vai) */
+    return { settings: this.cfgSettings(), clips: (await DB.get('meta', 'clips')) || [], views: (await DB.get('meta', 'views')) || {}, trash: Store.trash || {}, fresh: !!Store.settings.cfgFresh, cards: (await DB.get('meta', 'cards')) || null, aiLedger: (await DB.get('meta', 'aiLedger')) || null, coach: (await DB.get('meta', 'coach')) || null, aiQuiz: (await DB.get('meta', 'aiQuiz')) || null, aiRes: (await DB.get('meta', 'aiRes')) || null, myHand: (await DB.get('meta', 'myHand')) || null }; /* v2.15: Minha letra */ /* v2.0: flashcards e saldo estimado da IA (a chave da API NÃO vai) */
   },
   async inkPack() {
     const out = {}; for (const k of await DB.keys('meta')) if (typeof k === 'string' && k.startsWith('errInk:')) out[k] = await DB.get('meta', k);
@@ -570,7 +570,7 @@ const Drive = {
       if (ch) { await DB.put('meta', C, 'cards'); if (typeof Cards !== 'undefined') Cards.D = null; n++; } }
     if (j.aiLedger && !(await DB.get('meta', 'aiLedger'))) { await DB.put('meta', j.aiLedger, 'aiLedger'); n++; }
     if (j.coach && j.coach.at) { const c = await DB.get('meta', 'coach'); if (!c || (c.at || 0) < j.coach.at) { await DB.put('meta', j.coach, 'coach'); n++; } } /* v2.1: orientação da IA */
-    for (const k of ['aiQuiz', 'aiRes']) if (j[k]) { const c = await DB.get('meta', k); if (!c) { await DB.put('meta', j[k], k); n++; } } /* v2.3 */
+    for (const k of ['aiQuiz', 'aiRes', 'myHand']) if (j[k]) { const c = await DB.get('meta', k); if (!c) { await DB.put('meta', j[k], k); n++; } } /* v2.3 */
     return n;
   },
   async inkApply(j) {

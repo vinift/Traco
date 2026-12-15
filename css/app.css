@@ -2482,3 +2482,14 @@ html.booting,html.booting body{background:var(--home)}
 .fc-dust{position:fixed;pointer-events:none;z-index:9999}
 .fc-dust i{position:absolute;border-radius:2px;opacity:0;animation:fcDust .85s ease-out forwards}
 @keyframes fcDust{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.3)}}
+
+/* v2.15: corretor da escrita / minha letra */
+.spl-pop, .spl-menu { padding: 10px; min-width: 230px; max-width: 320px; }
+.spl-sugs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.spl-sug { border: 0; border-radius: 999px; padding: 7px 14px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; }
+.spl-row { display: flex; gap: 6px; justify-content: flex-end; }
+.spl-menu .chk { margin: 6px 0; align-items: flex-start; }
+.spl-hand .spl-hrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 0; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); }
+.spl-hand .spl-hrow > b { width: 26px; font-size: 20px; text-align: center; }
+.spl-cv { border-radius: 8px; background: var(--panel2, rgba(0,0,0,.03)); border: 2px solid transparent; }
+.spl-cv.del { border-color: #e5484d; opacity: .55; }
