@@ -78,7 +78,17 @@ const StudyPlan = {
   baseMin(t, f, k) { return (this.rawItems(t) || []).filter((x) => x.f === f && x.k === k).reduce((s, x) => s + x.min, 0); },
   defs() { const L = StudyTimer.log; return (L && L.defer) || []; },
   defRest(d) { return Math.max(0, this.baseMin(d.from, d.f, d.k) - this.qDone(d.from, d.f, d.k) / 60000); },
-  defState(d) { const need = this.baseMin(d.to, d.f, d.k) + this.defRest(d); if (this.qDone(d.to, d.f, d.k) / 60000 >= need - 0.5) return 'ok'; const e = this.dateOf(d.to); e.setHours(24, 0, 0, 0); return Date.now() >= e.getTime() ? 'fail' : 'wait'; },
+  defState(d) { if (d.end) return 'ok'; const need = this.baseMin(d.to, d.f, d.k) + this.defRest(d); if (this.qDone(d.to, d.f, d.k) / 60000 >= need - 0.5) return 'ok'; const e = this.dateOf(d.to); e.setHours(24, 0, 0, 0); return Date.now() >= e.getTime() ? 'fail' : 'wait'; },
+  /* v2.14: "Acabaram"/"Encerrar" no item adiado — d.end = 1 (o dia de origem conta cumprido; o item de hoje fica no que passou da meta normal) e
+     d.comp = 'e' | 'r' | 'v' (o resto vira estudo da matéria, caderno de erros ou revisão geral, como no qComp) */
+  dfrDone(d) { return Math.max(0, this.qDone(d.to, d.f, d.k) / 60000 - this.baseMin(d.to, d.f, d.k)); },
+  dfrOf(t, f, k) { const dk = this.dk(t); return this.defs().filter((d) => d.to === dk && d.f === f && d.k === k); },
+  setDfrEnd(D, on, c) { const ids = new Set(D.map((d) => d.id)); for (const d of this.defs()) if (ids.has(d.id)) { if (on) { d.end = 1; if (c) d.comp = c; else delete d.comp; } else { delete d.end; delete d.comp; } } this.save(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); },
+  dfrBtn(t, f, k, done, goal, after, ic) { const D = this.dfrOf(t, f, k); if (!D.length) return []; const on = D.some((d) => d.end), q = k === 'q', pre = ic ? (q ? '✍️ ' : k === 'v' ? '🔄 ' : '📖 ') : '';
+    if (!on && reached(done, goal)) return []; const c = on && (D.find((d) => d.comp) || {}).comp;
+    return [el('button', { class: 'pl-end' + (on ? ' on' : ''), title: on ? 'Desfazer: o adiado volta a valer inteiro' : 'O adiado acabou: o dia de origem conta como cumprido e o resto pode virar outra coisa', onclick: (e) => { e.stopPropagation(); const tg = e.target, fin = () => { if (after) after(); if (typeof HomeTop !== 'undefined') HomeTop.refreshPlan(); };
+      if (!on && D.reduce((s, d) => s + Math.max(0, this.defRest(d) - this.dfrDone(d)), 0) > 0.5) return this.endPop(tg, t, f, fin, D); this.setDfrEnd(D, !on); fin(); } }, pre + (on ? (q ? 'acabaram' : 'encerrado') + (this.compTxt[c] || '') + ' ✕' : q ? 'Acabaram' : 'Encerrar'))]; },
+  compTxt: { e: ' → estudo', r: ' → erros', v: ' → revisão' },
   hasDfr(t, f, k) { const dk = this.dk(t); return this.defs().some((d) => d.to === dk && d.f === f && d.k === k); },
   setDefer(t, f, on, kind) { const L = StudyTimer.log, from = this.dk(t), to = this.dk(this.dateOf(t).getTime() + 864e5); let D = (L.defer || []).filter((d) => !(d.from === from && d.f === f && d.k === kind));
     if (on) { D.push({ id: uid(), from, to, f, k: kind }); if (this.qEnded(t, f, kind)) this.setQEnd(t, f, false, kind); } D.sort((a, b) => (a.from < b.from ? -1 : 1)); while (D.length > 120) D.shift(); L.defer = D; this.save(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); },
@@ -90,8 +100,9 @@ const StudyPlan = {
   dayItems(t) { const it = this.dayItems0(t); if (!it || !it.some((x) => x.k === 'r') || !this.rEmpty(t)) return it;
     let left = this.rDone(t) / 60000; return it.map((x) => { if (x.k !== 'r') return x; const m = Math.min(x.min, left); left -= m; return { ...x, min: m, end: 1 }; }); },
   dayItems0(t) { const k = this.dk(t), raw = this.rawItems(t), D = this.defs();
-    const ex = D.filter((d) => d.to === k).map((d) => { const r = this.defRest(d); return r > 0.5 ? { id: 'dfr-' + d.id, f: d.f, k: d.k, min: r, dfr: d.from } : null; }).filter(Boolean);
-    const L0 = StudyTimer.log; for (const [f, c] of Object.entries((L0 && L0.qComp && L0.qComp[k]) || {})) { if (!this.qEnded(t, f)) continue; const r = this.compRest(t, f); if (r > 0.5) ex.push({ id: 'cmp-' + f, f: c === 'r' ? '*' : f, k: c, min: r, cmp: f }); } /* v1.69 */
+    const ex = D.filter((d) => d.to === k).flatMap((d) => { const r = this.defRest(d); if (r <= 0.5) return []; const it = { id: 'dfr-' + d.id, f: d.f, k: d.k, min: r, dfr: d.from }; if (!d.end) return [it];
+      const m = Math.min(r, this.dfrDone(d)), out = [{ ...it, min: m, end: 1 }]; if (d.comp && r - m > 0.5) out.push({ id: 'dcmp-' + d.id, f: d.comp === 'e' ? d.f : '*', k: d.comp, min: r - m, cmp: d.f }); return out; }); /* v2.14: adiado que acabou/encerrou (d.end) e o resto convertido (d.comp) */
+    const L0 = StudyTimer.log; for (const [f, c] of Object.entries((L0 && L0.qComp && L0.qComp[k]) || {})) { if (!this.qEnded(t, f)) continue; const r = this.compRest(t, f); if (r > 0.5) ex.push({ id: 'cmp-' + f, f: c === 'e' ? f : '*', k: c, min: r, cmp: f }); } /* v1.69; v2.14: 'v' = revisão geral */
     if (!raw && !ex.length) return null;
     return (raw || []).map((x) => { if (!('eqv'.includes(x.k) && x.f && x.f !== '*')) return x;
       const d = D.find((d) => d.from === k && d.f === x.f && d.k === x.k); if (d) { const st = this.defState(d); return st === 'fail' ? { ...x, def: st } : { ...x, min: Math.min(x.min, this.qDone(t, x.f, x.k) / 60000), def: st }; }
@@ -132,17 +143,21 @@ const StudyPlan = {
   endBtn(t, f, on, after, kind = 'q', ic) {
     const q = kind === 'q', pre = ic ? (q ? '✍️ ' : kind === 'v' ? '🔄 ' : '📖 ') : '';
     return el('button', { class: 'pl-end' + (on ? ' on' : ''), title: on ? 'Desfazer: volta a meta inteira de hoje' : q ? 'Acabaram as questões desta matéria: a meta de hoje fica no tempo que você fez' : 'Encerrar por hoje: a meta de hoje fica no tempo que você fez (o resto fica para a próxima)', onclick: (e) => { e.stopPropagation(); const tg = e.target, fin = () => { if (after) after(); else { const box = tg.closest('.tm-qday'); if (box) box.replaceWith(this.todayEl()); } if (typeof HomeTop !== 'undefined') HomeTop.refreshPlan(); };
-      if (q && !on && this.compRest(t, f) > 0.5) return this.endPop(tg, t, f, fin); this.setQEnd(t, f, !on, kind); fin(); } }, pre + (on ? (q ? 'acabaram' + ({ e: ' → estudo', r: ' → erros' }[this.compOf(t, f)] || '') + ' ✕' : 'encerrado ✕') : (q ? 'Acabaram' : 'Encerrar')));
+      if (q && !on && this.compRest(t, f) > 0.5) return this.endPop(tg, t, f, fin); this.setQEnd(t, f, !on, kind); fin(); } }, pre + (on ? (q ? 'acabaram' + (this.compTxt[this.compOf(t, f)] || '') + ' ✕' : 'encerrado ✕') : (q ? 'Acabaram' : 'Encerrar')));
   },
   /* v1.69: "Acabaram" pergunta o que fazer com o resto da meta de questões: refazer erros, compensar com estudo ou só considerar cumprida */
-  endPop(anchor, t, f, fin) {
-    const rest = Math.round(this.compRest(t, f)), pend = this.pending().length, eb = !!(typeof Tec !== 'undefined' ? Tec.errBookId() : Store.settings.tecErrNote && Store.heads[Store.settings.tecErrNote]), name = subjectOfNote('f:' + f).name, today = this.dk(t) === this.dk(Date.now());
-    const pick = (c, go) => { closePop(); this.setQEnd(t, f, true, 'q'); this.setComp(t, f, c); fin(); if (go && today && typeof HomeTop !== 'undefined') HomeTop.go(go, anchor.isConnected ? anchor : $('#homeCards .hc-plan')); };
+  /* v2.14: também no item adiado (D = lista de adiamentos) e com a opção "Revisão geral" (com os flashcards, pelo RevPlan.recent) */
+  endPop(anchor, t, f, fin, D) {
+    const kind = D ? D[0].k : 'q', q = kind === 'q', rest = Math.round(D ? D.reduce((s, d) => s + Math.max(0, this.defRest(d) - this.dfrDone(d)), 0) : this.compRest(t, f)), pend = this.pending().length, eb = !!(typeof Tec !== 'undefined' ? Tec.errBookId() : Store.settings.tecErrNote && Store.heads[Store.settings.tecErrNote]), name = subjectOfNote('f:' + f).name, today = this.dk(t) === this.dk(Date.now());
+    const pick = (c, go) => { closePop(); if (D) this.setDfrEnd(D, true, c); else { this.setQEnd(t, f, true, 'q'); this.setComp(t, f, c); } fin(); if (go && today && typeof HomeTop !== 'undefined') HomeTop.go({ ...go, min: rest }, anchor.isConnected ? anchor : $('#homeCards .hc-plan')); };
     const opt = (ic, b, s, fn, dis) => el('button', { class: 'pl-eopt', disabled: dis ? true : null, onclick: fn }, el('span', { class: 'pl-eic' }, ic), el('span', {}, el('b', {}, b), el('small', {}, s)));
-    openPop(anchor, el('div', { class: 'pl-epop' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, `Acabaram as questões de ${name}`), el('small', {}, `faltavam ${rest} min da meta de questões`))),
-      opt('🔁', 'Refazer erros', pend || eb ? `os ${rest} min viram caderno de erros${pend ? ` · ${pend} para refazer` : ''}` : 'nenhum erro para refazer agora', () => pick('r', { k: 'r', f: null }), !pend && !eb),
-      opt('📖', 'Compensar com estudo', `os ${rest} min viram estudo de ${name}`, () => pick('e', { k: 'e', f })),
-      opt('✓', 'Só considerar cumprida', 'a meta de questões fica no tempo que você fez', () => pick(null))));
+    let fc = 0; try { if (typeof Cards !== 'undefined' && Cards.D) fc = Cards.dueCount(); } catch (_) {}
+    const what = q ? 'questões' : kind === 'v' ? 'revisão' : 'estudo';
+    openPop(anchor, el('div', { class: 'pl-epop' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, q ? `Acabaram as questões de ${name}` : `Encerrar ${kind === 'v' ? 'a revisão' : 'o estudo'} de ${name}`), el('small', {}, `faltavam ${rest} min ${D ? 'do adiado' : 'da meta'} de ${what}`))),
+      q ? opt('🔁', 'Refazer erros', pend || eb ? `os ${rest} min viram caderno de erros${pend ? ` · ${pend} para refazer` : ''}` : 'nenhum erro para refazer agora', () => pick('r', { k: 'r', f: null }), !pend && !eb) : null,
+      kind !== 'e' ? opt('📖', 'Compensar com estudo', `os ${rest} min viram estudo de ${name}`, () => pick('e', { k: 'e', f })) : null,
+      opt('🔄', 'Revisão geral', `os ${rest} min viram revisão geral${fc ? ` · ${fc} flashcards para hoje` : ''} (questões e flashcards)`, () => pick('v', { k: 'v', f: null })),
+      opt('✓', 'Só considerar cumprida', `a meta fica no tempo que você fez`, () => pick(null))));
   },
   /* v1.62: botões de um item do dia — Encerrar/Acabaram e Adiar (só hoje, e não num item que já é o adiado de ontem) */
   endBtns(t, f, k, v, g, en, df, after, ic) {

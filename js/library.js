@@ -788,7 +788,7 @@ const HomeTop = {
         el('i', { class: 'hc-pb' }, el('em', { style: { width: Math.min(100, (done / goal) * 100) + '%', background: o.k === 'q' ? StudyReport.qColor(sb.color) : o.k === 'v' ? RW_SUBJ.color : sb.color } })),
         (() => { if (o.k !== 'v' || typeof Cards === 'undefined' || !Cards.D) return null; const n = Cards.D.list.filter((c) => !c.sus && (gv || c.sb === o.f)).length; if (!n) return null; /* v2.0.3: flashcards no tempo de revisão */
           return el('span', { class: 'hc-pfc', role: 'button', title: 'Revisar com flashcards (liga o cronômetro em revisão)', onclick: (e) => { e.stopPropagation(); Cards.study(gv ? null : o.f, { rev: true }); } }, `🃏 ${Cards.todo(gv ? null : o.f).rev.length + Cards.todo(gv ? null : o.f).nw.length || n}`); })(),
-        ...(o.f && 'eqv'.includes(o.k) && !o.dfr ? P.endBtns(now, o.f, o.k, done, goal, o.end, o.def, () => this.refreshPlan()) : []), /* v1.59: acabaram as questões; v1.60: encerrar estudo/revisão por hoje; v1.62: adiar */
+        ...(o.f && 'eqv'.includes(o.k) && !o.dfr ? P.endBtns(now, o.f, o.k, done, goal, o.end, o.def, () => this.refreshPlan()) : []), ...(o.f && 'eqv'.includes(o.k) && o.dfr ? P.dfrBtn(now, o.f, o.k, done, goal) : []), /* v2.14: Acabaram/Encerrar no adiado */ /* v1.59: acabaram as questões; v1.60: encerrar estudo/revisão por hoje; v1.62: adiar */
         o.k === 'v' ? el('span', { class: 'hc-pc hc-play' + (hit ? ' hit' : ''), role: 'button', title: 'Ligar o cronômetro', onclick: (e) => { e.stopPropagation(); this.go(o, e.currentTarget.closest('.hc-pi'), true); } }, hit ? '✓' : '▶') /* v2.0.5: o canto liga o cronômetro; o resto abre o que revisar */
         : el('span', { class: 'hc-pc' }, hit ? '✓' : '▶'));
     });

@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.14.0
+- **"Acabaram" também no que foi adiado:** o item "adiado de ontem" no Hoje no plano ganhou o botão **Acabaram** (questões) / **Encerrar** (estudo e revisão). O dia de origem conta como cumprido e o item fica no tempo que você fez a mais hoje. Tocar de novo desfaz.
+- **Transformar em revisão geral:** ao tocar em "Acabaram" (no item normal ou no adiado), a janelinha tem a opção nova **🔄 Revisão geral**: o tempo que faltava vira um item de revisão geral no plano de hoje, com as questões para refazer e os flashcards (o cronômetro já entra em revisão).
+
 ## Novidades da v2.13.0
 
 - **Menos repetição no caderno de erros:** questão errada volta em **3 dias** (não mais no dia seguinte), depois 7 e 15, e sai. As ★★★ PF têm mais uma volta, aos 25 dias. Acertar antes da data agora conta (se for em outro dia que o erro), e acertar com dúvida só volta uma etapa em vez de recomeçar.
