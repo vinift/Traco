@@ -15,7 +15,7 @@ Este arquivo é o "caderno de bordo" do projeto: qualquer sessão nova, de qualq
 4. Projeto em andamento: **desenho nativo da nota** (seção 3d). Veja lá qual etapa está feita e o que falta antes de mexer em `tiles.js`/`natpage.js`/`android/`.
 5. O histórico de versões está em `HISTORICO.md` — NÃO leia inteiro (é grande); procure com `grep -n` pela versão/função quando for mexer numa parte. Várias decisões foram ida-e-volta (zoom, memória, palma, rolagem) e não devem ser desfeitas sem perguntar.
 6. **Pendências (última versão: v2.19.0, 16/12/2026):**
-   - **PDF nativo (v2.19.0, `page/PdfLayer.kt` + `NatPdf` no natpage.js):** esperando o usuário testar no tablet (APK novo); medir pela ponte o tempo de abrir com e sem (`S.nativePdf`). Marca-texto sobre o PDF nativo não usa multiply.
+   - **PDF nativo (v2.19.0, `page/PdfLayer.kt` + `NatPdf` no natpage.js; APK 1.0.43 instalado em 16/12):** falta MEDIR no tablet o tempo de abrir com e sem (`S.nativePdf`) — ver 2c-bis; conferir também se o PDF aparece no lugar certo (rolo dos cadernos, zoom alto, tela dividida). Marca-texto sobre o PDF nativo não usa multiply.
    - **Abrir nota (v2.18.5, `Editor.whenShown`/`lib-hold`):** esperando o usuário testar; limite 2,5 s no `App.openNote`.
    - **Lata de tinta (v2.18.0, `js/bucket.js`):** esperando o usuário testar no tablet (frestas: `Bucket.GAP`). Ícones: um desenho = uma função (não reaproveitar ícone de outra coisa).
    - **Flashcards (v2.17.0):** estudar SÓ pelo painel inicial (o usuário pediu menos caminhos; não espalhar botões de novo). Adiantar cartões = `Cards.ahead` (nunca os vistos hoje/ontem). Esperando o usuário testar.
@@ -61,6 +61,13 @@ O usuário relata problemas pelo app: toque com 4 dedos na nota, ou ⋯ → "Rel
 - **adb sem fio:** o tablet usa "Depuração por Wi-Fi". O usuário faz o `adb pair` no terminal dele. A auxiliar roda **isolada**, com outro servidor adb, e precisa fazer o próprio `adb connect <ip>:<porta>`: no 1º `adb devices` dela aparecia "daemon not running" e a lista vazia, mesmo com o tablet conectado no terminal do usuário. A porta de conexão muda quando a depuração é religada ou o tablet reinicia, então peça o endereço atual ao usuário (tela "Depuração por Wi-Fi" do tablet).
 - **Pacotes:** `io.github.vinift.traco` (TWA antigo) e `io.github.vinift.traco.nativo` (Traço Nativo).
 - **Ideias de uso:** `adb install -r` do APK do Release; `adb exec-out screencap -p` (a auxiliar descreve o print); `adb shell dumpsys meminfo io.github.vinift.traco.nativo` / `dumpsys gfxinfo` durante a pinça; `adb logcat`; depurar o WebView do Traço Nativo (`setWebContentsDebuggingEnabled` já está ligado) com `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` + CDP; `adb shell input` para toques simulados.
+
+## 2c-bis. Trabalhar DIRETO da sessão do notebook (16/12/2026)
+
+- A sessão "Claude remote-control" (origem `bridge`, pasta `~/traco-ponte`) aparece no app do Claude do usuário. Ela roda NO notebook: tem `adb` (tablet) e os scripts da pasta, e pode clonar este repositório público (`git clone https://github.com/vinift/Traco ~/traco-ponte/Traco`) para ler este arquivo e continuar o trabalho.
+- Mandar mensagem de uma sessão na nuvem para ela exige `confirm_repository_trust` (cartão para o usuário). Em 16/12 isso falhou numa sessão muito longa (`refused_log_too_long`): o pedido só é aceito numa sessão nova. Alternativa: o usuário conversa direto com a sessão do notebook.
+- Publicar a partir do notebook exige credencial do GitHub com push em `vinift/Traco` (ex.: `gh auth login` lá). Sem isso: medir/testar no notebook e publicar por uma sessão na nuvem. Mesmas regras de sempre: perguntar antes de publicar; nunca gravar no repositório IP/porta/ids do aparelho.
+- Medição do PDF nativo (v2.19): script avulso que roda no WebView pelo CDP (cria nota de teste em "🧪 Testes do Claude" com cópia do PDF de uma nota recente, abre 3× com e 3× sem `S.nativePdf`, apaga a nota de teste). O texto completo foi entregue ao usuário (ponte_medir_pdf.txt); não vai para o repositório.
 
 ## 2d. Usar a ponte a partir de OUTRA conta do Claude (passo a passo)
 
