@@ -27,11 +27,19 @@ android {
         }
     }
     buildTypes {
+        debug { /* v2.20: "Traço Dev" — instala AO LADO do Traço Nativo (outro pacote, outras notas) e abre a página servida pelo notebook (adb reverse tcp:8765) */
+            applicationIdSuffix = ".dev"
+            buildConfigField("String", "HOME", "\"http://localhost:8765/Traco/\"")
+            buildConfigField("String", "HOST", "\"localhost\"")
+        }
         release {
+            buildConfigField("String", "HOME", "\"https://vinift.github.io/Traco/\"")
+            buildConfigField("String", "HOST", "\"vinift.github.io\"")
             isMinifyEnabled = false
             if (ksPath != null) signingConfig = signingConfigs.getByName("release")
         }
     }
+    buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -49,8 +49,8 @@ import org.json.JSONObject
  */
 class MainActivity : ComponentActivity() {
     companion object {
-        const val HOME = "https://vinift.github.io/Traco/"
-        const val HOST = "vinift.github.io"
+        val HOME: String = BuildConfig.HOME /* v2.20: release = GitHub Pages; debug ("Traço Dev") = notebook */
+        val HOST: String = BuildConfig.HOST
     }
 
     lateinit var web: WebView

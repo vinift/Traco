@@ -161,3 +161,161 @@ const NatPdf = {
   },
 };
 setTimeout(() => { try { NatPdf.warm(); } catch (_) {} }, 6000);
+
+/* ===== v2.20 — Escrita nativa: páginas "só de traço" desenhadas pelo Android (page/InkLayer.kt) =====
+   Página elegível (pageOk): folha comum (não infinita), sem PDF, modelo liso/linhas/grade/pontos, e só traços (caneta de qualquer tipo,
+   marca-texto, tracejado) e formas, sem degradê. Nelas a página NÃO desenha blocos nem miniatura: manda os pontos ao Android uma vez
+   (tipo 10) e depois só os traços novos (tipo 11) ou a página de novo com a área que mudou (apagar, mover, desfazer). O Android desenha
+   os blocos numa thread própria com a mesma geometria do traço (porta de geom.js/render.js). Páginas com texto, imagem, tabela, PDF ou
+   degradê continuam no caminho de antes (blocos da página). A tinta ao vivo só sai quando o Android confirma (pgInkReady(seq)).
+   Desliga com S.nativeStrokes = false (Configurações, junto do "Desenho nativo"). */
+const NatInk = {
+  sent: new Map(), nums: new Map(), nextNum: 1, seq: 0, _cc: new Map(),
+  on() { return NatPage.on() && !!(Native.info && Native.info.pgInk) && Store.settings.nativeStrokes !== false; },
+  forget() { this.sent.clear(); this.spr.clear(); if (this.jobs) { for (const J of this.jobs.values()) J.cv.width = J.cv.height = 0; this.jobs.clear(); } }, /* o Android esvaziou (pgClear): manda tudo de novo */
+  num(pid) { let n = this.nums.get(pid); if (!n) { n = this.nextNum++; this.nums.set(pid, n); } return n; },
+  SHAPES: new Set(['line', 'arrow', 'rect', 'ellipse', 'triangle', 'diamond', 'path', 'poly']),
+  elOk(e) {
+    if (e.fade && e.fade.c) return false;
+    if (e.type === 'stroke') return !!(e.pts && e.pts.length >= 3);
+    if (e.type === 'shape') return this.SHAPES.has(e.kind) && (e.kind !== 'poly' && e.kind !== 'path' || (e.pts && e.pts.length >= 4));
+    return false;
+  },
+  pageOk(note, page) {
+    if (!note || note.mode === 'infinite' || page.pdf) return false;
+    const tpl = page.template || note.template; if (tpl && tpl.type && !['blank', 'lines', 'grid', 'dots'].includes(tpl.type)) return false;
+    const k = page.elements.length + '|' + oid(page.elements[page.elements.length - 1]) + '|' + oid(tpl), c = page._nik;
+    if (c && c.k === k && c.n === page.elements) return c.ok;
+    const ok = true; /* v2.20: itens que o Android não desenha sozinho (texto, imagem, tabela, degradê…) vão como "figurinha" (sprite) */
+    page._nik = { k, n: page.elements, ok }; return ok;
+  },
+  argb(c, def = 0xff000000) {
+    if (c == null || c === '') return def | 0; let v = this._cc.get(c); if (v != null) return v;
+    const x = measureCtx; x.fillStyle = '#000000'; x.fillStyle = c; const s = x.fillStyle; v = def;
+    if (s[0] === '#') v = 0xff000000 | parseInt(s.slice(1, 7), 16);
+    else { const m = s.match(/rgba?\(([^)]+)\)/); if (m) { const p = m[1].split(',').map((t) => parseFloat(t)); v = (Math.round((p.length > 3 ? p[3] : 1) * 255) << 24) | (p[0] << 16) | (p[1] << 8) | p[2]; } }
+    v |= 0; this._cc.set(c, v); return v;
+  },
+  /* ---- escrita do buffer (slots de 4 bytes, little-endian) ---- */
+  W(n) { const b = new ArrayBuffer(Math.max(64, n)); return { b, dv: new DataView(b), f: new Float32Array(b), o: 0 }; },
+  grow(w, need) { if (w.o + need <= w.b.byteLength) return; const nb = new ArrayBuffer(Math.max(w.b.byteLength * 2, w.o + need + 1024)); new Uint8Array(nb).set(new Uint8Array(w.b, 0, w.o)); w.b = nb; w.dv = new DataView(nb); w.f = new Float32Array(nb); },
+  i(w, v) { this.grow(w, 4); w.dv.setInt32(w.o, v | 0, true); w.o += 4; },
+  fl(w, v) { this.grow(w, 4); w.dv.setFloat32(w.o, +v || 0, true); w.o += 4; },
+  arr(w, a) { this.grow(w, a.length * 4); w.f.set(a, w.o / 4); w.o += a.length * 4; },
+  /* uma forma → ops (como o buildShapePath): 0 M · 1 L · 2 fechar · 3 elipse · 4 retângulo */
+  shapeOps(e, lineOnly) {
+    const o = [], g = shapeGeom(e);
+    switch (lineOnly ? 'line' : e.kind) {
+      case 'line': o.push(0, e.x1, e.y1, 1, e.x2, e.y2); break;
+      case 'arrow': { o.push(0, e.x1, e.y1, 1, e.x2, e.y2); const a = Math.atan2(e.y2 - e.y1, e.x2 - e.x1), L = arrowHeadLen(e); o.push(0, e.x2 - L * Math.cos(a - 0.45), e.y2 - L * Math.sin(a - 0.45), 1, e.x2, e.y2, 1, e.x2 - L * Math.cos(a + 0.45), e.y2 - L * Math.sin(a + 0.45)); break; }
+      case 'rect': o.push(4, g.x1, g.y1, g.w, g.h); break;
+      case 'ellipse': o.push(3, (g.x1 + g.x2) / 2, (g.y1 + g.y2) / 2, g.w / 2, g.h / 2); break;
+      case 'triangle': o.push(0, (g.x1 + g.x2) / 2, g.y1, 1, g.x2, g.y2, 1, g.x1, g.y2, 2); break;
+      case 'diamond': o.push(0, (g.x1 + g.x2) / 2, g.y1, 1, g.x2, (g.y1 + g.y2) / 2, 1, (g.x1 + g.x2) / 2, g.y2, 1, g.x1, (g.y1 + g.y2) / 2, 2); break;
+      case 'path': { const q = pathSamples(e); o.push(0, q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) o.push(1, q[i][0], q[i][1]); break; }
+      case 'poly': { const q = e.pts; o.push(0, q[0], q[1]); for (let i = 2; i < q.length; i += 2) o.push(1, q[i], q[i + 1]); if (e.closed) o.push(2); break; }
+    }
+    return o;
+  },
+  head(w, kind, color, alpha, width, sub, nib, bb, dash) {
+    this.i(w, kind); this.i(w, color); this.fl(w, alpha); this.fl(w, width); this.i(w, sub); this.fl(w, nib);
+    this.fl(w, bb.x); this.fl(w, bb.y); this.fl(w, bb.w); this.fl(w, bb.h); this.i(w, dash.length); this.arr(w, dash);
+  },
+  PEN: { ball: 0, natural: 1, fountain: 2, calli: 3, brush: 4 },
+  /* um item da página → 1 ou 2 registros (seta tracejada = linha tracejada + ponta lisa, como no drawElement) */
+  el(w, e) {
+    if (!this.elOk(e)) { const bb = this.sprBox(e); this.head(w, 4, 0, 1, 0, 0, 0, bb, []); this.i(w, oid(e)); return 1; } /* figurinha: o Android cola a imagem que a página desenhou (spr) */
+    const bb = elBBox(e);
+    if (e.type === 'stroke') {
+      if (e.tool === 'pen' && e.dash && e.dash !== 'solid') { this.head(w, 2, this.argb(e.color), e.opacity ?? 1, e.width, 0, 0, bb, dashPattern(e.dash, e.width)); this.i(w, 1); this.i(w, 0); this.i(w, e.pts.length); this.arr(w, e.pts); return 1; }
+      if (e.tool === 'pen' && e.pen === 'fine') { this.head(w, 2, this.argb(e.color), e.opacity ?? 1, e.width, 0, 0, bb, []); this.i(w, 0); this.i(w, 0); this.i(w, e.pts.length); this.arr(w, e.pts); return 1; }
+      if (e.tool === 'pen') { this.head(w, 1, this.argb(e.color), e.opacity ?? 1, e.width, this.PEN[penKind(e)] ?? 1, e.nib ?? 45, bb, []); this.i(w, 1); this.i(w, 0); this.i(w, e.pts.length); this.arr(w, e.pts); return 1; }
+      const cap = e.cap === 'butt' ? 0 : e.cap === 'square' ? 2 : 1; /* marca-texto (multiply) */
+      this.head(w, 2, this.argb(e.color), e.opacity ?? 0.4, e.width, 0, 0, bb, []); this.i(w, cap); this.i(w, 1); this.i(w, e.pts.length); this.arr(w, e.pts); return 1;
+    }
+    const dashed = e.dash && e.dash !== 'solid', dash = dashed ? dashPattern(e.dash, e.width) : [];
+    const rot = e.rot && hasRot(e) ? e.rot : 0, c = rot ? rawCenter(e) : { x: 0, y: 0 }, fillOk = !!(e.fill && e.kind !== 'line' && e.kind !== 'arrow');
+    const rec = (ops, d, fill, width) => { this.head(w, 3, this.argb(e.color), e.opacity ?? 1, width, 0, 0, bb, d); this.i(w, fill ? 1 : 0); this.i(w, fill ? this.argb(e.fill) : 0); this.fl(w, e.fillA ?? 1); this.fl(w, rot); this.fl(w, c.x); this.fl(w, c.y); this.i(w, ops.length); this.arr(w, ops); };
+    if (dashed && e.kind === 'arrow' && e.width > 0) { rec(this.shapeOps(e, true), dash, false, e.width); const L = arrowHeadLen(e), a = Math.atan2(e.y2 - e.y1, e.x2 - e.x1); rec([0, e.x2 - L * Math.cos(a - 0.45), e.y2 - L * Math.sin(a - 0.45), 1, e.x2, e.y2, 1, e.x2 - L * Math.cos(a + 0.45), e.y2 - L * Math.sin(a + 0.45)], [], false, e.width); return 2; }
+    rec(this.shapeOps(e), dash, fillOk, e.width > 0 ? e.width : 0); return 1;
+  },
+  tplCode: { blank: 0, lines: 1, grid: 2, dots: 3 },
+  post(w, pnum, n, flags, kind) { const h = new Int32Array(w.b, 0, 4); h[0] = pnum; h[1] = n; h[2] = flags | ((++this.seq) << 8); h[3] = kind; try { NatPage.port.postMessage(w.b.slice(0, w.o)); } catch (e) { console.warn('natink', e); } },
+  /* manda a página se mudou: acrescentar (só itens novos no fim) ou inteira com a área suja */
+  sync(note, page, pi) {
+    if (!NatPage.port) return;
+    const sep = pi > 0 && pageJoined(note) ? 1 : 0, tpl = page.template || note.template || {}, rs = oid(tpl) + '|' + page.w + '|' + page.h + '|' + sep + '|' + (tpl.paper || '');
+    const E = page.elements, st = this.sent.get(page.id);
+    const sig = Editor.pageSig(page)[0]; if (st && st.sig === sig && st.rs === rs) return; /* nada mudou (mesma assinatura dos blocos: identidade de cada item) */
+    const pnum = this.num(page.id), now = new Map(); for (const e of E) now.set(oid(e), e);
+    if (st && st.rs === rs) {
+      let prefix = st.order.length <= E.length; if (prefix) for (let i = 0; i < st.order.length; i++) if (oid(E[i]) !== st.order[i]) { prefix = false; break; }
+      if (prefix && E.length > st.order.length) { const w = this.W(1024 + (E.length - st.order.length) * 256); w.o = 16; let n = 0; for (let i = st.order.length; i < E.length; i++) n += this.el(w, E[i]); this.post(w, pnum, n, 0, 11); this.remember(page, E, rs, now, sig); return; }
+      if (prefix && E.length === st.order.length) { this.remember(page, E, rs, now, sig); return; }
+      let area = null; for (const [k, e] of now) if (!st.map.has(k)) area = unionBox(area, elBBox(e)); for (const [k, e] of st.map) if (!now.has(k)) area = unionBox(area, elBBox(e));
+      if (E.length < st.order.length && area) { /* só remoções (borracha, excluir): manda os índices removidos, não a página inteira */
+        const rm = []; let j = 0; for (let i = 0; i < st.order.length; i++) { if (j < E.length && oid(E[j]) === st.order[i]) j++; else rm.push(i); }
+        if (j === E.length && rm.length === st.order.length - E.length) { const w = this.W(64 + rm.length * 4); w.o = 16; this.fl(w, area.x - 14); this.fl(w, area.y - 14); this.fl(w, area.w + 28); this.fl(w, area.h + 28); for (const i of rm) this.i(w, i); this.post(w, pnum, rm.length, 1, 13); this.remember(page, E, rs, now, sig); return; }
+      }
+      this.full(note, page, pnum, sep, tpl, area); this.remember(page, E, rs, now, sig); return;
+    }
+    this.full(note, page, pnum, sep, tpl, null); this.remember(page, E, rs, now, sig);
+  },
+  remember(page, E, rs, map, sig) { this.sent.set(page.id, { sig, rs, order: E.map((e) => oid(e)), map }); },
+  full(note, page, pnum, sep, tpl, area) {
+    let np = 0; for (const e of page.elements) np += e.pts ? e.pts.length : 16;
+    const w = this.W(1024 + np * 4 + page.elements.length * 80); w.o = 16;
+    this.fl(w, page.w); this.fl(w, page.h); this.i(w, this.argb(tpl.paper || '#ffffff', 0xffffffff)); this.i(w, sep);
+    this.i(w, this.tplCode[tpl.type || 'blank'] ?? 0); this.fl(w, +tpl.spacing || 32); this.fl(w, +tpl.thickness || 1); this.fl(w, +tpl.opacity || 1); this.i(w, this.argb(tpl.color || '#000000'));
+    this.i(w, tpl.center ? 1 : 0); this.fl(w, +tpl.top || 0); this.fl(w, +tpl.dy || 0); this.i(w, tpl.margin ? 1 : 0); this.i(w, this.argb(tpl.marginColor || '#f19a9a'));
+    const a = area || { x: 0, y: 0, w: 0, h: 0 }; this.fl(w, a.x - 14); this.fl(w, a.y - 14); this.fl(w, a.w + 28); this.fl(w, a.h + 28);
+    let n = 0; for (const e of page.elements) n += this.el(w, e);
+    this.post(w, pnum, n, area ? 1 : 0, 10);
+  },
+  /* ---- figurinhas (sprites): o item desenhado pela própria página (drawElement) na escala exata do nível, alinhado à grade de pixels
+     da página — colado pelo Android na ordem dos itens, sai igual ao bloco. Refeita quando o zoom para noutra escala. ---- */
+  spr: new Map(), pend: false, MAXPX: 4e6,
+  sprBox(e) { const b = elBBox(e), m = 6; return { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m }; },
+  sprKey(e) { return (typeof Fonts !== 'undefined' ? Fonts.ver : 0) + '|' + (Editor.imgEpoch || 0); },
+  /* manda as figurinhas que faltam (ou noutra escala) dos itens da página; s = px do aparelho por unidade (nível atual) ou null (zoom andando) */
+  sprites(note, page, s, budgetEnd) {
+    if (!NatPage.port) return; const pnum = this.num(page.id), key = this.sprKey(); this.jobs = this.jobs || new Map();
+    for (const e of page.elements) {
+      if (this.elOk(e)) continue; const id = oid(e), have = this.spr.get(id);
+      if (have && (s == null || (have.S === Math.min(s, have.cap) && have.k === key))) continue;
+      if (s == null) { this.pend = true; continue; } /* sem nenhuma ainda e o zoom andando: falta */
+      if (performance.now() > budgetEnd) { this.pend = true; return; }
+      if (e.type === 'image' && !ImgCache.get(e.blobId)) { this.pend = true; continue; } /* imagem ainda carregando: espera (não manda o cinza provisório) */
+      const bb = this.sprBox(e); let cap = Math.sqrt(this.MAXPX / Math.max(1, bb.w * bb.h));
+      if (e.type === 'image') { const bm = ImgCache.get(e.blobId), nat = bm && e.w > 0 ? (bm.width * (e.crop ? Math.max(1e-3, e.crop.w) : 1)) / e.w : 0; if (nat > 0) cap = Math.min(cap, Math.max(2 * nat, 1)); } /* imagem: até 2× a resolução dela */
+      const S = Math.min(s, cap);
+      let J = this.jobs.get(id);
+      if (!J || J.S !== S || J.k !== key) { /* desenha uma vez; os pedaços de 512 px saem aos poucos (getImageData de uma figurinha grande travava ~60 ms) */
+        const fx = Math.floor(bb.x * S), fy = Math.floor(bb.y * S), W = Math.max(1, Math.ceil((bb.x + bb.w) * S) - fx), H = Math.max(1, Math.ceil((bb.y + bb.h) * S) - fy);
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', { willReadFrequently: true });
+        c.setTransform(S, 0, 0, S, -fx, -fy); try { drawElement(c, e); } catch (err) { console.warn('natink spr', err); }
+        const P = []; for (let y = 0; y < H; y += 512) for (let x = 0; x < W; x += 512) P.push([x, y]);
+        J = { S, cap, k: key, cv, c, fx, fy, P, i: 0 }; this.jobs.set(id, J);
+      }
+      while (J.i < J.P.length) {
+        if (J.i && performance.now() > budgetEnd) { this.pend = true; return; }
+        const [x, y] = J.P[J.i], w = Math.min(512, J.cv.width - x), h = Math.min(512, J.cv.height - y);
+        let im; try { im = J.c.getImageData(x, y, w, h); } catch (_) { break; }
+        const buf = new ArrayBuffer(16 + 28 + w * h * 4), dv = new DataView(buf); dv.setInt32(0, pnum, true); dv.setInt32(4, id, true); dv.setInt32(8, (++this.seq) << 8, true); dv.setInt32(12, 20, true);
+        dv.setFloat32(16, (J.fx + x) / J.S, true); dv.setFloat32(20, (J.fy + y) / J.S, true); dv.setFloat32(24, J.S, true); dv.setInt32(28, w, true); dv.setInt32(32, h, true); dv.setInt32(36, J.i, true); dv.setInt32(40, J.P.length, true);
+        new Uint8Array(buf, 44).set(im.data);
+        try { NatPage.port.postMessage(buf, [buf]); } catch (err) { console.warn('natink spr', err); }
+        J.i++;
+      }
+      J.cv.width = J.cv.height = 0; this.jobs.delete(id); this.spr.set(id, { S: J.S, cap: J.cap, k: J.k, pnum, pid: page.id });
+    }
+  },
+  /* figurinhas de páginas longe da tela saem (memória do Android); voltam quando a página voltar */
+  sprTrim(near) {
+    const by = new Map(); for (const [id, x] of this.spr) if (!near.has(x.pid)) { if (!by.has(x.pnum)) by.set(x.pnum, []); by.get(x.pnum).push(id); }
+    for (const [pnum, ids] of by) { const a = new Int32Array(4 + ids.length); a[0] = pnum; a[1] = ids.length; a[2] = (++this.seq) << 8; a[3] = 21; a.set(ids, 4); try { NatPage.port.postMessage(a.buffer); } catch (_) {} for (const id of ids) this.spr.delete(id); }
+  },
+  /* a tela nativa já mostra tudo o que foi mandado? (a tinta ao vivo só sai depois disso) */
+  ready() { if (this.pend) return false; try { return !!TracoNative.pgInkReady(this.seq); } catch (_) { return true; } },
+};
+(function () { const c0 = NatPage.clear; NatPage.clear = function (...a) { NatInk.forget(); return c0.apply(this, a); }; })();

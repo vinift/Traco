@@ -25,6 +25,14 @@ Object.assign(Editor, {
   /* v1.1.0: "Ultra" (só no Traço Nativo): ~300 MB de desenho — muito mais blocos guardados e miniaturas de 1440 px; fora do app nativo vale como "Alta" */
   /* v2.19: PDF nativo nesta nota (decidido ao abrir, Editor._natPdf) e página no modo nativo */
   natPdfOn() { return !!(this._natMode && this._natPdf); },
+  /* v2.20: escrita nativa (natpage.js, NatInk) — página só de traço desenhada pelo Android; a página web não faz blocos nem miniatura dela */
+  natInkOn() { return !!(this._natMode && typeof NatInk !== 'undefined' && NatInk.on() && this.note && this.note.mode !== 'infinite'); },
+  natInkPage(page) { return this.natInkOn() && NatInk.pageOk(this.note, page); },
+  natInkDrop(page) { /* blocos/miniatura web da página que passou para a escrita nativa saem (o Android apaga pela fila, depois dos pixels) */
+    const pc = this.pcache && this.pcache.get(page.id); if (!pc) return;
+    for (const lv of pc.levels.values()) for (const t of lv.values()) { this.tiles.delete(t.pid + '|' + t.lvl + '|' + t.key); this.freeCanvas(t.cv); }
+    if (pc.preview) this.freeCanvas(pc.preview.cv); if (pc.pjob) this.freeCanvas(pc.pjob.cv); this.pcache.delete(page.id);
+  },
   ultraQ() { return Store.settings.zoomQuality === 'ultra' && typeof Native !== 'undefined' && Native.on; },
   tileCap() { const big = (navigator.deviceMemory || 4) >= 8, scr = ((this._pw || 1000) * (this._ph || 700) * 4) / 1048576, hiN = clamp(Math.floor(170 - 2 * scr - 16), 64, big ? 200 : 110), n = this.ultraQ() ? clamp(Math.floor(300 - 2 * scr - 84), 96, 280) : this.hiQ() ? hiN : (big ? 64 : 48); /* v0.58.3: Alta com limite — cabe num total de ~170 MB (blocos de 1 MB + 2 telas cheias + ~16 MB de miniaturas); no Pad 7 ≈ 102 blocos em vez de 200 (relatório do usuário: 267 MB e barras piscando) */ /* v0.28: econômica 90/60 → 64/48 (no Pad 7 as barras ainda sumiam em parte na pinça: memória de desenho cheia) */ /* v0.25.1: tela dividida = editor menor e o outro lado também usa memória */ const k = innerWidth ? clamp(this.W / innerWidth, 0.5, 1) : 1; return Math.round(n * (k < 0.95 ? Math.max(0.55, k) : 1)); },
   previewCap() { const n = this.ultraQ() ? 14 : this.hiQ() && (navigator.deviceMemory || 4) >= 8 ? 18 : this.hiQ() ? 10 : 6; return innerWidth && this.W < innerWidth * 0.95 ? Math.min(n, 6) : n; },
@@ -230,11 +238,12 @@ Object.assign(Editor, {
   /* molduras das páginas (papel + sombra) e miniaturas por baixo dos blocos */
   syncFrames() {
     const n = this.note, inf = n.mode === 'infinite';
-    const sig = (this._layoutVer || 0) + '|' + n.pages.length + '|' + oid(n.template) + '|' + n.pages.map((p) => p.id + oid(p.template) + p.w + 'x' + p.h).join(',');
+    const ink = this._natMode && this.natInkOn(); /* v2.20: qual página é de escrita nativa entra na assinatura das molduras */
+    const sig = (this._layoutVer || 0) + '|' + n.pages.length + '|' + oid(n.template) + '|' + n.pages.map((p) => p.id + oid(p.template) + p.w + 'x' + p.h + (ink && NatInk.pageOk(n, p) ? 'I' : '')).join(',');
     if (sig !== this._frSig) {
       this._frSig = sig; this.wFrames.innerHTML = ''; this._frDivs = new Map();
       this.stage.style.background = inf ? (n.template && n.template.paper) || '#fff' : '';
-      if (this._natMode) NatPage.frames(inf ? [] : n.pages.map((p, i) => { const o = this.layout[i], tpl = p.template || n.template; const f = [p.id, o.x, o.y, p.w, p.h, p.pdf ? '#ffffff' : (tpl && tpl.paper) || '#ffffff']; if (p.pdf && this.natPdfOn()) { const r = pdfRef(p); f.push(r.blobId, r.index, p.pdfW && p.pdfW < p.w ? p.pdfW : p.w, p.pdfH && p.pdfH < p.h ? p.pdfH : p.h); } return f; })); /* v2.19: + PDF nativo [blobId, página, pw, ph] */ /* v1.46: molduras na camada nativa */
+      if (this._natMode) NatPage.frames(inf ? [] : n.pages.map((p, i) => { const o = this.layout[i], tpl = p.template || n.template; const f = [p.id, o.x, o.y, p.w, p.h, p.pdf ? '#ffffff' : (tpl && tpl.paper) || '#ffffff']; if (p.pdf && this.natPdfOn()) { const r = pdfRef(p); f.push(r.blobId, r.index, p.pdfW && p.pdfW < p.w ? p.pdfW : p.w, p.pdfH && p.pdfH < p.h ? p.pdfH : p.h); } else if (ink && NatInk.pageOk(n, p)) f.push(null, 0, 0, 0, NatInk.num(p.id)); /* v2.20 */ return f; })); /* v2.19: + PDF nativo [blobId, página, pw, ph] */ /* v1.46: molduras na camada nativa */
       else if (!inf) n.pages.forEach((p, i) => {
         const o = this.layout[i], tpl = p.template || n.template, f = document.createElement('div'); f.className = 'pgf';
         Object.assign(f.style, { left: o.x + 'px', top: o.y + 'px', width: p.w + 'px', height: p.h + 'px', background: p.pdf ? '#fff' : (tpl && tpl.paper) || '#fff' });
@@ -267,8 +276,10 @@ Object.assign(Editor, {
       if (!b.childElementCount && L !== this._curLvl && L !== this._fbLvl && L !== this._ovLvl && L !== this._ovNext) { b.remove(); this.wLevels.delete(L); }
     }
     let allDone = true, fbNeeded = false; const needPrev = []; this._pdfWait = false; const natPdf = this.natPdfOn(); /* v2.18.5: alguma página visível ainda sem o PDF na resolução certa (abrir só quando chegar) */
+    const inkOn = this.natInkOn(); let inkVis = false; if (inkOn) NatInk.pend = false; const sprEnd = performance.now() + (this.gesture || this._inertia ? 4 : 14);
     n.pages.forEach((page, i) => {
       const o = this.layout[i]; if (!inf && !rectsHit({ x: o.x, y: o.y, w: page.w, h: page.h }, vis)) return;
+      if (inkOn && NatInk.pageOk(n, page)) { NatInk.sync(n, page, i); NatInk.sprites(n, page, lvl, sprEnd); this.natInkDrop(page); inkVis = true; return; } /* v2.20: escrita nativa (+ figurinhas na escala do nível; lvl null = zoom andando) */
       const pc = this.pageCache(page); this.attachPreview(page, pc); this.keepVisible(pc, page, o, vis);
       if (this.hiQ() && !inf && (!pc.preview || pc.preview.stale) && (lvl == null || this.gesture || this._inertia)) needPrev.push([page, pc]); // só na qualidade alta: criar miniatura no meio do gesto aloca memória
       const f = this._frDivs.get(page.id); if (f) f.classList.toggle('direct', skipPages.has(page.id));
@@ -297,6 +308,7 @@ Object.assign(Editor, {
     if (this._natMode) this.natScene(s, lvl); /* v1.46 */
     if (needPrev.length) { const t0 = performance.now(); for (const [page, pc] of needPrev) { const left = 4 - (performance.now() - t0); if (left <= 0.5) { allDone = false; break; } if (this.previewStep(page, pc, left)) this.attachPreview(page, pc); else allDone = false; } }
     if (natPdf && this._shown) { try { this._pdfWait = !TracoNative.pgPdfReady(); } catch (_) {} } /* v2.19: abrir só com o PDF nativo da parte visível pronto */
+    if (inkVis && !NatInk.ready()) allDone = false; /* v2.20: escrita nativa ainda desenhando (ou sem os traços novos) — a tinta ao vivo espera */
     return allDone;
   },
   /* v2.3.14: blocos VELHOS (item movido/apagado) da reserva e da camada afastada são redesenhados quando a tela está parada. Antes só os
@@ -334,6 +346,7 @@ Object.assign(Editor, {
       const o = this.layout[i], isCur = i === ci;
       const area = isCur ? { x: o.x, y: o.y, w: page.w, h: page.h } : view2;
       if (!inf && !rectsHit({ x: o.x, y: o.y, w: page.w, h: page.h }, view2) && !isCur) return;
+      if (this.natInkPage(page)) return; /* v2.20 */
       const pc = this.pageCache(page), lv = pc.levels.get(L) || (pc.levels.set(L, new Map()), pc.levels.get(L));
       const x0 = Math.max(inf ? -Infinity : 0, area.x - o.x), y0 = Math.max(inf ? -Infinity : 0, area.y - o.y), x1 = Math.min(inf ? Infinity : page.w, area.x - o.x + area.w), y1 = Math.min(inf ? Infinity : page.h, area.y - o.y + area.h);
       if (x1 <= x0 || y1 <= y0) return;
@@ -378,11 +391,12 @@ Object.assign(Editor, {
       if (!this.note || this.gesture || this._inertia || this.action) return this.schedulePrefetch();
       const s = this.cam.z * this.dpr, lvl = +s.toFixed(5), z = this.cam.z, m = this.pfMargin; // v0.23.3: 35% de uma tela acima e abaixo (antes 60%; a camada afastada cobre a rolagem)
       const vis = { x: this.cam.x - (this.W / z) * 0.15, y: this.cam.y - (this.H / z) * m, w: (this.W / z) * 1.3, h: (this.H / z) * (1 + 2 * m) };
-      const t0 = performance.now(); let n = 0;
+      const t0 = performance.now(); let n = 0; const near = new Set(); /* v2.20: páginas perto da tela (figurinhas das outras saem) */
       this.note.pages.forEach((page, i) => {
-        if (performance.now() - t0 > 12 || n >= 4) return;
+        if (performance.now() - t0 > 12 || n >= 4) { if (this.natInkPage(page)) { const o = this.layout[i]; if (rectsHit({ x: o.x, y: o.y, w: page.w, h: page.h }, vis)) near.add(page.id); } return; }
         const o = this.layout[i], inf = this.note.mode === 'infinite';
         if (!inf && !rectsHit({ x: o.x, y: o.y, w: page.w, h: page.h }, vis)) return;
+        if (this.natInkPage(page)) { NatInk.sync(this.note, page, i); NatInk.sprites(this.note, page, lvl, t0 + 12); near.add(page.id); return; } /* v2.20: o Android pré-carrega sozinho; aqui só os dados e as figurinhas */
         const pc = this.pageCache(page); const lv = pc.levels.get(lvl) || (pc.levels.set(lvl, new Map()), pc.levels.get(lvl));
         const x0 = Math.max(inf ? -Infinity : 0, vis.x - o.x), y0 = Math.max(inf ? -Infinity : 0, vis.y - o.y), x1 = Math.min(inf ? Infinity : page.w, vis.x - o.x + vis.w), y1 = Math.min(inf ? Infinity : page.h, vis.y - o.y + vis.h);
         if (x1 <= x0 || y1 <= y0) return;
@@ -393,11 +407,13 @@ Object.assign(Editor, {
           this.putTile(lv, nt); if (this.domMode()) this.placeTile(nt, i); n++;
         }
       });
+      if (this.natInkOn()) { NatInk.sprTrim(near); if (NatInk.pend) n++;
+        if (!n) for (let i = 0; i < this.note.pages.length; i++) { const pg = this.note.pages[i]; if (!NatInk.sent.has(pg.id) && NatInk.pageOk(this.note, pg)) { NatInk.sync(this.note, pg, i); n++; break; } } } /* v2.20: no ocioso, manda os pontos das outras páginas (uma por vez) — rolar até elas não empacota na hora */
       if (!n) n += this.refreshStale(t0); /* v2.3.14 */
       if (!n) n += this.prefetchOverview(t0); // v0.23.2: camada afastada (metade do zoom, área 2×) para tirar o zoom sem desfoque
       if (n < 4 && performance.now() - t0 < 12) { // miniaturas das páginas vizinhas (fundo provisório no zoom rápido)
         const ci = Math.max(0, this.currentPageIndex());
-        for (let d = 0; d <= 4 && n < 4; d++) for (const i of [ci + d, ci - d]) { const pg = this.note.pages[i]; const left = 12 - (performance.now() - t0); if (!pg || left <= 1) continue; const pc = this.pageCache(pg); if (!pc.preview || pc.preview.stale) { if (this.previewStep(pg, pc, left) && this.domMode()) this.attachPreview(pg, pc); n++; } }
+        for (let d = 0; d <= 4 && n < 4; d++) for (const i of [ci + d, ci - d]) { const pg = this.note.pages[i]; const left = 12 - (performance.now() - t0); if (!pg || left <= 1 || this.natInkPage(pg)) continue; const pc = this.pageCache(pg); if (!pc.preview || pc.preview.stale) { if (this.previewStep(pg, pc, left) && this.domMode()) this.attachPreview(pg, pc); n++; } }
       }
       this.evictTiles();
       if (n) this.schedulePrefetch();

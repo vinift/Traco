@@ -25,7 +25,7 @@ import java.nio.ByteOrder
 class PageView(ctx: Context) : View(ctx) {
     private class Place(val L: Double, val x: Float, val y: Float)
     /* v2.19: file/idx/pw/ph = PDF nativo desta página (blobId, página do PDF, área pw×ph que o PDF ocupa); file null = sem PDF nativo */
-    private class Frame(val pid: String, val x: Float, val y: Float, val w: Float, val h: Float, val color: Int, val file: String? = null, val idx: Int = 0, val pw: Float = 0f, val ph: Float = 0f)
+    private class Frame(val pid: String, val x: Float, val y: Float, val w: Float, val h: Float, val color: Int, val file: String? = null, val idx: Int = 0, val pw: Float = 0f, val ph: Float = 0f, val ink: Int = -1) /* v2.20: ink ≥ 0 = página de escrita nativa (InkLayer) */
     private class Scene(val sl: Float, val st: Float, val sw: Float, val sh: Float, val d: Float, val desk: Int, val tx: Float, val ty: Float, val z: Float, val lv: List<Triple<Double, Float, Int>>)
 
     private val lock = Any()
@@ -65,6 +65,14 @@ class PageView(ctx: Context) : View(ctx) {
     private val sr = RectF()
 
     init { setWillNotDraw(false) }
+
+    /* ---- v2.20: escrita nativa (InkLayer) — páginas só de traço desenhadas aqui, numa thread própria ---- */
+    val inkL = InkLayer({ b -> retire(b) }, { postInvalidateOnAnimation() })
+    private fun inkPush() {
+        val s = scene; val fs = frames
+        inkL.setView(if (s == null) null else InkLayer.View(s.z, s.d, s.sl, s.st, s.sw, s.sh, s.tx, s.ty), fs.filter { it.ink >= 0 }.map { InkLayer.F(it.ink, it.x, it.y, it.w, it.h) })
+    }
+    fun inkReady(seq: Int): Boolean = inkL.ready(seq)
 
     /* ---- v2.19: PDF nativo (PdfLayer) — fica entre o papel e a miniatura/blocos (a página deixa a área do PDF transparente) ---- */
     private val pimgs = HashMap<String, PdfLayer.Img>()
@@ -137,6 +145,7 @@ class PageView(ctx: Context) : View(ctx) {
         val bb = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
         val id = bb.getInt(0); val w = bb.getInt(4); val h = bb.getInt(8); val kind = bb.getInt(12)
         if (kind == 1 || kind == 2) { control(kind, bb, b.size); return } // apagar (na ordem dos pixels)
+        if (kind in 10..13 || kind == 20 || kind == 21) { inkL.message(b); return } // v2.20: dados da escrita nativa
         if (kind == 3) { if (b.size == 16 && w > 0 && h > 0) hdr = intArrayOf(id, w, h); return }
         if (w <= 0 || h <= 0 || b.size < 16 + w * h * 4) return
         bitmapFrom(id, w, h, b, 16)
@@ -205,11 +214,11 @@ class PageView(ctx: Context) : View(ctx) {
     fun frames(json: String) {
         val list = ArrayList<Frame>()
         try { val a = JSONArray(json); for (k in 0 until a.length()) { val f = a.getJSONArray(k); list.add(Frame(f.getString(0), f.getDouble(1).toFloat(), f.getDouble(2).toFloat(), f.getDouble(3).toFloat(), f.getDouble(4).toFloat(), color(f.optString(5), Color.WHITE),
-            if (f.length() > 9 && !f.isNull(6) && f.optString(6).isNotBlank() && pdf.has(f.optString(6))) f.optString(6) else null, f.optInt(7), f.optDouble(8).toFloat(), f.optDouble(9).toFloat())) } } catch (_: Exception) {}
+            if (f.length() > 9 && !f.isNull(6) && f.optString(6).isNotBlank() && pdf.has(f.optString(6))) f.optString(6) else null, f.optInt(7), f.optDouble(8).toFloat(), f.optDouble(9).toFloat(), if (f.length() > 10) f.optInt(10, -1) else -1)) } } catch (_: Exception) {}
         val sh = ArrayList<RectF>() // páginas encostadas (mesma coluna, sem vão) → um retângulo só
         for (f in list) { val l = sh.lastOrNull(); if (l != null && Math.abs(l.left - f.x) < 0.5f && Math.abs(l.right - (f.x + f.w)) < 0.5f && Math.abs(l.bottom - f.y) < 0.5f) l.bottom = f.y + f.h else sh.add(RectF(f.x, f.y, f.x + f.w, f.y + f.h)) }
         synchronized(lock) { frames = list; shades = sh; val keep = list.map { it.pid }.toSet(); prevOf.keys.retainAll(keep); prevLast.keys.retainAll(keep) }
-        postInvalidateOnAnimation(); pdfLater()
+        postInvalidateOnAnimation(); pdfLater(); inkPush()
     }
 
     fun scene(json: String) {
@@ -231,19 +240,19 @@ class PageView(ctx: Context) : View(ctx) {
             } else linger = emptyList()
             scene = sc
         }
-        postInvalidateOnAnimation(); pdfLater()
+        postInvalidateOnAnimation(); pdfLater(); inkPush()
         if (later) postInvalidateDelayed(LINGER_MS + 50)
     }
 
     private fun pdfDropAll() { val olds = synchronized(lock) { val l = pimgs.values.map { it.bmp }; pimgs.clear(); l }; for (b in olds) retire(b); pdf.request(emptyList()) }
     fun clear() {
-        pdfDropAll()
+        pdfDropAll(); inkL.clear()
         synchronized(lock) { places.clear(); prevOf.clear(); prevLast.clear(); frames = emptyList(); shades = emptyList(); scene = null; linger = emptyList() } // os bitmaps saem pelo canal (tipo 2), na ordem dos pixels
         postInvalidateOnAnimation()
     }
 
     fun reset() {
-        pdfDropAll()
+        pdfDropAll(); inkL.clear()
         val olds: List<Bitmap>
         synchronized(lock) { olds = bmps.values.toList(); bmps.clear(); freed.clear(); places.clear(); prevOf.clear(); prevLast.clear(); frames = emptyList(); shades = emptyList(); scene = null; linger = emptyList() }
         for (b in olds) retire(b)
@@ -254,7 +263,7 @@ class PageView(ctx: Context) : View(ctx) {
         var bytes = 0L; for (b in bmps.values) bytes += b.allocationByteCount.toLong()
         var falta = 0; var vis = 0; for ((id, _) in places) if (shownLocked(id)) { vis++; if (bmps[id] == null) falta++ } /* v1.47.1: diagnóstico — blocos na tela sem imagem */
         JSONObject().put("bitmaps", bmps.size).put("blocos", places.size).put("miniaturas", prevOf.size).put("mb", bytes / 1048576L).put("cena", scene != null)
-            .put("naTela", vis).put("semImagem", falta).put("pdfNativo", pimgs.size).put("pdfPronto", run { val s = scene; if (s == null) true else { val v = frames.filter { it.file != null }.mapNotNull { f -> wanted(s, f, 0f)?.let { f to it } }; val kk = capK(s, v); v.all { (f, w) -> covers(pimgs[f.pid], w, kk) } } }).put("niveis", scene?.lv?.map { it.first }?.joinToString(",") ?: "").put("linger", linger.joinToString(",")).toString()
+            .put("escrita", inkL.stat()).put("naTela", vis).put("semImagem", falta).put("pdfNativo", pimgs.size).put("pdfPronto", run { val s = scene; if (s == null) true else { val v = frames.filter { it.file != null }.mapNotNull { f -> wanted(s, f, 0f)?.let { f to it } }; val kk = capK(s, v); v.all { (f, w) -> covers(pimgs[f.pid], w, kk) } } }).put("niveis", scene?.lv?.map { it.first }?.joinToString(",") ?: "").put("linger", linger.joinToString(",")).toString()
     }
 
     override fun onDraw(c: Canvas) { try { draw0(c) } catch (_: Throwable) {} }
@@ -287,6 +296,7 @@ class PageView(ctx: Context) : View(ctx) {
                 r.set(f.x * k, f.y * k, (f.x + f.w) * k, (f.y + f.h) * k)
                 if (c.quickReject(r.left, r.top, r.right, r.bottom, Canvas.EdgeType.AA)) continue // fora da tela
                 pPaper.color = f.color; c.drawRect(r, pPaper)
+                if (f.ink >= 0) { inkL.drawPage(c, f.ink, f.x, f.y, r, k.toDouble(), offX, offY); continue } // v2.20: escrita nativa (sem miniatura da página web)
                 if (f.file != null) pimgs[f.pid]?.let { im -> if (!im.bmp.isRecycled) { sr.set((f.x + im.rx) * k, (f.y + im.ry) * k, (f.x + im.rx + im.rw) * k, (f.y + im.ry + im.rh) * k); c.drawBitmap(im.bmp, null, sr, pBmp) } } // v2.19: PDF nativo (por baixo da miniatura e dos blocos, que deixam a área do PDF transparente)
                 val pb = prevOf[f.pid]?.let { bmps[it] } ?: prevLast[f.pid]?.let { bmps[it] }
                 if (pb != null && !pb.isRecycled) c.drawBitmap(pb, null, r, pBmp)

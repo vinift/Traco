@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.20.0 (precisa do APK novo do Traço Nativo)
+
+- **Escrita nativa:** o Android passou a desenhar as páginas das notas (traços, marca-texto, formas, modelo da folha) numa parte separada do app, sem ocupar a página. Textos, imagens, tabelas e cores em degradê continuam desenhados pelo app e são "colados" pelo Android no lugar certo. Resultado medido no tablet com a nota mais pesada (Informática, 50 páginas, 4 milhões de pontos): pinça sem nenhum quadro travado (antes 6–12%), rolagem sem pausas (antes até 300 ms), abrir ~15% mais rápido e a mesma memória. A aparência é a mesma (comparado pixel a pixel). Notas com PDF continuam como antes. Desliga em Configurações → "Escrita nativa".
+
 ## Novidades da v2.19.1 (não precisa de APK novo)
 
 - **Pinça e rolagem mais lisas no Traço Nativo:** enquanto a nota se mexe, o vidro das barras fica sem desfoque por um instante e volta assim que a nota para. Parada, a tela fica igual a antes. Medido no tablet com a nota mais pesada (Informática, 50 páginas): quadros travados na pinça caíram de 17–25% para 5–6%, e a rolagem ficou mais rápida (10 → 6 ms por quadro).
