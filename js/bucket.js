@@ -17,10 +17,23 @@ const Bucket = {
     return out;
   },
   /* devolve {pts} (coordenadas da página) ou {err} */
+  /* v2.18.1: duas passadas — a 1ª (grossa, ±1400 un.) acha a área; a 2ª refaz só na caixa dela com resolução alta (até 12 px por
+     unidade, ~6 M pixels), senão no zoom alto a borda ficava serrilhada e com frestas brancas junto às linhas (print de 16/12, 750%) */
   region(page, lx, ly, inf) {
+    const c = this.region0(page, lx, ly, inf); if (c.err || !c.pts) return c;
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity; for (let i = 0; i < c.pts.length; i += 2) { bx0 = Math.min(bx0, c.pts[i]); bx1 = Math.max(bx1, c.pts[i]); by0 = Math.min(by0, c.pts[i + 1]); by1 = Math.max(by1, c.pts[i + 1]); }
+    const M = 12 + 3 / c.s; let x0 = bx0 - M, y0 = by0 - M, x1 = bx1 + M, y1 = by1 + M;
+    if (!inf) { x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(page.w, x1); y1 = Math.min(page.h, y1); }
+    const s2 = Math.min(12, Math.sqrt(6e6 / Math.max(1, (x1 - x0) * (y1 - y0))));
+    if (s2 < c.s * 1.3) return c;
+    const f = this.region0(page, lx, ly, inf, { x0, y0, x1, y1, s: s2 });
+    return f.err ? c : f;
+  },
+  region0(page, lx, ly, inf, box) {
     const R = 1400; let x0 = lx - R, y0 = ly - R, x1 = lx + R, y1 = ly + R;
     if (!inf) { x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(page.w, x1); y1 = Math.min(page.h, y1); }
-    const s = Math.min(2, 1800 / Math.max(x1 - x0, y1 - y0)), W = Math.max(4, Math.ceil((x1 - x0) * s)), H = Math.max(4, Math.ceil((y1 - y0) * s));
+    if (box) ({ x0, y0, x1, y1 } = box);
+    const s = box ? box.s : Math.min(2, 1800 / Math.max(x1 - x0, y1 - y0)), W = Math.max(4, Math.ceil((x1 - x0) * s)), H = Math.max(4, Math.ceil((y1 - y0) * s));
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d', { willReadFrequently: true });
     ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
     for (const e of this.walls(page)) { try { ctx.save(); drawElement(ctx, e); ctx.restore(); } catch (_) { ctx.restore(); } }
@@ -37,8 +50,9 @@ const Bucket = {
     if (open) return { err: 'aberta' };
     if (n < 12) return { err: 'pequena' };
     /* alarga para baixo das linhas (metade da fresta + 1 px), só sobre parede */
-    const d = Math.max(1, Math.round((this.GAP / 2) * s + 1));
-    for (let k = 0; k < d; k++) { const add = []; for (let i = 0; i < N; i++) if (!m[i] && wall[i]) { const x = i % W; if ((x > 0 && m[i - 1] === 1) || (x < W - 1 && m[i + 1] === 1) || (i >= W && m[i - W] === 1) || (i < N - W && m[i + W] === 1)) add.push(i); } for (const i of add) m[i] = 1; }
+    const d = Math.max(1, Math.round((this.GAP / 2 + 0.6) * s + 1)); /* v2.18.1: entra um pouco mais embaixo da linha (sem fresta branca) */
+    { let fr = []; for (let i = 0; i < N; i++) if (m[i] === 1) { const x = i % W; if ((x > 0 && wall[i - 1]) || (x < W - 1 && wall[i + 1]) || (i >= W && wall[i - W]) || (i < N - W && wall[i + W])) fr.push(i); }
+      for (let k = 0; k < d && fr.length; k++) { const nx = []; for (const i of fr) { const x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && !m[j] && wall[j]) { m[j] = 1; nx.push(j); } } fr = nx; } } /* em camadas, só a partir da borda */
     /* tapa os buracos: tudo que não é alcançável da borda por fora da mancha */
     const out = new Uint8Array(N), q = []; const push = (i) => { if (!out[i] && !m[i]) { out[i] = 1; q.push(i); } };
     for (let x = 0; x < W; x++) { push(x); push(N - W + x); } for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
@@ -57,10 +71,11 @@ const Bucket = {
       cx = nx; cy = ny; P.push([cx, cy]); }
     if (P.length < 4) return { err: 'pequena' };
     if (P.length > 1 && P[P.length - 1][0] === P[0][0] && P[P.length - 1][1] === P[0][1]) P.pop();
+    const ep = Math.max(0.7, 0.12 * s); /* ~0,12 unidade da página */
     let far = 0, fd = -1; for (let i = 1; i < P.length; i++) { const d = (P[i][0] - P[0][0]) ** 2 + (P[i][1] - P[0][1]) ** 2; if (d > fd) { fd = d; far = i; } }
-    const simp = this.rdp(P.slice(0, far + 1), 0.7).concat(this.rdp(P.slice(far).concat([P[0]]), 0.7).slice(1, -1)), pts = []; /* laço fechado: simplifica em duas metades */
+    const simp = this.rdp(P.slice(0, far + 1), ep).concat(this.rdp(P.slice(far).concat([P[0]]), ep).slice(1, -1)), pts = []; /* laço fechado: simplifica em duas metades */
     for (const [x, y] of simp) pts.push(Math.round((x0 + (x + 0.5) / s) * 100) / 100, Math.round((y0 + (y + 0.5) / s) * 100) / 100);
-    return { pts };
+    return { pts, s };
   },
   rdp(P, eps) {
     if (P.length < 3) return P; const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; const st = [[0, P.length - 1]];
