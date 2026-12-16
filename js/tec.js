@@ -411,9 +411,9 @@ const Tec = {
     for (let si = 0; si < srcs.length; si++) {
       const S0 = srcs[si], blob = await Store.getBlob(S0.blobId); if (!blob) throw new Error(`o PDF "${S0.name}" não está mais no aparelho`);
       const buf = await blob.arrayBuffer(), est = S0.kind === 'estr' && typeof Estr !== 'undefined'; let R;
-      if (est) { R = await Estr.read(S0, onStep); if (!Object.keys(R.q).length) throw new Error(`não achei a lista de questões na aula "${S0.name}"`); } /* v1.79: aula do Estratégia (texto lido com cache) */
+      if (est) { R = await Estr.read(S0, (m) => { const r = /(\d+)\s*de\s*(\d+)/.exec(m || ''); onStep(m, (0.5 * (si + (r ? +r[1] / +r[2] : 0))) / srcs.length); }); if (!Object.keys(R.q).length) throw new Error(`não achei a lista de questões na aula "${S0.name}"`); } /* v1.79: aula do Estratégia (texto lido com cache) */
       else { const doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise, pages = [];
-        for (let i = 0; i < doc.numPages; i++) { onStep(`Lendo ${S0.name}: página ${i + 1} de ${doc.numPages}`); pages.push({ pg: i, lines: await PdfFind.pageLines(await doc.getPage(i + 1)) }); }
+        for (let i = 0; i < doc.numPages; i++) { onStep(`Lendo ${S0.name}: página ${i + 1} de ${doc.numPages}`, (0.5 * (si + (i + 1) / doc.numPages)) / srcs.length); /* v2.18.2: fração da tarefa inteira (ler = 0–50%) */ pages.push({ pg: i, lines: await PdfFind.pageLines(await doc.getPage(i + 1)) }); }
         R = this.parse(pages, true); doc.destroy && doc.destroy(); if (!Object.keys(R.q).length) throw new Error(`"${S0.name}" não parece um caderno impresso do TEC (precisa do cabeçalho "Com matéria e assunto")`); }
       const pdl = await PL.PDFDocument.load(buf, { ignoreEncryption: true });
       for (const [num, q] of Object.entries(R.q)) { if (byId.has(q.id)) continue; byId.add(q.id); items.push({ q, num, g: R.gab[num] || null, R, pdl, si, sname: S0.name }); }
@@ -462,7 +462,7 @@ const Tec = {
     const grpPage = async (k) => {
       const gr = gOf(k), mem = []; let j = k; while (j < list.length && gOf(j) === gr) mem.push(list[j++]);
       const nums = mem.map((it, i) => (keep ? String(keep[it.q.id] || k + i + 1) : String(k + i + 1)));
-      const f0 = mem[0], q0 = f0.q; onStep(`Montando a questão ${k + 1} de ${list.length}`);
+      const f0 = mem[0], q0 = f0.q; onStep(`Montando a questão ${k + 1} de ${list.length}`, 0.5 + (0.5 * k) / list.length);
       const helpers = (it) => { const PH = (pg) => it.pdl.getPage(pg).getSize().height / K, pmq = (pg) => it.R.pm[pg] || { hb: 0, ft: PH(pg) }; return tight(it.q, PH, pmq); };
       const span = (it, a0, ay, z0, zy) => { const { ft, hb } = helpers(it), P = []; if (a0 === z0) P.push([a0, ay, zy]); else { P.push([a0, ay, ft(a0)]); for (let pg = a0 + 1; pg < z0; pg++) P.push([pg, hb(pg), ft(pg)]); P.push([z0, hb(z0), zy]); } return it.q.est ? P.filter(([, u, v]) => v - u > 0.5) : P; };
       const cutL = gr.pre ? gr.z : cutOf(gr, f0), a = gr.pre ? [q0.pre[0], 0, q0.pre[1]] : startOf(q0), y0 = a[2] - 6, stemP = span(f0, a[0], y0, cutL[0], cutL[1] - (gr.pre ? 4 : 1));
@@ -508,7 +508,7 @@ const Tec = {
     const GB = {};
     for (let k = 0; k < list.length; k++) {
       if (gOf(k)) { const r = await grpPage(k); if (r) { k = r - 1; continue; } } /* v1.69.2: página do grupo (v1.70.1: PDF, uma página por item) */
-      const { q, num, g, R, pdl } = list[k], n = keep ? String(keep[q.id] || k + 1) : String(k + 1); if (k % 10 === 0) onStep(`Montando a questão ${k + 1} de ${list.length}`);
+      const { q, num, g, R, pdl } = list[k], n = keep ? String(keep[q.id] || k + 1) : String(k + 1); if (k % 10 === 0) onStep(`Montando a questão ${k + 1} de ${list.length}`, 0.5 + (0.5 * k) / list.length); /* montar = 50–100% */
       const PH = (pg) => pdl.getPage(pg).getSize().height / K, pm = (pg) => R.pm[pg] || { hb: 0, ft: PH(pg) }, { ft: ftOf, hb: hbOf } = tight(q, PH, pm);
       const gr = gOf(k), gIn = !!gr && gOf(k - 1) === gr, gLast = !!gr && gOf(k + 1) !== gr, cutL = gIn ? cutOf(gr, list[k]) : null; /* v1.68: no meio do grupo, o recorte começa no item */
       if (gr && !gIn) gr.n0 = keep ? String(keep[q.id] || k + 1) : String(k + 1);
@@ -701,7 +701,7 @@ const Tec = {
     const folder = typeof Library !== 'undefined' ? await Library.folderPicker('Onde fica o caderno de erros?', new Set(), Library.folder) : null; if (folder === undefined) return;
     let H = null; try {
       H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); /* v2.7.0 */ const srcs = await this.bankSources(); if (!srcs.length) { H.close(); toast('Nenhum caderno do TEC ainda — importe ou abra um PDF do TEC primeiro', 4000); return; }
-      const R = await this.build(srcs, { filter: 'redo', skip: srcs.drop, notes: this.noteMap(), order: this.bankOrd() }, H.say); if (R.empty) { H.close(); toast('Nenhum erro para refazer nos cadernos do TEC 🎉', 3500); return; }
+      const R = await this.build(srcs, { filter: 'redo', skip: srcs.drop, notes: this.noteMap(), order: this.bankOrd() }, this.prog(H).step); if (R.empty) { H.close(); toast('Nenhum erro para refazer nos cadernos do TEC 🎉', 3500); return; }
       const note = await this.makeNote(R, 'Caderno de erros', folder); this.noteEls(note.tec, note.pages);
       note.bank = { mats: null, st: 'redo', all: R.matCount, ink: {} }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); H.ok(`📕 Caderno de erros: ${R.n} questões para refazer`);
       if (typeof Library !== 'undefined') Library.render(); App.openNote(note.id);
@@ -717,9 +717,9 @@ const Tec = {
       const answered = new Set(Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean)), pk = this.inkPack(note), loose = pk.loose;
       for (const [id, els] of Object.entries(pk.byId)) if (!answered.has(id)) ink[id] = els;
       H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); const srcs = await this.bankSources(); /* v2.7.0 */
-      const R = await this.build(srcs, { filter: st, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap(), order: this.bankOrd() }, H.say);
+      const HP = this.prog(H), R = await this.build(srcs, { filter: st, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap(), order: this.bankOrd() }, HP.step);
       if (R.empty) { B.all = R.matCount; await Store.putNote(note); H.close(); toast('Nenhuma questão nesse filtro 🎉', 3500); return; }
-      const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file), R.tec);
+      const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file, HP.pdf), R.tec);
       const T2 = { ...R.tec, blob: pages[0].pdf.blobId };
       try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
       this.inkPlace(pages, T2, ink); this.rollPost(T2, pages); this.keepScratch(note.pages, pages); this.fitScratch(pages); this.noteEls(T2, pages);
@@ -878,10 +878,10 @@ const Tec = {
     const done = new Set(Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean)), oldIds = new Set(Object.values(T.q).map((q) => q.id));
     const { byId: ink, loose } = this.inkPack(note), out = { ...(note.tecOut || {}) };
     for (const id of done) if (ink[id]) { out[id] = ink[id]; delete ink[id]; } /* v1.31.1: a escrita das que saem vai junto com elas */
-    const R = await this.build(srcs, { sp: this.spOf(T), group: this.grpOf(T), ...bopts }, (m) => (this._H ? this._H.say(m) : toast(m, 60000))); /* v2.7.0: janela de quem chamou */
+    const P = this.prog(this._H), R = await this.build(srcs, { sp: this.spOf(T), group: this.grpOf(T), ...bopts }, (m, f) => (this._H ? P.step(m, f) : toast(m, 60000))); /* v2.7.0: janela de quem chamou; v2.18.2: barra da tarefa inteira */
     if (!R || R.empty) return { empty: true };
     const novas = Object.values(R.tec.q).filter((q) => !oldIds.has(q.id)).length;
-    const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file), R.tec);
+    const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file, P.pdf), R.tec);
     const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord: bopts.order || T.ord }; if (after) after(T2, novas);
     try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
     this.inkPlace(pages, T2, ink); this.rollPost(T2, pages); this.keepScratch(note.pages, pages); this.fitScratch(pages);
@@ -895,6 +895,10 @@ const Tec = {
   /* v1.37: ordem do caderno (interruptor no ⋯): 'seq' = como o TEC imprimiu (PDFs na ordem em que entraram), 'mix' = embaralhado.
      Sem T.ord: caderno com questões = 'mix' (era assim até a v1.36), vazio = 'seq'. Vale para o "Adicionar questões" também. */
   ordOf(T) { return (T && T.ord) || 'mix'; },
+  /* v2.18.2: barra da tarefa INTEIRA (antes cada etapa — ler página x de y, montar questão x de y — recomeçava do 0%): o build manda
+     a fração geral (0–1); ela vai para 0–85% e a abertura do caderno montado (importPdfFile) para 85–100% */
+  prog(H) { const set = (m, f) => { if (!H) return; const x = { phase: m, total: 0 }; if (f != null) x.frac = Math.max(H.d.frac || 0, f); H.set(x); };
+    return { step: (m, f) => set(m, f != null ? f * 0.85 : null), pdf: (i, t) => set(`Abrindo o caderno: página ${i} de ${t}`, 0.85 + (0.15 * i) / Math.max(1, t)) }; },
   /* v2.10.0: tira do caderno as questões fora do foco, mantendo números, respostas e escrita das que ficam (como "remover questões",
      mas sem note.tecDrop: voltam no "Reorganizar → Todas") */
   async focusOut(note) {
@@ -1015,12 +1019,12 @@ const Tec = {
       const { byId: ink, loose } = this.inkPack(note, true), srcs = opt.srcs || T.srcs || [{ name: note.title, blobId: T.blob }];
       const keep = opt.keep ? opt.keep : keepNums ? Object.fromEntries(Object.entries(idOf).map(([n, id]) => [id, +n])) : null;
       H = Progress.open((opt.msg || (keepNums ? (sp && sp !== T.sp && T.sp ? 'Mudando o rascunho embaixo…' : 'Atualizando o caderno…') : ord === 'seq' ? 'Pondo as questões em ordem…' : 'Embaralhando as questões…')).replace(/…$/, ''), { unit: 'passos' }); /* v2.7.0 */
-      const R = await this.build(srcs, { regroup: !!opt.regroup, order: ord, only: opt.only || new Set(Object.values(idOf)), keep, sp: sp || this.spOf(T), group: opt.group != null ? opt.group : this.grpOf(T), notes: note.bank ? this.noteMap() : null }, H.say);
+      const HP = this.prog(H), R = await this.build(srcs, { regroup: !!opt.regroup, order: ord, only: opt.only || new Set(Object.values(idOf)), keep, sp: sp || this.spOf(T), group: opt.group != null ? opt.group : this.grpOf(T), notes: note.bank ? this.noteMap() : null }, HP.step);
       if (!R || R.empty) { H.close(); if (opt.after) toast('Não sobraria nenhuma questão no caderno', 4000); return; }
       const numOf = {}; for (const [n, q] of Object.entries(R.tec.q)) numOf[q.id] = n;
       const map = (k) => (idOf[k] != null && numOf[idOf[k]] != null ? numOf[idOf[k]] : null), remap = (o) => { const r = {}; for (const [k, v] of Object.entries(o || {})) { const n = map(k); if (n != null) r[n] = v; } return r; };
       for (const els of Object.values(ink)) for (const e of els) for (const k of this.TAGS) if (k !== 'tqg' && e[k] != null) { const n = map(String(e[k])); if (n != null) e[k] = typeof e[k] === 'number' ? +n : n; }
-      const oldBlob = T.blob, pages = this.trimVar(await importPdfFile(new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' })), R.tec);
+      const oldBlob = T.blob, pages = this.trimVar(await importPdfFile(new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), HP.pdf), R.tec);
       const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord, ans: remap(T.ans), d: remap(T.d), rep: remap(T.rep), shown: remap(T.shown), gq: remap(T.gq), gw: remap(T.gw) }; { const oc = Object.values(T.gcur || {}).map((v) => map(String(v))).filter((v) => v != null).map(String), gc = {}; for (const [g, B] of Object.entries(T2.gbx || {})) { const c = B.items.find((n) => oc.includes(n)); if (c) gc[g] = c; } T2.gcur = gc; } if (opt.after) opt.after(T2);
       const side = note.pages.some((p) => p.pdfW && p.elements.some((e) => { if (this.isTag(e)) return false; const b = elBBox(e); return b && b.x + b.w > p.pdfW + 2; }));
       try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }

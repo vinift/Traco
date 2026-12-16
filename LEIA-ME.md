@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.18.2
+- **Barra de progresso dos cadernos:** ao reorganizar, adicionar questões, trazer questões das aulas ou montar o caderno de erros, a barra mostra o andamento da tarefa inteira, sem voltar ao 0% a cada etapa. Ler os PDFs vai até a metade, montar as questões até 85%, e abrir o caderno pronto completa. Embaixo da barra continua aparecendo o que está sendo feito agora (por exemplo, "Montando a questão 30 de 120").
+
 ## Novidades da v2.18.1
 - **Lata de tinta mais nítida:** com zoom alto, a borda do preenchimento ficava serrilhada e com uma fresta branca junto às linhas. Agora o app refaz o contorno com bem mais detalhe em volta da área, e o preenchimento entra um pouco embaixo das linhas.
 
