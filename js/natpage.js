@@ -184,10 +184,9 @@ const NatInk = {
   pageOk(note, page) {
     if (!note || note.mode === 'infinite' || page.pdf) return false;
     const tpl = page.template || note.template; if (tpl && tpl.type && !['blank', 'lines', 'grid', 'dots'].includes(tpl.type)) return false;
-    const k = page.elements.length + '|' + oid(page.elements[page.elements.length - 1]) + '|' + oid(tpl), c = page._nik;
-    if (c && c.k === k && c.n === page.elements) return c.ok;
-    const ok = true; /* v2.20: itens que o Android não desenha sozinho (texto, imagem, tabela, degradê…) vão como "figurinha" (sprite) */
-    page._nik = { k, n: page.elements, ok }; return ok;
+    return true; /* v2.20: itens que o Android não desenha sozinho (texto, imagem, tabela, degradê…) vão como "figurinha" (sprite).
+       NUNCA guardar cache dentro do objeto da página (ex.: page._x = …): o cabeçalho da nota é gravado com as páginas sem `elements`,
+       e um campo que aponte para os traços levava a escrita de TODAS as páginas a cada salvamento (achado no teste: 330 ms por traço). */
   },
   argb(c, def = 0xff000000) {
     if (c == null || c === '') return def | 0; let v = this._cc.get(c); if (v != null) return v;
