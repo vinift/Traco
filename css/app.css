@@ -2500,5 +2500,5 @@ html.booting,html.booting body{background:var(--home)}
 #library.lib-hold { position: fixed; inset: 0; z-index: 900; background: var(--bg); pointer-events: none; }
 #library.lib-hold::after { content: ''; position: fixed; top: 0; left: 0; height: 3px; width: 35%; background: var(--accent, #1c6b80); border-radius: 0 3px 3px 0; animation: libHold 0.9s ease-in-out infinite; z-index: 901; }
 @keyframes libHold { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
-/* v2.19.1: desenho nativo da nota — sem desfoque do vidro só ENQUANTO a nota se mexe (NatPage.moving); parado volta igual */
-html.natpage #editor.tr-mov :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-topright .cpill,.ch-topleft>.cbtn.round,.ch-topright>.cbtn.round){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* v2.20: desenho nativo da nota — barras em vidro SEM desfoque (a pedido: o liga/desliga da v2.19.1 ficou estranho). O backdrop-filter do WebView lê a nota nativa a cada quadro: sem ele, pinça 21–26% → 4–6% de quadros travados */
+html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-topright .cpill,.ch-topleft>.cbtn.round,.ch-topright>.cbtn.round){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}

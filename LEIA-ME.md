@@ -159,7 +159,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 ## Novidades da v2.19.1 (não precisa de APK novo)
 
-- **Pinça e rolagem mais lisas no Traço Nativo:** enquanto a nota se mexe, o vidro das barras fica sem desfoque por um instante e volta assim que a nota para. Parada, a tela fica igual a antes. Medido no tablet com a nota mais pesada (Informática, 50 páginas): quadros travados na pinça caíram de 17–25% para 5–6%, e a rolagem ficou mais rápida (10 → 6 ms por quadro).
+- **Pinça e rolagem mais lisas no Traço Nativo:** as barras em vidro ficaram sem o desfoque (continuam transparentes). O desfoque era refeito a cada quadro em cima da nota: sem ele, os quadros travados na pinça caíram de 17–25% para 4–6% (medido na nota mais pesada).
 
 ## Novidades da v2.19.0 (precisa do APK novo do Traço Nativo)
 - **PDF nativo, mais rápido para abrir e para ler:** no Traço Nativo, quem desenha o PDF das notas e dos cadernos passa a ser o próprio Android, com o mesmo motor de PDF do Chrome (PDFium). Ele desenha só a parte que aparece na tela, na resolução da tela, sem travar o app. Antes era um leitor em JavaScript dentro do app que desenhava a página inteira em alta resolução, e era isso que fazia a abertura demorar.
