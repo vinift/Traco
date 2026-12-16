@@ -1,0 +1,83 @@
+'use strict';
+/* ===== v2.18 — Lata de tinta (ferramenta 'fill'): tocar dentro de uma área fechada por linhas/formas preenche a área =====
+   Como funciona: desenha as linhas da página (traços da caneta e contornos das formas, engrossados um pouco para fechar frestas)
+   numa tela invisível em volta do toque, faz o "flood fill" a partir do ponto tocado, alarga a mancha para entrar embaixo das
+   linhas, tapa os buracos (escrita dentro da área) e contorna a borda de fora → forma `poly` fechada com preenchimento
+   transparente (`fill` + `fillA`, sem contorno, `bucket: 1`), posta ATRÁS de tudo na página (as linhas e a escrita ficam por cima).
+   Marca-texto, imagens, texto, tabelas e outros preenchimentos não contam como parede. */
+const Bucket = {
+  GAP: 1.6, /* frestas até ~3 unidades da página fecham */
+  walls(page, skip) {
+    const out = [];
+    for (const e of page.elements) {
+      if (e === skip || e.bucket || e.hidden) continue;
+      if (e.type === 'stroke' && e.tool === 'pen') out.push({ ...e, color: '#000', opacity: 1, fade: null, dash: null, width: (e.width || 1) + this.GAP });
+      else if (e.type === 'shape') out.push({ ...e, fill: null, color: '#000', opacity: 1, fade: null, dash: null, width: Math.max(0.6, e.width || 0) + this.GAP });
+    }
+    return out;
+  },
+  /* devolve {pts} (coordenadas da página) ou {err} */
+  region(page, lx, ly, inf) {
+    const R = 1400; let x0 = lx - R, y0 = ly - R, x1 = lx + R, y1 = ly + R;
+    if (!inf) { x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(page.w, x1); y1 = Math.min(page.h, y1); }
+    const s = Math.min(2, 1800 / Math.max(x1 - x0, y1 - y0)), W = Math.max(4, Math.ceil((x1 - x0) * s)), H = Math.max(4, Math.ceil((y1 - y0) * s));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+    for (const e of this.walls(page)) { try { ctx.save(); drawElement(ctx, e); ctx.restore(); } catch (_) { ctx.restore(); } }
+    const A = ctx.getImageData(0, 0, W, H).data, N = W * H, wall = new Uint8Array(N);
+    for (let i = 0; i < N; i++) wall[i] = A[i * 4 + 3] > 60 ? 1 : 0;
+    const sx = Math.floor((lx - x0) * s), sy = Math.floor((ly - y0) * s);
+    if (sx < 0 || sy < 0 || sx >= W || sy >= H) return { err: 'fora' };
+    if (wall[sy * W + sx]) return { err: 'linha' };
+    /* flood fill (pilha de pixels) */
+    const m = new Uint8Array(N), st = [sy * W + sx]; m[st[0]] = 1; let n = 0, open = false;
+    while (st.length) { const i = st.pop(), x = i % W, y = (i - x) / W; n++;
+      if (x === 0 || y === 0 || x === W - 1 || y === H - 1) { open = true; break; }
+      const nb = [i - 1, i + 1, i - W, i + W]; for (const j of nb) if (!m[j] && !wall[j]) { m[j] = 1; st.push(j); } }
+    if (open) return { err: 'aberta' };
+    if (n < 12) return { err: 'pequena' };
+    /* alarga para baixo das linhas (metade da fresta + 1 px), só sobre parede */
+    const d = Math.max(1, Math.round((this.GAP / 2) * s + 1));
+    for (let k = 0; k < d; k++) { const add = []; for (let i = 0; i < N; i++) if (!m[i] && wall[i]) { const x = i % W; if ((x > 0 && m[i - 1] === 1) || (x < W - 1 && m[i + 1] === 1) || (i >= W && m[i - W] === 1) || (i < N - W && m[i + W] === 1)) add.push(i); } for (const i of add) m[i] = 1; }
+    /* tapa os buracos: tudo que não é alcançável da borda por fora da mancha */
+    const out = new Uint8Array(N), q = []; const push = (i) => { if (!out[i] && !m[i]) { out[i] = 1; q.push(i); } };
+    for (let x = 0; x < W; x++) { push(x); push(N - W + x); } for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+    while (q.length) { const i = q.pop(), x = i % W; if (x > 0) push(i - 1); if (x < W - 1) push(i + 1); if (i >= W) push(i - W); if (i < N - W) push(i + W); }
+    for (let i = 0; i < N; i++) m[i] = out[i] ? 0 : 1;
+    /* contorno de fora (Moore) */
+    let st0 = -1; for (let i = 0; i < N; i++) if (m[i]) { st0 = i; break; } if (st0 < 0) return { err: 'pequena' };
+    const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], dirOf = (dx, dy) => D.findIndex((v) => v[0] === dx && v[1] === dy);
+    const ins = (x, y) => x >= 0 && y >= 0 && x < W && y < H && m[y * W + x] === 1;
+    let cx = st0 % W, cy = (st0 - cx) / W, b = 4; const P = [[cx, cy]], sX = cx, sY = cy; let first = null, guard = 4 * N + 16;
+    while (guard-- > 0) { let found = -1; for (let k = 1; k <= 8; k++) { const nd = (b + k) % 8; if (ins(cx + D[nd][0], cy + D[nd][1])) { found = nd; break; } }
+      if (found < 0) break; /* pixel isolado */
+      const px = cx + D[(found + 7) % 8][0], py = cy + D[(found + 7) % 8][1], nx = cx + D[found][0], ny = cy + D[found][1];
+      b = dirOf(px - nx, py - ny); if (b < 0) b = (found + 4) % 8;
+      if (cx === sX && cy === sY) { if (first && first[0] === nx && first[1] === ny) break; if (!first) first = [nx, ny]; }
+      cx = nx; cy = ny; P.push([cx, cy]); }
+    if (P.length < 4) return { err: 'pequena' };
+    if (P.length > 1 && P[P.length - 1][0] === P[0][0] && P[P.length - 1][1] === P[0][1]) P.pop();
+    let far = 0, fd = -1; for (let i = 1; i < P.length; i++) { const d = (P[i][0] - P[0][0]) ** 2 + (P[i][1] - P[0][1]) ** 2; if (d > fd) { fd = d; far = i; } }
+    const simp = this.rdp(P.slice(0, far + 1), 0.7).concat(this.rdp(P.slice(far).concat([P[0]]), 0.7).slice(1, -1)), pts = []; /* laço fechado: simplifica em duas metades */
+    for (const [x, y] of simp) pts.push(Math.round((x0 + (x + 0.5) / s) * 100) / 100, Math.round((y0 + (y + 0.5) / s) * 100) / 100);
+    return { pts };
+  },
+  rdp(P, eps) {
+    if (P.length < 3) return P; const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; const st = [[0, P.length - 1]];
+    while (st.length) { const [a, b] = st.pop(); const [ax, ay] = P[a], [bx, by] = P[b], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1; let mi = -1, md = eps;
+      for (let i = a + 1; i < b; i++) { const d = Math.abs((P[i][0] - ax) * dy - (P[i][1] - ay) * dx) / L; if (d > md) { md = d; mi = i; } }
+      if (mi > 0) { keep[mi] = 1; st.push([a, mi], [mi, b]); } }
+    return P.filter((_, i) => keep[i]);
+  },
+};
+Object.assign(Editor, {
+  fillAt(w) {
+    if (!this.note || this.readOnly) return; const inf = this.note.mode === 'infinite';
+    const pi = this.pageIndexAt(w.x, w.y, inf); if (pi < 0) return; const page = this.note.pages[pi], l = this.local(pi, w.x, w.y);
+    const st = Store.settings.tools.fill || (Store.settings.tools.fill = { color: '#93c5fd', opacity: 0.45 });
+    let r; try { r = Bucket.region(page, l.x, l.y, inf); } catch (e) { console.warn('lata de tinta', e); return toast('Não deu para preencher aqui', 1800); }
+    if (r.err) return toast({ aberta: 'A área não está fechada: feche a abertura nas linhas e toque de novo', linha: 'Toque dentro da área, não em cima da linha', pequena: 'Área pequena demais', fora: 'Toque dentro da página' }[r.err] || 'Não deu para preencher', 2200);
+    const el = { id: uid(), type: 'shape', kind: 'poly', closed: true, pts: r.pts, color: st.color, width: 0, fill: st.color, fillA: st.opacity ?? 0.45, bucket: 1 };
+    this.recAdd(page, el, 0); this.opCommit();
+  },
+});

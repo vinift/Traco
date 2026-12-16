@@ -168,7 +168,7 @@ Object.assign(Editor, {
     for (const [n, r] of CROP_RATIOS) bar.append(el('button', { class: 'crop-chip', 'data-r': r, onclick: () => this.setCropRatio(r) }, n));
     const B = (ic, title, fn, cls = '') => { const b = el('button', { class: 'icon-btn ' + cls, title, onclick: fn }); b.innerHTML = icon(ic); bar.append(b); return b; };
     bar.append(el('span', { class: 'crop-sep' }));
-    B('refresh', 'Restaurar original (imagem inteira)', () => this.cropReset());
+    B('restore', 'Restaurar original (imagem inteira)', () => this.cropReset());
     B('x', 'Cancelar (Esc)', () => this.cancelCrop());
     B('check', 'Aplicar recorte (Enter ou toque fora da imagem)', () => this.applyCrop(), 'crop-ok');
     this.stage.append(bar); this.paintCropBar();

@@ -692,6 +692,7 @@ const Editor = {
     const base = { pid: e.pointerId, ptype: e.pointerType, tool, sx: p.x, sy: p.y };
     if (tool === 'pen' || tool === 'highlighter') return this.startDraw(base, e, p, w);
     if (tool === 'eraser') { this.action = { ...base, kind: 'erase', last: w }; this.eraseAt(w, w); this.drawEraserCursor(p); return; }
+    if (tool === 'fill') { if (typeof this.fillAt === 'function') this.fillAt(w); return; } /* v2.18: lata de tinta */
     if (tool === 'lasso') return this.startLasso(base, p, w);
     if (tool === 'shape') return this.startShape(base, w);
     if (tool === 'table') return this.startTable(base, w);

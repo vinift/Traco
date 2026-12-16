@@ -99,6 +99,7 @@ const DEFAULT_SETTINGS = {
   tools: {
     pen: { color: '#111827', width: 2.5, type: 'ball', nib: 45 },
     highlighter: { color: '#fde047', width: 18, opacity: 0.4 },
+    fill: { color: '#93c5fd', opacity: 0.45 }, /* v2.18: lata de tinta */
     eraser: { mode: 'stroke', size: 14, onlyHl: false },
     shape: { kind: 'rect', color: '#111827', width: 2.5, fill: false, fillColor: '#bfdbfe' },
     text: { color: '#111827', size: 22, bold: false, font: 'sys', align: 'left', ruled: false },

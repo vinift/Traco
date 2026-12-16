@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.18.0
+- **Lata de tinta:** ferramenta nova na barra da esquerda, logo abaixo do marca-texto. Toque com a caneta dentro de uma área fechada por linhas ou formas (por exemplo, a interseção de dois círculos) e ela é preenchida com uma cor transparente, atrás das linhas e da escrita. As cores são as do marca-texto do grupo; a opacidade se ajusta no painel da ferramenta (ícone de ajustes). Frestas bem pequenas nas linhas fecham sozinhas; se a área estiver aberta, o app avisa. Desfazer funciona normalmente, e o preenchimento pode ser selecionado com o laço para mudar de cor ou apagar.
+- **Ícones sem repetição:** o lápis de "editar" das cores e espessuras (que era igual ao da caneta) virou um ícone próprio. Também ganharam ícones próprios no menu da nota: Renomear, Rascunho ao lado, Rascunho embaixo, Gerenciar sumário, Adicionar/Remover PDF, Trazer/Enviar questões, Remover questões por assunto, Reorganizar questões, Caderno do TEC e Relatar problema. Na seleção, mudaram Duplicar, Preenchimento, Adicionar ao sumário, Tirar a cor e Restaurar.
+
 ## Novidades da v2.17.1
 - **"Acabaram" com item adiado:** quando uma matéria tinha um pedaço adiado de ontem, o item de hoje ficava sem o botão "Acabaram" e não dava para encerrar. Agora o botão aparece, e marcar "Acabaram" hoje também encerra o que veio adiado.
 

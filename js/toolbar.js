@@ -3,6 +3,7 @@
 const TOOLS = [
   { id: 'pen', name: 'Caneta', icon: 'pen' },
   { id: 'highlighter', name: 'Marca-texto', icon: 'highlighter' },
+  { id: 'fill', name: 'Lata de tinta (toque dentro de uma área fechada)', icon: 'fill' }, /* v2.18 */
   { id: 'eraser', name: 'Borracha', icon: 'eraser' },
   { id: 'lasso', name: 'Laço', icon: 'lasso' },
   { id: 'shape', name: 'Formas', icon: 'shapes' },
@@ -108,6 +109,8 @@ const UI = {
   buildToolbar() {
     const r = $('#rail'); r.innerHTML = '';
     const S = Store.settings;
+    if (!S.tools.fill) S.tools.fill = { color: '#93c5fd', opacity: 0.45 }; /* v2.18: lata de tinta */
+    if (Array.isArray(S.railOrder) && S.railOrder.length && !S.railOrder.includes('fill')) { const k = S.railOrder.indexOf('highlighter'); S.railOrder.splice(k < 0 ? S.railOrder.length : k + 1, 0, 'fill'); }
     const B = (ic, title, fn, cls = '', html) => { const b = el('button', { class: 'cbtn ' + cls, title, onclick: fn }); b.innerHTML = html || icon(ic); r.append(b); return b; };
     B('undo', 'Desfazer (toque com 2 dedos)', () => Editor.undo(), 'keep').id = 'btnUndo';
     B('redo', 'Refazer (toque com 3 dedos)', () => Editor.redo(), 'keep').id = 'btnRedo';
@@ -127,7 +130,7 @@ const UI = {
     const M = (k, ic, title, fn, cls = '', html) => { const b = el('button', { class: 'cbtn ' + cls, title: title + ' · segure e arraste para mudar a ordem', onclick: (e) => { if (!dragAt()) fn(e); } }); b.innerHTML = html || icon(ic); items.push({ k, b }); return b; };
     for (const t of TOOLS) {
       const b = M(t.id, t.icon, t.name, () => this.setTool(t.id), Editor.tool === t.id ? 'on' : ''); b.dataset.tool = t.id;
-      if ((t.id === 'pen' || t.id === 'highlighter') && Editor.tool !== t.id) b.append(el('span', { style: { position: 'absolute', right: '7px', bottom: '7px', width: '9px', height: '9px', borderRadius: '50%', background: S.tools[t.id].color, boxShadow: '0 0 0 1.5px var(--ch)' } }));
+      if ((t.id === 'pen' || t.id === 'highlighter' || t.id === 'fill') && Editor.tool !== t.id) b.append(el('span', { style: { position: 'absolute', right: '7px', bottom: '7px', width: '9px', height: '9px', borderRadius: '50%', background: S.tools[t.id].color, boxShadow: '0 0 0 1.5px var(--ch)' } }));
     }
     /* v0.24.8: ferramentas próprias (carimbo de data etc.) junto com as outras, sem divisória */
     for (const t of Plugins.tools) M(t.id, null, t.name, () => this.setTool(t.id), Editor.tool === t.id ? 'on' : '', pluginIcon(t.icon));
@@ -152,7 +155,7 @@ const UI = {
 
   /* ---------- grupos de predefinições ---------- */
   group() { return Store.activeGroup(Editor.note); },
-  colorList(t) { const g = this.group(); const k = t === 'highlighter' ? 'highlighter' : 'pen'; g.colors = g.colors || {}; return g.colors[k] || (g.colors[k] = []); },
+  colorList(t) { const g = this.group(); const k = t === 'highlighter' || t === 'fill' ? 'highlighter' : 'pen'; g.colors = g.colors || {}; return g.colors[k] || (g.colors[k] = []); },
   /* v0.28: cores do grupo atual (caneta + marca-texto), para aparecerem em todos os seletores de cor */
   /* v1.20: adicionar cor à barra — com S.colorAllGroups liga, entra também em todos os outros grupos/subgrupos (mesma ferramenta) */
   /* v1.42.4: "também nos outros grupos" vale só para a cor escolhida com a caixa marcada NESTA janela (começa desmarcada) */
@@ -240,7 +243,7 @@ const UI = {
         body.append(el('div', { class: 'gm-row', style: { paddingLeft: 6 + d * 22 + 'px' } },
           el('span', { class: 'gm-name' }, (d ? '↳ ' : '') + g.name),
           B('up', 'Subir', () => move(-1), i <= 0), B('down', 'Descer', () => move(1), i >= ss.length - 1),
-          B('pen', 'Renomear', async () => { const n = await askText('Renomear grupo', g.name); if (n) { g.name = n; done(); } }),
+          B('rename', 'Renomear', async () => { const n = await askText('Renomear grupo', g.name); if (n) { g.name = n; done(); } }),
           g.id === 'default' ? null : parentSel,
           g.id === 'default' ? null : B('trash', 'Excluir', async () => {
             if (!(await confirmBox('Excluir grupo', `Excluir "${g.name}"? Os subgrupos sobem um nível; notas e pastas que o usam voltam para "Geral".`, 'Excluir', true))) return;
@@ -305,6 +308,7 @@ const UI = {
       lineBtn(hb); hsep(); this.widthChips(hb, 'shape');
     } else if (t === 'text') { groupBtn(); sep(); this.colorDots(sr, 'text'); sep(); tune(); this.widthChips(hb, 'text'); }
     else if (t === 'table') { tune(); }
+    else if (t === 'fill') { groupBtn(); sep(); this.colorDots(sr, 'fill'); sep(); tune(); } /* v2.18: lata de tinta (cores do marca-texto do grupo) */
     else if (t === 'sticky') {
       this.stickyDots(sr); sep(); tune();
     } else if (t === 'eraser') {
@@ -448,7 +452,7 @@ const UI = {
   /* botão de editar as barras: liga/desliga o modo de remover itens (×) */
   editBtn(what) {
     const b = el('button', { class: 'cbtn addb editb' + (this.editMode ? ' soft-on' : ''), title: this.editMode ? 'Concluir edição' : `Editar ${what} (remover)`, onclick: () => { this.editMode = !this.editMode; this.renderOptions(); if (this.editMode) hint('editx', 'Toque no × para remover; toque em ✓ para concluir', 1800); } });
-    b.innerHTML = icon(this.editMode ? 'check' : 'edit'); return b;
+    b.innerHTML = icon(this.editMode ? 'check' : 'listEdit'); return b; /* v2.18: não repete o lápis da caneta */
   },
   /* v1.11.4: bolinha de degradê sem definição (veio de um backup antigo): procura no Drive; se não achar, oferece remover */
   async lostFade(list, i) {
@@ -480,7 +484,7 @@ const UI = {
       long: () => { this.editMode = !this.editMode; this.renderOptions(); if (this.editMode) hint('editx', 'Toque no × para remover', 1500); },
     });
     const add = el('button', { class: 'cbtn addb', title: 'Adicionar cor' }); add.innerHTML = icon('plus');
-    add.onclick = () => colorPop(add, st.color, (c) => { const n = this.addColorTo(t, c); st.color = c; st.fade = null; this.save(); this.refresh(); if (n > 1) toast('Cor adicionada a todos os grupos', 1500); }, t === 'highlighter' ? HL_PALETTE.concat(PALETTE.slice(4, 14)) : PALETTE, { alpha: t !== 'highlighter', tool: t, allGroups: true });
+    add.onclick = () => colorPop(add, st.color, (c) => { const n = this.addColorTo(t, c); st.color = c; st.fade = null; this.save(); this.refresh(); if (n > 1) toast('Cor adicionada a todos os grupos', 1500); }, t === 'highlighter' || t === 'fill' ? HL_PALETTE.concat(PALETTE.slice(4, 14)) : PALETTE, { alpha: t !== 'highlighter' && t !== 'fill', tool: t, allGroups: true });
     box.append(add);
     if (t === 'pen') { const fb = el('button', { class: 'cbtn addb fd-new', title: 'Nova cor em degradê', onclick: () => { const id = Fades.create(st.color); list.push('fade:' + id); Fades.select(st, id); this.save(); this.refresh(); Fades.edit(id, () => this.renderOptions()).then((r) => { if (r === 'del') { list.splice(list.indexOf('fade:' + id), 1); delete Fades.all()[id]; st.fade = null; st.color = st.fadeBase || st.color; } this.save(); this.renderOptions(); }); } }); fb.append(el('span', { class: 'fd-ico' }), el('b', {}, '+')); box.append(fb); } /* v0.38 */
     box.append(this.editBtn('cores'));
@@ -540,6 +544,7 @@ const UI = {
       const [mn, mx, step] = WIDTH_RANGE[t];
       p.append(...this.sliderRows(t === 'text' || t === 'sticky' ? 'Tamanho da letra' : t === 'eraser' ? 'Tamanho' : 'Espessura', st[key], mn, mx, step, (v) => fmtW(v), (v) => { st[key] = v; this.save(); if (t === 'text' || t === 'sticky') this.applyTextStyle({ size: v }); upd(); }));
     }
+    if (t === 'fill') p.append(...this.sliderRows('Opacidade do preenchimento', st.opacity ?? 0.45, 0.1, 1, 0.05, (v) => Math.round(v * 100) + '%', (v) => { st.opacity = v; this.save(); }, false));
     if (t === 'highlighter') p.append(...this.sliderRows('Opacidade', st.opacity ?? 0.4, 0.1, 0.9, 0.05, (v) => Math.round(v * 100) + '%', (v) => { st.opacity = v; this.save(); upd(); }, false));
     if (t === 'pen') {
       p.append(this.switchRow('Pressione e segure para desenhar forma', 'Desenhe e segure a caneta parada no fim', S.shapeHold, (v) => { S.shapeHold = v; this.save(); }));
@@ -807,15 +812,15 @@ const UI = {
     }
     else {
       const cb = B('palette', 'Mudar cor', () => colorPop(cb, (Editor.selElements()[0] || {}).color || '#000000', (c) => Editor.recolorSel(c), PALETTE, { alpha: true, fades: Editor.selElements().some((e) => Editor.fadeable(e)) ? (id) => Editor.fadeSel(id) : null }));
-      if (Editor.selElements().some((e) => e.type === 'shape' && !['line', 'arrow', 'path'].includes(e.kind) && !(e.kind === 'poly' && !e.closed))) { const fb2 = B('fill', 'Preenchimento (cor e opacidade)', () => this.fillPop(fb2)); } /* v1.84 */
+      if (Editor.selElements().some((e) => e.type === 'shape' && !['line', 'arrow', 'path'].includes(e.kind) && !(e.kind === 'poly' && !e.closed))) { const fb2 = B('shapeFill', 'Preenchimento (cor e opacidade)', () => this.fillPop(fb2)); } /* v1.84 */
     }
     if (Editor.selElements().some((e) => (e.type === 'stroke' || e.type === 'shape') && !e.lock)) { const wb = B('line', 'Espessura e tipo de linha', () => this.selWidthPop(wb)); }
     { const one = Editor.selElements(); if (one.length === 1 && one[0].type === 'shape') { const vb = B('nodes', 'Editar pontos: vértices, arestas e curvas (a espessura não muda)', () => Editor.toggleVEdit()); if (Editor.vEdit) vb.classList.add('vedit-on'); } }
     if (Editor.selElements().some((e) => (e.type === 'text' && !e.sticky) || e.type === 'image')) { const fb = B('frame', 'Moldura (borda e cantos arredondados)', () => this.framePop(fb)); }
-    if (Editor.note && Editor.note.mode !== 'infinite') { const tb = B('list', 'Adicionar ao sumário (título, subtítulo, item)', () => Outline.addPop(tb)); } /* v1.84 */
+    if (Editor.note && Editor.note.mode !== 'infinite') { const tb = B('listPlus', 'Adicionar ao sumário (título, subtítulo, item)', () => Outline.addPop(tb)); } /* v1.84 */
     B('copy', 'Copiar', () => Editor.copySel());
     B('cut', 'Recortar', () => Editor.cutSel());
-    B('plus', 'Duplicar', () => Editor.duplicateSel());
+    B('dup', 'Duplicar', () => Editor.duplicateSel());
     B('front', 'Trazer para frente', () => Editor.orderSel(true));
     B('toBack', 'Enviar para trás', () => Editor.orderSel(false)); /* v1.76 */
     B('lock', 'Bloquear (não move, não apaga e o laço comum ignora)', () => Editor.lockSel(true));
@@ -940,10 +945,10 @@ const UI = {
     const setCells = (fn) => Editor.tableOp((x) => { const cs = { ...(x.cells || {}) }; for (const k of origins()) { const v = fn({ ...(cs[k] || {}) }); if (v && Object.keys(v).length) cs[k] = v; else delete cs[k]; } return { n: { ...x, cells: cs } }; });
     const O = origins(), allT = O.every((k) => I.cells[k] && I.cells[k].t), anyGone = O.some((k) => I.gone.has(k));
     const fb = B('fillCell', 'Cor das células', () => colorPop(fb, '#ede4fd', (c) => setCells((v) => ({ ...v, f: c })), ['#ede4fd', '#dbeafe', '#dcfce7', '#fef9c3', '#fee2e2', '#ffedd5', '#f3f4f6', '#ffffff'].concat(HL_PALETTE, PALETTE.slice(4, 16))));
-    B('x', 'Tirar a cor das células', () => setCells((v) => { delete v.f; return v; }));
+    B('noColor', 'Tirar a cor das células', () => setCells((v) => { delete v.f; return v; }));
     sep();
     { const tb = B('cellTitle', allT ? 'Tirar o título destas células' : 'Célula de título (fundo e borda de baixo mais forte)', () => setCells((v) => { if (allT) delete v.t; else v.t = 1; return v; })); if (allT) tb.classList.add('tcell-on'); }
-    if (anyGone) B('refresh', 'Restaurar célula', () => setCells((v) => { delete v.x; return v; }));
+    if (anyGone) B('restore', 'Restaurar célula', () => setCells((v) => { delete v.x; return v; }));
     else { const d = B('cellDel', 'Remover célula (vira espaço vazio; a escrita continua)', () => { if (I.blocks.size - I.gone.size - O.length < 1) return toast('A tabela precisa de pelo menos uma célula'); setCells((v) => ({ ...v, x: 1 })); }); d.style.color = 'var(--danger)'; }
     sep();
     if (nCells > 1) B('merge', 'Agrupar (mesclar) células', () => Editor.tableOp((e) => { const M = (e.merges || []).filter((m) => !(m.r >= t.r1 && m.r + m.rs - 1 <= t.r2 && m.c >= t.c1 && m.c + m.cs - 1 <= t.c2)); M.push({ r: t.r1, c: t.c1, rs: t.r2 - t.r1 + 1, cs: t.c2 - t.c1 + 1 }); return { n: { ...e, merges: M } }; }));
