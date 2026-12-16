@@ -15,7 +15,7 @@ Este arquivo é o "caderno de bordo" do projeto: qualquer sessão nova, de qualq
 4. Projeto em andamento: **desenho nativo da nota** (seção 3d). Veja lá qual etapa está feita e o que falta antes de mexer em `tiles.js`/`natpage.js`/`android/`.
 5. O histórico de versões está em `HISTORICO.md` — NÃO leia inteiro (é grande); procure com `grep -n` pela versão/função quando for mexer numa parte. Várias decisões foram ida-e-volta (zoom, memória, palma, rolagem) e não devem ser desfeitas sem perguntar.
 6. **Pendências (última versão: v2.19.0, 16/12/2026):**
-   - **PDF nativo (v2.19.0, `page/PdfLayer.kt` + `NatPdf` no natpage.js; APK 1.0.43 instalado em 16/12):** falta MEDIR no tablet o tempo de abrir com e sem (`S.nativePdf`) — ver 2c-bis; conferir também se o PDF aparece no lugar certo (rolo dos cadernos, zoom alto, tela dividida). Marca-texto sobre o PDF nativo não usa multiply.
+   - **PDF nativo (v2.19.0, `page/PdfLayer.kt` + `NatPdf` no natpage.js; APK 1.0.43):** MEDIDO no tablet em 16/12 (ver `HISTORICO.md`, linha "medição v2.19.0"): abre ~38% mais rápido (310 × 500 ms depois da 1ª vez) e aparece certo e nítido no rolo dos cadernos, no zoom máximo (749%) e na tela dividida (editor dos dois lados). Falta: marca-texto sobre o PDF nativo não usa multiply (não testado no tablet).
    - **Abrir nota (v2.18.5, `Editor.whenShown`/`lib-hold`):** esperando o usuário testar; limite 2,5 s no `App.openNote`.
    - **Lata de tinta (v2.18.0, `js/bucket.js`):** esperando o usuário testar no tablet (frestas: `Bucket.GAP`). Ícones: um desenho = uma função (não reaproveitar ícone de outra coisa).
    - **Flashcards (v2.17.0):** estudar SÓ pelo painel inicial (o usuário pediu menos caminhos; não espalhar botões de novo). Adiantar cartões = `Cards.ahead` (nunca os vistos hoje/ontem). Esperando o usuário testar.
@@ -68,6 +68,9 @@ O usuário relata problemas pelo app: toque com 4 dedos na nota, ou ⋯ → "Rel
 - Mandar mensagem de uma sessão na nuvem para ela exige `confirm_repository_trust` (cartão para o usuário). Em 16/12 isso falhou numa sessão muito longa (`refused_log_too_long`): o pedido só é aceito numa sessão nova. Alternativa: o usuário conversa direto com a sessão do notebook.
 - Publicar a partir do notebook exige credencial do GitHub com push em `vinift/Traco` (ex.: `gh auth login` lá). Sem isso: medir/testar no notebook e publicar por uma sessão na nuvem. Mesmas regras de sempre: perguntar antes de publicar; nunca gravar no repositório IP/porta/ids do aparelho.
 - Medição do PDF nativo (v2.19): script avulso que roda no WebView pelo CDP (cria nota de teste em "🧪 Testes do Claude" com cópia do PDF de uma nota recente, abre 3× com e 3× sem `S.nativePdf`, apaga a nota de teste). O texto completo foi entregue ao usuário (ponte_medir_pdf.txt); não vai para o repositório.
+- Desde 16/12 o notebook tem `git` e `gh` (conta com push em `vinift/Traco`): dá para commitar e publicar direto dele (perguntando antes de publicar na `main`).
+- **Scripts de teste que copiam um caderno (`note.tec`):** zere `tec.ans` na cópia. Ao abrir, `Tec.reconcile` chama `forget()` para resposta sem marca na folha, e o `forget` apaga a entrada do registro de estudo REAL (`StudyTimer.log.qa/errs`, pela hora da resposta). Apagar a nota de teste não apaga blobs (`DB.delNote` só tira nota e páginas), mas copie os PDFs para blobs novos e apague só esses.
+- Prints pelo CDP: o script pausa (`window.__step`) e o Python tira `adb exec-out screencap -p` e responde (`window.__ack`); a avaliação roda sem `await` (resultado em `window.__res`), consultada de 300 em 300 ms.
 
 ## 2d. Usar a ponte a partir de OUTRA conta do Claude (passo a passo)
 
