@@ -23,6 +23,8 @@ Object.assign(Editor, {
      Os extras (mais blocos, mais miniaturas, camada afastada e miniaturas montadas durante o gesto) ficam só na "Alta" */
   hiQ() { const q = Store.settings.zoomQuality; return q === 'high' || q === 'ultra'; },
   /* v1.1.0: "Ultra" (só no Traço Nativo): ~300 MB de desenho — muito mais blocos guardados e miniaturas de 1440 px; fora do app nativo vale como "Alta" */
+  /* v2.19: PDF nativo nesta nota (decidido ao abrir, Editor._natPdf) e página no modo nativo */
+  natPdfOn() { return !!(this._natMode && this._natPdf); },
   ultraQ() { return Store.settings.zoomQuality === 'ultra' && typeof Native !== 'undefined' && Native.on; },
   tileCap() { const big = (navigator.deviceMemory || 4) >= 8, scr = ((this._pw || 1000) * (this._ph || 700) * 4) / 1048576, hiN = clamp(Math.floor(170 - 2 * scr - 16), 64, big ? 200 : 110), n = this.ultraQ() ? clamp(Math.floor(300 - 2 * scr - 84), 96, 280) : this.hiQ() ? hiN : (big ? 64 : 48); /* v0.58.3: Alta com limite — cabe num total de ~170 MB (blocos de 1 MB + 2 telas cheias + ~16 MB de miniaturas); no Pad 7 ≈ 102 blocos em vez de 200 (relatório do usuário: 267 MB e barras piscando) */ /* v0.28: econômica 90/60 → 64/48 (no Pad 7 as barras ainda sumiam em parte na pinça: memória de desenho cheia) */ /* v0.25.1: tela dividida = editor menor e o outro lado também usa memória */ const k = innerWidth ? clamp(this.W / innerWidth, 0.5, 1) : 1; return Math.round(n * (k < 0.95 ? Math.max(0.55, k) : 1)); },
   previewCap() { const n = this.ultraQ() ? 14 : this.hiQ() && (navigator.deviceMemory || 4) >= 8 ? 18 : this.hiQ() ? 10 : 6; return innerWidth && this.W < innerWidth * 0.95 ? Math.min(n, 6) : n; },
@@ -106,8 +108,8 @@ Object.assign(Editor, {
     c.setTransform(s, 0, 0, s, -tx * TILE, -ty * TILE);
     const vis = { x: (tx * TILE) / s, y: (ty * TILE) / s, w: TILE / s, h: TILE / s };
     if (!inf) { c.beginPath(); c.rect(0, 0, page.w, page.h); c.clip(); }
-    drawPageContent(c, this.note, page, vis, s / this.dpr, { dpr: this.dpr }); drawPageSep(c, this.note, page, pi, s); /* v1.86 */
-    return { cv, pdfB: page.pdf ? PdfCache.bitmap(pdfRef(page), s) : null, used: 0 };
+    const np = this.natPdfOn(); drawPageContent(c, this.note, page, vis, s / this.dpr, { dpr: this.dpr, natPdf: np }); drawPageSep(c, this.note, page, pi, s); /* v1.86 */
+    return { cv, pdfB: page.pdf && !np ? PdfCache.bitmap(pdfRef(page), s) : null, used: 0 };
   },
   /* miniatura em pedaços: fundo e modelo primeiro, depois os traços aos poucos (no máx. ~budget ms por vez).
      Antes a página inteira era desenhada de uma vez (0,3–1 s parado em notas cheias). Devolve true quando terminou. */
@@ -116,7 +118,7 @@ Object.assign(Editor, {
     let J = pc.pjob;
     if (!J) {
       const s = this.ultraQ() ? Math.min(1.6, 1440 / Math.max(page.w, page.h)) : Math.min(1.2, 960 / Math.max(page.w, page.h)), cv = this.newCanvas(Math.ceil(page.w * s), Math.ceil(page.h * s)), c = cv.getContext('2d', NatPage.ctxOpt());
-      c.setTransform(s, 0, 0, s, 0, 0); drawPageContent(c, this.note, page, { x: 0, y: 0, w: page.w, h: page.h }, s, { dpr: 1, range: [0, 0] });
+      c.setTransform(s, 0, 0, s, 0, 0); drawPageContent(c, this.note, page, { x: 0, y: 0, w: page.w, h: page.h }, s, { dpr: 1, range: [0, 0], natPdf: this.natPdfOn() });
       J = pc.pjob = { cv, c, s, i: 0 };
     }
     while (J.i < n && performance.now() - t0 < budget) { const to = Math.min(n, J.i + 24); drawPageContent(J.c, this.note, page, { x: 0, y: 0, w: page.w, h: page.h }, J.s, { dpr: 1, range: [J.i, to], noBg: true }); J.i = to; }
@@ -148,7 +150,7 @@ Object.assign(Editor, {
     let complete = true;
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const key = tx + ',' + ty, t = lv && lv.get(key);
-      const fresh = t && !t.stale && (!page.pdf || t.pdfB === PdfCache.bitmap(pdfRef(page), s));
+      const fresh = t && !t.stale && (!page.pdf || this.natPdfOn() || t.pdfB === PdfCache.bitmap(pdfRef(page), s));
       if (!fresh) want.push([tx, ty, key]);
     }
     if (want.length > 1) { const cx = this._pw / 2 - ox, cy = this._ph / 2 - oy, d = (w) => Math.hypot((w[0] + 0.5) * TILE - cx, (w[1] + 0.5) * TILE - cy); want.sort((a, b) => d(a) - d(b)); } // do centro da tela para fora
@@ -232,7 +234,7 @@ Object.assign(Editor, {
     if (sig !== this._frSig) {
       this._frSig = sig; this.wFrames.innerHTML = ''; this._frDivs = new Map();
       this.stage.style.background = inf ? (n.template && n.template.paper) || '#fff' : '';
-      if (this._natMode) NatPage.frames(inf ? [] : n.pages.map((p, i) => { const o = this.layout[i], tpl = p.template || n.template; return [p.id, o.x, o.y, p.w, p.h, p.pdf ? '#ffffff' : (tpl && tpl.paper) || '#ffffff']; })); /* v1.46: molduras na camada nativa */
+      if (this._natMode) NatPage.frames(inf ? [] : n.pages.map((p, i) => { const o = this.layout[i], tpl = p.template || n.template; const f = [p.id, o.x, o.y, p.w, p.h, p.pdf ? '#ffffff' : (tpl && tpl.paper) || '#ffffff']; if (p.pdf && this.natPdfOn()) { const r = pdfRef(p); f.push(r.blobId, r.index, p.pdfW && p.pdfW < p.w ? p.pdfW : p.w, p.pdfH && p.pdfH < p.h ? p.pdfH : p.h); } return f; })); /* v2.19: + PDF nativo [blobId, página, pw, ph] */ /* v1.46: molduras na camada nativa */
       else if (!inf) n.pages.forEach((p, i) => {
         const o = this.layout[i], tpl = p.template || n.template, f = document.createElement('div'); f.className = 'pgf';
         Object.assign(f.style, { left: o.x + 'px', top: o.y + 'px', width: p.w + 'px', height: p.h + 'px', background: p.pdf ? '#fff' : (tpl && tpl.paper) || '#fff' });
@@ -264,7 +266,7 @@ Object.assign(Editor, {
       if (show) { b.style.transform = Math.abs(s / L - 1) < 1e-6 ? '' : `scale(${s / L})`; b.style.zIndex = L === this._curLvl && lvl != null ? 3 : L === this._curLvl || L === this._fbLvl ? 2 : 1; }
       if (!b.childElementCount && L !== this._curLvl && L !== this._fbLvl && L !== this._ovLvl && L !== this._ovNext) { b.remove(); this.wLevels.delete(L); }
     }
-    let allDone = true, fbNeeded = false; const needPrev = []; this._pdfWait = false; /* v2.18.5: alguma página visível ainda sem o PDF na resolução certa (abrir só quando chegar) */
+    let allDone = true, fbNeeded = false; const needPrev = []; this._pdfWait = false; const natPdf = this.natPdfOn(); /* v2.18.5: alguma página visível ainda sem o PDF na resolução certa (abrir só quando chegar) */
     n.pages.forEach((page, i) => {
       const o = this.layout[i]; if (!inf && !rectsHit({ x: o.x, y: o.y, w: page.w, h: page.h }, vis)) return;
       const pc = this.pageCache(page); this.attachPreview(page, pc); this.keepVisible(pc, page, o, vis);
@@ -275,10 +277,10 @@ Object.assign(Editor, {
       const lv = pc.levels.get(lvl) || (pc.levels.set(lvl, new Map()), pc.levels.get(lvl));
       const x0 = Math.max(inf ? -Infinity : 0, vis.x - o.x), y0 = Math.max(inf ? -Infinity : 0, vis.y - o.y), x1 = Math.min(inf ? Infinity : page.w, vis.x - o.x + vis.w), y1 = Math.min(inf ? Infinity : page.h, vis.y - o.y + vis.h);
       if (x1 <= x0 || y1 <= y0) return;
-      const want = []; if (page.pdf && !PdfCache.bmps.has(PdfCache.key(pdfRef(page), PdfCache.bucket(s)))) { PdfCache.bitmap(pdfRef(page), s); this._pdfWait = true; }
+      const want = []; if (page.pdf && !natPdf && !PdfCache.bmps.has(PdfCache.key(pdfRef(page), PdfCache.bucket(s)))) { PdfCache.bitmap(pdfRef(page), s); this._pdfWait = true; }
       for (let ty = Math.floor((y0 * s) / TILE); ty <= Math.floor((y1 * s - 0.001) / TILE); ty++) for (let tx = Math.floor((x0 * s) / TILE); tx <= Math.floor((x1 * s - 0.001) / TILE); tx++) {
         const key = tx + ',' + ty, t = lv.get(key);
-        if (t && !t.stale && (!page.pdf || t.pdfB === PdfCache.bitmap(pdfRef(page), s))) { t.used = this.frameNo; if (this._natMode || !t.cv.parentNode) this.placeTile(t, i); } else want.push([tx, ty, key]);
+        if (t && !t.stale && (!page.pdf || natPdf || t.pdfB === PdfCache.bitmap(pdfRef(page), s))) { t.used = this.frameNo; if (this._natMode || !t.cv.parentNode) this.placeTile(t, i); } else want.push([tx, ty, key]);
       }
       if (want.length > 1) { const cx = (vis.x + vis.w / 2 - o.x) * s, cy = (vis.y + vis.h / 2 - o.y) * s, dd = (w) => Math.hypot((w[0] + 0.5) * TILE - cx, (w[1] + 0.5) * TILE - cy); want.sort((a, b) => dd(a) - dd(b)); }
       const mustSync = pc.changed, moving = !!(this.gesture || this._inertia);
@@ -294,6 +296,7 @@ Object.assign(Editor, {
     /* E) durante zoom/rolagem: monta aos poucos a miniatura das páginas que entram na tela sem ter uma (fundo para não aparecer página em branco) */
     if (this._natMode) this.natScene(s, lvl); /* v1.46 */
     if (needPrev.length) { const t0 = performance.now(); for (const [page, pc] of needPrev) { const left = 4 - (performance.now() - t0); if (left <= 0.5) { allDone = false; break; } if (this.previewStep(page, pc, left)) this.attachPreview(page, pc); else allDone = false; } }
+    if (natPdf && this._shown) { try { this._pdfWait = !TracoNative.pgPdfReady(); } catch (_) {} } /* v2.19: abrir só com o PDF nativo da parte visível pronto */
     return allDone;
   },
   /* v2.3.14: blocos VELHOS (item movido/apagado) da reserva e da camada afastada são redesenhados quando a tela está parada. Antes só os

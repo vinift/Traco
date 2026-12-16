@@ -81,6 +81,12 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun pgScene(json: String) = a.page.scene(json)
     @JavascriptInterface fun pgClear() = a.page.clear()
     @JavascriptInterface fun pgStat(): String = a.page.stat()
+    /* v2.19: PDF nativo (page/PdfLayer.kt) — a página manda o arquivo uma vez (fileBegin/fileChunk + pdfKeep) e pergunta se a parte visível já está desenhada */
+    @JavascriptInterface fun pdfHas(id: String): Boolean = a.page.pdf.has(id)
+    @JavascriptInterface fun pdfList(): String = JSONArray(a.page.pdf.list()).toString()
+    @JavascriptInterface fun pdfKeep(out: Int, id: String): Boolean { val o = close(out) ?: return false; return a.page.pdf.keep(o.file, id) }
+    @JavascriptInterface fun pdfDrop(id: String) = a.page.pdf.drop(id)
+    @JavascriptInterface fun pgPdfReady(): Boolean = a.page.pdfReady()
     /* v1.46.1: print da janela inteira (WebView + página nativa; a tinta ao vivo, que é outra superfície, não entra) para o relatório de bug.
        Responde {jpg: base64} (escala 0,1–1, JPEG 72) ou {error} */
     @JavascriptInterface fun screenshot(id: Int, scale: Double) {

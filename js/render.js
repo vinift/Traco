@@ -146,11 +146,14 @@ function drawPageContent(ctx, note, page, vis, z, opts = {}) {
   if (opts.noBg) { /* só os traços (miniatura em pedaços) */ }
   else if (opts.annot) { // só as anotações (fundo transparente), para ir por cima do PDF original
     if (page.template && page.template.type !== 'blank') drawTemplate(ctx, page.template, vis, z, bounded, page.w, page.h, opts.dpr || 1);
+  } else if (bounded && opts.natPdf && page.pdf) { /* v2.19: PDF nativo por baixo — papel só fora da área do PDF (a área do PDF fica transparente) */
+    const pw = page.pdfW && page.pdfW < page.w ? page.pdfW : page.w, ph = page.pdfH && page.pdfH < page.h ? page.pdfH : page.h; ctx.fillStyle = '#ffffff';
+    if (pw < page.w) ctx.fillRect(pw, 0, page.w - pw, page.h); if (ph < page.h) ctx.fillRect(0, ph, pw, page.h - ph);
   } else if (bounded) { ctx.fillStyle = page.pdf ? '#ffffff' : tpl.paper || '#fff'; ctx.fillRect(0, 0, page.w, page.h); }
   else { ctx.fillStyle = tpl.paper || '#fff'; ctx.fillRect(vis.x, vis.y, vis.w, vis.h); }
   if (opts.annot || opts.noBg) { /* fundo já tratado */ }
   else if (page.pdf) {
-    const bmp = opts.pdfBitmap || PdfCache.bitmap(pdfRef(page), z * (opts.dpr || 1));
+    const bmp = opts.natPdf ? null : opts.pdfBitmap || PdfCache.bitmap(pdfRef(page), z * (opts.dpr || 1)); /* v2.19: com PDF nativo o pdf.js nem é chamado */
     const pw = page.pdfW && page.pdfW < page.w ? page.pdfW : page.w; /* v1.21: margem de rascunho à direita (page.pdfW = largura do PDF) */
     const ph = page.pdfH && page.pdfH < page.h ? page.pdfH : page.h; /* v1.84: rolo contínuo — o PDF ocupa só o alto da folha; embaixo, comentário (xc) e rascunho */
     if (bmp) ctx.drawImage(bmp, 0, 0, pw, ph);

@@ -109,3 +109,51 @@ NatPage.init();
   if (typeof Editor === 'undefined') return;
   for (const fn of ['close', 'detach']) { const f0 = Editor[fn]; if (typeof f0 !== 'function') continue; Editor[fn] = function (...a) { if (NatPage.on()) NatPage.clear(); return f0.apply(this, a); }; }
 })();
+
+/* ===== v2.19 — PDF nativo: o Android (PdfRenderer/PDFium, page/PdfLayer.kt) desenha o PDF da nota, só a parte visível e na resolução
+   da tela, numa thread própria; os blocos da página deixam a área do PDF transparente (drawPageContent com natPdf) e o pdf.js nem é
+   carregado. Antes, quase todo o tempo de abrir uma nota com PDF era o pdf.js desenhando a página inteira a ~2,8×.
+   O Android precisa do arquivo: vai uma vez, em pedaços (fileBegin/fileChunk + pdfKeep → filesDir/pdf/<blobId>.pdf).
+   A nota só usa o PDF nativo se TODOS os PDFs dela já estão lá (decidido ao abrir: Editor._natPdf); senão abre como antes e manda os
+   arquivos em segundo plano (vale na próxima abertura). Desliga com S.nativePdf = false (Configurações, junto do "Desenho nativo"). */
+const NatPdf = {
+  ok: new Set(), q: [], wait: new Map(), busy: false, listed: false,
+  on() { return typeof Native !== 'undefined' && Native.on && typeof TracoNative !== 'undefined' && typeof TracoNative.pdfHas === 'function' && NatPage.on() && Store.settings.nativePdf !== false; },
+  list() { if (this.listed) return; this.listed = true; try { for (const id of JSON.parse(TracoNative.pdfList())) this.ok.add(id); } catch (_) {} },
+  blobsOf(note) { const s = new Set(); for (const p of (note && note.pages) || []) { const r = p.pdf && pdfRef(p); if (r && r.blobId) s.add(r.blobId); } return [...s]; },
+  ready(note) { if (!this.on()) return false; this.list(); const b = this.blobsOf(note); return b.length > 0 && b.every((id) => this.ok.has(id)); },
+  want(note) { if (!this.on()) return; this.list(); for (const id of this.blobsOf(note)) this.push(id); },
+  /* manda o arquivo (uma vez); devolve uma promessa que resolve quando ele estiver no Android */
+  push(id) {
+    if (!this.on()) return Promise.resolve(false); this.list(); if (this.ok.has(id)) return Promise.resolve(true);
+    if (this.wait.has(id)) return this.wait.get(id).p;
+    let res; const p = new Promise((r) => { res = r; }); this.wait.set(id, { p, res }); this.q.push(id); if (!this.busy) this.run(); return p;
+  },
+  async run() {
+    this.busy = true;
+    while (this.q.length) {
+      const id = this.q.shift(); let ok = false;
+      try { ok = await this.send(id); } catch (e) { logError(e, 'PDF nativo'); }
+      if (ok) this.ok.add(id); const w = this.wait.get(id); this.wait.delete(id); if (w) w.res(ok);
+    }
+    this.busy = false;
+  },
+  async send(id) {
+    const blob = await Store.getBlob(id); if (!blob) return false;
+    const out = TracoNative.fileBegin('pdf-' + id + '.pdf', 'application/pdf'), CH = 3 * 256 * 1024;
+    for (let o = 0; o < blob.size; o += CH) {
+      while (typeof Editor !== 'undefined' && Editor.action && Editor.action.kind === 'draw') await new Promise((r) => setTimeout(r, 300)); /* não atrapalha a escrita */
+      TracoNative.fileChunk(out, Native.b64(new Uint8Array(await blob.slice(o, o + CH).arrayBuffer())));
+      await new Promise((r) => setTimeout(r, 16));
+    }
+    return !!TracoNative.pdfKeep(out, id);
+  },
+  drop(id) { if (!id || !this.ok.has(id)) return; this.ok.delete(id); try { TracoNative.pdfDrop(id); } catch (_) {} },
+  /* depois de abrir o app: manda os PDFs das últimas notas abertas (a 1ª abertura delas já sai rápida) */
+  async warm(tries = 0) {
+    if (!this.on()) { if (tries < 6) setTimeout(() => this.warm(tries + 1), 5000); return; }
+    const ids = (Store.settings.recent || []).slice(0, 6);
+    for (const nid of ids) { if (!Store.heads[nid]) continue; let n = null; try { n = await DB.get('notes', nid); } catch (_) {} if (n) for (const b of this.blobsOf(n)) await this.push(b); } /* só os metadados (sem carregar os traços) */
+  },
+};
+setTimeout(() => { try { NatPdf.warm(); } catch (_) {} }, 6000);

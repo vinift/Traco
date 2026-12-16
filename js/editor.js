@@ -71,6 +71,8 @@ const Editor = {
   /* pre (v0.25, tela dividida): { note, cam, undo, redo, fast } — troca de lado ativo sem recarregar a nota nem perder o desfazer */
   async open(id, pre) {
     const note = (pre && pre.note) || await Store.getNote(id); if (!note) { toast('Nota não encontrada'); return false; }
+    this._natPdf = typeof NatPdf !== 'undefined' && NatPdf.ready(note); /* v2.19: PDF nativo nesta nota (todos os PDFs dela já no Android) */
+    if (typeof NatPdf !== 'undefined' && !this._natPdf) setTimeout(() => { if (this.note === note) NatPdf.want(note); }, 2500); /* manda em segundo plano: vale na próxima abertura */
     this.resetTiles(); this._prevZ = undefined; this.lastInput = Date.now(); // nota recém-aberta conta como "em uso" (o backup pesado espera)
     { const L = Store.settings.tools.lasso; if (L && L.mode === 'shot') L.mode = 'free'; }
     if (this.crop) this.cancelCrop(); this.note = note; this._mg = null; this.undoStack = (pre && pre.undo) || []; this.redoStack = (pre && pre.redo) || []; this.sel = null; this.selTf = null; this.action = null; this.editingId = null; this._tg = null; /* v2.6.1 */
@@ -298,7 +300,7 @@ const Editor = {
         const x1 = Math.max(0, lv.x), y1 = Math.max(0, lv.y); lv = { x: x1, y: y1, w: Math.min(page.w, lv.x + lv.w) - x1, h: Math.min(page.h, lv.y + lv.h) - y1 };
       }
       const direct = dom || this.noTiles || (skip.size && page.elements.some((e) => skip.has(e.id))); // item sendo movido/editado nesta página: desenho direto
-      if (direct) { drawPageContent(ctx, note, page, lv, z, { dpr: d, skip }); drawPageSep(ctx, note, page, i, z * d); } /* v1.87: a linha não some ao mover */
+      if (direct) { drawPageContent(ctx, note, page, lv, z, { dpr: d, skip, natPdf: this.natPdfOn() }); drawPageSep(ctx, note, page, i, z * d); } /* v1.87: a linha não some ao mover */
       else if (!this.drawPageTiled(ctx, page, i, o, vis, st)) allDone = false;
       if (this.textEl && this.textCtx && this.textCtx.page === page && this.textCtx.el.sticky) { const te = this.textCtx.el, h = layoutText(te).h; drawElement(ctx, { ...te, text: '', spans: undefined, minH: Math.max(te.minH || te.w, h) }); } // post-it em edição
       /* v0.58: só MOVER (sem girar/escalar/editar pontos) — desenha por último e sem o recorte da página, para o item aparecer ao passar para a página vizinha */
@@ -340,6 +342,7 @@ const Editor = {
     this._drawnCam = { ...this.cam }; this._drawnComplete = allDone && !st.zooming;
     if (st.rendered && !this.inkOn) this._inkKey = null; /* blocos novos: o fundo da tela rápida precisa ser refeito */
     if (this._onDone && allDone && !st.zooming) { const f = this._onDone; this._onDone = null; setTimeout(f, 30); }
+    if (this._shown && allDone && !st.zooming && this._pdfWait) setTimeout(() => this.requestRender(), 40); /* v2.19: esperando o PDF (nativo ou pdf.js): confere de novo */
     if (this._shown && allDone && !st.zooming && !this._pdfWait) { const f = this._shown; this._shown = null; (typeof NatPage !== 'undefined' && NatPage.on() ? NatPage.fence() : Promise.resolve()).then(() => setTimeout(f, 16), f); } /* v2.18.5: primeira tela pronta (com o PDF) */
     this.evictTiles(); if (allDone && !st.zooming) { this.schedulePrefetch(); if (this.lowLat) this.inkPrepLater(); }
     if (this._lastCam !== `${this.cam.x}|${this.cam.y}|${this.cam.z}`) { this._lastCam = `${this.cam.x}|${this.cam.y}|${this.cam.z}`; this.viewDebounced(); }
