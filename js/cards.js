@@ -382,8 +382,27 @@ const Cards = {
   async goSrc(c) {
     const s = c.src || {}; if (this._study) this._study.hold(); /* v2.5.2: a página dos flashcards fica guardada (App._held) */ /* v2.3.12: guarda a sessão; volta ao fechar */
     if (s.k === 'q' && typeof Tec !== 'undefined') return Tec.openQ(s.n, s.q);
-    if (s.k === 'n' && Store.heads[s.n]) { await App.openNote(s.n); const i = Editor.note ? Editor.note.pages.findIndex((p) => p.id === s.p) : -1; if (i >= 0) Editor.goToPage(i); return; }
+    if (s.k === 'n' && Store.heads[s.n]) { await App.openNote(s.n); const i = Editor.note ? Editor.note.pages.findIndex((p) => p.id === s.p) : -1; if (i < 0) return;
+      const r = this.locate(Editor.note.pages[i], c); if (r) Editor.flashRects(i, [r], true, 'keep'); else Editor.goToPage(i); return; } /* v2.18.6: vai ao trecho do cartão (antes só ao topo da página) */
     toast('A origem deste cartão não existe mais', 2500);
+  },
+  /* v2.18.6: onde o conteúdo do cartão está na página — linhas lidas da escrita (page.ocr.lines, com posição) e caixas de texto;
+     cada palavra do cartão (4+ letras, comparada pelos 5 primeiros caracteres, sem acento) vale mais se aparece em poucas linhas
+     (rara na página) e o verso conta 1,5×; pega a melhor linha e junta as vizinhas que também combinam. null = não achou. */
+  locate(page, c) {
+    const nrm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), toks = (x) => (nrm(x).match(/[a-z0-9]{4,}/g) || []).map((w) => w.slice(0, 5));
+    const L = []; for (const l of (page.ocr && page.ocr.lines) || []) if (l && l.t && l.w > 0) L.push({ t: l.t + (l.a ? ' ' + l.a.join(' ') : ''), x: l.x, y: l.y, w: l.w, h: l.h });
+    for (const e of page.elements || []) if (e.type === 'text' && e.text && e.text.trim()) { const b = elBBox(e); if (b) L.push({ t: e.text, x: b.x, y: b.y, w: b.w, h: b.h }); }
+    if (!L.length) return null; for (const l of L) l.k = new Set(toks(l.t));
+    const want = new Map(); for (const w of toks(c.f)) want.set(w, Math.max(want.get(w) || 0, 1)); for (const w of toks(c.b)) want.set(w, Math.max(want.get(w) || 0, 1.5));
+    const df = (w) => L.reduce((n, l) => n + (l.k.has(w) ? 1 : 0), 0); const wt = new Map(); for (const [w, v] of want) { const d = df(w); if (d) wt.set(w, v / d); }
+    if (!wt.size) return null; for (const l of L) { l.s = 0; for (const [w, v] of wt) if (l.k.has(w)) l.s += v; }
+    const best = L.reduce((a, b) => (b.s > a.s ? b : a)); if (best.s < 0.9) return null;
+    L.sort((a, b) => a.y - b.y); let i0 = L.indexOf(best), i1 = i0;
+    const near = (a, b) => Math.abs(b.y - (a.y + a.h)) < Math.max(a.h, b.h) * 1.6 || Math.abs(a.y - (b.y + b.h)) < Math.max(a.h, b.h) * 1.6;
+    while (i0 > 0 && L[i0 - 1].s >= best.s * 0.35 && near(L[i0 - 1], L[i0])) i0--; while (i1 < L.length - 1 && L[i1 + 1].s >= best.s * 0.35 && near(L[i1], L[i1 + 1])) i1++;
+    const G = L.slice(i0, i1 + 1), x = Math.min(...G.map((l) => l.x)), y = Math.min(...G.map((l) => l.y)), x2 = Math.max(...G.map((l) => l.x + l.w)), y2 = Math.max(...G.map((l) => l.y + l.h));
+    return { x: x - 6, y: y - 6, w: x2 - x + 12, h: y2 - y + 12 };
   },
   edit(c, done) {
     const fIn = el('textarea', { class: 'rp-in fc-ta', rows: 3 }, c.f), bIn = el('textarea', { class: 'rp-in fc-ta', rows: 4 }, c.b);

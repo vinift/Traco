@@ -14,7 +14,7 @@ Este arquivo é o "caderno de bordo" do projeto: qualquer sessão nova, de qualq
    Se o GitHub recusar o push, a conta da sessão precisa ter o GitHub conectado com acesso ao repositório `vinift/Traco` (o Vinicius conecta em claude.ai → Configurações → Conectores / app do Claude no GitHub).
 4. Projeto em andamento: **desenho nativo da nota** (seção 3d). Veja lá qual etapa está feita e o que falta antes de mexer em `tiles.js`/`natpage.js`/`android/`.
 5. O histórico de versões está em `HISTORICO.md` — NÃO leia inteiro (é grande); procure com `grep -n` pela versão/função quando for mexer numa parte. Várias decisões foram ida-e-volta (zoom, memória, palma, rolagem) e não devem ser desfeitas sem perguntar.
-6. **Pendências (última versão: v2.18.5, 16/12/2026):**
+6. **Pendências (última versão: v2.18.6, 16/12/2026):**
    - **Abrir nota (v2.18.5, `Editor.whenShown`/`lib-hold`):** esperando o usuário testar; limite 2,5 s no `App.openNote`.
    - **Lata de tinta (v2.18.0, `js/bucket.js`):** esperando o usuário testar no tablet (frestas: `Bucket.GAP`). Ícones: um desenho = uma função (não reaproveitar ícone de outra coisa).
    - **Flashcards (v2.17.0):** estudar SÓ pelo painel inicial (o usuário pediu menos caminhos; não espalhar botões de novo). Adiantar cartões = `Cards.ahead` (nunca os vistos hoje/ontem). Esperando o usuário testar.

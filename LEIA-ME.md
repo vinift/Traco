@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.18.6
+- **📄 nota do flashcard vai direto ao trecho:** ao tocar em "📄 nota" num cartão, o app procura na página as linhas da sua escrita (e as caixas de texto) que combinam com a pergunta e a resposta, leva a tela até elas e marca em amarelo. A marca fica até você tocar com a caneta. Antes só ia para o topo da página. Se não achar, continua indo para o topo.
+
 ## Novidades da v2.18.5
 - **Abrir nota ou caderno sem pedaços:** ao tocar numa nota, a tela inicial continua na frente, com uma barrinha correndo no topo, até a primeira tela da nota estar toda desenhada, incluindo o PDF. Aí troca de uma vez. Antes aparecia uma tela preta, depois a folha vazia e o texto surgindo aos pedaços. Se demorar mais de 2,5 s, a nota abre assim mesmo.
 
