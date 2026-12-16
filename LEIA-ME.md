@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.19.1 (não precisa de APK novo)
+
+- **Pinça e rolagem mais lisas no Traço Nativo:** enquanto a nota se mexe, o vidro das barras fica sem desfoque por um instante e volta assim que a nota para. Parada, a tela fica igual a antes. Medido no tablet com a nota mais pesada (Informática, 50 páginas): quadros travados na pinça caíram de 17–25% para 5–6%, e a rolagem ficou mais rápida (10 → 6 ms por quadro).
+
 ## Novidades da v2.19.0 (precisa do APK novo do Traço Nativo)
 - **PDF nativo, mais rápido para abrir e para ler:** no Traço Nativo, quem desenha o PDF das notas e dos cadernos passa a ser o próprio Android, com o mesmo motor de PDF do Chrome (PDFium). Ele desenha só a parte que aparece na tela, na resolução da tela, sem travar o app. Antes era um leitor em JavaScript dentro do app que desenhava a página inteira em alta resolução, e era isso que fazia a abertura demorar.
 - **Primeira vez de cada PDF:** o app copia o PDF para o Android em segundo plano, logo depois de abrir a nota (as últimas notas que você abriu já são copiadas sozinhas alguns segundos depois de abrir o app). A partir da abertura seguinte, a nota já usa o PDF nativo. Cadernos de questões novos ou remontados já saem prontos.

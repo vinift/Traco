@@ -85,9 +85,13 @@ const NatPage = {
   },
   preview(pid, cv) { this.sync(cv); if (cv._npid !== pid) { cv._npid = pid; this.call('pgPrev', pid, cv._nid); } },
   frames(list) { const s = JSON.stringify(list); if (s !== this._frames) { this._frames = s; this.call('pgFrames', s); } },
-  scene(o) { this.flush(); const s = JSON.stringify(o); if (s !== this._scene) { this._scene = s; this.call('pgScene', s); } },
+  scene(o) { this.flush(); const s = JSON.stringify(o); if (s !== this._scene) { const c = o.tx + ',' + o.ty + ',' + o.z; if (this._cam && c !== this._cam) this.moving(); this._cam = c; this._scene = s; this.call('pgScene', s); } },
+  /* v2.19.1: enquanto a nota se mexe (pinça, rolagem, inércia), o vidro das barras fica sem desfoque (#editor.tr-mov, fim do app.css).
+     O backdrop-filter do WebView lê a nota nativa por baixo a cada quadro: medido no tablet (cópia da nota mais pesada, pinça 3×),
+     quadros travados 21–23% → 5–6%; parado o desfoque volta e a tela fica idêntica (0 pixels diferentes). */
+  moving() { const ed = document.getElementById('editor'); if (!ed) return; if (!this._mv) { this._mv = true; ed.classList.add('tr-mov'); } clearTimeout(this._mvT); this._mvT = setTimeout(() => { this._mv = false; ed.classList.remove('tr-mov'); }, 160); },
   /* limpar: a cena/molduras/posições saem na hora (ponte); os bitmaps com id < nid saem pelo canal, na ordem dos pixels */
-  clear() { this._hold = null; clearTimeout(this._holdT); this._scene = ''; this._frames = ''; this._fq = []; for (const cv of this._sq) cv._nq = 0; this._sq = []; if (this.port) { this.call('pgClear'); this.ctl(2, [this.nid]); } },
+  clear() { this._hold = null; clearTimeout(this._holdT); this._scene = ''; this._cam = ''; this._frames = ''; this._fq = []; for (const cv of this._sq) cv._nq = 0; this._sq = []; if (this.port) { this.call('pgClear'); this.ctl(2, [this.nid]); } },
   /* v1.46.16: resolve quando os blocos já enviados estão na tela nativa — fila vazia + resposta do Android (pgFence, APK ≥ 1.0.26), que passa
      pela mesma fila dos pixels e espera 2 quadros da PageView; APK antigo: 150 ms. Limite de 600 ms depois da fila vazia. */
   fence() {
