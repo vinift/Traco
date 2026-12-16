@@ -1268,7 +1268,8 @@ const Tec = {
   },
   /* v1.84: termos citados entre aspas no enunciado ("A expressão “bem como”…") — guardados na montagem (tq.qt); "🔎 Termos" marca onde eles aparecem no texto */
   qTerms(ln) {
-    if (!ln || !ln.length) return null; const t = ln.map((l) => (typeof l === 'string' ? l : l[3] || '')).join(' ').replace(/\s+/g, ' '), out = [], seen = new Set();
+    if (!ln || !ln.length) return null; let t = ln.map((l) => (typeof l === 'string' ? l : l[3] || '')).join(' ').replace(/\s+/g, ' '), out = [], seen = new Set();
+    { const m = [...t.matchAll(/julgue[^.:]{0,30}\bite(?:m|ns)\b/gi)].pop(); if (m) t = t.slice(m.index); } /* v2.18.4: só o item (depois de "Julgue o item…"), não as citações do texto */
     const add = (s) => { s = s.replace(/^[\s.,;:]+|[\s.,;:]+$/g, ''); const k = s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); if (s.length < 2 || /^[\d\s.,()-]+$/.test(s) || seen.has(k) || out.length >= 8) return; seen.add(k); out.push(s); };
     for (const re of [/[“"]([^”"“]{1,90})[”"]/g, /‘([^’‘]{1,70})’/g, /(?:^|[\s(])'([^']{1,60})'(?=[\s.,;:)?!]|$)/g]) { let m; while ((m = re.exec(t))) add(m[1]); }
     return out.length ? out : null;
@@ -1289,12 +1290,13 @@ const Tec = {
     const nrm = (s) => [...s].map(normCh).join(''), QO = '“"‘\'', QC = '”"’\'', isL = (c) => /[a-z0-9]/.test(c || ' ');
     const hitsOf = (piece) => PdfFind.findIn(lines, piece).filter((h) => { const nt = nrm(h.line), np = nrm(piece); return !isL(nt[h.at - 1]) && !isL(nt[h.at + np.length]); });
     const self = (h, piece) => { const b = h.line.slice(0, h.at).trimEnd(), a = h.line.slice(h.at + piece.length).trimStart(); return QO.includes(b.slice(-1)) || QC.includes(a.charAt(0)); };
-    const rects = [], miss = [];
-    for (const term of q.qt) {
+    const rects = [], miss = []; let jy = -1; for (const L of lines) if (/julgue[^.:]{0,30}\bite(?:m|ns)\b/i.test(L[0])) jy = Math.max(jy, L[1]); /* v2.18.4: onde começa o item */
+    const qtl = jy < 0 ? q.qt : q.qt.filter((term) => { const H = hitsOf(term.split(/\s*(?:\.\.\.|…)\s*/)[0].trim()); return !H.length || !H.some((h) => self(h, term)) || H.some((h) => self(h, term) && h.y >= jy); }); /* termo entre aspas só no texto (citação) = não é do item: sai (cadernos montados antes) */
+    for (const term of qtl.length ? qtl : q.qt) {
       const parts = term.split(/\s*(?:\(\s*(?:\.\.\.|…)\s*\)|\[\s*(?:\.\.\.|…)\s*\]|\.\.\.|…)\s*/).filter((s) => s.trim().length >= 2); let got = 0;
       for (const piece of parts) {
         const w = piece.trim().split(/\s+/), tries = [piece.trim()]; if (w.length > 3) tries.push(w.slice(0, 3).join(' '), w.slice(-3).join(' '));
-        for (const tr of tries) { const H = hitsOf(tr); if (!H.length) continue; let keep = H.filter((h) => !self(h, tr)); if (!keep.length) keep = H; /* só entre aspas: o próprio texto cita o trecho (ou o texto não está nesta folha) */ for (const h of keep) rects.push(h.rect); got += keep.length; if (keep.length) break; }
+        for (const tr of tries) { const H = hitsOf(tr); const S = PdfFind.findSpan(lines, tr).filter((h) => { const nt = nrm(h.line), np = nrm(tr); return !isL(nt[h.at - 1]) && !isL(nt[h.at + np.length]) && !self(h, tr); }); /* v2.18.4: termo que quebra de linha no texto */ if (!H.length && !S.length) continue; let keep = H.filter((h) => !self(h, tr)); if (!keep.length && !S.length) keep = H; /* só entre aspas: o próprio texto cita o trecho (ou o texto não está nesta folha) */ for (const h of keep) rects.push(h.rect); for (const h of S) rects.push(...h.rects); got += keep.length + S.length; if (keep.length || S.length) break; }
       }
       if (!got) miss.push(term);
     }

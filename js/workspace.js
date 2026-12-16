@@ -496,13 +496,27 @@ const PdfFind = {
   /* v1.88.1: largura de um texto numa fonte comum (só a proporção dentro do pedaço importa) */
   mw(str) { if (!str) return 0; if (!this._mc) { const c = document.createElement('canvas').getContext('2d'); c.font = '100px Arial, Helvetica, sans-serif'; this._mc = c; } return this._mc.measureText(str).width; },
   /* ocorrências de q numa página lida: [{rect, line}] */
+  /* v2.18.4: retângulo de [a, b) numa linha lida (mesma conta de posição do findIn) */
+  spanRect(L, a, b) { const [t, y, h, segs] = L, at = (i) => { let sg = segs[0]; for (const s of segs) if (s[0] <= i) sg = s; const st = t.slice(sg[0], sg[0] + sg[3]), W = this.mw(st), f = Math.min(1, Math.max(0, W > 0 ? this.mw(st.slice(0, i - sg[0])) / W : (i - sg[0]) / Math.max(1, sg[3]))); return sg[1] + sg[2] * f; };
+    const x1 = at(a), x2 = at(b); return { x: x1 - 2, y: y - 1, w: Math.max(6, x2 - x1 + 4), h: h + 2 }; },
+  /* v2.18.4: ocorrências que QUEBRAM de linha ("… Com / efeito, …"; também com hífen "autô- / noma"): [{rects, line, at}] — line = as duas linhas juntas */
+  findSpan(lines, q) {
+    const nq = [...q].map(normCh).join(''), out = []; if (nq.trim().length < 3) return out; const L = lines.slice().sort((a, b) => a[1] - b[1]);
+    for (let i = 0; i + 1 < L.length && out.length < 30; i++) {
+      const A = L[i], B = L[i + 1]; if (B[1] - A[1] > Math.max(A[2], B[2]) * 2.6 || B[1] <= A[1] + A[2] * 0.5) continue; /* linha seguinte de verdade */
+      const t1 = A[0].replace(/\s+$/, ''), hy = /[A-Za-zÀ-ÿ]-$/.test(t1) && /^[a-zà-ÿ]/.test(B[0]), j1 = hy ? t1.slice(0, -1) : t1, o2 = hy ? j1.length : j1.length + 1, line = hy ? j1 + B[0] : j1 + ' ' + B[0];
+      const nt = [...line].map(normCh).join(''); let k = nt.indexOf(nq, Math.max(0, j1.length - nq.length));
+      while (k >= 0 && k < j1.length && out.length < 30) { const e = k + nq.length; if (e > o2) out.push({ rects: [this.spanRect(A, k, Math.min(j1.length, A[0].length)), this.spanRect(B, 0, e - o2)], line, at: k }); k = nt.indexOf(nq, k + 1); }
+    }
+    return out;
+  },
   findIn(lines, q) {
     const nq = [...q].map(normCh).join(''), out = []; if (!nq.trim()) return out;
     for (const [t, y, h, segs] of lines) {
       const nt = [...t].map(normCh).join(''); let k = nt.indexOf(nq);
       while (k >= 0 && out.length < 30) {
         const at = (i) => { let sg = segs[0]; for (const s of segs) if (s[0] <= i) sg = s; const st = t.slice(sg[0], sg[0] + sg[3]), W = this.mw(st), f = Math.min(1, Math.max(0, W > 0 ? this.mw(st.slice(0, i - sg[0])) / W : (i - sg[0]) / Math.max(1, sg[3]))); return sg[1] + sg[2] * f; }; /* v1.88.1: posição pela LARGURA das letras (antes pela contagem: o destaque saía deslocado) */
-        const x1 = at(k), x2 = at(k + nq.length); out.push({ rect: { x: x1 - 2, y: y - 1, w: Math.max(6, x2 - x1 + 4), h: h + 2 }, line: t, at: k }); k = nt.indexOf(nq, k + 1);
+        const x1 = at(k), x2 = at(k + nq.length); out.push({ rect: { x: x1 - 2, y: y - 1, w: Math.max(6, x2 - x1 + 4), h: h + 2 }, line: t, at: k, y }); k = nt.indexOf(nq, k + 1);
       }
     }
     return out;

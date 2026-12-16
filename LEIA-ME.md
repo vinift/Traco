@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.18.4
+- **🔎 Termos acha o trecho quando ele quebra de linha:** se o termo citado no item começa no fim de uma linha do texto e termina na seguinte (por exemplo, "Com / efeito" ou "ao agir de / forma autônoma"), agora ele é marcado nas duas linhas. Vale também para palavra quebrada com hífen.
+- **🔎 Termos só marca os termos do item:** citações entre aspas que fazem parte do próprio texto (por exemplo, "torpor vegetativo, instinto e inteligência") não entram mais. Vale também para os cadernos que você já montou.
+
 ## Novidades da v2.18.3
 - **Linha pontilhada de dividir não é mais selecionável:** nos cadernos de questões, a linha "┄ Dividir" dos itens do grupo e os avisos dela ("↑ vai para todos os itens…", "↓ só deste item") não são mais pegos ao tocar com o dedo, ao segurar o dedo ou com a caneta. Continuam só mudando pela pílula "┄ Dividir / Tirar linha".
 
