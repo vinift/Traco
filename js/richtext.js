@@ -454,7 +454,7 @@ Object.assign(Editor, {
     const w = this.toWorld(p.x, p.y), pi = this.pageIndexAt(w.x, w.y, true); if (pi < 0) return {};
     const page = this.note.pages[pi], l = this.local(pi, w.x, w.y), tol = 10 / this.cam.z;
     const canLocked = (Store.settings.tools.lasso || {}).locked;
-    const els = [...page.elements].reverse().filter((e) => e.type !== 'stroke' && (!e.lock || canLocked) && !(noTable && e.type === 'table'));
+    const els = [...page.elements].reverse().filter((e) => e.type !== 'stroke' && (!e.lock || canLocked) && !(noTable && e.type === 'table') && !uiTag(e)); /* v2.18.3: peças do app (linha pontilhada de dividir, pílulas) nunca são selecionadas */
     /* v1.87: com o dedo, forma só pela LINHA (com folga de 18 px de tela) — a palma apoiada dentro de um retângulo não o seleciona mais */
     const ftol = 18 / this.cam.z, hitF = (e) => (finger && e.type === 'shape' ? hitElement({ ...e, fill: null }, l.x, l.y, ftol) : hitElement(e, l.x, l.y, tol));
     let hit = els.find(hitF);

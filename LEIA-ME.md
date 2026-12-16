@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.18.3
+- **Linha pontilhada de dividir não é mais selecionável:** nos cadernos de questões, a linha "┄ Dividir" dos itens do grupo e os avisos dela ("↑ vai para todos os itens…", "↓ só deste item") não são mais pegos ao tocar com o dedo, ao segurar o dedo ou com a caneta. Continuam só mudando pela pílula "┄ Dividir / Tirar linha".
+
 ## Novidades da v2.18.2
 - **Barra de progresso dos cadernos:** ao reorganizar, adicionar questões, trazer questões das aulas ou montar o caderno de erros, a barra mostra o andamento da tarefa inteira, sem voltar ao 0% a cada etapa. Ler os PDFs vai até a metade, montar as questões até 85%, e abrir o caderno pronto completa. Embaixo da barra continua aparecendo o que está sendo feito agora (por exemplo, "Montando a questão 30 de 120").
 

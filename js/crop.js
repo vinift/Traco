@@ -852,7 +852,7 @@ Object.assign(Editor, {
   },
   wordAt(words, l, pad) { let best = null, bd = Infinity; for (const w of words) { const p = Math.max(pad, w.hm * 0.2); if (l.x < w.x1 - p || l.x > w.x2 + p || l.y < w.y1 - p || l.y > w.y2 + p) continue; const d = Math.hypot(l.x - (w.x1 + w.x2) / 2, l.y - (w.y1 + w.y2) / 2); if (d < bd) { bd = d; best = w; } } return best; },
   /* v1.61: o segurar com o dedo também pega formas (colchete/reta/linha com cantos do segurar para forma, atalhos rápidos) */
-  holdShapes(page) { return page.elements.filter((e) => e.type === 'shape' && !e.lock); },
+  holdShapes(page) { return page.elements.filter((e) => e.type === 'shape' && !e.lock && !uiTag(e)); }, /* v2.18.3: sem as peças do app (linha pontilhada de dividir) */
   shapeAt(shapes, l, tol, skip) { let best = null, bd = Infinity; for (const e of shapes) { if (skip && skip.has(e.id)) continue; if (!hitElement(e, l.x, l.y, tol)) continue; const b = elBBox(e), d = b.w * b.h; if (d < bd) { bd = d; best = e; } } return best; },
   addShapeSel(s, e) { s.ids.add(e.id); if (e.qg) for (const o of s.page.elements) if (o.qg === e.qg && !o.lock) s.ids.add(o.id); },
   wordSelStart(g) {
