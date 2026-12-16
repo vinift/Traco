@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.18.4',
+  version: '2.18.5',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -113,16 +113,18 @@ const App = {
     try {
       if (Editor.note && Editor.note.id !== id) await Editor.close(); // trocar de nota direto: fecha a anterior direito
       { const sp = $$('body > .settings-page'); if (sp.length) { this._held = (this._held || []).concat(sp); for (const x of sp) x.remove(); } } /* v2.5.2: telas abertas (aba IA, flashcards, revisão, relatório…) ficam guardadas e voltam ao fechar a nota */
-      $('#library').classList.add('hidden'); $('#editor').classList.remove('hidden');
+      const lib = $('#library'), hold = !lib.classList.contains('hidden'); /* v2.18.5: a tela inicial fica na frente até a nota estar desenhada (antes: tela preta, folha vazia e o PDF aos pedaços) */
+      if (hold) lib.classList.add('lib-hold'); else lib.classList.add('hidden'); $('#editor').classList.remove('hidden');
       await new Promise((r) => requestAnimationFrame(r));
-      if (!(await Editor.open(id))) { Library.show(); return this.unhold(); }
+      if (!(await Editor.open(id))) { lib.classList.remove('lib-hold'); Library.show(); return this.unhold(); }
       Nav.push('note'); QuickSwitch.touch(id); SplitView.visible(true);
       if (typeof Tec !== 'undefined') Tec.check(Editor.note); /* v1.21: reconhece caderno do TEC Concursos */
       try { if (typeof Tables !== 'undefined' && Tables.upNote(Editor.note)) { Editor.markChanged(); Editor.requestRender(); } } catch (e) { logError(e, 'tabelas antigas'); } /* v2.6: tabelas antigas → formato novo */
       try { localStorage.setItem('traco-last-note', id); } catch (_) {} // ao voltar para o app, reabre aqui
       if (focus) setTimeout(() => Editor.focusElement(focus[0], focus[1]), 60);
+      if (hold) { await Editor.whenShown(2500); lib.classList.add('hidden'); }
     } catch (e) { logError(e, 'abrir nota'); toast('Erro ao abrir a nota: ' + e.message, 4000); Editor.note = null; Library.show(); this.unhold(); }
-    finally { this._busy = false; }
+    finally { this._busy = false; $('#library').classList.remove('lib-hold'); }
   },
   unhold() { const H = this._held; this._held = null; if (!H) return; for (const x of H) document.body.append(x); try { if (typeof Cards !== 'undefined') Cards.refresh(); } catch (_) {} },
   async closeNote() {

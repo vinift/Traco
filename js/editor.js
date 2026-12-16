@@ -119,6 +119,8 @@ const Editor = {
     return w;
   },
   /* chama fn quando os blocos da tela ficarem prontos (ou depois de ms, o que vier antes) */
+  /* v2.18.5: espera a primeira tela da nota ficar toda desenhada (blocos + PDF na resolução certa; no nativo, até a página nativa mostrar), no máx. ms */
+  whenShown(ms = 1500) { return new Promise((res) => { let ok = false; const f = () => { if (ok) return; ok = true; if (this._shown === f) this._shown = null; res(); }; this._shown = f; setTimeout(f, ms); this.requestRender(); }); },
   onDone(fn, ms = 1500) { this._onDone = fn; setTimeout(() => { if (this._onDone === fn) { this._onDone = null; fn(); } }, ms); },
   markChanged() {
     if (!this.note) return;
@@ -338,6 +340,7 @@ const Editor = {
     this._drawnCam = { ...this.cam }; this._drawnComplete = allDone && !st.zooming;
     if (st.rendered && !this.inkOn) this._inkKey = null; /* blocos novos: o fundo da tela rápida precisa ser refeito */
     if (this._onDone && allDone && !st.zooming) { const f = this._onDone; this._onDone = null; setTimeout(f, 30); }
+    if (this._shown && allDone && !st.zooming && !this._pdfWait) { const f = this._shown; this._shown = null; (typeof NatPage !== 'undefined' && NatPage.on() ? NatPage.fence() : Promise.resolve()).then(() => setTimeout(f, 16), f); } /* v2.18.5: primeira tela pronta (com o PDF) */
     this.evictTiles(); if (allDone && !st.zooming) { this.schedulePrefetch(); if (this.lowLat) this.inkPrepLater(); }
     if (this._lastCam !== `${this.cam.x}|${this.cam.y}|${this.cam.z}`) { this._lastCam = `${this.cam.x}|${this.cam.y}|${this.cam.z}`; this.viewDebounced(); }
   },

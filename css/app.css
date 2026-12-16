@@ -2495,3 +2495,8 @@ html.booting,html.booting body{background:var(--home)}
 .spl-cv.del { border-color: #e5484d; opacity: .55; }
 .spl-diag { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line, rgba(0,0,0,.1)); display: flex; flex-direction: column; gap: 3px; opacity: .8; }
 .spl-diag small { font-size: 11.5px; line-height: 1.3; }
+
+/* v2.18.5: abrir nota — a tela inicial fica por cima (sem toques) até a 1ª tela da nota estar desenhada; barrinha correndo no topo */
+#library.lib-hold { position: fixed; inset: 0; z-index: 900; background: var(--bg); pointer-events: none; }
+#library.lib-hold::after { content: ''; position: fixed; top: 0; left: 0; height: 3px; width: 35%; background: var(--accent, #1c6b80); border-radius: 0 3px 3px 0; animation: libHold 0.9s ease-in-out infinite; z-index: 901; }
+@keyframes libHold { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }

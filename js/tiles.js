@@ -264,7 +264,7 @@ Object.assign(Editor, {
       if (show) { b.style.transform = Math.abs(s / L - 1) < 1e-6 ? '' : `scale(${s / L})`; b.style.zIndex = L === this._curLvl && lvl != null ? 3 : L === this._curLvl || L === this._fbLvl ? 2 : 1; }
       if (!b.childElementCount && L !== this._curLvl && L !== this._fbLvl && L !== this._ovLvl && L !== this._ovNext) { b.remove(); this.wLevels.delete(L); }
     }
-    let allDone = true, fbNeeded = false; const needPrev = [];
+    let allDone = true, fbNeeded = false; const needPrev = []; this._pdfWait = false; /* v2.18.5: alguma página visível ainda sem o PDF na resolução certa (abrir só quando chegar) */
     n.pages.forEach((page, i) => {
       const o = this.layout[i]; if (!inf && !rectsHit({ x: o.x, y: o.y, w: page.w, h: page.h }, vis)) return;
       const pc = this.pageCache(page); this.attachPreview(page, pc); this.keepVisible(pc, page, o, vis);
@@ -275,7 +275,7 @@ Object.assign(Editor, {
       const lv = pc.levels.get(lvl) || (pc.levels.set(lvl, new Map()), pc.levels.get(lvl));
       const x0 = Math.max(inf ? -Infinity : 0, vis.x - o.x), y0 = Math.max(inf ? -Infinity : 0, vis.y - o.y), x1 = Math.min(inf ? Infinity : page.w, vis.x - o.x + vis.w), y1 = Math.min(inf ? Infinity : page.h, vis.y - o.y + vis.h);
       if (x1 <= x0 || y1 <= y0) return;
-      const want = [];
+      const want = []; if (page.pdf && !PdfCache.bmps.has(PdfCache.key(pdfRef(page), PdfCache.bucket(s)))) { PdfCache.bitmap(pdfRef(page), s); this._pdfWait = true; }
       for (let ty = Math.floor((y0 * s) / TILE); ty <= Math.floor((y1 * s - 0.001) / TILE); ty++) for (let tx = Math.floor((x0 * s) / TILE); tx <= Math.floor((x1 * s - 0.001) / TILE); tx++) {
         const key = tx + ',' + ty, t = lv.get(key);
         if (t && !t.stale && (!page.pdf || t.pdfB === PdfCache.bitmap(pdfRef(page), s))) { t.used = this.frameNo; if (this._natMode || !t.cv.parentNode) this.placeTile(t, i); } else want.push([tx, ty, key]);
