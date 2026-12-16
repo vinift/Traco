@@ -62,10 +62,12 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
     @Volatile var curL = 0.0; private set
     @Volatile private var fbL = 0.0
     @Volatile private var curDone = false
+    @Volatile private var prevL = 0.0 // nível anterior (mesmo incompleto): fica por baixo até o novo cobrir — senão aparecia a miniatura borrada
+    @Volatile private var ovL = 0.0 // v2.20: camada "afastada" (metade do zoom, página atual inteira + 2× a tela), como a qualidade alta da web
     @Volatile private var readyFlag = false
     @Volatile private var applied = 0 // última sequência aplicada
     private val ZOOM_MS = 120L
-    private val CAP = 80 // blocos de 1 MB (medido: com 170 a memória de desenho passava de 0,7 GB; a tela cheia usa ~24–40)
+    private val CAP = 110 // v2.20: + camada afastada (~12–30 blocos); blocos de 1 MB (medido: com 170 a memória de desenho passava de 0,7 GB; a tela cheia usa ~24–40)
     private val PREV_CAP = 8
 
     private val th = HandlerThread("traco-ink").apply { start() }
@@ -213,7 +215,7 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
         val now = SystemClock.uptimeMillis()
         val s = (v.z * v.d).toDouble()
         val zooming = now - sChangedAt < ZOOM_MS
-        if (!zooming) { val L = round5(s); if (L != curL) { if (curL != 0.0 && (curDone || fbL == 0.0)) fbL = curL; curL = L; curDone = false } }
+        if (!zooming) { val L = round5(s); if (L != curL) { if (curL != 0.0 && (curDone || fbL == 0.0)) fbL = curL; prevL = curL; curL = L; curDone = false } }
         val L = curL
         if (L <= 0.0) { readyFlag = false; return }
         val sc = s / L
@@ -254,6 +256,26 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
             val pv = synchronized(lk) { prevs[pg.num] }
             if (pv == null || pv.stale) consider(Job(pg, 0.0, 0, 0, true, (if (visible) 2e6 else 4e6) + Math.abs((py0 + py1) / 2 - cy)))
         }
+        /* camada afastada: com o nível atual pronto e parado, metade do zoom cobrindo a página do meio da tela inteira + a área em volta (2× a tela) */
+        val oL = round5(L * 0.5)
+        if (oL >= 0.45 * v.d) {
+            val ow = (vx1 - vx0); val oh = (vy1 - vy0); val osc = s / oL
+            for ((f, pg) in vfs) {
+                val bx = Math.round(f.x * oL).toDouble(); val by = Math.round(f.y * oL).toDouble()
+                val ntx = Math.ceil(pg.w * oL / 512.0).toInt(); val nty = Math.ceil(pg.h * oL / 512.0).toInt()
+                val py0 = offY + f.y * v.z * v.d; val py1 = py0 + f.h * v.z * v.d
+                val center = py0 <= cy && py1 >= cy
+                val a0 = if (center) 0.0 else ((vx0 - ow * 0.5 - offX) / osc - bx) / 512.0; val a1 = if (center) ntx.toDouble() else ((vx1 + ow * 0.5 - offX) / osc - bx) / 512.0
+                val b0 = if (center) 0.0 else ((vy0 - oh * 0.5 - offY) / osc - by) / 512.0; val b1 = if (center) nty.toDouble() else ((vy1 + oh * 0.5 - offY) / osc - by) / 512.0
+                for (ty in Math.max(0, Math.floor(b0).toInt())..Math.min(nty - 1, Math.floor(b1 - 1e-9).toInt())) for (tx in Math.max(0, Math.floor(a0).toInt())..Math.min(ntx - 1, Math.floor(a1 - 1e-9).toInt())) {
+                    val k = TK(pg.num, oL, tx, ty); keep.add(k)
+                    val tt = synchronized(lk) { tiles[k] }
+                    if (tt != null && !tt.stale) continue
+                    if (!zooming) consider(Job(pg, oL, tx, ty, false, 5e6 + Math.hypot(offX + (bx + (tx + 0.5) * 512) * osc - cx, offY + (by + (ty + 0.5) * 512) * osc - cy)))
+                }
+            }
+            ovL = oL
+        } else ovL = 0.0
         if (zooming) { readyFlag = false } // durante o zoom: só o que falta de todo (bloco inexistente) — os prontos vão esticados
         val j = best
         if (synchronized(lk) { tiles.size } > CAP) evict(keep) // teto sempre (antes só com a fila vazia: na pinça passava de 130 blocos)
@@ -316,9 +338,10 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
             // nível atual cobre tudo o que aparece da página? então não desenha miniatura nem reserva por baixo (menos sobreposição)
             val cover = covers(num, L, fx, fy, r, s, c)
             c.save(); c.clipRect(r)
-            if (!cover) {
+            if (!cover) { // por baixo, do mais borrado ao mais nítido: miniatura → afastada → reserva → nível anterior
                 prevs[num]?.let { if (!it.bmp.isRecycled) c.drawBitmap(it.bmp, null, r, pP) }
-                if (fbL > 0.0 && fbL != L) level(c, num, fbL, fx, fy, s, offX, offY)
+                val drawn = HashSet<Double>(); drawn.add(L)
+                for (x in listOf(ovL, fbL, prevL).filter { it > 0.0 }.sortedBy { Math.abs(Math.log(it / s)) }.reversed()) if (drawn.add(x)) level(c, num, x, fx, fy, s, offX, offY)
             }
             level(c, num, L, fx, fy, s, offX, offY)
             c.restore()
