@@ -312,7 +312,7 @@ const Tec = {
      Lê log.qa (qa[8] = id do TEC, a partir da v1.22); para respostas da v1.21 (sem id), procura o id na nota quando ela é a aberta. */
   /* v1.84: revisão espaçada — por questão que já foi errada ou respondida com dúvida: errou/dúvida → volta em 1 dia; acertou sem
      dúvida → 3, depois 7, depois 15 dias, depois sai (out). Resposta certa antes do dia marcado não avança. Lido de log.qa. */
-  REV: [3, 7, 15], /* v2.13.0: sem a volta no dia seguinte (pedido de 14/12: "pule essa etapa, já para o dia 3") */
+  REV: [3, 7, 15], /* sem uso desde a v2.25.0 (FSRS no rev()); v2.13.0: sem a volta no dia seguinte (pedido de 14/12: "pule essa etapa, já para o dia 3") */
   rev() {
     const QA = (typeof StudyTimer !== 'undefined' && StudyTimer.log && StudyTimer.log.qa) || [], day = StudyTimer.dayKey(Date.now()); if (this._rev && this._rev.len === QA.length && this._rev.day === day) return this._rev.m;
     const H = new Map(); for (const x of QA) { if (x[6] !== 'tec' || !x[8]) continue; let o = H.get(x[8]); if (!o) H.set(x[8], (o = [])); o.push(x); }
@@ -322,10 +322,15 @@ const Tec = {
          dúvida); acerto com dúvida volta UMA etapa (antes zerava); acerto sem dúvida avança mesmo antes da data, se for noutro dia
          que a última resposta que contou (antes só contava depois de vencer) */
       L.sort((a, b) => a[0] - b[0]); let lb = -1; for (let i = 0; i < L.length; i++) if (!L[i][1]) lb = i; if (lb < 0) lb = L.findIndex((x) => x[5]); if (lb < 0) continue;
-      const B = L[lb], RV = (typeof PFoco !== 'undefined' && PFoco.rev(id, B[4])) || this.REV; let s = 0, due = add(B[0], RV[0]), out = false, lastD = ds(B[0]); /* v2.10.0: intervalos pelo foco (3 estrelas: mais vezes; fora do foco: uma vez só) */
-      for (let i = lb + 1; i < L.length && !out; i++) { const x = L[i];
-        if (x[5]) { s = Math.max(0, s - 1); due = add(x[0], RV[s]); lastD = ds(x[0]); }
-        else if (x[1] && (x[0] >= due || ds(x[0]) > lastD)) { s++; lastD = ds(x[0]); if (s >= RV.length) out = true; else due = add(x[0], RV[s]); } }
+      /* v2.25.0: FSRS (util.js) no lugar das etapas fixas 3/7/15. Todas as respostas da questão contam (uma nota por dia: a pior do dia —
+         errei 1, acertei com dúvida 2, acertei 3); a próxima volta é quando a chance de lembrar cai a `ret`, nunca antes de 3 dias (pedido
+         de 14/12: sem a volta no dia seguinte). Sai da revisão ("fixada") quando, depois do último erro, o próximo intervalo passa de `out`
+         dias. Foco: ★★★ ret 0,93 e out 60; fora do foco sai no 1º acerto; normal ret 0,9 e out 30. */
+      const B = L[lb], pf = typeof PFoco !== 'undefined' && PFoco.rev(id, B[4]), cfg = !pf ? { ret: 0.9, out: 30 } : pf.length === 1 ? { ret: 0.85, out: 0 } : { ret: 0.93, out: 60 };
+      const days = []; for (const x of L) { const d = ds(x[0]), g = !x[1] ? 1 : x[5] ? 2 : 3, o = days[days.length - 1]; if (o && o.d === d) o.g = Math.min(o.g, g); else days.push({ d, g }); }
+      let st = null, prev = null, gl = 0; for (const D of days) { st = FSRS.step(st, D.g, prev == null ? 0 : Math.round((D.d - prev) / 864e5)); prev = D.d; gl = D.g; }
+      const s = days.filter((D) => D.d > ds(B[0]) && D.g === 3).length; /* acertos (sem dúvida) em dias depois do último erro */
+      const iv = Math.max(3, FSRS.ivl(st.s, cfg.ret)), due = add(prev, iv), out = gl === 3 && s > 0 && (cfg.out ? iv > cfg.out : true);
       const last = L[L.length - 1]; m.set(id, { id, st: B[1] ? 'duv' : 'err', s, due, out, nE: L.filter((x) => !x[1]).length, nD: L.filter((x) => x[1] && x[5]).length, n: L.length, t: last[0], note: last[2], num: last[7], ass: last[4] || B[4] || '', subj: typeof RevPlan !== 'undefined' ? RevPlan.subjFor(id, L) : StudyTimer.ansSubj(last), fixed: s > 0 }); /* v1.86: matéria também pelo caderno / matéria do TEC */
     }
     this._rev = { len: QA.length, day, m }; return m;

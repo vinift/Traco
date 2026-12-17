@@ -71,17 +71,20 @@ const Cards = {
     const fr = (c) => c.r + c.l === 0 ? 0.6 : (now - (c.u || 0)) / Math.max(1, c.due - (c.u || 0));
     return this.D.list.filter((c) => !c.sus && !this.skd(c) && ok(c) && !(c.r + c.l > 0 && (c.u || 0) >= y0)).sort((a, b) => fr(b) - fr(a) || a.t - b.t).slice(0, n); },
 
-  /* ---------- repetição espaçada (g: 0 errei, 1 difícil, 2 bom, 3 fácil) ---------- */
+  /* ---------- repetição espaçada (g: 0 errei, 1 difícil, 2 bom, 3 fácil) ----------
+     v2.25.0: FSRS (util.js) no lugar da conta do tipo SM-2 (iv × ef). Estado em c.fs (estabilidade, dias) e c.fd (dificuldade 1–10);
+     cartão antigo sem c.fs começa de c.iv/c.ef. Pisos combinados antes continuam: novo acertado volta em ≥ 3 dias (v2.6.4), errado e
+     depois lembrado em ≥ 2 (v2.17). Errei = volta em S.fcAgain min (againMin), como antes. c.iv = intervalo dado (dias), c.ef fica parado. */
+  fsOf(c) { if (c.fs) return { s: c.fs, d: c.fd || 5 }; if (c.r + c.l === 0) return null; return { s: Math.max(c.iv || 0, 1), d: clamp(5 + (2.5 - (c.ef || 2.5)) * 5, 1, 10) }; },
   next(c, g) {
-    const iv = c.iv || 0, ef = c.ef || 2.5;
-    if (g === 0) return { iv: 0, ef: Math.max(1.3, ef - 0.2) };
-    if (g === 1) return { iv: iv ? Math.max(iv + 1, Math.round(iv * 1.2)) : 1, ef: Math.max(1.3, ef - 0.15) };
-    if (g === 2) return { iv: iv === 0 ? (c.r + c.l === 0 ? 3 : 2) : iv === 1 ? 3 : Math.max(iv + 1, Math.round(iv * ef)), ef }; /* v2.6.4: novo acertado de primeira volta em 3 dias (antes 1: a revisão do dia seguinte vinha só com os de ontem); depois de errar continua 1 */ /* v2.17: errado e lembrado volta em 2 dias (antes 1: metade da revisão do dia eram os errados de ontem) */
-    return { iv: iv === 0 ? 3 : Math.max(iv + 2, Math.round(iv * ef * 1.3)), ef: ef + 0.15 };
+    const seen = c.r + c.l > 0, t = seen && c.u ? Math.max(0, Math.round((this.d0(Date.now()) - this.d0(c.u)) / 864e5)) : 0;
+    const st = FSRS.step(this.fsOf(c), g + 1, t); if (g === 0) return { iv: 0, ef: c.ef, s: st.s, d: st.d };
+    let iv = FSRS.ivl(st.s); if (!seen) iv = Math.max(iv, g === 1 ? 1 : g === 2 ? 3 : 4); else if (!c.iv && g >= 2) iv = Math.max(iv, 2);
+    return { iv, ef: c.ef, s: st.s, d: st.d };
   },
   grade(c, g) {
     const was = c.r + c.l === 0, n = this.next(c, g), now = Date.now();
-    c.iv = n.iv; c.ef = n.ef; c.u = now; if (g === 0) { c.l = (c.l || 0) + 1; c.due = now + this.againMin() * 60000; } else { c.r = (c.r || 0) + 1; c.due = this.d0(now) + n.iv * 864e5; }
+    c.iv = n.iv; c.ef = n.ef; c.fs = n.s; c.fd = n.d; c.u = now; if (g === 0) { c.l = (c.l || 0) + 1; c.due = now + this.againMin() * 60000; } else { c.r = (c.r || 0) + 1; c.due = this.d0(now) + n.iv * 864e5; }
     if (was) { const k = this.dk(now), D = this.D; if (!D.day || D.day.d !== k) D.day = { d: k, n: 0 }; D.day.n++; }
     this.save();
   },
@@ -476,7 +479,7 @@ const Cards = {
     const turn = () => { if (!card) return; flip = !flip; inner.classList.toggle('flip', flip); };
     const fly = (dx, dy, done) => { if (!card) return done(); const c = card; card = null; const m = (c.style.transform.match(/rotate\((-?[\d.]+)deg\)/) || [])[1] || dx / 25; c.style.transition = 'transform .3s cubic-bezier(.4,0,1,1), opacity .3s'; c.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${m * 1.6}deg)`; c.style.opacity = '0'; setTimeout(done, 230); };
     const out = (g) => { const c = q[i]; if (!c || !card) return; const W = window.innerWidth;
-      hist.push({ c, s: { iv: c.iv, ef: c.ef, due: c.due, r: c.r, l: c.l, u: c.u }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), w: wait.map((x) => ({ ...x })), i, ok });
+      hist.push({ c, s: { iv: c.iv, ef: c.ef, fs: c.fs, fd: c.fd, due: c.due, r: c.r, l: c.l, u: c.u }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), w: wait.map((x) => ({ ...x })), i, ok });
       if (g > 0 && !seen.has(c.id)) ok++; seen.add(c.id);
       if (!(opt.free && g > 0 && c.r + c.l > 0 && c.due >= this.d0(Date.now()) + 864e5)) this.grade(c, g); else { c.u = Date.now(); this.save(); } /* v2.17: marca a última vez (não repete no próximo estudo livre) */ /* v2.5.1: no estudo livre, "Lembrei" num cartão que ainda não venceu não mexe na data (não infla o intervalo); "Não lembrei" conta */ if (g === 0) { q.splice(i, 1); i--; wait.push({ c, at: c.due }); } /* v2.3.6: volta pelo tempo (fora da fila até c.due) */
       const v = [[-W, 40], [0, W], [W, 40], [0, -W]][g]; fly(v[0], v[1], () => { i++; paint(); }); };

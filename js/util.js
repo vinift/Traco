@@ -385,3 +385,27 @@ const Progress = {
   /* atalho: roda fn(h) dentro de uma janela; erro → h.fail; o resumo do ok vem do retorno de fn se for texto */
   async run(title, opts, fn) { const h = this.open(title, opts); try { const r = await fn(h); if (h.st === 'run') h.ok(typeof r === 'string' ? r : opts.okMsg || ''); return r; } catch (e) { if (h.st === 'run') h.fail(e && e.message ? e.message : String(e)); throw e; } },
 };
+
+/* ===== v2.25.0: FSRS-6 (Free Spaced Repetition Scheduler, o do Anki; conta do ts-fsrs 5.4, open-spaced-repetition, pesos padrão).
+   Estado {s: estabilidade em dias, d: dificuldade 1–10}; nota 1 errei | 2 difícil | 3 bom | 4 fácil; t = dias corridos desde a última
+   revisão (0 = mesmo dia). ivl(s, ret) = dias até a chance de lembrar cair a `ret` (0,9 padrão). Usado pelos flashcards (Cards.next) e
+   pela revisão das questões (Tec.rev). */
+const FSRS = {
+  W: [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542],
+  dec() { const d = -this.W[20]; return { d, f: Math.exp(Math.log(0.9) / d) - 1 }; },
+  R(t, s) { const { d, f } = this.dec(); return Math.pow(1 + f * t / s, d); }, /* chance de lembrar depois de t dias */
+  ivl(s, ret = 0.9) { const { d, f } = this.dec(); return Math.min(36500, Math.max(1, Math.round(s / f * (Math.pow(ret, 1 / d) - 1)))); },
+  d0(g) { return this.W[4] - Math.exp((g - 1) * this.W[5]) + 1; },
+  init(g) { return { s: Math.max(this.W[g - 1], 0.1), d: clamp(this.d0(g), 1, 10) }; },
+  /* próximo estado depois de responder g com t dias desde a última vez */
+  step(st, g, t) {
+    if (!st || !st.s) return this.init(g);
+    const W = this.W, s = st.s, d = st.d, cl = (x) => clamp(x, 0.001, 36500); let ns;
+    if (t <= 0) { const k = Math.pow(s, -W[19]) * Math.exp(W[17] * (g - 3 + W[18])); ns = cl(s * (g >= 2 ? Math.max(k, 1) : k)); }
+    else { const r = this.R(t, s);
+      if (g === 1) ns = clamp(s / Math.exp(W[17] * W[18]), 0.001, cl(W[11] * Math.pow(d, -W[12]) * (Math.pow(s + 1, W[13]) - 1) * Math.exp((1 - r) * W[14])));
+      else ns = cl(s * (1 + Math.exp(W[8]) * (11 - d) * Math.pow(s, -W[9]) * (Math.exp((1 - r) * W[10]) - 1) * (g === 2 ? W[15] : 1) * (g === 4 ? W[16] : 1))); }
+    const nd = d + (-W[6] * (g - 3)) * (10 - d) / 9;
+    return { s: ns, d: clamp(W[7] * this.d0(4) + (1 - W[7]) * nd, 1, 10) };
+  },
+};

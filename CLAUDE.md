@@ -40,11 +40,13 @@ Este arquivo é o caderno de bordo: só o essencial. O detalhe de cada parte fic
 - Flashcards: estudar SÓ pelo painel inicial (não espalhar botões).
 - Previsão do traço (`S.inkPredict`) fica ligada.
 - "Minha letra" (meta 'myHand') NUNCA pode se perder (vai no backup).
+- Revisão espaçada = FSRS (v2.25, `FSRS` no util.js) em flashcards e questões; questão nunca volta antes de 3 dias; novo flashcard acertado ≥ 3 dias.
 - Tela cheia (v2.24.1): entra ao escrever com a caneta ou com toque duplo numa área vazia; sai só tocando no topo; sem botões e sem aviso.
 
 ## 3. Lançar uma versão (checklist)
 
-1. `.claude/scripts/versao.sh X.Y.Z`: troca a versão em `js/app.js`, `sw.js` e em todos os `?v=` do `index.html`, confere e roda `node --check` em tudo.
+1. (Edições com Edit/Write em `.js` já passam por `node --check` sozinhas: gatilho em `.claude/settings.json`. Edição por script/sed não passa: rode o `versao.sh` ou `node --check`.)
+   `.claude/scripts/versao.sh X.Y.Z`: troca a versão em `js/app.js`, `sw.js` e em todos os `?v=` do `index.html`, confere e roda `node --check` em tudo.
 2. Arquivo JS novo → incluir no `index.html` (na ordem certa, ver `docs/arquitetura.md`) **e** na lista `FILES` do `sw.js` (o script não faz isso).
 3. Teste no navegador com o kit (skill `testar`, `.claude/skills/testar/`).
 4. `## Novidades da vX.Y.Z` no topo das novidades do `LEIA-ME.md`, escrita para o usuário.

@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.25.0
+- **Revisão mais inteligente (FSRS, o mesmo algoritmo do Anki):** flashcards e questões erradas agora voltam quando a chance de você esquecer começa a subir, e não em prazos fixos. O que você lembra bem fica cada vez mais espaçado (menos revisões); o que você erra volta mais vezes até firmar.
+  - **Flashcards:** os cartões que você já tem continuam de onde estavam. Novo acertado continua voltando em 3 dias, e "Não lembrei" continua voltando em minutos.
+  - **Questões erradas:** nunca voltam antes de 3 dias. Uma questão errada que depois você acerta volta em 3, 3, 9 e 24 dias e então fica "fixada". Com dúvida, os prazos ficam um pouco menores. As ★★★ da PF são cobradas com mais rigor (voltam mais vezes) e as fora do foco saem no primeiro acerto, como antes.
+
 ## Novidades da v2.24.1
 - **Toque duplo entra na tela cheia:** dois toques rápidos com o dedo numa área vazia da folha também entram na tela cheia (para sair, continua o toque no topo).
 - Saiu o aviso que aparecia ao entrar na tela cheia.
