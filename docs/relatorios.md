@@ -1,0 +1,11 @@
+# Relatórios de problema (bug) do usuário
+
+(Movido do CLAUDE.md em 17/12/2026, v2.24.0. Leia quando a tarefa mexer nesta parte; ao mudar regra/arquitetura daqui, atualize ESTE arquivo.)
+
+## 2b. Como receber os relatórios de problema (bug) do usuário — vale para qualquer conta
+
+O usuário relata problemas pelo app: toque com 4 dedos na nota, ou ⋯ → "Relatar problema visual". Cada relatório é um JSON com o estado, os eventos dos últimos 30 s e, no app nativo, um print da tela. Ele chega por um destes caminhos:
+1. **Google Drive (v1.46.1, automático):** pasta "Traço Notas › Relatórios de problema" no Drive do usuário, com `traco-bug-AAAA-MM-DD-HHMMSS-xxxx.json` e o print `.jpg` do mesmo nome. Se a sessão tiver o conector do Google Drive, procure por nome (`traco-bug-`) e leia o mais recente. Envio automático só com o backup no Drive conectado; interruptor `S.bugDrive`; botão "Drive" na lista para reenviar.
+2. **Sem conector do Drive:** peça ao usuário para abrir Configurações → Avançado → Diagnóstico e tocar em "Copiar" (o JSON sem o print, para colar na conversa) ou "Compartilhar" (o arquivo `.json` com o print dentro, campo `print` em base64).
+3. **Prints e vídeos de exemplo** (não são relatórios): o usuário põe na raiz do Drive ("Screenshot_…_io.github.vinift.traco.nativo.jpg", "VID_….mp4"). Procure com `search_files` por `mimeType contains 'image/'` (ou `'video/'`) e `modifiedTime` recente, `orderBy: 'modifiedTime desc'`; vídeo → `ffmpeg` em quadros (tem no ambiente). Só leitura.
+4. Leitura dos campos: seção 4 (`js/bugreport.js`) e os itens do `HISTORICO.md` da v0.54, v1.2.3, v1.45.5, v1.45.10, v1.45.11 e v1.46.
