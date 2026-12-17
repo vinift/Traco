@@ -547,7 +547,7 @@ const Focus = {
     // horário/bateria voltar ao sair e bagunçava o layout. Só usa esse recurso quando aberto numa aba comum do Chrome.
     const inTab = window.matchMedia && matchMedia('(display-mode: browser)').matches && !Native.on; /* v1.0: o app nativo já é tela cheia */
     if (inTab) try { if (v && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); else if (!v && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (_) {}
-    if (v) hint('full2', 'Tela cheia ao escrever — toque no topo, onde ficam as barras, para elas voltarem', 3200); /* v2.24.0 */
+    /* v2.24.1: sem aviso ao entrar/sair (pedido) */
   },
   /* v0.29: escrevendo (barras escondidas), um toque de DEDO no topo — onde ficam as barras — traz tudo de volta na hora */
   initTopTap() {

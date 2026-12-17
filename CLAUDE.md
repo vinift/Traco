@@ -40,7 +40,7 @@ Este arquivo é o caderno de bordo: só o essencial. O detalhe de cada parte fic
 - Flashcards: estudar SÓ pelo painel inicial (não espalhar botões).
 - Previsão do traço (`S.inkPredict`) fica ligada.
 - "Minha letra" (meta 'myHand') NUNCA pode se perder (vai no backup).
-- Tela cheia (v2.24): entra ao escrever com a caneta e sai só tocando no topo; sem botões de tela cheia nem toque duplo.
+- Tela cheia (v2.24.1): entra ao escrever com a caneta ou com toque duplo numa área vazia; sai só tocando no topo; sem botões e sem aviso.
 
 ## 3. Lançar uma versão (checklist)
 

@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.24.1
+- **Toque duplo entra na tela cheia:** dois toques rápidos com o dedo numa área vazia da folha também entram na tela cheia (para sair, continua o toque no topo).
+- Saiu o aviso que aparecia ao entrar na tela cheia.
+
 ## Novidades da v2.24.0
 - **Tela cheia ao escrever:** basta começar a escrever com a caneta que a nota entra em tela cheia, e ela fica assim enquanto você escreve (as barras não voltam mais sozinhas depois de alguns segundos). Para as barras voltarem, toque com o dedo no topo, onde elas ficam.
 - Saíram o botão de tela cheia, o botão de sair no canto e o toque duplo numa área vazia. A nota sempre abre com as barras à mostra.
