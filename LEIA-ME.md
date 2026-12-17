@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.22.4
+- **Sugestões dentro da barra de espessuras:** a faixa solta (que piscava) saiu. As 3 sugestões agora ficam na parte esquerda da barra de baixo da caneta, à esquerda dos 3 pontinhos, com o mesmo visual dos botões de espessura. A melhor aparece marcada como a espessura escolhida.
+- Cada lugar tem largura fixa, então a barra não muda de tamanho quando as palavras mudam. Sem sugestão, os lugares ficam vazios.
+- Para tirar essa parte, desligue "Sugestões ao escrever" (segure o botão do corretor, ou Configurações). A barra volta a ficar como antes.
+
 ## Novidades da v2.22.3
 - **Faixa de sugestões fixa e móvel:** ela não segue mais a palavra. Fica sempre no mesmo lugar (no começo, embaixo no meio). Para mudar o lugar, arraste a própria faixa com o dedo ou a caneta, e ela fica onde você soltar.
 - Quando não há sugestão, a faixa não some: fica quase invisível no lugar, só para dar para arrastar. Ela acende de novo do mesmo jeito de antes (ao parar a caneta numa palavra).

@@ -331,6 +331,7 @@ const UI = {
       if (pt && pt.renderBar) { try { pt.renderBar(hb, Plugins.api(Editor.currentPageIndex(), pt.owner)); } catch (e) { console.error(e); } }
     }
     this.addGrip(); this.addHGrip();
+    if (t === 'pen' && typeof Spell !== 'undefined') { const sg = Spell.barEl(); if (sg) { hb.prepend(sg, el('div', { class: 'sep' })); this.placeHbar(); } } /* v2.22.4: sugestões ao escrever à esquerda da alça */
   },
   /* v1.92: botões T1 (título) e T2 (subtítulo) — cor + espessura guardadas em S.titleStyles. Tocar: a caneta passa a escrever com o
      estilo (tocar de novo volta ao de antes); segurar: escolher o estilo. O que for escrito assim entra no Meu sumário (Outline.syncTitles). */

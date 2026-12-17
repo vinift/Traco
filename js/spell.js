@@ -284,41 +284,35 @@ const Spell = {
   },
   nextOf(w) { const L = (this.lmNext && this.lmNext.get(w)) || [], U = (this.lm && this.lm.u) || {}, tot = Math.max(U[w] || 0, L.reduce((s, x) => s + x[1], 0)); return L.map(([x, n]) => [x, n / Math.max(1, tot)]).filter((x) => x[1] >= 0.05); },
 
-  /* v2.22.3: faixa FIXA e móvel (pedido 17/12: difícil ver a escrita e tocar com a faixa seguindo a palavra). Fica no #editor, no lugar escolhido
-     arrastando a própria faixa (S.splDock = {x, y}, frações da tela); sem sugestão fica bem apagada (.dim) em vez de sumir, para dar para arrastar. */
-  dock() {
-    let d = this._dock; if (d && d.isConnected) return d;
-    d = this._dock = el('div', { class: 'spl-strip dim' }); ($('#editor') || document.body).append(d);
-    let g = null;
-    d.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (g) return; const r = d.getBoundingClientRect(); g = { id: e.pointerId, x: e.clientX, y: e.clientY, l: r.left, t: r.top, mv: false, chip: e.target.closest && e.target.closest('.spl-chip') }; try { d.setPointerCapture(e.pointerId); } catch (er) {} });
-    d.addEventListener('pointermove', (e) => { if (!g || e.pointerId !== g.id) return; e.stopPropagation(); e.preventDefault(); const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.mv && Math.hypot(dx, dy) < 8) return; g.mv = true; d.classList.add('drag'); this.placeDock(g.l + dx, g.t + dy); });
-    const up = (e) => { if (!g || e.pointerId !== g.id) return; e.stopPropagation(); e.preventDefault(); const G = g; g = null; d.classList.remove('drag');
-      if (G.mv) { const r = d.getBoundingClientRect(); this.S.splDock = { x: +(r.left / innerWidth).toFixed(4), y: +(r.top / innerHeight).toFixed(4) }; Store.saveSettings(); return; }
-      if (e.type === 'pointerup' && G.chip && G.chip._k != null && this.sbar && !d.classList.contains('dim')) this.accept(G.chip._k); };
-    d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up); d.addEventListener('click', (e) => e.stopPropagation());
-    if (!this._rz) { this._rz = () => this.placeDock(); addEventListener('resize', this._rz); }
-    return d;
+  /* v2.22.4: as sugestões ficam na parte ESQUERDA da barra de espessuras (#hbar, à esquerda da alça ⋮), com o visual dela (pedido 17/12: a faixa
+     solta piscava). Toolbar.renderOptions chama barEl() com a caneta; 3 lugares de largura fixa (a barra não muda de tamanho). Sem sugestão os
+     lugares ficam vazios (.old) em vez de sumir. Desligar "Sugestões ao escrever" (S.wordComplete) tira a parte e a barra fica como antes. */
+  barEl() {
+    if (!this.compOn()) { this._bar = null; return null; }
+    const box = this._bar = el('div', { class: 'hb-sug old' });
+    for (let i = 0; i < 3; i++) { const b = el('button', { class: 'hb-sg' }); b._k = -1;
+      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
+      b.addEventListener('pointerup', (e) => { e.stopPropagation(); e.preventDefault(); if (b._k >= 0 && this.sbar && !box.classList.contains('old')) this.accept(b._k); });
+      b.addEventListener('click', (e) => e.stopPropagation()); box.append(b); }
+    this.fillBar(); return box;
   },
-  placeDock(l, t) {
-    const d = this._dock; if (!d || !d.isConnected) return; const W = innerWidth, H = innerHeight, bw = d.offsetWidth, bh = d.offsetHeight, P = this.S.splDock;
-    if (l == null) { l = P ? P.x * W : (W - bw) / 2; t = P ? P.y * H : H - bh - 72; } /* padrão: embaixo, no meio */
-    d.style.left = Math.round(clamp(l, 4, Math.max(4, W - bw - 4))) + 'px'; d.style.top = Math.round(clamp(t, 4, Math.max(4, H - bh - 4))) + 'px';
+  fillBar() {
+    const box = this._bar, S = this.sbar; if (!box) return; if (S) S.el = box; const o = S ? [S.C[1], S.C[0], S.C[2]] : [];
+    [...box.children].forEach((b, i) => { const c = o[i]; b._k = c ? S.C.indexOf(c) : -1; b.textContent = c ? (c.k === 'next' ? '→ ' + c.w : c.w) : ''; b.title = c ? c.w : '';
+      b.className = 'hb-sg' + (c && c === S.C[0] ? ' sel' : '') + (c && c.k === 'next' ? ' next' : '') + (c ? '' : ' empty'); });
+    box.classList.toggle('old', !S);
   },
   showStrip(S) {
-    this.hideStrip(); if (!S.C.length) return; this.sbar = S;
-    const o = [S.C[1], S.C[0], S.C[2]].filter(Boolean), box = this.dock(); box.textContent = '';
-    box.append(el('span', { class: 'spl-grip' }, '⋮⋮'));
-    for (const c of o) { const b = el('button', { class: 'spl-chip' + (c === S.C[0] ? ' best' : '') + (c.k === 'next' ? ' next' : '') }, c.k === 'next' ? '→ ' + c.w : c.w); b._k = S.C.indexOf(c); box.append(b); }
-    box.classList.remove('dim'); S.el = box; this.placeDock();
-    if (!this._sd) { /* v2.22.1: a caneta fecha; v2.22.2: o dedo fecha só com um TOQUE rápido fora da faixa (rolar/arrastar e pinça não fecham — a faixa acompanha a palavra) */
+    this.sbar = S.C.length ? S : null; if (!this.sbar) return this.hideStrip(); S.el = this._bar || document.createElement('i'); this.fillBar();
+    if (!this._sd) {
       const T = new Map(); let multi = false;
       this._sd = (e) => { const s = this.sbar; if (!s || !s.el || s.el.contains(e.target)) return; if (e.pointerType === 'pen') return this.hideStrip(); T.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (T.size > 1) multi = true; };
       const up = (e) => { const d = T.get(e.pointerId); T.delete(e.pointerId); const m = multi; if (!T.size) multi = false; const s = this.sbar; if (!d || m || e.type !== 'pointerup' || !s || !s.el || s.el.contains(e.target)) return;
         if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10 && performance.now() - d.t < 350) this.hideStrip(); };
       window.addEventListener('pointerdown', this._sd, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); }
   },
-  /* sem sugestão: a faixa fica apagada no lugar (full = tira de vez: sugestões desligadas) */
-  hideStrip(full) { this.sbar = null; const d = this._dock; if (!d) return; if (full) { d.remove(); this._dock = null; } else d.classList.add('dim'); },
+  /* sem sugestão: os lugares ficam vazios (full = sugestões desligadas: tira a parte da barra) */
+  hideStrip(full) { this.sbar = null; if (full) { const b = this._bar; this._bar = null; if (b) b.remove(); if (typeof UI !== 'undefined' && Editor.note) UI.renderOptions(); return; } this.fillBar(); },
   accept(k) {
     const S = this.sbar, c = S && S.C[k]; this.hideStrip(); if (!c) return; const page = this.page(S.pg); if (!page) return;
     const e0 = S.w.ids.map((id) => page.elements.find((e) => e.id === id)); if (e0.some((e) => !e)) return; /* a palavra mudou */
@@ -512,7 +506,7 @@ const Spell = {
 
   /* ---------- botão da barra (segurar) e telas ---------- */
   menu(anchor) {
-    const S = this.S, row = (t, k, sub) => { const c = el('input', { type: 'checkbox' }); c.checked = S[k] !== false; c.onchange = () => { S[k] = c.checked; Store.saveSettings(); if (!c.checked && k === 'spell') this.marks.clear(); if (!c.checked && k === 'wordComplete') this.hideStrip(true); this.syncBtn(); Editor.requestRender(); }; return el('label', { class: 'chk' }, c, el('span', {}, t, sub ? el('small', { style: { display: 'block', opacity: 0.7 } }, sub) : null)); };
+    const S = this.S, row = (t, k, sub) => { const c = el('input', { type: 'checkbox' }); c.checked = S[k] !== false; c.onchange = () => { S[k] = c.checked; Store.saveSettings(); if (!c.checked && k === 'spell') this.marks.clear(); if (k === 'wordComplete') { if (!c.checked) this.hideStrip(true); else if (Editor.note) UI.renderOptions(); } this.syncBtn(); Editor.requestRender(); }; return el('label', { class: 'chk' }, c, el('span', {}, t, sub ? el('small', { style: { display: 'block', opacity: 0.7 } }, sub) : null)); };
     const n = this.hand ? Object.values(this.hand.g).filter((a) => a.length).length : 0;
     openPop(anchor, el('div', { class: 'spl-menu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Corretor da escrita'), el('small', {}, OCR.localOn() ? (OCR.local.st === 1 ? 'lê a escrita no próprio tablet (sem internet)' : 'baixando a leitura no aparelho (Wi-Fi); até lá lê pelo Google') : 'precisa de internet (lê a escrita pelo Google)'))),
       row('Corretor', 'spell', 'ondinha vermelha na palavra errada; toque com o dedo para as sugestões'), row('Sugestões ao escrever', 'wordComplete', 'faixa fixa com até 3 palavras (completa, corrige ou sugere a próxima); toque para escrever na sua letra, arraste a faixa para mudar o lugar'),
@@ -528,7 +522,7 @@ const Spell = {
   },
   syncBtn() { const b = $('#btnSpell'); if (b) b.classList.toggle('soft-on', this.spellOn() || this.compOn()); },
   section() {
-    const S = this.S, chk = (t, k) => UI.check(t, S[k] !== false, (v) => { S[k] = v; Store.saveSettings(); if (!v) this.clearMarks(); this.syncBtn(); });
+    const S = this.S, chk = (t, k) => UI.check(t, S[k] !== false, (v) => { S[k] = v; Store.saveSettings(); if (!v) this.clearMarks(); else if (k === 'wordComplete' && Editor.note) UI.renderOptions(); this.syncBtn(); });
     return el('div', {}, chk('Corretor da escrita (ondinha vermelha na palavra manuscrita errada; botão na barra da esquerda, entre o bloqueio e a mãozinha)', 'spell'),
       chk('Sugestões ao escrever (faixa fixa com até 3 palavras, como no teclado: completa, corrige ou sugere a próxima; toque para escrever na sua letra, arraste a faixa para mudar o lugar)', 'wordComplete'),
       UI.slider('As sugestões aparecem depois de parar a caneta por', 0.1, 3, 0.05, S.completeWait ?? 1, (v) => { S.completeWait = v; Store.saveSettings(); }, (v) => String(Math.round(v * 100) / 100).replace('.', ',') + ' s') /* v2.21.1: a partir de 0,1 s (antes 0,5) */,
