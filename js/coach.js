@@ -133,8 +133,8 @@ const Coach = {
       for (const r of R) { const qi = RevPlan.qi(r.id); if (!qi || !qi.ref) continue; let tx = '';
         try { const L = (await PdfFind.readPage(qi.ref)) || []; tx = L.filter((l) => l[1] + l[2] / 2 >= qi.r[0] && l[1] + l[2] / 2 <= qi.r[1]).map((l) => l[0]).join(' ').replace(/\s+/g, ' ').trim(); } catch (_) {}
         if (tx.length < 30) continue; if (!notes.has(qi.note)) { let n = null; try { n = await DB.get('notes', qi.note); } catch (_) {} notes.set(qi.note, n); }
-        const n = notes.get(qi.note), g = n && n.tec && n.tec.gab ? n.tec.gab[qi.num] : null;
-        qs.push(`<questao k="q:${r.id}" materia="${r.subj ? r.subj.name : ''}" assunto="${(qi.ass || r.ass || '').replace(/"/g, "'")}" situacao="${r.st === 'duv' ? 'dúvida' : 'errei'}" vezes_errada="${r.nE}" revisao="${r.due <= now ? 'vencida' : 'em ' + Math.ceil((r.due - now) / day) + ' dias'}" gabarito="${g === 'C' ? 'CERTO' : g === 'E' ? 'ERRADO' : g || '?'}">\n${tx.slice(0, 1000)}\n</questao>`); }
+        const n = notes.get(qi.note), g = n && n.tec && n.tec.gab ? n.tec.gab[qi.num] : null, qd = n && n.tec && n.tec.q ? n.tec.q[qi.num] : null;
+        qs.push(`<questao k="q:${r.id}" materia="${r.subj ? r.subj.name : ''}" assunto="${(qi.ass || r.ass || '').replace(/"/g, "'")}" situacao="${r.st === 'duv' ? 'dúvida' : 'errei'}" vezes_errada="${r.nE}" revisao="${r.due <= now ? 'vencida' : 'em ' + Math.ceil((r.due - now) / day) + ' dias'}" gabarito="${g ? Cards.gabTxt(g, qd && qd.md) : '?'}">\n${Cards.clipQ(tx, 1000)}\n</questao>`); }
       out.push(`\n## Questões que errei ou marquei dúvida (${qs.length})\n` + (qs.join('\n') || '- nenhuma'));
     }
     /* flashcards */

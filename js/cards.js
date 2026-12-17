@@ -90,6 +90,9 @@ const Cards = {
   },
 
   /* ---------- juntar o que vai para a IA ---------- */
+  /* v2.25.1: gabarito por extenso (múltipla escolha: 'letra C', não 'CERTO') e texto longo da questão com o FIM (onde está o item) */
+  gabTxt(g, md) { return !g ? 'não informado' : md === 'ae' ? 'letra ' + g : g === 'C' ? 'CERTO' : g === 'E' ? 'ERRADO' : g; },
+  clipQ(t, n) { return t.length <= n ? t : t.slice(0, Math.round(n * 0.25)) + '\n[…]\n' + t.slice(-Math.round(n * 0.75)); },
   pageText(p) {
     const parts = [], fx = p.ocr && p.ocr.fix && p.ocr.fix.sig === p.ocr.sig ? p.ocr.fix.text : null; /* v2.3: leitura corrigida pela IA */ if (fx || (p.ocr && p.ocr.text)) parts.push((fx || p.ocr.text).trim());
     for (const e of p.elements || []) if (e.type === 'text' && e.text && e.text.trim()) parts.push(e.text.trim());
@@ -132,15 +135,15 @@ const Cards = {
       const key = 'q:' + r.id; if (D.src[key]) { skipped++; continue; } const qi = RevPlan.qi(r.id); if (!qi || !qi.ref) continue;
       if (++k % 10 === 0) onStep && onStep(`Lendo o texto das questões… ${k}/${R.length}`);
       let text = ''; try { const L = (await PdfFind.readPage(qi.ref)) || []; text = L.filter((l) => l[1] + l[2] / 2 >= qi.r[0] && l[1] + l[2] / 2 <= qi.r[1]).map((l) => l[0]).join('\n'); } catch (_) {}
-      if (text.replace(/\s/g, '').length < 30) continue; const n = await getN(qi.note), g = n && n.tec && n.tec.gab ? n.tec.gab[qi.num] : null;
+      if (text.replace(/\s/g, '').length < 30) continue; const n = await getN(qi.note), g = n && n.tec && n.tec.gab ? n.tec.gab[qi.num] : null, qd = n && n.tec && n.tec.q ? n.tec.q[qi.num] : null; /* v2.25.1: md 'ae' = múltipla escolha (letra C/E não é Certo/Errado) */
       const sb = r.subj && RevPlan.real(r.subj) ? r.subj.key : null;
-      all.push({ key, sig: 1, text: text.slice(0, 3500), g, st: r.st, nE: r.nE, mat: qi.mat, ass: qi.ass, src: { k: 'q', q: r.id, n: qi.note, num: qi.num }, sb });
+      all.push({ key, sig: 1, text: this.clipQ(text, 3500), g, md: qd && qd.md, st: r.st, nE: r.nE, mat: qi.mat, ass: qi.ass, src: { k: 'q', q: r.id, n: qi.note, num: qi.num }, sb });
     }
     const out = []; /* 8 questões por pedido, da mesma matéria */
     const bySb = new Map(); for (const x of all) { const s = x.sb || '~'; if (!bySb.has(s)) bySb.set(s, []); bySb.get(s).push(x); }
     for (const L of bySb.values()) for (let i = 0; i < L.length; i += 8) {
       const ch = L.slice(i, i + 8).map((x, j) => ({ ...x, i: j + 1 }));
-      const user = ch.map((x) => `<questao n="${x.i}">\nMatéria: ${x.mat || '—'}${x.ass ? ' · Assunto: ' + x.ass : ''}\nGabarito oficial: ${x.g === 'C' ? 'CERTO' : x.g === 'E' ? 'ERRADO' : x.g || 'não informado'}\nSituação: ${x.st === 'duv' ? 'acertou com dúvida' : 'errou' + (x.nE > 1 ? ` (${x.nE} vezes)` : '')}\nEnunciado:\n${x.text}\n</questao>`).join('\n\n');
+      const user = ch.map((x) => `<questao n="${x.i}">\nMatéria: ${x.mat || '—'}${x.ass ? ' · Assunto: ' + x.ass : ''}\nGabarito oficial: ${this.gabTxt(x.g, x.md)}\nSituação: ${x.st === 'duv' ? 'acertou com dúvida' : 'errou' + (x.nE > 1 ? ` (${x.nE} vezes)` : '')}\nEnunciado:\n${x.text}\n</questao>`).join('\n\n');
       out.push({ kind: 'q', label: `${ch.length} questões`, items: ch, est: ch.length * 1.3, p: AI.params(this.SYS_Q, user, this.SCHEMA, 6000) });
     }
     return { reqs: out, skipped };
@@ -221,7 +224,7 @@ const Cards = {
     '```json\n{"traco_cards":1,"cards":[{"k":"código do item","f":"frente","b":"verso"}]}\n```\n',
   haveTxt(x) { return x.have && x.have.length ? '\n<ja_existem>\n' + x.have.map((f) => '- ' + f).join('\n') + '\n</ja_existem>' : ''; },
   itemBlock(x) {
-    if (x.src.k === 'q') return `<questao k="${x.key}">\nMatéria: ${x.mat || '—'}${x.ass ? ' · Assunto: ' + x.ass : ''}\nGabarito oficial: ${x.g === 'C' ? 'CERTO' : x.g === 'E' ? 'ERRADO' : x.g || 'não informado'}\nSituação: ${x.st === 'duv' ? 'acertei com dúvida' : 'errei' + (x.nE > 1 ? ` (${x.nE} vezes)` : '')}\nEnunciado:\n${x.text}\n</questao>`;
+    if (x.src.k === 'q') return `<questao k="${x.key}">\nMatéria: ${x.mat || '—'}${x.ass ? ' · Assunto: ' + x.ass : ''}\nGabarito oficial: ${this.gabTxt(x.g, x.md)}\nSituação: ${x.st === 'duv' ? 'acertei com dúvida' : 'errei' + (x.nE > 1 ? ` (${x.nE} vezes)` : '')}\nEnunciado:\n${x.text}\n</questao>`;
     return `<pagina k="${x.key}" nota="${(x.nt || '').replace(/"/g, "'")}"${x.sn ? ` materia="${x.sn}"` : ''}${x.part ? ' trecho="novo"' : ''}>\n${x.text}${this.haveTxt(x)}\n</pagina>`;
   },
   chatParts(reqs, max = 60000) {

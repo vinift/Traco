@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.25.1
+- **Flashcards e orientação mais certos nas questões do Estratégia:** nas questões de múltipla escolha, o gabarito "C" ou "E" ia para a IA como "Certo"/"Errado". Agora vai como "letra C"/"letra E".
+- **Questões com texto longo:** o material para a IA agora inclui o fim do enunciado (onde fica o item a julgar). Antes, nas questões de Português com texto grande, o item às vezes ficava de fora e a questão não virava cartão.
+
 ## Novidades da v2.25.0
 - **Revisão mais inteligente (FSRS, o mesmo algoritmo do Anki):** flashcards e questões erradas agora voltam quando a chance de você esquecer começa a subir, e não em prazos fixos. O que você lembra bem fica cada vez mais espaçado (menos revisões); o que você erra volta mais vezes até firmar.
   - **Flashcards:** os cartões que você já tem continuam de onde estavam. Novo acertado continua voltando em 3 dias, e "Não lembrei" continua voltando em minutos.

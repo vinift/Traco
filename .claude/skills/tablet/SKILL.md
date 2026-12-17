@@ -11,43 +11,50 @@ O que muda em relação aos jeitos antigos: o material sai do app pelo depurador
 
 ## 0. Antes de tudo
 - Regras de sempre (CLAUDE.md): notas do usuário são reais. Aqui você SÓ LÊ notas e só GRAVA cartões/orientação pelo `AITools.route`. Nada de editar, mover ou apagar notas. Nada de IP/porta no repositório.
-- O usuário liga a "Depuração por Wi-Fi" no tablet e diz o endereço de conexão (IP:porta), ou usa o cabo. Se a porta mudou, peça de novo.
+- Rode `adb devices -l` ANTES de pedir o endereço: o tablet costuma já estar no cabo (USB). Só se não aparecer, peça ao usuário o endereço de conexão da "Depuração por Wi-Fi" (IP:porta; muda quando a depuração é religada).
+- No notebook o `node` não está no PATH: `. ~/android-dev/env.sh` antes de `node --check`. O `git pull` pode travar minutos (github.com às vezes não responde de lá): use `timeout 60 git fetch origin main` e repita.
 - O Traço Nativo (`io.github.vinift.traco.nativo`) precisa estar ABERTO no tablet (tela ligada).
 
-## 1. Conectar
+## 1. Conectar e rodar JS no app
 ```bash
-adb connect <ip>:<porta>      # Wi-Fi; com cabo e Wi-Fi juntos use ANDROID_SERIAL
-adb devices -l
-pid=$(adb shell pidof io.github.vinift.traco.nativo)
-adb forward tcp:9222 localabstract:webview_devtools_remote_$pid
-curl -s localhost:9222/json     # pegue o webSocketDebuggerUrl da página vinift.github.io/Traco
+adb devices -l                # cabo já serve; Wi-Fi: adb connect <ip>:<porta> (com os dois, use ANDROID_SERIAL)
+SK=~/traco-ponte/Traco/.claude/skills/tablet
+echo "return { v: App.version, notas: Object.keys(Store.heads).length };" > $SP/v.js   # $SP = scratchpad
+python3 $SK/cdp.py $SP/v.js                # confere que o app responde
 ```
-O cliente CDP em Python puro já existe em `~/traco-ponte/bench.py` (`bench3.connect()` devolve `c`, `c.ev(js)` avalia; leia o `LEIA-ME.txt` da pasta). Avaliação assíncrona: rode sem `await` e guarde o resultado numa variável global; consulte a cada 300 ms:
-```js
-window.__res = undefined; (async () => { try { window.__res = { ok: await (/* trabalho */) }; } catch (e) { window.__res = { err: String(e && e.stack || e) }; } })(); 'ok'
-```
-Depois `JSON.stringify(window.__res)` até vir algo. Textos grandes: busque em pedaços (`window.__res.ok.slice(i, i + 50000)`).
+`cdp.py` (nesta pasta, Python puro) faz o `adb forward`, acha a página do Traço, roda o arquivo `.js` como CORPO de função async (use `await` e `return`), espera o resultado e devolve `{"ok": …}` ou `{"err": …}`; com um 2º argumento grava em arquivo (para material grande). Escreva os `.js` e as saídas no scratchpad, nunca no repositório.
 
 ## 2. Flashcards
 1. Material (o mesmo que o app manda ao chat, já com as instruções e os códigos `k`):
 ```js
 await Cards.load(); const say = () => {}, reqs = [];
 const q = await Cards.qItems(say); reqs.push(...q.reqs);                         // questões erradas/dúvida (omita se o usuário não quiser)
-const ids = Object.keys(Store.heads).filter((id) => !Store.heads[id].tec && !Store.heads[id].hasPdf /* && subjectOfNote(id).name === 'Matéria' */);
+const ids = Object.keys(Store.heads).filter((id) => !Store.heads[id].tec && !Store.heads[id].hasPdf && RevPlan.real(subjectOfNote(id)) /* && subjectOfNote(id).name === 'Matéria' */);
 const n = await Cards.notesItems(ids, say); reqs.push(...n.reqs);                // notas escritas (aulas em PDF ficam fora, pedido dele)
 const D = Cards.D, S = (D.sent = D.sent || {}); for (const r of reqs) for (const x of r.items) if (x.full != null) S[x.key] = [x.full, x.sig]; await Cards.save(); // marca como enviado (igual ao chatExport)
 return Cards.chatParts(reqs);                                                    // lista de textos (cada um ≤ 60 mil letras)
 ```
-   Se `reqs` vier vazio: nada novo (tudo já virou cartão) ou a escrita ainda não foi lida pelo OCR — diga isso.
+   - O filtro `RevPlan.real(subjectOfNote(id))` = só notas dentro de pastas-matéria (o mesmo do painel "Gerar cartões" do app). Sem ele entram as notas da faculdade e cópias antigas soltas na raiz (títulos repetidos de 15/11). Para incluir outra nota, pergunte.
+   - Faça o material SEM marcar como enviado primeiro (troque a linha do `D.sent` por nada e devolva também `reqs.flatMap(r => r.items.map(x => [x.key, x.nt || x.mat, x.i, x.part, x.text.length]))` para ver o que veio). Marque como enviado no MESMO script que grava os cartões (passo 3).
+   - Se `reqs` vier vazio: nada novo (tudo já virou cartão) ou a escrita ainda não foi lida pelo OCR — diga isso.
+   - Nota com páginas que o usuário quer fora (ex.: "geralzão" no início): os itens `p:<nota>:<página>` dizem a página; pule as que ele excluir.
+   - **Questões do Estratégia** (`q:e:…`): o recorte do PDF pode trazer pedaços de outras questões. Use a questão do cabeçalho (banca/ano logo abaixo do número da aula); na dúvida sobre qual é o item, pule. Até a v2.25.0 o gabarito de múltipla escolha "C"/"E" aparecia como CERTO/ERRADO (corrigido na v2.25.1: "letra C").
+   - **Texto cortado:** até a v2.25.0 o enunciado ia só com o começo (3.500 letras) e as questões de texto longo perdiam o item. Para ver o fim: `const qi = RevPlan.qi(id); const L = await PdfFind.readPage(qi.ref); return L.filter((l) => l[1] + l[2] / 2 >= qi.r[0] && l[1] + l[2] / 2 <= qi.r[1]).map((l) => l[0]).join('\n').slice(-1500);`
+   - Itens SEM cartão não ficam marcados: voltam no próximo material. Avise isso ao relatar os ignorados.
 2. Gere os cartões seguindo `.claude/skills/flashcards/SKILL.md` (formato `{"traco_cards":1,"cards":[{k,f,b}]}`, regras de qualidade, conferir os `k` contra o material).
-3. Grave e confira:
+3. Grave e confira (no mesmo script: refaça `reqs` como no passo 1, marque o `D.sent`, depois):
 ```js
-const antes = Cards.D.list.length; const msg = await AITools.route(TEXTO_JSON); return { msg, novos: Cards.D.list.length - antes };
+const antes = Cards.D.list.length; const msg = String(await AITools.route(TEXTO_JSON)); const novos = Cards.D.list.length - antes;
+const nome = (k) => (Store.folders.find((f) => f.id === k) || {}).name || k;
+return { msg, novos, por: Cards.D.list.slice(antes).reduce((m, c) => { const s = nome(c.sb || '~'); m[s] = (m[s] || 0) + 1; return m; }, {}) };
 ```
-   Conte também por matéria: `Cards.D.list.slice(-novos).reduce((m, c) => (m[c.sb || '~'] = (m[c.sb || '~'] || 0) + 1, m), {})`. Relate ao usuário quantos entraram e quantos foram ignorados (repetidos/sem origem).
+   Gere o `TEXTO_JSON` com Python (`json.dumps` do texto do arquivo de cartões) para não quebrar aspas. Relate quantos entraram por matéria e quantos itens ficaram sem cartão (e por quê).
 
 ## 3. Orientação de revisão
-`return await Coach.build(() => {})` dá o texto do estudo (o mesmo do traco-revisao.txt). Responda seguindo `.claude/skills/revisao/SKILL.md` (JSON `traco_rev`) e grave com `AITools.route(json)`; confira com `(await DB.get('meta', 'coach')).at`.
+`return await Coach.build(() => {})` dá o texto do estudo (o mesmo do traco-revisao.txt; ~150 mil letras, grave em arquivo). Responda seguindo `.claude/skills/revisao/SKILL.md` (JSON `traco_rev`; o script de conferência de lá vale: nenhum `k` fora do material, nem os das questões que você leu no passo 2 mas que não estão neste material) e grave com `AITools.route(json)`; confira com `const c = await DB.get('meta', 'coach'); return [c.at, c.d.prioridades.length]` (a resposta fica em `c.d`).
+
+## 3b. Conferir na tela
+`adb exec-out screencap -p > $SP/tela.png` e leia a imagem. Flashcards: `Cards.tab = 'todos'; Cards.open()` (lista por matéria com o total); depois `Nav.closeTop()` para voltar à tela em que o usuário estava. A orientação: tela "Orientação da IA" (aba IA).
 
 ## 4. Ferramentas da aba IA (ocr, resumo, simulado, sumario, plano, semana, edital)
 `return await AITools.build(tipo, sel, () => {})` monta o pedido (veja em `js/aitools.js` o `sel` de cada tipo: `sel.notes` = ids das notas). Responda seguindo `.claude/skills/ia/SKILL.md` (`{"traco_ia": tipo, …}`) e grave com `AITools.route(json)`.
