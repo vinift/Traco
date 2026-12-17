@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.22.2
+
+- **Faixa de sugestões no zoom afastado:** a faixa agora acompanha o tamanho da escrita na tela. Com o zoom afastado ela fica menor e não cobre mais as linhas vizinhas (antes ficava enorme perto da letra miúda).
+- **Fechar com o dedo:** um toque rápido com o dedo fora da faixa fecha as sugestões. Rolar, arrastar a tela e fazer pinça continuam sem fechar.
+
 ## Novidades da v2.22.1
 
 - **Faixa de sugestões:** a opção mais provável (no meio) ficou bem visível, em azul-petróleo com letra branca.

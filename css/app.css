@@ -2504,7 +2504,7 @@ html.booting,html.booting body{background:var(--home)}
 html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-topright .cpill,.ch-topleft>.cbtn.round,.ch-topright>.cbtn.round){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* v2.22: faixa de sugestões ao escrever (Spell.showStrip) — como a do teclado, a melhor no meio; discreta (pedido: "menos impactante") */
 .spl-strip { position: fixed; z-index: 30; display: flex; gap: 1px; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--panel, #fff) 55%, transparent); border: 1px solid color-mix(in srgb, var(--text, #222) 8%, transparent); box-shadow: 0 1px 6px rgba(0,0,0,.06); opacity: .88; animation: tr-fade .18s ease-out; touch-action: none; user-select: none; -webkit-user-select: none; }
-.spl-chip { border: 0; background: transparent; color: color-mix(in srgb, var(--text, #222) 70%, transparent); font: inherit; font-size: 14px; padding: 5px 11px; border-radius: 999px; white-space: nowrap; min-height: 30px; }
+.spl-chip { border: 0; background: transparent; color: color-mix(in srgb, var(--text, #222) 70%, transparent); font: inherit; font-size: var(--fs, 14px); padding: .35em .8em; border-radius: 999px; white-space: nowrap; min-height: 2.1em; } /* v2.22.2: tamanho pela escrita (--fs, Spell.placeStrip) */
 .spl-chip.best { background: color-mix(in srgb, var(--accent) 88%, transparent); color: #fff; font-weight: 600; } /* v2.22.1: a melhor bem visível (o destaque suave sumia) */
 .spl-chip.best.next { color: #fff; }
 .spl-chip.next { color: color-mix(in srgb, var(--accent) 75%, transparent); }

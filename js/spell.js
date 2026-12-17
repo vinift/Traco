@@ -294,13 +294,19 @@ const Spell = {
       b.addEventListener('click', (e) => e.stopPropagation()); box.append(b); }
     box.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
     ($('#editor') || document.body).append(box); S.el = box; S.cam = ''; this.placeStrip();
-    if (!this._sd) { this._sd = (e) => { const s = this.sbar; if (e.pointerType === 'pen' && s && s.el && !s.el.contains(e.target)) this.hideStrip(); }; /* v2.22.1: só a caneta fecha; o dedo rola/arrasta a tela e a faixa acompanha a palavra (pedido: "não sumir quando mexo um pouco a tela") */ window.addEventListener('pointerdown', this._sd, true); }
+    if (!this._sd) { /* v2.22.1: a caneta fecha; v2.22.2: o dedo fecha só com um TOQUE rápido fora da faixa (rolar/arrastar e pinça não fecham — a faixa acompanha a palavra) */
+      const T = new Map(); let multi = false;
+      this._sd = (e) => { const s = this.sbar; if (!s || !s.el || s.el.contains(e.target)) return; if (e.pointerType === 'pen') return this.hideStrip(); T.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (T.size > 1) multi = true; };
+      const up = (e) => { const d = T.get(e.pointerId); T.delete(e.pointerId); const m = multi; if (!T.size) multi = false; const s = this.sbar; if (!d || m || e.type !== 'pointerup' || !s || !s.el || s.el.contains(e.target)) return;
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10 && performance.now() - d.t < 350) this.hideStrip(); };
+      window.addEventListener('pointerdown', this._sd, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); }
     const loop = () => { if (this.sbar !== S) return; this.placeStrip(); S.raf = requestAnimationFrame(loop); }; S.raf = requestAnimationFrame(loop);
   },
   placeStrip() {
     const S = this.sbar, E = Editor; if (!S || !S.el) return; const page = this.page(S.pg); if (!page || !E.note) return this.hideStrip();
     const k = E.cam.x + ',' + E.cam.y + ',' + E.cam.z; if (k === S.cam) return; S.cam = k;
     const p = this.screen(page, S.w.box.x, S.top - S.est.xh * 0.25), q = this.screen(page, S.w.box.x, S.w.box.y + S.w.box.h + S.est.xh * 0.35), r = E.stage.getBoundingClientRect(), b = S.el;
+    const fs = clamp(S.est.xh * E.cam.z * 1.15, 9, 15); if (S.fs !== fs) { S.fs = fs; b.style.setProperty('--fs', fs.toFixed(1) + 'px'); } /* v2.22.2: do tamanho da escrita na tela (print 17/12: zoom afastado → faixa gigante perto da letra miúda) */
     const bw = b.offsetWidth, bh = b.offsetHeight, below = p.y - bh < r.top + 8; /* sem espaço em cima: vai para baixo da palavra */
     b.style.left = clamp(p.x - 6, r.left + 6, Math.max(r.left + 6, r.right - bw - 6)) + 'px'; b.style.top = (below ? q.y : p.y - bh) + 'px';
     b.style.visibility = p.y < r.top - 40 || p.y > r.bottom + 40 ? 'hidden' : '';
