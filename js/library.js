@@ -565,6 +565,7 @@ async function openSettings(focus) {
   body.append(el('div', { class: 'set-sec' }, el('h3', {}, 'Diagnóstico'),
     el('p', {}, 'Se o app travar ou as barras sumirem, os erros ficam registrados aqui. Copie e me mande para eu achar a causa.'),
     S.lowLatency ? el('p', { style: { color: 'var(--danger)' } }, 'O modo de baixa latência está ligado (desde a v0.15 ele só age enquanto a caneta escreve).') : null,
+    UI.check('Enviar os erros automaticamente para o desenvolvedor (Sentry: só a mensagem do erro, a versão e o aparelho; nada das suas notas)', S.sentry !== false, (v) => { S.sentry = v; Store.saveSettings(); if (!v) ErrSend.save([]); }), /* v2.23.0 */
     errBox,
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' } },
       B('Copiar relatório', '', async () => { try { await navigator.clipboard.writeText(diagText()); toast('Relatório copiado'); } catch (_) { openModal({ title: 'Relatório', wide: true, body: el('textarea', { style: { width: '100%', height: '300px' } }, diagText()), buttons: [{ label: 'Fechar', cls: 'primary' }] }); } }),
