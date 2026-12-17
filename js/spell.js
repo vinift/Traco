@@ -126,6 +126,7 @@ const Spell = {
     if (!this.active() || !page) { this.ghost = null; return; }
     const g0 = this.ghost; if (this.ghost) { this.ghost = null; Editor.requestRender(); }
     this.load(); const b = elBBox(el), L = this._last; this._lastId = el.id;
+    if (this.hand && Editor.note && this._prunedFor !== Editor.note.id) { this._prunedFor = Editor.note.id; const nt = Editor.note; setTimeout(() => { if (Editor.note === nt) this.pruneNote(nt); this.pruneOld(); }, 4000); } /* v2.21.2 */
     if (this._pendPg && this._pendPg !== page.id && this._pend.size) this.flush(); /* outra página: confere a de antes */
     else if (L && L.pg === page.id && this._pend.size) { const th = Math.max(L.h, 6); if (b.x - L.x2 > th * 0.9 || Math.abs(b.y + b.h / 2 - L.cy) > th * 1.6 || b.x + b.w < L.x1 - th * 2) this.flush(); if (g0 && g0.pg === page.id) this.feedback(g0.word, -1); } /* começou outra palavra (v2.16: sugestão que estava na tela foi ignorada) */
     this._pend.add(el.id); this._pendPg = page.id;
@@ -172,7 +173,7 @@ const Spell = {
   judge(page, w) {
     const M = this.marks.get(page.id) || [], ids = new Set(w.items.map((o) => o.e.id)); for (let k = M.length - 1; k >= 0; k--) if (M[k].ids.some((i) => ids.has(i))) M.splice(k, 1); this.marks.set(page.id, M);
     const t = w.t; if (!t) return false;
-    if (/^[\p{L}]+$/u.test(t) && this.known(t)) { this.learn(w, t); return false; }
+    if (/^[\p{L}]+$/u.test(t) && this.known(t)) { this.learnLater(page, w, t); return false; }
     if (!this.spellOn() || !this.checkable(t) || this.known(t)) return false;
     if ((/\p{Ll}\p{Lu}/u.test(t) || this.maxGap(w) > 0.3 * w.xh) && this.glued(t)) return false; /* v2.16: duas palavras certas coladas na leitura ("doPassivo") — foi o reconhecedor que juntou */
     if (w.last && w.items.some((o) => o.e.id === this._lastId) && this.isPrefix(t)) return false; /* palavra ainda pela metade (a última que você escreveu) */
@@ -241,8 +242,8 @@ const Spell = {
     if (best && this.misread(w, best.p)) return; /* v2.16.1: a leitura perdeu letras ("Ativ" no "Ativo" → sugeria "os") */
     if (!best) return;
     let rest = best.w.slice(best.p.length); if (best.p === best.p.toUpperCase()) rest = rest.toUpperCase();
-    const est = this.est(w, best.p), st = this.styleOf(w.items), gap = (this.hand.gap || 0.22) * est.xh;
-    const sy = this.synth(rest, { x: w.x2 + gap, base: est.base, xh: est.xh, ...st }); if (!sy.els.length) return;
+    const est = this.est(w, best.p), st = this.styleOf(w.items);
+    const sy = this.synth(rest, { x: w.x2, lead: 1, base: est.base, xh: est.xh, ...st, ...this.gapOf(w, best.p, est.xh) }); if (!sy.els.length) return; /* v2.21.2: espaço da palavra que você está escrevendo */
     const b = bboxUnion(sy.els), pad = est.xh * 0.35;
     this.ghost = { pg: page.id, els: sy.els, word: best.w, box: { x: b.x - pad, y: Math.min(b.y, est.base - est.xh) - pad, w: b.w + 2 * pad, h: Math.max(b.h, est.xh) + 2 * pad } }; Editor.requestRender();
   },
@@ -332,7 +333,7 @@ const Spell = {
   replace(page, m, word) {
     const els = m.ids.map((id) => page.elements.find((e) => e.id === id)).filter(Boolean); if (!els.length) return this.drop(page, m);
     const w = { items: els.map((e) => ({ e, b: elBBox(e) })), x1: m.box.x, x2: m.box.x + m.box.w, y1: m.box.y, y2: m.box.y + m.box.h, h: m.box.h, xh: m.xh };
-    const est = this.est(w, m.word), sy = this.synth(word, { x: m.box.x, base: est.base, xh: est.xh, ...this.styleOf(w.items) }); if (!sy.els.length) return;
+    const est = this.est(w, m.word), sy = this.synth(word, { x: m.box.x, base: est.base, xh: est.xh, ...this.styleOf(w.items), ...this.gapOf(w, m.word, est.xh) }); /* v2.21.2: mesma largura por letra da palavra que você escreveu */ if (!sy.els.length) return;
     const dx = r2(sy.x2 - w.x2), ids = new Set(m.ids);
     if (dx > 0.5) { /* empurra o resto da linha para a direita (se couber na folha) */
       const after = this.pens(page).filter((e) => { if (ids.has(e.id)) return false; const b = elBBox(e), cy = b.y + b.h / 2; return b.x >= w.x2 - 0.5 && cy >= w.y1 && cy <= w.y2; });
@@ -361,7 +362,41 @@ const Spell = {
     const s = t && this.seg(w, t); if (s) return { xh: s.xh, base: s.base };
     const xh = this.xhOf(w), big = w.items.filter((o) => o.b.h >= xh * 0.5).map((o) => o.b.y + o.b.h).sort((a, b) => a - b); return { xh, base: big.length ? big[big.length >> 1] : w.y2 }; /* v2.15.5: tamanho da PRÓPRIA palavra (antes o da linha: palavra maior/menor que as vizinhas → complemento errado) */
   },
-  learn(w, t) {
+  /* v2.21.2 (pedido de 17/12: "me preocupo se está copiando letras que apaguei em seguida"): a palavra lida só vira amostra da sua letra
+     depois de 20 s, e só se TODOS os traços dela continuam na folha sem mudança (apagar, desfazer, mover ou trocar pela correção → não aprende).
+     As amostras guardam a nota (nid); ao abrir/escrever numa nota, as que vieram de traços que não existem mais nela são tiradas (pruneNote),
+     e uma vez só as antigas (sem nid) são conferidas contra todas as notas do aparelho (pruneOld). */
+  _lq: [], _lqT: 0,
+  learnLater(page, w, t) {
+    if (!this.hand || this._learned.has(w.key) || !Editor.note || w.items.some((o) => o.e.syn)) return; /* escrita gerada pelo app (sugestão/correção) não ensina a sua letra */ if (this._lq.some((q) => q.key === w.key)) return;
+    this._lq.push({ key: w.key, pid: page.id, nid: Editor.note.id, w, t, at: Date.now() }); if (this._lq.length > 60) this._lq.shift();
+    if (!this._lqT) this._lqT = setTimeout(() => this.learnFlush(), 21000);
+  },
+  learnFlush() {
+    this._lqT = 0; const now = Date.now(), keep = [];
+    for (const q of this._lq) {
+      if (now - q.at < 20000) { keep.push(q); continue; }
+      const note = Editor.note; if (!note || note.id !== q.nid) continue; /* a nota fechou: não dá para conferir, não aprende */
+      const pg = note.pages.find((p) => p.id === q.pid); if (!pg) continue; const E = new Set(pg.elements);
+      if (q.w.items.every((o) => E.has(o.e))) this.learn(q.w, q.t, q.nid); }
+    this._lq = keep; if (keep.length) this._lqT = setTimeout(() => this.learnFlush(), 5000);
+  },
+  pruneNote(note) {
+    const H = this.hand; if (!H || !note || note.pages.some((p) => !Array.isArray(p.elements))) return; const ids = new Set(); /* página sem os traços carregados: não dá para conferir */ for (const p of note.pages) for (const e of p.elements || []) ids.add(e.id); if (!ids.size) return; let n = 0;
+    for (const k of Object.keys(H.g)) { const A = H.g[k], B = A.filter((x) => x.nid !== note.id || x.src.split(',').every((i) => ids.has(i))); n += A.length - B.length; if (B.length) H.g[k] = B; else delete H.g[k]; }
+    if (n) { this.saveHand(); this.note({ t: `minha letra: ${n} amostra(s) de traços apagados removida(s)`, bad: [], n: 0 }); }
+  },
+  async pruneOld() {
+    const H = this.hand; if (!H || H.pv || this._pvBusy || !Object.values(H.g).some((A) => A.some((x) => !x.nid))) { if (H && !H.pv && !this._pvBusy) { H.pv = 1; this.saveHand(); } return; }
+    this._pvBusy = 1; const t0 = Date.now();
+    try { if (DB.mem) return; const ids = new Set(), keys = await DB.keys('pages');
+      for (let i = 0; i < keys.length; i++) { const els = await DB.get('pages', keys[i]); if (Array.isArray(els)) for (const e of els) if (e && e.id) ids.add(e.id); if (i % 20 === 19) await sleep(40); }
+      if (!ids.size) return; let n = 0;
+      for (const k of Object.keys(H.g)) { const A = H.g[k], B = A.filter((x) => x.nid || (x.t || 0) > t0 || x.src.split(',').every((i) => ids.has(i))); n += A.length - B.length; if (B.length) H.g[k] = B; else delete H.g[k]; }
+      H.pv = 1; this.saveHand(); if (n) this.note({ t: `minha letra: ${n} amostra(s) antigas de traços apagados removida(s)`, bad: [], n: 0 });
+    } catch (e) { logError(e, 'minha letra: conferir amostras antigas'); } finally { this._pvBusy = 0; }
+  },
+  learn(w, t, nid) {
     if (!this.hand || this._learned.has(w.key)) return; this._learned.add(w.key); if (this._learned.size > 2000) this._learned.clear();
     const s = this.seg(w, t); if (!s) return; const H = this.hand, G = H.g;
     s.C.forEach((k, i) => {
@@ -369,7 +404,7 @@ const Spell = {
       const st = k.items.slice().sort((a, b) => w.items.indexOf(a) - w.items.indexOf(b)).map(({ e }) => { const p = e.pts, n = p.length / 3, step = Math.max(1, Math.ceil(n / 60)), o = [];
         for (let j = 0; j < n; j += step) o.push(+((p[j * 3] - k.x1) / s.xh).toFixed(3), +((p[j * 3 + 1] - s.base) / s.xh).toFixed(3), +(p[j * 3 + 2] ?? 0.5).toFixed(2));
         if ((n - 1) % step) o.push(+((p[n * 3 - 3] - k.x1) / s.xh).toFixed(3), +((p[n * 3 - 2] - s.base) / s.xh).toFixed(3), +(p[n * 3 - 1] ?? 0.5).toFixed(2)); return o; });
-      const ew = k.items[0] && k.items[0].e.width; arr.push({ src, w: +((k.x2 - k.x1) / s.xh).toFixed(3), s: st, t: Date.now(), ...(ew ? { sw: +(ew / s.xh).toFixed(3) } : {}) }); /* v2.15.5: espessura relativa (sw) */ while (arr.length > 8) arr.shift();
+      const ew = k.items[0] && k.items[0].e.width; arr.push({ src, w: +((k.x2 - k.x1) / s.xh).toFixed(3), s: st, t: Date.now(), ...(nid ? { nid } : {}), ...(ew ? { sw: +(ew / s.xh).toFixed(3) } : {}) }); /* v2.15.5: espessura relativa (sw) */ while (arr.length > 10) arr.shift();
     });
     for (let i = 0; i + 1 < s.C.length; i++) { const g = (s.C[i + 1].x1 - s.C[i].x2) / s.xh; if (g > -0.3 && g < 1) H.gap = clamp((H.gap ?? 0.22) * 0.92 + g * 0.08, 0.04, 0.7); }
     H.n = (H.n || 0) + 1; this.saveHand();
@@ -379,7 +414,10 @@ const Spell = {
   glyph(c, sw) {
     const L = this.hand && this.hand.g[c]; if (L && L.length) { /* v2.15.5: prefere amostras escritas com espessura parecida (a letra muda de tamanho/forma com a caneta) */
       let P = L; if (sw) { const near = L.filter((x) => x.sw && Math.abs(Math.log(x.sw / sw)) < 0.35); if (near.length) P = near; }
-      const s = P[Math.floor(Math.random() * P.length)]; return { w: s.w, s: s.s }; }
+      /* v2.21.2: fora as amostras de largura estranha (letra mal separada na leitura: encavalava na palavra trocada) e mais chance para as recentes */
+      if (P.length >= 3) { const ws = P.map((x) => x.w).sort((a, b) => a - b), md = ws[ws.length >> 1], ok = P.filter((x) => Math.abs(Math.log(x.w / md)) < 0.3); if (ok.length) P = ok; }
+      let tot = 0; const wt = P.map((_, i) => (tot += i + 1, i + 1)); let r = Math.random() * tot, s = P[P.length - 1]; for (let i = 0; i < P.length; i++) { r -= wt[i]; if (r <= 0) { s = P[i]; break; } }
+      return { w: s.w, s: s.s }; }
     const f = this.fontGlyph(c); if (f) return f;
     const d = c.normalize('NFD'), b = d[0], mk = d.slice(1); if (!mk || b === c) return null;
     let g = this.glyph(b, sw); if (!g) return null; g = { w: g.w, s: g.s.slice() };
@@ -390,13 +428,25 @@ const Spell = {
     for (const m of M) for (const seg of m) { const o = []; for (let i = 0; i < seg.length; i += 2) o.push(cx + seg[i], yb + seg[i + 1], 0.5); g.s.push(o); }
     return g;
   },
+  /* v2.21.2: espaço entre letras da PRÓPRIA palavra (prints de 17/12: a sugestão saía mais espaçada que a sua letra e a correção encavalava letras).
+     Mede os espaços entre as letras que você acabou de escrever (seg); se não der para separar as letras, usa a largura da palavra ÷ letras
+     (o.pitch) para chegar à mesma largura média por letra. Sem nada disso, o espaço médio aprendido (hand.gap). */
+  gapOf(w, t, xh) {
+    const s = t && this.seg(w, t), g0 = (this.hand && this.hand.gap) || 0.22;
+    if (s && s.C.length > 1) { const G = []; for (let i = 0; i + 1 < s.C.length; i++) G.push((s.C[i + 1].x1 - s.C[i].x2) / s.xh); G.sort((a, b) => a - b); return { gap: clamp(G[G.length >> 1], -0.05, 0.7) }; }
+    const L = [...(t || '')].filter((c) => /\p{L}/u.test(c)); if (L.length >= 2 && xh > 0) { let sum = 0; for (const c of L) sum += this.typW(c); return { gap: clamp(((w.x2 - w.x1) / xh - sum) / (L.length - 1), -0.05, 0.7) }; } /* largura escrita − largura típica das suas letras = espaços */
+    return { gap: g0 };
+  },
+  typW(c) { const L = this.hand && this.hand.g[c]; if (L && L.length) { const ws = L.map((x) => x.w).sort((a, b) => a - b); return ws[ws.length >> 1]; } const f = this.fontGlyph(c) || this.glyph(c); return f ? f.w : 0.5; },
   synth(text, o) {
-    const out = [], gap = (this.hand && this.hand.gap) || 0.22; let x = o.x;
-    for (const c of text) { if (c === ' ') { x += 0.6 * o.xh; continue; } const g = this.glyph(c, o.width && o.xh ? o.width / o.xh : 0); if (!g) { x += 0.5 * o.xh; continue; }
+    const out = [], G = [...text].map((c) => (c === ' ' ? null : this.glyph(c, o.width && o.xh ? o.width / o.xh : 0)));
+    let gap = o.gap ?? ((this.hand && this.hand.gap) || 0.22);
+    let x = o.x + (o.lead ? gap * o.xh : 0), k = 0;
+    for (const c of text) { const g = G[k++]; if (c === ' ') { x += 0.6 * o.xh; continue; } if (!g) { x += 0.5 * o.xh; continue; }
       for (const s of g.s) { const pts = []; for (let i = 0; i < s.length; i += 3) pts.push(r2(x + s[i] * o.xh), r2(o.base + s[i + 1] * o.xh), s[i + 2] ?? 0.5); if (pts.length === 3) pts.push(pts[0] + 0.05, pts[1], pts[2]);
-        const e = { id: uid(), type: 'stroke', tool: 'pen', color: o.color, width: o.width, pts }; if (o.pen) e.pen = o.pen; out.push(e); }
+        const e = { id: uid(), type: 'stroke', tool: 'pen', color: o.color, width: o.width, pts, syn: 1 }; if (o.pen) e.pen = o.pen; out.push(e); }
       x += (g.w + gap) * o.xh; }
-    return { els: out, x2: x - gap * o.xh };
+    return { els: out, x2: x - gap * o.xh, gap };
   },
 
   /* ---------- desenho (Editor.draw) ---------- */

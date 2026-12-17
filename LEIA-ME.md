@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.21.2
+
+- **Sua letra com o seu espaçamento:** a sugestão do Completar palavra e a palavra trocada pelo corretor agora usam o mesmo espaço entre letras da palavra que você está escrevendo (antes usavam um espaço médio fixo: a sugestão saía mais espaçada e a correção às vezes encavalava letras).
+- **Letras mais típicas:** amostras com largura estranha (letra mal separada) ficam de fora, e as mais recentes aparecem mais.
+- **Não copia letra apagada:** a "Minha letra" só aprende uma palavra depois de 20 s, se ela continuar na folha sem mudança (apagou, desfez, moveu ou corrigiu → não aprende). Amostras que vieram de traços já apagados são tiradas sozinhas, inclusive as antigas (uma conferência única em segundo plano). A escrita gerada pelo próprio app também não ensina.
+
 ## Novidades da v2.21.1 (precisa do APK novo do Traço Nativo)
 
 - **Questões em branco ao rolar o caderno:** no caderno de questões em rolo, as questões que entravam na tela apareciam em branco (só com as pílulas Termos/PF/Rascunho) e o texto só surgia quando a rolagem parava. Agora o PDF das questões é desenhado também durante a rolagem, as questões logo acima e abaixo já ficam prontas antes de aparecer, e as que acabaram de sair da tela ficam guardadas (voltar não fica em branco).
