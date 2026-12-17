@@ -115,13 +115,6 @@ Object.assign(Editor, {
     if (r.err) return toast({ aberta: 'A área não está fechada: feche a abertura nas linhas e toque de novo', linha: 'Toque dentro da área, não em cima da linha', pequena: 'Área pequena demais', fora: 'Toque dentro da página' }[r.err] || 'Não deu para preencher', 2200);
     const el = { id: uid(), type: 'shape', kind: 'poly', closed: true, pts: r.pts, color: st.color, width: 0, fill: st.color, fillA: st.opacity ?? 0.45, bucket: 1 };
     if (r.holes && r.holes.length) el.holes = r.holes; /* v2.25.3: formas fechadas dentro da área ficam sem tinta */
-    this.recAdd(page, el, 0); this.opCommit(); this._lastFill = { page, el };
-  },
-  /* v2.25.3: logo depois de pintar, tocar noutra cor da lata troca a cor dessa área (vale enquanto a pintura for a última ação: desfazer volta a cor) */
-  recolorLastFill(c) {
-    const L = this._lastFill, op = this.undoStack && this.undoStack[this.undoStack.length - 1];
-    if (!L || this.tool !== 'fill' || !op || !op.changes.some((x) => x.el === L.el) || !L.page.elements.includes(L.el)) { this._lastFill = null; return false; }
-    if ((L.el.fill || '').toLowerCase() === (c || '').toLowerCase()) return true;
-    const n = { ...L.el, color: c, fill: c }; this.recReplace(L.page, L.el, n); this.opCommit(); this._lastFill = { page: L.page, el: n }; return true;
+    this.recAdd(page, el, 0); this.opCommit();
   },
 });

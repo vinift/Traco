@@ -1117,7 +1117,7 @@ const Editor = {
   },
   recolorSel(color) {
     const page = this.pageById(this.sel.pageId);
-    for (const e of this.selElements()) if (!e.lock && ['stroke', 'shape', 'text'].includes(e.type) && !e.sticky) { /* v1.7: post-it muda pela cor do papel */ const { fade, ...r } = e; this.recReplace(page, e, { ...r, color }); } /* v0.38: cor nova tira o degradê */
+    for (const e of this.selElements()) if (!e.lock && ['stroke', 'shape', 'text'].includes(e.type) && !e.sticky) { /* v1.7: post-it muda pela cor do papel */ const { fade, ...r } = e; this.recReplace(page, e, e.bucket ? { ...r, color, fill: color } : { ...r, color }); } /* v2.26.1: área da lata de tinta troca o preenchimento */ /* v0.38: cor nova tira o degradê */
     this.opCommit();
   },
   /* v1.84: preenchimento das formas selecionadas — patch {fill: cor|null, fillA: 0–1}; entra no desfazer */

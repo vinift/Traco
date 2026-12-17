@@ -153,9 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
-## Novidades da v2.26.0
-- **Mais cores na lata de tinta:** além das cores do marca-texto, a lata mostra as cores da caneta do grupo, abaixo de um separador.
-- **Trocar a cor depois de pintar:** logo depois de pintar uma área, toque em outra cor da lata (ou escolha uma no "+") e a área troca de cor. O desfazer volta à cor anterior. Isso vale para a última pintura; depois de outra ação, a cor escolhida fica só para a próxima pintura.
+## Novidades da v2.26.1
+- **Trocar a cor de uma área pintada:** selecione a área com o laço e toque em "Mudar cor" na barra da seleção; escolha nas suas paletas. Antes, essa troca não mudava a cor da tinta.
+- Saiu a troca de cor por toque da v2.26.0. A lata de tinta voltou a mostrar só as cores dela.
 
 ## Novidades da v2.25.3
 - **Lata de tinta sem o fio branco:** ao pintar em volta de um círculo, aparecia uma linha branca fina ligando o círculo à borda. Agora a forma de dentro fica sem tinta sem nenhuma emenda. As áreas já pintadas na v2.25.2 continuam com o fio: desfaça ou apague essa tinta e pinte de novo.
