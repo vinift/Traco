@@ -405,8 +405,7 @@ async function openSettings(focus) {
     UI.slider('O botão de avançar só aparece com zoom a partir de', 100, 1000, 50, S.advMinZ ?? 500, (v) => { S.advMinZ = v; Store.saveSettings(); if (typeof AdvBtn !== 'undefined') AdvBtn.sync(); }, (v) => v + '%'), /* v2.22.3 */
     UI.slider('Onde a última letra da linha para ao avançar (0 = na borda esquerda, 50 = no meio)', 0, 60, 5, S.advTo ?? 25, (v) => { S.advTo = v; Store.saveSettings(); }, (v) => v + '%'), /* v1.88 */
     UI.check('Avançar sozinho ao levantar a caneta perto da borda direita', !!S.autoAdvance, (v) => { S.autoAdvance = v; Store.saveSettings(); }),
-    UI.check('Esconder as barras do topo enquanto escrevo com a caneta', S.hideWhileWriting !== false, (v) => { S.hideWhileWriting = v; Store.saveSettings(); }),
-    UI.slider('Barras voltam depois de parar de escrever', 1, 15, 0.5, +S.writeHideSec || 2.5, (v) => { S.writeHideSec = v; Store.saveSettings(); }, (v) => String(v).replace('.', ',') + ' s'),
+    UI.check('Tela cheia ao escrever com a caneta (toque no topo para as barras voltarem)', S.hideWhileWriting !== false, (v) => { S.hideWhileWriting = v; Store.saveSettings(); }), /* v2.24.0: o tempo para voltar (writeHideSec) saiu */
     el('p', { class: 'muted' }, 'Tela cheia: toque duplo com o dedo numa área vazia da nota. Para trazer as barras de volta, toque no topo da tela.'),
     el('div', { class: 'field' }, el('label', {}, 'Tema do app'), th)));
   { /* v2.4.0: alinhamento novo (js/align.js), estilo Canva */

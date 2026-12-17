@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.24.0
+- **Tela cheia ao escrever:** basta começar a escrever com a caneta que a nota entra em tela cheia, e ela fica assim enquanto você escreve (as barras não voltam mais sozinhas depois de alguns segundos). Para as barras voltarem, toque com o dedo no topo, onde elas ficam.
+- Saíram o botão de tela cheia, o botão de sair no canto e o toque duplo numa área vazia. A nota sempre abre com as barras à mostra.
+- Em Configurações, a opção virou "Tela cheia ao escrever com a caneta" (desligada, a caneta não esconde nada); o tempo para as barras voltarem saiu.
+
 ## Novidades da v2.23.2
 - **Sugestões ao escrever sem piscar:** ao encostar a caneta, as sugestões não somem mais; ficam no lugar, bem apagadinhas, até chegarem as novas. Se as palavras sugeridas forem as mesmas, nada se mexe; quando mudam, a troca é suave.
 

@@ -543,12 +543,11 @@ const Focus = {
   setIcon() { const b = $('#btnFull'); if (b) { b.innerHTML = icon(this.on ? 'unfull' : 'full'); b.title = this.on ? 'Sair da tela cheia' : 'Tela cheia (esconde as barras)'; } },
   toggle(v = !this.on) {
     this.on = v; const e = this.ed(); e.classList.toggle('immersive', v); e.classList.toggle('noglass', Store.settings.glassBars === false); /* v1.36: barras em vidro na tela cheia */ e.classList.remove('peek'); this.setIcon(); if (typeof StudyTimer !== 'undefined' && StudyTimer.placePP) requestAnimationFrame(() => StudyTimer.placePP());
-    Store.settings.immersive = v; Store.saveSettings();
     // v0.15.1: no app instalado (APK/PWA) a tela já é cheia pelo sistema — mexer na "tela cheia do navegador" fazia a barra de
     // horário/bateria voltar ao sair e bagunçava o layout. Só usa esse recurso quando aberto numa aba comum do Chrome.
     const inTab = window.matchMedia && matchMedia('(display-mode: browser)').matches && !Native.on; /* v1.0: o app nativo já é tela cheia */
     if (inTab) try { if (v && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); else if (!v && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (_) {}
-    if (v) hint('full', 'Tela cheia — toque duas vezes numa área vazia (ou no botão do canto) para sair', 2600);
+    if (v) hint('full2', 'Tela cheia ao escrever — toque no topo, onde ficam as barras, para elas voltarem', 3200); /* v2.24.0 */
   },
   /* v0.29: escrevendo (barras escondidas), um toque de DEDO no topo — onde ficam as barras — traz tudo de volta na hora */
   initTopTap() {
@@ -558,7 +557,7 @@ const Focus = {
       const bar = document.querySelector('#editor .ch-topright') || document.querySelector('#editor .ch-topleft'), lim = bar ? bar.getBoundingClientRect().bottom + 14 : 90;
       if (e.clientY > lim) return;
       if (ed.classList.contains('immersive')) { /* v1.36.1: na tela cheia, um toque (sem arrastar) no topo também sai dela — menos no tempo/relógio e no botão do canto */
-        if (e.target.closest && e.target.closest('.note-timer,.note-clock,.note-pp,#btnFullExit')) return;
+        if (e.target.closest && e.target.closest('.note-timer,.note-clock,.note-pp')) return;
         this._tt = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; return;
       }
       if (!ed.classList.contains('writing')) return;
@@ -576,13 +575,15 @@ const Focus = {
   },
   restore() {
     this.initTopTap();
-    if (!$('#btnFullExit')) { const b = el('button', { id: 'btnFullExit', class: 'full-exit', title: 'Sair da tela cheia', onclick: () => this.toggle(false) }); b.innerHTML = icon('unfull'); this.ed().append(b); }
-    this.ed().classList.toggle('noglass', Store.settings.glassBars === false); glassTone(); if (Store.settings.immersive) { this.on = true; this.ed().classList.add('immersive'); } this.setIcon();
+    /* v2.24.0: sem botão de tela cheia nem botão de sair; a nota abre sempre com as barras (a tela cheia entra sozinha ao escrever) */
+    this.ed().classList.toggle('noglass', Store.settings.glassBars === false); glassTone(); this.on = false; this.ed().classList.remove('immersive', 'writing'); this.setIcon();
   },
   peek(ms = 4000) { const e = this.ed(); e.classList.add('peek'); clearTimeout(this._pT); this._pT = setTimeout(() => e.classList.remove('peek'), ms); },
   /* caneta encostou: esconde as barras (se a opção estiver ligada); voltam ~1,5 s depois de parar */
-  writing() { if (Store.settings.hideWhileWriting === false || this.on) return; clearTimeout(this._wT); this.ed().classList.add('writing'); },
-  writingEnd() { clearTimeout(this._wT); this._wT = setTimeout(() => this.ed().classList.remove('writing'), (+Store.settings.writeHideSec || 2.5) * 1000); }, // v0.24.7: tempo ajustável (Configurações → Aparência e barras; padrão 2,5 s)
+  /* v2.24.0 (pedido 17/12): a caneta encostou → entra na tela cheia e FICA; sai só com um toque de dedo no topo, onde ficam as barras (initTopTap).
+     Antes: as barras do topo sumiam (.writing) e voltavam sozinhas depois de S.writeHideSec s; tela cheia era um modo à parte (botão/toque duplo). */
+  writing() { if (Store.settings.hideWhileWriting === false || this.on) return; this.toggle(true); },
+  writingEnd() {},
 };
 /* v1.77.5: tom do vidro das barras (S.glassTone) — opacidade do fundo das barras */
 const GLASS_TONES = [['clear', 'Transparente', 20], ['light', 'Cinza claro', 34], ['mid', 'Médio', 55], ['dark', 'Escuro', 75]];
