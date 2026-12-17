@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.22.5
+- **Botão do corretor (Ab✓) na barra de ferramentas:** o toque agora liga e desliga as sugestões na barra de espessuras, e não mais o corretor. Aceso = sugestões ligadas. O corretor (ondinha vermelha) continua no menu de segurar o botão.
+
 ## Novidades da v2.22.4
 - **Sugestões dentro da barra de espessuras:** a faixa solta (que piscava) saiu. As 3 sugestões agora ficam na parte esquerda da barra de baixo da caneta, à esquerda dos 3 pontinhos, com o mesmo visual dos botões de espessura. A melhor aparece marcada como a espessura escolhida.
 - Cada lugar tem largura fixa, então a barra não muda de tamanho quando as palavras mudam. Sem sugestão, os lugares ficam vazios.
