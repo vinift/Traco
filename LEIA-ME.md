@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.23.0
+
+- **Erros enviados automaticamente:** quando algo dá errado no app (um erro na página ou uma queda do app nativo), o aviso vai sozinho para o desenvolvedor pelo Sentry. Você não precisa mais copiar o Diagnóstico para relatar. Vai só a mensagem do erro, a versão e o aparelho, nada das suas notas. Sem internet, o aviso espera e vai depois. Para desligar: Configurações → Avançado → Diagnóstico.
+
 ## Novidades da v2.22.7
 
 - **Escrita em cima do enunciado (PDF) sem sombreado:** nas questões, o traço escrito sobre o PDF ficava com um "sombreado" borrado em volta, parecia mais grosso e mudava ao levantar a caneta. Era a miniatura da página (em baixa resolução) aparecendo por baixo da escrita. Agora o traço fica igual ao de uma folha comum. Precisa do APK novo (Traço Nativo).

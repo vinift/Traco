@@ -195,11 +195,52 @@ function logError(e, where = '') {
     const arr = JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]');
     const last = arr[arr.length - 1];
     if (last && last.msg === msg && last.where === where) { last.n = (last.n || 1) + 1; last.at = Date.now(); }
-    else arr.push({ at: Date.now(), where, msg: msg.slice(0, 300), stack: stack.slice(0, 600), v: typeof App !== 'undefined' ? App.version : '' });
+    else { arr.push({ at: Date.now(), where, msg: msg.slice(0, 300), stack: stack.slice(0, 600), v: typeof App !== 'undefined' ? App.version : '' }); ErrSend.push(e, msg, where); } /* v2.23: também ao Sentry (só a 1ª de cada seguida) */
     localStorage.setItem(ERRLOG_KEY, JSON.stringify(arr.slice(-40)));
   } catch (_) {}
   console.error(where, e);
 }
+/* v2.23.0: erros do app → Sentry (projeto "traco"), sem o pacote do Sentry (ele embrulha fetch/timers/eventos — risco para a caneta).
+   Vai só o erro (mensagem, onde, pilha), versão, app web/nativo e aparelho: nada das notas. Fila em localStorage quando sem internet.
+   Desliga em Configurações → Diagnóstico (S.sentry). Até 25 erros por abertura do app. A DSN é pública por natureza (chave de envio). */
+const ErrSend = {
+  DSN: { key: '6ad7aded055547f00190a2eb2400be31', url: 'https://o4512618772889600.ingest.us.sentry.io/api/4512618825056256/envelope/' },
+  QK: 'traco-sentry-q', n: 0, t: 0,
+  on() { try { return typeof Store === 'undefined' || !Store.settings || Store.settings.sentry !== false; } catch (_) { return true; } },
+  frames(st) { /* pilha do Chrome → quadros do Sentry (o mais antigo primeiro) */
+    const out = [];
+    for (const ln of String(st || '').split('\n')) { const m = /^\s*at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/.exec(ln); if (!m) continue;
+      const u = m[2].replace(/\?.*$/, ''); out.push({ function: m[1] || '?', filename: u.replace(/^.*?\/Traco\//, '').replace(/^https?:\/\/[^/]+\//, ''), abs_path: u, lineno: +m[3], colno: +m[4], in_app: !/vendor\//.test(u) }); }
+    return out.reverse().slice(-30);
+  },
+  push(e, msg, where) {
+    try { if (this.n >= 25 || !this.on()) return; this.n++;
+      const N = typeof Native !== 'undefined' && Native.on, I = (N && Native.info) || {};
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      const ev = { event_id: id, timestamp: Date.now() / 1000, platform: 'javascript', level: 'error', logger: where || 'erro',
+        release: 'traco@' + (typeof App !== 'undefined' ? App.version : '?'), environment: N ? 'nativo' : 'web',
+        tags: { onde: String(where || '').replace(/\(.*\)/, '').trim().slice(0, 190) || 'erro', apk: N ? String(I.ver || '?') : 'web', nota_aberta: typeof Editor !== 'undefined' && !!Editor.note },
+        contexts: { device: { screen_resolution: `${screen.width}x${screen.height}`, memory_size: navigator.deviceMemory ? navigator.deviceMemory * 2 ** 30 : undefined }, os: N ? { name: 'Android', version: String(I.sdk || '') } : undefined },
+        exception: { values: [{ type: (e && e.name) || 'Erro', value: String(msg).slice(0, 500), stacktrace: { frames: this.frames(e && e.stack) } }] } };
+      if (!ev.exception.values[0].stacktrace.frames.length) delete ev.exception.values[0].stacktrace;
+      const q = this.q(); q.push(ev); this.save(q.slice(-30)); this.later(4000);
+    } catch (_) {}
+  },
+  q() { try { return JSON.parse(localStorage.getItem(this.QK) || '[]'); } catch (_) { return []; } },
+  save(q) { try { if (q.length) localStorage.setItem(this.QK, JSON.stringify(q)); else localStorage.removeItem(this.QK); } catch (_) {} },
+  later(ms) { clearTimeout(this.t); this.t = setTimeout(() => this.flush(), ms); },
+  async flush() {
+    if (!this.on()) return this.save([]); if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    let q = this.q(); if (!q.length) return;
+    for (const ev of q.slice()) {
+      const body = JSON.stringify({ event_id: ev.event_id, sent_at: new Date().toISOString() }) + '\n' + JSON.stringify({ type: 'event' }) + '\n' + JSON.stringify(ev);
+      try { const r = await fetch(this.DSN.url + '?sentry_key=' + this.DSN.key + '&sentry_version=7', { method: 'POST', body, keepalive: true, headers: { 'Content-Type': 'text/plain' } });
+        if (r.status === 429 || r.status >= 500) break; } catch (_) { break; } /* sem rede: tenta depois */
+      q = q.filter((x) => x.event_id !== ev.event_id); this.save(q);
+    }
+  },
+};
+if (typeof window !== 'undefined' && window.addEventListener) { window.addEventListener('online', () => ErrSend.later(2000)); setTimeout(() => ErrSend.flush(), 15000); }
 function readErrors() { try { return JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]'); } catch (_) { return []; } }
 window.addEventListener('error', (ev) => { if (ev.error || ev.message) logError(ev.error || ev.message, 'erro'); });
 window.addEventListener('unhandledrejection', (ev) => logError(ev.reason || 'rejeição', 'promessa'));
