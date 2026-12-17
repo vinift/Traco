@@ -48,7 +48,7 @@ class Bridge(private val a: MainActivity) {
 
     @JavascriptInterface fun info(): String = JSONObject()
         .put("app", "nativo").put("ver", BuildConfigLite.version(a)).put("sdk", Build.VERSION.SDK_INT)
-        .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).put("pgInk", a.pageOk).toString() /* v2.20: escrita nativa */
+        .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).put("pgInk", a.pageOk).put("rec", true).toString() /* v2.20: escrita nativa */
 
     /* v1.88: cor do fundo da abertura (próxima vez que o app abrir) */
     @JavascriptInterface fun bootBg(c: String) { try { val k = Color.parseColor(c); a.getSharedPreferences("traco", android.content.Context.MODE_PRIVATE).edit().putString("bootBg", c).apply()
@@ -126,6 +126,10 @@ class Bridge(private val a: MainActivity) {
         if (!a.pageOk) { reply(id, JSONObject().put("ok", 0)); return }
         try { a.pgHandler.post { a.page.postOnAnimation { a.page.postOnAnimation { a.page.postDelayed({ reply(id, JSONObject().put("ok", 1)) }, 24) } } } } catch (_: Throwable) { reply(id, JSONObject().put("ok", 0)) }
     }
+    /* v2.21: leitura da escrita no aparelho (ML Kit) — estado/baixar o modelo de português e reconhecer uma linha/palavra */
+    private val inkRec by lazy { io.github.vinift.traco.nativo.ink.InkRec() }
+    @JavascriptInterface fun recModel(id: Int, download: Boolean, wifiOnly: Boolean) { a.runOnUiThread { try { inkRec.model(download, wifiOnly) { reply(id, it) } } catch (e: Throwable) { reply(id, JSONObject().put("ok", 0).put("erro", e.message ?: "falhou")) } } }
+    @JavascriptInterface fun recInk(id: Int, json: String) { a.runOnUiThread { try { inkRec.recognize(json) { reply(id, it) } } catch (e: Throwable) { reply(id, JSONObject().put("ok", 0).put("erro", e.message ?: "falhou")) } } }
     @JavascriptInterface fun inkDebug(): String = a.ink.debugJson()
     @JavascriptInterface fun inkPts(id: Int): String = a.ink.ptsJson(id)
     @JavascriptInterface fun inkEnd(id: Int, x: Double, y: Double) = a.ink.endFrom(id, x.toFloat(), y.toFloat())

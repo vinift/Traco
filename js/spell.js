@@ -20,7 +20,7 @@ const Spell = {
   get S() { return Store.settings; },
   spellOn() { return this.S.spell !== false; },
   compOn() { return this.S.wordComplete !== false; },
-  active() { return (this.spellOn() || this.compOn()) && navigator.onLine; }, /* v2.15.1: não depende mais da leitura automática da busca */
+  active() { return (this.spellOn() || this.compOn()) && (navigator.onLine || OCR.local.st === 1); }, /* v2.21: com a leitura no aparelho funciona sem internet */ /* v2.15.1: não depende mais da leitura automática da busca */
   load() {
     if (this.words) return Promise.resolve();
     if (!this._p) this._p = Promise.all(['vendor/palavras-ptbr.txt', 'vendor/palavras-en.txt'].map((u) => fetch(u).then((r) => (r.ok ? r.text() : '')).catch(() => ''))).then(([pt, en]) => {
@@ -28,7 +28,7 @@ const Spell = {
       for (const w of W) { if (!w) continue; if (w === '#') { nf = k; continue; } out.push(w); R.set(w, k++); }
       this.words = out; this.rank = R; this.nf = nf < 0 ? out.length : nf; this.en = new Set(en.split('\n').filter(Boolean));
       if (!out.length) { this.words = null; this._p = null; }
-      else setTimeout(() => { try { this.buckets(); this.firsts(); this.accentOf('x'); } catch (_) {} }, 3000); /* v2.16.2: prepara as listas fora da hora de escrever (a 1ª ondinha travava montando) */
+      else setTimeout(() => { try { this.buckets(); this.firsts(); this.accentOf('x'); this.phIdx(); } catch (_) {} }, 3000); /* v2.16.2: prepara as listas fora da hora de escrever (a 1ª ondinha travava montando) */
     });
     this.loadHand(); this.loadLM(); return this._p;
   },
@@ -89,13 +89,13 @@ const Spell = {
     return W.map((it) => this.mkWord(it, xh));
   },
   toks(s) { return String(s || '').split(/\s+/).filter(Boolean); },
-  async read(L, page) {
-    const key = L.items.map((o) => o.e.id).sort().join(','), c = this.cache.get(key); if (c) return c;
+  async read(L, page, pre = '') {
+    const key = L.items.map((o) => o.e.id).sort().join(',') + '|' + pre, c = this.cache.get(key); if (c) return c;
     /* v2.15.8: ordem = grupo de traços da esquerda para a direita, e a ordem de escrita só DENTRO do grupo (pingo/acento continuam com a
        letra). Antes era só a ordem de escrita: uma letra escrita depois (o "P" de "Passivo") ia para o fim → lido "assivop" (print de 15/12). */
     const idx = new Map(); page.elements.forEach((e, i) => idx.set(e, i)); const order = new Map();
     this.runs(L).forEach((r, k) => { for (const o of r.items) order.set(o.e, k * 1e6 + (idx.get(o.e) ?? 0)); });
-    const r = ((await OCR.recognizeLine(L, order, '', true)) || []).filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim());
+    const r = ((await OCR.recognizeLine(L, order, pre, true)) || []).filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()); /* v2.21: pre = palavras antes (contexto) */
     this.cache.set(key, r); if (this.cache.size > 500) this.cache.delete(this.cache.keys().next().value); return r;
   },
   /* linha lida → palavras com o texto de cada uma (t) e as outras leituras da mesma posição (alts) */
@@ -144,10 +144,18 @@ const Spell = {
       if (this.page(pid) !== page) return; const bad = [], cand = []; for (const w of r.W) if (w.items.some((o) => ids.has(o.e.id))) { const m = this.judge(page, w); if (m) cand.push(m); }
       /* v2.16.1: a linha lida inteira às vezes divide errado (o "bopoldo" caía em cima do "da", print de 15/12): relê a palavra SOZINHA e só marca se
          ela também estiver errada; as sugestões vêm dessa leitura */
-      for (const m of cand) { let c1; try { c1 = await this.read(m.w, page); } catch (_) { continue; } if (this.page(pid) !== page) return;
+      for (const m of cand) { const wi = r.W.indexOf(m.w), pre = wi > 0 ? r.W.slice(Math.max(0, wi - 4), wi).map((x) => x.t).join(' ') : '', prev = wi > 0 ? this.norm(r.W[wi - 1].t) : ''; let c1; try { c1 = await this.read(m.w, page, pre); } catch (_) { continue; } if (this.page(pid) !== page) return;
         const T = c1.map((x) => this.tok(x)).filter((x) => x && !/\s/.test(x)); if (!T.length || !this.checkable(T[0]) || this.known(T[0]) || ((/\p{Ll}\p{Lu}/u.test(T[0]) || this.maxGap(m.w) > 0.3 * m.w.xh) && this.glued(T[0]))) continue; /* a 1ª leitura da palavra sozinha já é certa → a divisão da linha estava errada */
         const t = T[0], cap = /^\p{Lu}/u.test(t), ac = this.accentOf(this.norm(t)), kn = T.slice(1).filter((a) => this.checkable(a) && this.known(a) && this.dist(this.norm(t), this.norm(a), 2) <= 2).map((a) => this.norm(a));
-        const sug = [...new Set([...(ac ? [ac] : []), ...kn, ...(await this.suggestA(T.slice(0, 3), cap ? 1 : 2))])].slice(0, 4).map((x) => (cap ? x[0].toUpperCase() + x.slice(1) : x)); if (!sug.length) continue;
+        const pw = this.byPhon(t); let raw = [...new Set([...(ac ? [ac] : []), ...kn, ...(pw && pw !== this.norm(t) ? [pw] : []), ...(await this.suggestA(T.slice(0, 3), cap ? 1 : 2))])];
+        /* v2.21 (canal ruidoso): ordena pela chance de ser a palavra certa — frequência + vocabulário das suas notas + par com a palavra anterior
+           − distância da leitura; e só marca com correção CLARA (acento faltando, outra leitura que existe, ou uma palavra a 1 letra) */
+        const nt = this.norm(t), cost = (x) => this.dist(nt, this.norm(x), 2);
+        if (!kn.length && T.slice(1).some((a) => this.checkable(a) && this.known(a))) continue; /* outra leitura já é palavra (longe desta): foi o reconhecedor que errou ("Despero"/"apenas") */
+        const ph = this.phon(t);
+        raw = raw.map((x) => [x, this.lmScore(this.norm(x), prev) - 1.6 * cost(x) + (x === ac ? 3 : 0) + (kn.includes(x) ? 1.5 : 0) + (this.phon(x) === ph ? 2.5 : 0)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+        if (!raw.length || !(raw[0] === ac || kn.includes(raw[0]) || cost(raw[0]) <= 1 || this.phon(raw[0]) === ph)) continue; /* sem correção clara (acento, outra leitura, 1 letra ou mesmo som): melhor não marcar (a leitura pode ter errado) */
+        const sug = raw.slice(0, 4).map((x) => (cap ? x[0].toUpperCase() + x.slice(1) : x));
         if (this.page(pid) !== page) return;
         const M = this.marks.get(page.id) || []; delete m.w; M.push({ ...m, word: t, sug }); this.marks.set(page.id, M); bad.push(t); }
       this.note({ t: r.c[0] || '', bad, n: r.W.length }); }
@@ -165,6 +173,13 @@ const Spell = {
     return { ids: [...ids], word: t, sug, box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: w.xh, w }; /* v2.16.1: a marca só entra depois de conferir a palavra sozinha (checkWords) */
   },
   strip(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, ''); },
+  /* v2.21: palavra comum com o mesmo som (xuva → chuva), índice montado uma vez com as 60 mil mais frequentes */
+  byPhon(w) { if (!this._ph) { this.phIdx(); return null; } return this._ph.get(this.phon(w)) || null; },
+  phIdx() { if (this._phP || this._ph || !this.words) return; const M = new Map(), n = Math.min(this.nf, 60000); let i = 0; /* em pedaços de ~8 ms (de uma vez eram ~230 ms parado) */
+    const step = () => { const t0 = performance.now(); for (; i < n && performance.now() - t0 < 8; i++) { const k = this.phon(this.words[i]); if (!M.has(k)) M.set(k, this.words[i]); } if (i < n) setTimeout(step, 0); else { this._ph = M; this._phP = null; } };
+    this._phP = 1; setTimeout(step, 0); },
+  /* v2.21: chave de som (erros de português por som: exceção/excessão, necessário/nescessário, ch/x, s/z, qu/c) */
+  phon(w) { let s = this.strip(this.norm(w).replace(/ç/g, 's')); s = s.replace(/^h/, '').replace(/ch/g, 'x').replace(/xc(?=[ei])/g, 's').replace(/sc(?=[ei])/g, 's').replace(/c(?=[ei])/g, 's').replace(/qu(?=[ei])/g, 'k').replace(/c/g, 'k').replace(/z/g, 's').replace(/s+/g, 's').replace(/m(?=[pb])/g, 'n').replace(/(.)\1+/g, '$1'); return s; },
   /* Damerau-Levenshtein com acento trocado custando 0,25; para cedo acima de lim */
   dist(a, b, lim) {
     const n = a.length, m = b.length; if (Math.abs(n - m) > lim) return lim + 1;
@@ -210,6 +225,11 @@ const Spell = {
     let r; try { r = await this.lineWords(L, page); } catch (_) { return; } if (this._lastId !== id || Editor.action) return; /* escreveu mais enquanto lia */
     const w = r.W[r.W.length - 1]; if (!w || !w.items.some((o) => o.e.id === id)) return;
     const prev = r.W.length > 1 ? this.norm(r.W[r.W.length - 2].t) : '';
+    /* v2.21: só completa com certeza — nenhuma leitura pode já ser uma palavra inteira, e as leituras têm de concordar no começo da palavra
+       (foto de 16/12: "acidentais" + "va", leitura embaralhada) */
+    const P = [w.t, ...w.alts.slice(0, 2)].filter(Boolean).map((x) => this.norm(x));
+    if (P.some((x) => /^[\p{L}]+$/u.test(x) && this.known(x))) return;
+    if (P.length > 1 && !(P[1].startsWith(P[0]) || P[0].startsWith(P[1]))) return;
     const best = this.pickCompletion([w.t, ...w.alts.slice(0, 1)], prev);
     if (best && this.misread(w, best.p)) return; /* v2.16.1: a leitura perdeu letras ("Ativ" no "Ativo" → sugeria "os") */
     if (!best) return;
@@ -252,17 +272,24 @@ const Spell = {
       const m = { at: Date.now(), u: top(U, 2, 40000), b: top(B, 2, 40000) }; await DB.put('meta', m, 'spellLM'); this.setLM(m);
     } finally { this._lmBusy = 0; }
   },
-  feedback(w, d) { if (!w) return; const S = this.S, F = (S.completeFb = S.completeFb || {}), n = this.norm(w); F[n] = clamp((F[n] || 0) + d, -3, 6); const ks = Object.keys(F); if (ks.length > 2000) delete F[ks[0]]; Store.saveSettings(); },
+  feedback(w, d) { if (!w) return; const S = this.S, F = (S.completeFb = S.completeFb || {}), n = this.norm(w); const st = (S.completeStats = S.completeStats || { a: 0, i: 0 }); if (d > 0) st.a = Math.min(500, (st.a || 0) + 1); else st.i = Math.min(500, (st.i || 0) + 1); if (st.a + st.i > 400) { st.a = Math.round(st.a / 2); st.i = Math.round(st.i / 2); } F[n] = clamp((F[n] || 0) + d, -3, 6); const ks = Object.keys(F); if (ks.length > 2000) delete F[ks[0]]; Store.saveSettings(); },
   /* melhor fim de palavra: vocabulário das suas notas + palavra anterior + o que você aceitou/ignorou + frequência geral */
+  /* chance de uma palavra (maior = mais provável): frequência geral + vocabulário das suas notas + par com a anterior + aceitas/ignoradas */
+  lmScore(w, prev) {
+    const U = (this.lm && this.lm.u) || {}, Bg = (this.lm && this.lm.b) || {}, F = this.S.completeFb || {}, r = this.rank.get(w), gen = r != null && r < this.nf ? -0.35 * Math.log10(r + 10) : r != null ? -2.2 : -3;
+    return gen + 1.1 * Math.log1p(U[w] || 0) + (prev ? 2.2 * Math.log1p(Bg[prev + ' ' + w] || 0) : 0) + 0.8 * (F[w] || 0);
+  },
+  /* v2.21: exigência do completar — sobe quando você ignora as sugestões e desce quando aceita (S.completeStats = {a aceitas, i ignoradas}) */
+  compBar() { const st = this.S.completeStats || {}, a = st.a || 0, i = st.i || 0, ign = (i + 1) / (a + i + 3); return { margin: 0.15 + 0.6 * ign, min: -1.45 + 0.6 * ign }; }, /* calibrado com o dicionário: só a frequência geral raramente passa (inform empata informação/informações); palavra das suas notas passa com folga */
   pickCompletion(ps, prev) {
-    this.buckets(); const U = (this.lm && this.lm.u) || {}, Bg = (this.lm && this.lm.b) || {}, F = this.S.completeFb || {};
-    const score = (w) => { const r = this.rank.get(w), gen = r != null && r < this.nf ? -0.35 * Math.log10(r + 10) : r != null ? -2.2 : -3;
-      return gen + 1.1 * Math.log1p(U[w] || 0) + (prev ? 2.2 * Math.log1p(Bg[prev + ' ' + w] || 0) : 0) + 0.8 * (F[w] || 0); };
+    this.buckets(); const U = (this.lm && this.lm.u) || {};
+    const score = (w) => this.lmScore(w, prev), bar = this.compBar();
     let best = null;
     for (const p of ps) { if (!p || !/^[\p{L}]+$/u.test(p) || [...p].length < 3) continue; const n = this.norm(p), k = n.slice(0, 3), C = new Set();
       for (const i of (this.byPre.get(k) || [])) { if (i >= 60000) break; const x = this.words[i]; if (x.length >= n.length + 2 && x.startsWith(n)) { C.add(x); if (C.size > 80) break; } }
       for (const x of (this.lmPre && this.lmPre.get(k)) || []) if (x.length >= n.length + 2 && x.startsWith(n) && (this.rank.has(x) || this.en.has(x) || (U[x] || 0) >= 3) && !this.accentOf(x)) C.add(x);
-      if (!C.size) continue; let bw = null, bs = -Infinity; for (const x of C) { const sc = score(x); if (sc > bs) { bs = sc; bw = x; } }
+      if (!C.size) continue; let bw = null, bs = -Infinity, s2 = -Infinity; for (const x of C) { const sc = score(x); if (sc > bs) { s2 = bs; bs = sc; bw = x; } else if (sc > s2) s2 = sc; }
+      if (bs < bar.min || bs - s2 < bar.margin) continue; /* v2.21: candidato fraco ou empatado com outro → não sugere */
       if (this.known(n) && (score(n) + 1 >= bs || bw.length - n.length < 3)) continue; /* o que já está escrito é palavra: só completa se a outra for bem mais provável e não só um plural (v2.16.1) */
       if (!best || bs > best.s) best = { w: p === p.toUpperCase() ? bw.toUpperCase() : bw, p, s: bs }; }
     return best;
@@ -381,14 +408,15 @@ const Spell = {
   menu(anchor) {
     const S = this.S, row = (t, k, sub) => { const c = el('input', { type: 'checkbox' }); c.checked = S[k] !== false; c.onchange = () => { S[k] = c.checked; Store.saveSettings(); if (!c.checked && k === 'spell') this.marks.clear(); if (!c.checked && k === 'wordComplete') this.ghost = null; this.syncBtn(); Editor.requestRender(); }; return el('label', { class: 'chk' }, c, el('span', {}, t, sub ? el('small', { style: { display: 'block', opacity: 0.7 } }, sub) : null)); };
     const n = this.hand ? Object.values(this.hand.g).filter((a) => a.length).length : 0;
-    openPop(anchor, el('div', { class: 'spl-menu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Corretor da escrita'), el('small', {}, 'precisa de internet (lê a escrita pelo Google)'))),
+    openPop(anchor, el('div', { class: 'spl-menu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Corretor da escrita'), el('small', {}, OCR.localOn() ? (OCR.local.st === 1 ? 'lê a escrita no próprio tablet (sem internet)' : 'baixando a leitura no aparelho (Wi-Fi); até lá lê pelo Google') : 'precisa de internet (lê a escrita pelo Google)'))),
       row('Corretor', 'spell', 'ondinha vermelha na palavra errada; toque com o dedo para as sugestões'), row('Completar palavra', 'wordComplete', 'o fim da palavra aparece claro; toque nele com a caneta para escrever'),
+      typeof Native !== 'undefined' && Native.on && Native.info && Native.info.rec ? row('Ler a escrita no aparelho', 'recLocal', 'modelo de português do Google no tablet (~20 MB, baixado uma vez no Wi-Fi): funciona sem internet e lê melhor a palavra nova') : null, /* v2.21 */
       el('button', { class: 'btn', style: { width: '100%', marginTop: '6px' }, onclick: () => { closePop(); this.handPage(); } }, `✍️ Minha letra (${n} ${n === 1 ? 'letra aprendida' : 'letras aprendidas'})`),
       this.diagEl()));
   },
   /* v2.15.1: o que o corretor leu por último (para entender quando não marca) */
   diagEl() {
-    const st = !navigator.onLine ? 'sem internet — o corretor fica parado' : this.words ? `dicionário: ${Math.round(this.words.length / 1000)} mil palavras` : this._p ? 'baixando o dicionário…' : 'dicionário ainda não carregado (escreva algo)';
+    const st = !navigator.onLine && OCR.local.st !== 1 ? 'sem internet — o corretor fica parado' : this.words ? `dicionário: ${Math.round(this.words.length / 1000)} mil palavras` : this._p ? 'baixando o dicionário…' : 'dicionário ainda não carregado (escreva algo)';
     const hm = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     return el('div', { class: 'spl-diag' }, el('small', {}, st), ...(this.diag.length ? this.diag.slice(0, 5).map((d) => el('small', {}, `${hm(d.at)} · ` + (d.err ? '⚠ ' + d.err : `leu “${d.t}” (${d.n} ${d.n === 1 ? 'palavra' : 'palavras'})` + (d.bad.length ? ' → marcou: ' + d.bad.join(', ') : ' → nada errado')))) : [el('small', {}, 'nenhuma leitura ainda nesta sessão')]));
   },

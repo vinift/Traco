@@ -17,6 +17,7 @@ android {
         targetSdk = 35
         versionCode = vCode
         versionName = vName
+        ndk { abiFilters += listOf("arm64-v8a") } /* v2.21: o ML Kit traz bibliotecas para 4 processadores (+34 MB); o Pad 7 é arm64 */
     }
     signingConfigs {
         if (ksPath != null) create("release") {
@@ -54,4 +55,5 @@ dependencies {
     implementation("androidx.graphics:graphics-core:1.0.1")
     implementation("androidx.input:input-motionprediction:1.0.0") /* v2.15: previsão do traço */
     implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation("com.google.mlkit:digital-ink-recognition:19.0.0") /* v2.21: leitura da escrita no aparelho (corretor/completar) */
 }

@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.21.0 (precisa do APK novo do Traço Nativo)
+
+- **Leitura da escrita no próprio tablet:** o corretor e o completar passam a ler a sua letra com o modelo de português do Google instalado no aparelho (baixado uma vez, ~20 MB, só no Wi-Fi). Funciona sem internet e lê melhor a palavra que você acabou de escrever. Enquanto o modelo não baixa, continua lendo pela internet como antes. Dá para desligar no menu do corretor (segurar o botão Ab✓).
+- **Completar só quando tem certeza:** não completa mais palavra que já está inteira, nem quando as leituras da sua letra discordam. As sugestões vêm das palavras que você usa nas suas notas e da palavra anterior, e o app fica mais exigente sozinho se você ignorar muitas sugestões.
+- **Corretor mais esperto:** marca só quando a correção é clara (acento faltando, uma letra trocada ou palavra com o mesmo som, como "excessão" → exceção e "xuva" → chuva). Não marca quando o erro parece ser da leitura e não seu.
+
 ## Novidades da v2.20.0 (precisa do APK novo do Traço Nativo)
 
 - **Escrita nativa:** o Android passou a desenhar as páginas das notas (traços, marca-texto, formas, modelo da folha) numa parte separada do app, sem ocupar a página. Textos, imagens, tabelas e cores em degradê continuam desenhados pelo app e são "colados" pelo Android no lugar certo. Resultado medido no tablet com a nota mais pesada (Informática, 50 páginas, 4 milhões de pontos): pinça sem nenhum quadro travado (antes 6–12%), rolagem sem pausas (antes até 300 ms), abrir ~15% mais rápido e a mesma memória. A aparência é a mesma (comparado pixel a pixel). Notas com PDF continuam como antes. Desliga em Configurações → "Escrita nativa".

@@ -59,6 +59,16 @@ const OCR = {
     return lines.sort((a, b) => a.y1 - b.y1);
   },
   /* Reconhece uma linha (pode ter várias palavras) */
+  /* v2.21: modelo de português do ML Kit no tablet? (baixa sozinho na 1ª vez, só no Wi-Fi; S.recLocal = false desliga) */
+  local: { st: 0, p: null, dl: 0 },
+  localOn() { return typeof Native !== 'undefined' && Native.on && !!(Native.info && Native.info.rec) && Store.settings.recLocal !== false; },
+  localReady() {
+    const L = this.local; if (!this.localOn()) return Promise.resolve(false); if (L.st === 1) return Promise.resolve(true); if (L.p) return L.p;
+    L.p = Native.ask('recModel', false, true).then((r) => { if (r && r.ok) { L.st = 1; return true; }
+      if (!L.dl) { L.dl = 1; Native.ask('recModel', true, true).then((r2) => { if (r2 && r2.ok) { L.st = 1; if (r2.baixou && typeof toast === 'function') toast('Leitura da escrita no aparelho pronta (funciona sem internet)', 2600); } else L.dl = 0; }); }
+      return false; }).catch(() => false).finally(() => { L.p = null; });
+    return L.p;
+  },
   async recognizeLine(L, order, pre = '', all = false) {
     /* v0.32.1: (1) escala — a escrita é pequena na folha (letra ~17 unidades) e as coordenadas iam arredondadas: a forma das
        letras se perdia; agora a linha é ampliada para ~150 de altura antes de arredondar. (2) ordem — os traços iam da esquerda
@@ -74,6 +84,12 @@ const OCR = {
     }
     const req = { writing_guide: { writing_area_width: Math.round((L.x2 - L.x1) * k) + 10, writing_area_height: Math.round(L.h * k) + 10 }, ink, language: this.lang, max_num_results: 5, max_completions: 0 };
     if (pre) req.pre_context = pre.slice(-40);
+    /* v2.21: no Traço Nativo, com o modelo de português no tablet (ML Kit Digital Ink), a leitura é feita no aparelho: sem internet, mais
+       rápida, com a área de escrita e o texto anterior (até 20 letras). Sem o modelo (ainda baixando) continua pelo Google, como antes. */
+    if (await this.localReady()) {
+      try { const r = await Native.ask('recInk', JSON.stringify({ s: ink, w: req.writing_guide.writing_area_width, h: req.writing_guide.writing_area_height, pre: (pre || '').slice(-20) }));
+        if (r && r.ok && r.c && r.c.length) { const c = r.c.map((x) => String(x[0] || '')); c.scores = r.c.map((x) => x[1]); c.local = 1; return all ? c : c[0] || ''; } } catch (_) {}
+    }
     const body = JSON.stringify({ options: 'enable_pre_space', requests: [req] });
     let lastErr;
     for (const url of this.URLS) {
