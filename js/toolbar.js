@@ -480,16 +480,21 @@ const UI = {
     makeSortable(box, '.cdot', list, () => { this.save(); this.renderOptions(); }, {
       tap: (i) => { if (this.editMode) return;
         if (Fades.isKey(list[i])) { const id = Fades.idOf(list[i]); if (!Fades.get(id)) { this.lostFade(list, i); return; } if (Fades.active(st) && st.fade === id) { Fades.edit(id, () => this.renderOptions()).then((r) => { if (r === 'del') { const k = list.indexOf('fade:' + id); if (k >= 0) list.splice(k, 1); Fades.purge(id); st.fade = null; } this.save(); this.renderOptions(); }); return; } Fades.select(st, id); this.save(); this.refresh(); return; }
-        st.color = list[i]; st.fade = null; /* v0.38.2: cor normal desliga o degradê (mesmo sendo igual à 1ª cor dele) */ this.save(); if (t === 'text') this.applyTextStyle({ color: list[i] });
-        /* v0.52.1: só troca a marcação (antes refazia rail, subrail e hbar inteiros a cada toque → piscava no tablet) */ box.querySelectorAll('.cdot').forEach((x) => x.classList.toggle('sel', +x.dataset.i === i)); if (this.panelOpen) this.buildPanel(); },
+        st.color = list[i]; st.fade = null; /* v0.38.2: cor normal desliga o degradê (mesmo sendo igual à 1ª cor dele) */ this.save(); if (t === 'text') this.applyTextStyle({ color: list[i] }); if (t === 'fill') Editor.recolorLastFill(list[i]);
+        /* v0.52.1: só troca a marcação (antes refazia rail, subrail e hbar inteiros a cada toque → piscava no tablet) */ sr.querySelectorAll('.cdot').forEach((x) => x.classList.toggle('sel', x.parentNode === box && +x.dataset.i === i)); if (this.panelOpen) this.buildPanel(); },
       long: () => { this.editMode = !this.editMode; this.renderOptions(); if (this.editMode) hint('editx', 'Toque no × para remover', 1500); },
     });
     const add = el('button', { class: 'cbtn addb', title: 'Adicionar cor' }); add.innerHTML = icon('plus');
-    add.onclick = () => colorPop(add, st.color, (c) => { const n = this.addColorTo(t, c); st.color = c; st.fade = null; this.save(); this.refresh(); if (n > 1) toast('Cor adicionada a todos os grupos', 1500); }, t === 'highlighter' || t === 'fill' ? HL_PALETTE.concat(PALETTE.slice(4, 14)) : PALETTE, { alpha: t !== 'highlighter' && t !== 'fill', tool: t, allGroups: true });
+    add.onclick = () => colorPop(add, st.color, (c) => { const n = this.addColorTo(t, c); st.color = c; st.fade = null; this.save(); if (t === 'fill') Editor.recolorLastFill(c); this.refresh(); if (n > 1) toast('Cor adicionada a todos os grupos', 1500); }, t === 'highlighter' || t === 'fill' ? HL_PALETTE.concat(PALETTE.slice(4, 14)) : PALETTE, { alpha: t !== 'highlighter' && t !== 'fill', tool: t, allGroups: true });
     box.append(add);
     if (t === 'pen') { const fb = el('button', { class: 'cbtn addb fd-new', title: 'Nova cor em degradê', onclick: () => { const id = Fades.create(st.color); list.push('fade:' + id); Fades.select(st, id); this.save(); this.refresh(); Fades.edit(id, () => this.renderOptions()).then((r) => { if (r === 'del') { list.splice(list.indexOf('fade:' + id), 1); delete Fades.all()[id]; st.fade = null; st.color = st.fadeBase || st.color; } this.save(); this.renderOptions(); }); } }); fb.append(el('span', { class: 'fd-ico' }), el('b', {}, '+')); box.append(fb); } /* v0.38 */
     box.append(this.editBtn('cores'));
     sr.append(box);
+    if (t === 'fill') { /* v2.25.3: a lata também mostra as cores da caneta do grupo (as do marca-texto ficam em cima, editáveis como antes) */
+      const have = new Set(list.map((c) => String(c).toLowerCase())), pens = [...new Set(this.colorList('pen').filter((c) => !Fades.isKey(c)).map((c) => c.toLowerCase()))].filter((c) => !have.has(c));
+      if (pens.length) { const pb = el('div', { class: 'scol fill-pens' });
+        for (const c of pens) pb.append(el('button', { class: 'cdot' + (st.color.toLowerCase() === c ? ' sel' : ''), style: { background: c }, title: c + ' (cor da caneta)', 'data-c': c, onclick: () => { st.color = c; st.fade = null; this.save(); Editor.recolorLastFill(c); sr.querySelectorAll('.cdot').forEach((x) => x.classList.toggle('sel', x.dataset.c === c)); if (this.panelOpen) this.buildPanel(); } }));
+        sr.append(el('div', { class: 'sep' }), pb); } }
   },
   /* espessuras e cores lado a lado (alcance fácil com a mão esquerda) */
   lineTypePop(anchor) {
