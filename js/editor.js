@@ -206,14 +206,11 @@ const Editor = {
   },
   /* fim da rolagem: o fim da última página fica um pouco acima da borda de baixo da tela (daí em diante é "puxar para adicionar") */
   camMinY() { return -60 / this.cam.z; }, // topo: só um pouquinho acima da 1ª página
-  camMaxBase() { const z = this.cam.z, vh = this.H / z; return Math.max(this.camMinY(), this.totalH - vh + Math.max(220, this.H * 0.3, this.endRoom()) / z); },
-  /* v1.76: o fim da última página pode subir até a altura do botão do dedo (a "mãozinha" da barra da esquerda), para escrever no fim dela com folga */
-  endRoom() { const t = performance.now(); if (this._erT && t - this._erT < 1000) return this._er; this._erT = t; let v = this.H * 0.55;
-    try { const b = document.getElementById('btnFinger'), st = document.getElementById('stage'); if (b && st && b.offsetParent) { const r = b.getBoundingClientRect(), q = st.getBoundingClientRect(); const y = r.top + r.height / 2 - q.top; if (y > 40 && y < this.H - 40) v = this.H - y; } } catch (_) {}
-    return (this._er = v); }, /* v0.27: margem maior embaixo da última página (antes 90 px) antes de começar o "puxar para nova página" */
-  camMaxY() { return this.camMaxBase() + (this.pull || 0) * 0.6 / this.cam.z; }, // ao puxar, a folha sobe um pouco (efeito elástico)
+  /* v2.23.1: a última página pode subir até o meio da tela (pedido do usuário; antes até a altura do botão do dedo, v1.76 `endRoom`) */
+  camMaxBase() { const z = this.cam.z, vh = this.H / z; return Math.max(this.camMinY(), this.totalH - vh + Math.max(220, this.H * 0.5) / z); },
+  camMaxY() { return this.camMaxBase() + (this.pull || 0) * 0.9 / this.cam.z; }, // ao puxar, a folha sobe um pouco (efeito elástico)
   /* ---------- puxar para adicionar página (como no Notewise) ---------- */
-  PULL_MAX: 260, PULL_ADD: 190, /* v0.23.6: mais exigente (~340 px de puxada, antes ~150) */
+  PULL_MAX: 200, PULL_ADD: 110, /* v2.23.1: como no Notewise (vídeo do usuário): ~160 px de puxada, a folha acompanha mais o dedo (antes 260/190, ~340 px) */
   setPull(px) {
     px = this.note && this.note.mode !== 'infinite' && !this.readOnly ? Math.max(0, px) : 0;
     const eased = px ? this.PULL_MAX * (1 - Math.exp(-px / this.PULL_MAX)) : 0; // resistência elástica
@@ -630,7 +627,6 @@ const Editor = {
   startGesture() {
     if (this._natPend) { Native.inkClear(this._natPend); this._natPend = null; } /* v1.0: a tinta nativa fica presa à tela — sai antes de rolar/zoom */
     const f = this.pointers.get(this.touchIds()[0]); const g = this.gesture = { t0: performance.now(), moved: false, max: 0, p0: f ? { x: f.x, y: f.y } : null }; this.rebaseGesture();
-    g.atEnd = !!(this.note && this.note.mode !== 'infinite' && !this._inertia && this.cam.y >= this.camMaxBase() - 4 / this.cam.z); // já parado no fim da nota
     /* v0.22: com o laço, segurar o dedo parado abre o painel de colar da biblioteca */
     /* v0.49: com a caneta, segurar o dedo parado 0,4 s numa palavra seleciona a palavra; arrastando, a faixa junta as palavras tocadas */
     /* v1.18: seleção de palavras com o dedo em TODAS as ferramentas; colar da biblioteca = segurar DOIS dedos parados (em rebaseGesture) */
@@ -669,7 +665,7 @@ const Editor = {
       this.cam = { z: g.cam.z, x: g.cam.x - ex / g.cam.z, y: g.cam.y - dy / g.cam.z };
     }
     if (P.length === 1) { const now = this._evT || performance.now(); this._evT = 0; /* v1.45.6: hora em que o dedo mexeu (o app ocupado logo depois do traço atrasava o processamento e matava a inércia) */ (g.vs = g.vs || []).push([now, this.cam.x, this.cam.y]); while (g.vs.length > 2 && now - g.vs[0][0] > 90) g.vs.shift(); } else g.vs = null;
-    const over = P.length === 1 && g.atEnd ? (this.cam.y - this.camMaxBase()) * this.cam.z : 0; // passou do fim da última página (v0.23.6: só se o gesto começou já parado no fim)
+    const over = P.length === 1 ? (this.cam.y - this.camMaxBase()) * this.cam.z : 0; // passou do fim da última página (v2.23.1: vale também quando o arrasto chega ao fim no meio do gesto; antes só se começava parado no fim, `g.atEnd`)
     this.setPull(over > 0 ? over : 0);
     this.clampCam(); this._pinching = false; this.requestRender(); if (P.length >= 2) Instruments.redraw();
   },

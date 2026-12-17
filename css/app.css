@@ -497,7 +497,7 @@ code.k{background:var(--panel2);padding:2px 6px;border-radius:6px;font-size:12px
 .ph-ring svg.ic{width:22px;height:22px}
 .pull-hint.ready .ph-ring::before{background:var(--chacc)}
 .pull-hint.ready .ph-ring{color:#fff}
-.ph-txt{font-size:13px;font-weight:600;color:var(--chfg);background:var(--ch);padding:5px 12px;border-radius:14px;box-shadow:var(--chshadow);white-space:nowrap}
+.ph-txt{display:none;font-size:13px;font-weight:600;color:var(--chfg);background:var(--ch);padding:5px 12px;border-radius:14px;box-shadow:var(--chshadow);white-space:nowrap}
 .side-badge{margin-left:auto;font-size:12px;color:var(--muted);font-weight:600}
 .side-badge:empty{display:none}
 .trash-item{opacity:.92}

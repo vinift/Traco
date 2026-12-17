@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.23.1
+- **Fim da nota mais curto:** a última página para no meio da tela (antes subia bem mais, até a altura do botão do dedo).
+- **Puxar para adicionar página, como no Notewise:** basta puxar cerca de metade do que era antes; a folha acompanha o dedo e o círculo com "+" embaixo dela vai se completando até ficar cheio (aí é só soltar). Funciona também quando você arrasta e chega no fim no meio do mesmo movimento (antes só contava se a nota já estava parada no fim). O texto "Puxe/Solte para adicionar" saiu: fica só o círculo.
+
 ## Novidades da v2.23.0
 
 - **Erros enviados automaticamente:** quando algo dá errado no app (um erro na página ou uma queda do app nativo), o aviso vai sozinho para o desenvolvedor pelo Sentry. Você não precisa mais copiar o Diagnóstico para relatar. Vai só a mensagem do erro, a versão e o aparelho, nada das suas notas. Sem internet, o aviso espera e vai depois. Para desligar: Configurações → Avançado → Diagnóstico.
