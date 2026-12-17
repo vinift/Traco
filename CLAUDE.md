@@ -14,7 +14,8 @@ Este arquivo é o "caderno de bordo" do projeto: qualquer sessão nova, de qualq
    Se o GitHub recusar o push, a conta da sessão precisa ter o GitHub conectado com acesso ao repositório `vinift/Traco` (o Vinicius conecta em claude.ai → Configurações → Conectores / app do Claude no GitHub).
 4. Projeto em andamento: **desenho nativo da nota** (seção 3d). Veja lá qual etapa está feita e o que falta antes de mexer em `tiles.js`/`natpage.js`/`android/`.
 5. O histórico de versões está em `HISTORICO.md` — NÃO leia inteiro (é grande); procure com `grep -n` pela versão/função quando for mexer numa parte. Várias decisões foram ida-e-volta (zoom, memória, palma, rolagem) e não devem ser desfeitas sem perguntar.
-6. **Pendências (última versão: v2.23.1, 17/12/2026 — ver HISTORICO):**
+6. **Pendências (última versão: v2.23.2, 17/12/2026 — ver HISTORICO):**
+   - **Sugestões sem piscar (v2.23.2, `Spell.fillBar`):** a caneta deixa as antigas apagadinhas em vez de esvaziar; falta o usuário testar.
    - **Fim da nota no meio da tela + puxar para nova página estilo Notewise (v2.23.1, `camMaxBase`/`PULL_*`):** falta o usuário testar no tablet.
    - **Só no branch `claude/nifty-fermat-ay7wbc` (17/12, ir para a `main` JUNTO da próxima versão, pedido do usuário):** esta seção 3c "Build" (compilar na nuvem no ambiente "Traco") e o `.gitignore` da compilação Android. Na próxima versão: `git fetch origin claude/nifty-fermat-ay7wbc && git merge FETCH_HEAD` antes de publicar.
    - **Verificador de Kotlin (KotlinSense, 17/12):** o `kotlin-language-server` 1.3.13 acha o erro real, mas junto vêm ~200 falsos ("Cannot access built-in declaration 'kotlin.Int'": não carrega a biblioteca padrão do Kotlin 2.0 do projeto Android, nem depois de 6 min). Para checar Kotlin, confie no `:app:compileDebugKotlin` (~21 s com cache), não no verificador.

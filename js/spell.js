@@ -243,7 +243,7 @@ const Spell = {
     let c1 = []; try { c1 = await this.read(w, page, pre); } catch (_) {} if (gone()) return; /* a palavra sozinha, com as anteriores de contexto (lê melhor a palavra pela metade) */
     const R = []; for (const s of [c1[0], w.t, c1[1], c1[2], w.alts[0]]) { const t = this.tok(s); if (t && !/\s/.test(t) && !R.includes(t)) R.push(t); }
     if (!R.length) return;
-    const C = await this.rankCands(R, prev); if (gone() || !C.length) return;
+    const C = await this.rankCands(R, prev); if (gone()) return; if (!C.length) return this.hideStrip(false, true); /* v2.23.2: sem sugestão para esta palavra: as antigas (apagadinhas) saem */
     const est = this.est(w, R[0]), gaps = []; for (let i = 1; i < r.W.length; i++) { const g = r.W[i].x1 - r.W[i - 1].x2; if (g > 0) gaps.push(g); } gaps.sort((a, b) => a - b);
     const wg = gaps.length ? clamp(gaps[gaps.length >> 1], 0.5 * est.xh, 2.5 * est.xh) : Math.max(1.15, (this.S.spellGap ?? 0.6) * 2) * est.xh; /* espaço entre palavras da própria linha */
     this.note({ t: R.join(' / '), bad: [], n: 1, sug: C.map((c) => c.w) });
@@ -296,11 +296,18 @@ const Spell = {
       b.addEventListener('click', (e) => e.stopPropagation()); box.append(b); }
     this.fillBar(); return box;
   },
-  fillBar() {
-    const box = this._bar, S = this.sbar; if (!box) return; if (S) S.el = box; const o = S ? [S.C[1], S.C[0], S.C[2]] : [];
-    [...box.children].forEach((b, i) => { const c = o[i]; b._k = c ? S.C.indexOf(c) : -1; b.textContent = c ? (c.k === 'next' ? '→ ' + c.w : c.w) : ''; b.title = c ? c.w : '';
-      b.className = 'hb-sg' + (c && c === S.C[0] ? ' sel' : '') + (c && c.k === 'next' ? ' next' : '') + (c ? '' : ' empty'); });
-    box.classList.toggle('old', !S);
+  /* v2.23.2: sem piscar (pedido 17/12, vídeo): a caneta NÃO esvazia mais a barra — as sugestões ficam apagadinhas (.old, sem toque) até chegarem as
+     novas; o texto só troca se mudou, e troca suave (some 0,15 s → aparece 0,25 s). `empty` = esvaziar de verdade (sem sugestão nova, outra nota). */
+  fillBar(empty) {
+    const box = this._bar, S = this.sbar; if (!box) return; if (S) S.el = box;
+    if (!S && !empty) { this._fillTok = (this._fillTok || 0) + 1; box.classList.remove('fade'); box.classList.add('old'); return; } /* fica o que estava, apagadinho */
+    const o = S ? [S.C[1], S.C[0], S.C[2]] : [], tok = (this._fillTok = (this._fillTok || 0) + 1);
+    const txt = (c) => (c ? (c.k === 'next' ? '→ ' + c.w : c.w) : ''), cls = (c) => 'hb-sg' + (c && c === S.C[0] ? ' sel' : '') + (c && c.k === 'next' ? ' next' : '') + (c ? '' : ' empty');
+    const B = [...box.children], diff = B.some((b, i) => b.textContent !== txt(o[i]));
+    const put = () => { if (tok !== this._fillTok) return; B.forEach((b, i) => { const c = o[i]; b._k = c ? S.C.indexOf(c) : -1; b.textContent = txt(c); b.title = c ? c.w : ''; b.className = cls(c); }); box.classList.toggle('old', !S); box.classList.remove('fade'); };
+    if (!diff) return put(); /* mesmas palavras: nada se mexe, só acende */
+    if (!B.some((b) => b.textContent) || box.classList.contains('fade')) return put(); /* vazia antes: aparece direto (com a transição do CSS) */
+    box.classList.add('fade'); setTimeout(put, 150);
   },
   showStrip(S) {
     this.sbar = S.C.length ? S : null; if (!this.sbar) return this.hideStrip(); S.el = this._bar || document.createElement('i'); this.fillBar();
@@ -312,7 +319,7 @@ const Spell = {
       window.addEventListener('pointerdown', this._sd, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); }
   },
   /* sem sugestão: os lugares ficam vazios (full = sugestões desligadas: tira a parte da barra) */
-  hideStrip(full) { this.sbar = null; if (full) { const b = this._bar; this._bar = null; if (b) b.remove(); if (typeof UI !== 'undefined' && Editor.note) UI.renderOptions(); return; } this.fillBar(); },
+  hideStrip(full, empty) { this.sbar = null; if (full) { const b = this._bar; this._bar = null; if (b) b.remove(); if (typeof UI !== 'undefined' && Editor.note) UI.renderOptions(); return; } this.fillBar(empty); },
   accept(k) {
     const S = this.sbar, c = S && S.C[k]; this.hideStrip(); if (!c) return; const page = this.page(S.pg); if (!page) return;
     const e0 = S.w.ids.map((id) => page.elements.find((e) => e.id === id)); if (e0.some((e) => !e)) return; /* a palavra mudou */
@@ -323,7 +330,7 @@ const Spell = {
     this.feedback(word, 2); this._last = null; Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10);
     /* como no teclado: depois de escolher, já mostra a próxima palavra (se as suas notas tiverem pares com esta) */
     const nw = this.nextOf(this.norm(word)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([x, p]) => ({ w: x, k: 'next', s: Math.log(p) }));
-    if (nw.length) this.showStrip({ ...S, C: nw, r0: word, x2, w: { ...S.w, ids: [], box: { ...S.w.box, x: Math.max(S.w.box.x, x2 - 2 * S.est.xh) } }, el: null, raf: 0 }); /* a faixa vai para o fim do que já está escrito */
+    if (!nw.length) this.hideStrip(false, true); else this.showStrip({ ...S, C: nw, r0: word, x2, w: { ...S.w, ids: [], box: { ...S.w.box, x: Math.max(S.w.box.x, x2 - 2 * S.est.xh) } }, el: null, raf: 0 }); /* a faixa vai para o fim do que já está escrito */
   },
   /* ---------- v2.16: vocabulário das suas notas (palavras + pares de palavras), refeito 1×/dia em segundo plano ----------
      meta 'spellLM' = {at, u: {palavra: n}, b: {"ant prox": n}} (derivado, não vai no backup); S.completeFb = {palavra: −3…6} (aceitas/ignoradas, vai). */
@@ -373,7 +380,7 @@ const Spell = {
   },
   drop(page, m) { const M = this.marks.get(page.id); if (M) { const i = M.indexOf(m); if (i >= 0) M.splice(i, 1); } Editor.requestRender(); },
   addWord(w) { const n = this.norm(w), S = this.S; S.spellWords = [...new Set([...(S.spellWords || []), n])].slice(-3000); Store.saveSettings(); for (const M of this.marks.values()) for (let k = M.length - 1; k >= 0; k--) if (this.norm(M[k].word) === n) M.splice(k, 1); Editor.requestRender(); toast(`“${w}” entrou no dicionário`, 1400); },
-  clearMarks() { this.marks.clear(); this.hideStrip(!this.compOn()); this._pend.clear(); clearTimeout(this.spT); clearTimeout(this.cpT); if (typeof Editor !== 'undefined' && Editor.note) Editor.requestRender(); },
+  clearMarks() { this.marks.clear(); this.hideStrip(!this.compOn(), true); this._pend.clear(); clearTimeout(this.spT); clearTimeout(this.cpT); if (typeof Editor !== 'undefined' && Editor.note) Editor.requestRender(); },
   replace(page, m, word, fit) {
     const els = m.ids.map((id) => page.elements.find((e) => e.id === id)).filter(Boolean); if (!els.length) return this.drop(page, m);
     const w = { items: els.map((e) => ({ e, b: elBBox(e) })), x1: m.box.x, x2: m.box.x + m.box.w, y1: m.box.y, y2: m.box.y + m.box.h, h: m.box.h, xh: m.xh };

@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.23.2
+- **Sugestões ao escrever sem piscar:** ao encostar a caneta, as sugestões não somem mais; ficam no lugar, bem apagadinhas, até chegarem as novas. Se as palavras sugeridas forem as mesmas, nada se mexe; quando mudam, a troca é suave.
+
 ## Novidades da v2.23.1
 - **Fim da nota mais curto:** a última página para no meio da tela (antes subia bem mais, até a altura do botão do dedo).
 - **Puxar para adicionar página, como no Notewise:** basta puxar cerca de metade do que era antes; a folha acompanha o dedo e o círculo com "+" embaixo dela vai se completando até ficar cheio (aí é só soltar). Funciona também quando você arrasta e chega no fim no meio do mesmo movimento (antes só contava se a nota já estava parada no fim). O texto "Puxe/Solte para adicionar" saiu: fica só o círculo.

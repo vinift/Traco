@@ -2508,5 +2508,7 @@ html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-t
 #editor .hbar .hb-sg.sel{background:var(--chacc-soft);color:var(--chacc);font-weight:700}
 #editor .hbar .hb-sg.next:not(.sel){color:var(--chacc)}
 #editor .hbar .hb-sg.empty,#editor .hbar .hb-sug.old .hb-sg{pointer-events:none}
-#editor .hbar .hb-sug.old .hb-sg{color:var(--chmuted);background:transparent;font-weight:500}
+#editor .hbar .hb-sug.old .hb-sg{background:transparent;opacity:.35}
+#editor .hbar .hb-sg{transition:opacity .25s ease,background-color .25s ease,color .25s ease}
+#editor .hbar .hb-sug.fade .hb-sg{opacity:0;transition-duration:.15s}
 #editor .hbar .hb-sg:active{transform:scale(.94)}
