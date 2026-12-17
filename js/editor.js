@@ -71,7 +71,7 @@ const Editor = {
   /* pre (v0.25, tela dividida): { note, cam, undo, redo, fast } — troca de lado ativo sem recarregar a nota nem perder o desfazer */
   async open(id, pre) {
     const note = (pre && pre.note) || await Store.getNote(id); if (!note) { toast('Nota não encontrada'); return false; }
-    this._natPdf = typeof NatPdf !== 'undefined' && NatPdf.ready(note); /* v2.19: PDF nativo nesta nota (todos os PDFs dela já no Android) */
+    this._natPdf = typeof NatPdf !== 'undefined' && NatPdf.ready(note) && !(note.tec && note.tec.gbx && Object.keys(note.tec.gbx).length && !(Native.info && Native.info.pdfIdx)); /* v2.22.6: APK antigo não troca o PDF do item do grupo → caderno com grupos fica no PDF da página */ /* v2.19: PDF nativo nesta nota (todos os PDFs dela já no Android) */
     if (typeof NatPdf !== 'undefined' && !this._natPdf) setTimeout(() => { if (this.note === note) NatPdf.want(note); }, 2500); /* manda em segundo plano: vale na próxima abertura */
     this.resetTiles(); this._prevZ = undefined; this.lastInput = Date.now(); // nota recém-aberta conta como "em uso" (o backup pesado espera)
     { const L = Store.settings.tools.lasso; if (L && L.mode === 'shot') L.mode = 'free'; }

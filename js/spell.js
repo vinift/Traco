@@ -520,7 +520,7 @@ const Spell = {
     const hm = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     return el('div', { class: 'spl-diag' }, el('small', {}, st), ...(this.diag.length ? this.diag.slice(0, 5).map((d) => el('small', {}, `${hm(d.at)} · ` + (d.err ? '⚠ ' + d.err : d.sug ? `sugestões para “${d.t}”: ${d.sug.join(', ')}` : `leu “${d.t}” (${d.n} ${d.n === 1 ? 'palavra' : 'palavras'})` + (d.bad.length ? ' → marcou: ' + d.bad.join(', ') : ' → nada errado')))) : [el('small', {}, 'nenhuma leitura ainda nesta sessão')]));
   },
-  syncBtn() { const b = $('#btnSpell'); if (b) b.classList.toggle('soft-on', this.compOn()); }, /* v2.22.5: aceso = sugestões ligadas */
+  syncBtn() { const b = $('#btnSpell'); if (b) b.classList.toggle('soft-on', this.spellOn() || this.compOn()); }, /* v2.22.6: aceso = corretor ou sugestões ligados */
   section() {
     const S = this.S, chk = (t, k) => UI.check(t, S[k] !== false, (v) => { S[k] = v; Store.saveSettings(); if (!v) this.clearMarks(); else if (k === 'wordComplete' && Editor.note) UI.renderOptions(); this.syncBtn(); });
     return el('div', {}, chk('Corretor da escrita (ondinha vermelha na palavra manuscrita errada; botão na barra da esquerda, entre o bloqueio e a mãozinha)', 'spell'),

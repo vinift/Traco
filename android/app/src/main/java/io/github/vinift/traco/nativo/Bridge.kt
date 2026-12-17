@@ -48,7 +48,7 @@ class Bridge(private val a: MainActivity) {
 
     @JavascriptInterface fun info(): String = JSONObject()
         .put("app", "nativo").put("ver", BuildConfigLite.version(a)).put("sdk", Build.VERSION.SDK_INT)
-        .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).put("pgInk", a.pageOk).put("rec", true).toString() /* v2.20: escrita nativa */
+        .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).put("pgInk", a.pageOk).put("pdfIdx", true).put("rec", true).toString() /* v2.20: escrita nativa */
 
     /* v1.88: cor do fundo da abertura (próxima vez que o app abrir) */
     @JavascriptInterface fun bootBg(c: String) { try { val k = Color.parseColor(c); a.getSharedPreferences("traco", android.content.Context.MODE_PRIVATE).edit().putString("bootBg", c).apply()

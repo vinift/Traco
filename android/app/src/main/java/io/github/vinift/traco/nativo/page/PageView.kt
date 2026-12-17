@@ -84,8 +84,8 @@ class PageView(ctx: Context) : View(ctx) {
             if (frames.none { it.pid == img.pid && it.file == img.file && it.idx == img.index }) { img.bmp.recycle(); return } // a página saiu
             val cur = pimgs[img.pid]
             /* v2.21.1: o desenho que terminou depois de a tela andar não é jogado fora; só não troca uma imagem que já cobre mais na mesma escala */
-            if (cur != null && !cur.bmp.isRecycled && Math.abs(cur.k - img.k) <= img.k * 0.04f && cur.rx <= img.rx + 0.5f && cur.ry <= img.ry + 0.5f && cur.rx + cur.rw >= img.rx + img.rw - 0.5f && cur.ry + cur.rh >= img.ry + img.rh - 0.5f) { img.bmp.recycle(); return }
-            if (cur != null && !cur.bmp.isRecycled && cur.g > img.g && Math.abs(cur.k - img.k) > img.k * 0.04f) { img.bmp.recycle(); return } // escala de um zoom que já passou
+            if (cur != null && !cur.bmp.isRecycled && cur.file == img.file && cur.index == img.index && Math.abs(cur.k - img.k) <= img.k * 0.04f && cur.rx <= img.rx + 0.5f && cur.ry <= img.ry + 0.5f && cur.rx + cur.rw >= img.rx + img.rw - 0.5f && cur.ry + cur.rh >= img.ry + img.rh - 0.5f) { img.bmp.recycle(); return }
+            if (cur != null && !cur.bmp.isRecycled && cur.file == img.file && cur.index == img.index && cur.g > img.g && Math.abs(cur.k - img.k) > img.k * 0.04f) { img.bmp.recycle(); return } // escala de um zoom que já passou
             old = pimgs.put(img.pid, img)
         }
         retire(old?.bmp); postInvalidateOnAnimation()
@@ -105,8 +105,10 @@ class PageView(ctx: Context) : View(ctx) {
         val cap = 2.6 * Math.max(1, width) * Math.max(1, height) // no máximo ~2,6 telas de pixels de PDF ao mesmo tempo
         return if (px > cap) (k * Math.sqrt(cap / px)).toFloat() else k
     }
-    private fun covers(img: PdfLayer.Img?, w: FloatArray, k: Float): Boolean =
-        img != null && !img.bmp.isRecycled && Math.abs(img.k - k) <= k * 0.04f && img.rx <= w[0] + 0.5f && img.ry <= w[1] + 0.5f && img.rx + img.rw >= w[0] + w[2] - 0.5f && img.ry + img.rh >= w[1] + w[3] - 0.5f
+    /* v2.22.6 (vídeo 17/12: no grupo de itens o enunciado não trocava): a imagem só serve se for do MESMO arquivo/página do PDF que a folha mostra agora */
+    private fun same(img: PdfLayer.Img?, f: Frame): Boolean = img != null && !img.bmp.isRecycled && img.file == f.file && img.index == f.idx
+    private fun covers(img: PdfLayer.Img?, f: Frame, w: FloatArray, k: Float): Boolean =
+        img != null && same(img, f) && Math.abs(img.k - k) <= k * 0.04f && img.rx <= w[0] + 0.5f && img.ry <= w[1] + 0.5f && img.rx + img.rw >= w[0] + w[2] - 0.5f && img.ry + img.rh >= w[1] + w[3] - 0.5f
     /* v2.21.1 (vídeo de 17/12: no caderno em rolo as questões passavam EM BRANCO ao rolar e só apareciam quando a rolagem parava):
        1) o pedido era adiado a cada quadro do gesto (só saía 60 ms depois do último) → agora sai no máximo a cada 60 ms, também durante o gesto;
        2) cada pedido novo jogava fora o desenho em andamento → o que termina é aproveitado (gotImg);
@@ -122,7 +124,7 @@ class PageView(ctx: Context) : View(ctx) {
             val seen = HashSet<String>()
             for ((f, w) in vis) {
                 seen.add(f.pid)
-                if (covers(pimgs[f.pid], w, k)) continue
+                if (covers(pimgs[f.pid], f, w, k)) continue
                 val e = wanted(s, f, 0.3f) ?: w // pede com folga (rolar um pouco não pede de novo)
                 reqs.add(PdfLayer.Req(f.pid, f.file!!, f.idx, f.pw, f.ph, e[0], e[1], e[2], e[3], k))
             }
@@ -130,7 +132,7 @@ class PageView(ctx: Context) : View(ctx) {
                 if (f.pid in seen) continue
                 val w = wanted(s, f, 0.7f) ?: continue
                 val im = pimgs[f.pid]
-                if (im != null && !im.bmp.isRecycled && Math.abs(im.k - k) <= k * 0.04f) continue // já tem (pelo menos a parte que vai entrar primeiro)
+                if (im != null && same(im, f) && Math.abs(im.k - k) <= k * 0.04f) continue // já tem (pelo menos a parte que vai entrar primeiro)
                 reqs.add(PdfLayer.Req(f.pid, f.file!!, f.idx, f.pw, f.ph, w[0], w[1], w[2], w[3], k))
             }
             val keep = pf.filter { wanted(s, it, 1.5f) != null }.map { it.pid }.toSet()
@@ -146,7 +148,7 @@ class PageView(ctx: Context) : View(ctx) {
         val s = scene ?: return false // a cena ainda não chegou
         val vis = frames.filter { it.file != null }.mapNotNull { f -> wanted(s, f, 0f)?.let { f to it } }
         val k = capK(s, vis)
-        vis.all { (f, w) -> covers(pimgs[f.pid], w, k) }
+        vis.all { (f, w) -> covers(pimgs[f.pid], f, w, k) }
     }
 
     private fun color(s: String?, def: Int): Int = try { if (s.isNullOrBlank()) def else Color.parseColor(s.trim()) } catch (_: Exception) { def }
@@ -238,7 +240,10 @@ class PageView(ctx: Context) : View(ctx) {
             if (f.length() > 9 && !f.isNull(6) && f.optString(6).isNotBlank() && pdf.has(f.optString(6))) f.optString(6) else null, f.optInt(7), f.optDouble(8).toFloat(), f.optDouble(9).toFloat(), if (f.length() > 10) f.optInt(10, -1) else -1)) } } catch (_: Exception) {}
         val sh = ArrayList<RectF>() // páginas encostadas (mesma coluna, sem vão) → um retângulo só
         for (f in list) { val l = sh.lastOrNull(); if (l != null && Math.abs(l.left - f.x) < 0.5f && Math.abs(l.right - (f.x + f.w)) < 0.5f && Math.abs(l.bottom - f.y) < 0.5f) l.bottom = f.y + f.h else sh.add(RectF(f.x, f.y, f.x + f.w, f.y + f.h)) }
-        synchronized(lock) { frames = list; shades = sh; val keep = list.map { it.pid }.toSet(); prevOf.keys.retainAll(keep); prevLast.keys.retainAll(keep) }
+        val stale = ArrayList<Bitmap>()
+        synchronized(lock) { frames = list; shades = sh; val keep = list.map { it.pid }.toSet(); prevOf.keys.retainAll(keep); prevLast.keys.retainAll(keep)
+            val byPid = list.associateBy { it.pid }; val iter = pimgs.entries.iterator(); while (iter.hasNext()) { val en = iter.next(); val f = byPid[en.key]; if (f != null && !same(en.value, f)) { stale.add(en.value.bmp); iter.remove() } } } /* v2.22.6: a folha trocou de página do PDF (item do grupo) */
+        for (b in stale) retire(b)
         postInvalidateOnAnimation(); pdfLater(); inkPush()
     }
 
@@ -284,7 +289,7 @@ class PageView(ctx: Context) : View(ctx) {
         var bytes = 0L; for (b in bmps.values) bytes += b.allocationByteCount.toLong()
         var falta = 0; var vis = 0; for ((id, _) in places) if (shownLocked(id)) { vis++; if (bmps[id] == null) falta++ } /* v1.47.1: diagnóstico — blocos na tela sem imagem */
         JSONObject().put("bitmaps", bmps.size).put("blocos", places.size).put("miniaturas", prevOf.size).put("mb", bytes / 1048576L).put("cena", scene != null)
-            .put("escrita", inkL.stat()).put("naTela", vis).put("semImagem", falta).put("pdfNativo", pimgs.size).put("pdfPronto", run { val s = scene; if (s == null) true else { val v = frames.filter { it.file != null }.mapNotNull { f -> wanted(s, f, 0f)?.let { f to it } }; val kk = capK(s, v); v.all { (f, w) -> covers(pimgs[f.pid], w, kk) } } }).put("niveis", scene?.lv?.map { it.first }?.joinToString(",") ?: "").put("linger", linger.joinToString(",")).toString()
+            .put("escrita", inkL.stat()).put("naTela", vis).put("semImagem", falta).put("pdfNativo", pimgs.size).put("pdfPronto", run { val s = scene; if (s == null) true else { val v = frames.filter { it.file != null }.mapNotNull { f -> wanted(s, f, 0f)?.let { f to it } }; val kk = capK(s, v); v.all { (f, w) -> covers(pimgs[f.pid], f, w, kk) } } }).put("niveis", scene?.lv?.map { it.first }?.joinToString(",") ?: "").put("linger", linger.joinToString(",")).toString()
     }
 
     override fun onDraw(c: Canvas) { try { draw0(c) } catch (_: Throwable) {} }
@@ -318,7 +323,7 @@ class PageView(ctx: Context) : View(ctx) {
                 if (c.quickReject(r.left, r.top, r.right, r.bottom, Canvas.EdgeType.AA)) continue // fora da tela
                 pPaper.color = f.color; c.drawRect(r, pPaper)
                 if (f.ink >= 0) { inkL.drawPage(c, f.ink, f.x, f.y, r, k.toDouble(), offX, offY); continue } // v2.20: escrita nativa (sem miniatura da página web)
-                if (f.file != null) pimgs[f.pid]?.let { im -> if (!im.bmp.isRecycled) { sr.set((f.x + im.rx) * k, (f.y + im.ry) * k, (f.x + im.rx + im.rw) * k, (f.y + im.ry + im.rh) * k); c.drawBitmap(im.bmp, null, sr, pBmp) } } // v2.19: PDF nativo (por baixo da miniatura e dos blocos, que deixam a área do PDF transparente)
+                if (f.file != null) pimgs[f.pid]?.let { im -> if (same(im, f)) { sr.set((f.x + im.rx) * k, (f.y + im.ry) * k, (f.x + im.rx + im.rw) * k, (f.y + im.ry + im.rh) * k); c.drawBitmap(im.bmp, null, sr, pBmp) } } // v2.19: PDF nativo (por baixo da miniatura e dos blocos, que deixam a área do PDF transparente)
                 val pb = prevOf[f.pid]?.let { bmps[it] } ?: prevLast[f.pid]?.let { bmps[it] }
                 if (pb != null && !pb.isRecycled) c.drawBitmap(pb, null, r, pBmp)
             }
