@@ -1,2 +1,8 @@
 # índice do verificador de Kotlin (plugin KotlinSense)
 .kotlin-ls/
+# compilação do app nativo (android/)
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/.kotlin/

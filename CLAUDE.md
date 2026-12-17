@@ -136,7 +136,7 @@ Não confirmado (não deu para ler a doc do PWABuilder daqui): se há uma opçã
 
 - **Onde está:** pasta `android/`, projeto Kotlin sem wrapper do Gradle. O CI usa Gradle 8.11.1, AGP 8.7.3, Kotlin 2.0.21, compileSdk/targetSdk 35 e minSdk 29.
 - **Pacote e nome:** pacote `io.github.vinift.traco.nativo`, app "Traço Nativo". Fica instalado ao lado do TWA. Combinado com o usuário: quando estiver bom, ele substitui o TWA (desinstala o antigo e, se quiser, renomeia o app para "Traço").
-- **Build:** na nuvem não dá para compilar (o `dl.google.com` é bloqueado, sem SDK); no notebook da ponte dá (seção 2c-bis, v2.20).
+- **Build:** no ambiente de nuvem **"Traco"** (libera `dl.google.com`) DÁ para compilar: o setup script dele instala Android SDK 35 (`/opt/android-sdk`), Gradle 8.11.1 (`/opt/gradle-8.11.1`), o `kotlin-language-server` (plugin KotlinSense) e o espelho do Maven Central do Google (`~/.gradle/init.d/mirror.gradle` — o `repo.maven.apache.org` responde 429 por excesso de pedidos). Compilar antes de publicar: `cd android && ANDROID_HOME=/opt/android-sdk /opt/gradle-8.11.1/bin/gradle --no-daemon assembleDebug` (~2 min na 1ª vez; só checar o Kotlin: `:app:compileDebugKotlin`). O `local.properties` e `app/build/` estão no `.gitignore`. Em outros ambientes da nuvem (sem `dl.google.com`) não dá; no notebook da ponte dá (seção 2c-bis, v2.20).
   - `.github/workflows/nativo.yml` compila a cada push na `main` que toca em `android/**`, e também por `workflow_dispatch`.
   - Assina o APK e publica a Release `nativo-1.0.<run>` com o asset `traco-nativo.apk`. Link fixo: `releases/latest/download/traco-nativo.apk`.
   - `versionCode` = `run_number`.
