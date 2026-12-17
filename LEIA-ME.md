@@ -156,6 +156,8 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 ## Novidades da v2.23.1
 - **Fim da nota mais curto:** a última página para no meio da tela (antes subia bem mais, até a altura do botão do dedo).
 - **Puxar para adicionar página, como no Notewise:** basta puxar cerca de metade do que era antes; a folha acompanha o dedo e o círculo com "+" embaixo dela vai se completando até ficar cheio (aí é só soltar). Funciona também quando você arrasta e chega no fim no meio do mesmo movimento (antes só contava se a nota já estava parada no fim). O texto "Puxe/Solte para adicionar" saiu: fica só o círculo.
+- **Reabrir a nota ao voltar ao app:** se você saía do Traço logo depois de ele reabrir a nota, na volta seguinte ele achava que a nota tinha derrubado o app e não a reabria (e mandava um erro à toa). Corrigido.
+- **Menos e-mails falsos de erro:** o Android encerrar uma parte do app em segundo plano ("isolated not needed") não conta mais como erro.
 
 ## Novidades da v2.23.0
 

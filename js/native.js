@@ -23,7 +23,7 @@ const Native = {
   exits() {
     try { if (!TracoNative.lastExit) return; const j = JSON.parse(TracoNative.lastExit() || '{}');
       if (j.crash) { const [t, th, ...st] = String(j.crash).split('\n'); const e = new Error((st[0] || 'queda').slice(0, 280)); e.stack = st.slice(0, 6).join('\n'); logError(e, `app nativo fechou (${new Date(+t).toLocaleString('pt-BR')}, linha ${th})`); }
-      for (const x of j.saidas || []) { const why = this.EXIT[x.motivo]; if (!why) continue; logError(new Error(`${why}${x.desc ? ' — ' + x.desc : ''} · memória ${x.pss} MB`), `app nativo fechou (${new Date(x.at).toLocaleString('pt-BR')})`); }
+      for (const x of j.saidas || []) { const why = this.EXIT[x.motivo]; if (!why) continue; if (/isolated not needed/i.test(x.desc || '')) continue; /* v2.23.1: processo auxiliar encerrado pelo Android em segundo plano = normal, não é erro */ logError(new Error(`${why}${x.desc ? ' — ' + x.desc : ''} · memória ${x.pss} MB`), `app nativo fechou (${new Date(x.at).toLocaleString('pt-BR')})`); }
     } catch (e) { logError(e, 'lastExit'); }
   },
   /* v1.88: cor do fundo da abertura — o Android guarda e usa na próxima vez que o app abre (sem tela branca) */

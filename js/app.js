@@ -71,6 +71,9 @@ const App = {
     if (tried) { try { localStorage.removeItem('traco-reopen-try'); localStorage.removeItem('traco-last-note'); } catch (_) {} logError('A nota "' + ((Store.heads[tried] || {}).title || tried) + '" não pôde ser reaberta automaticamente', 'reabrir'); return; }
     if (!id || !Store.heads[id]) return;
     try { localStorage.setItem('traco-reopen-try', id); } catch (_) {}
+    /* v2.23.1: saiu do app antes dos 8 s → a nota não derrubou nada (o Android fechar o app em segundo plano dava alarme falso "não pôde ser reaberta") */
+    const off = () => { if (document.visibilityState !== 'hidden') return; try { localStorage.removeItem('traco-reopen-try'); } catch (_) {} document.removeEventListener('visibilitychange', off); };
+    document.addEventListener('visibilitychange', off);
     return this.openNote(id).finally(() => setTimeout(() => { try { localStorage.removeItem('traco-reopen-try'); } catch (_) {} }, 8000));
   },
   /* v0.24.7: lembra a pasta/visão da biblioteca antes de recarregar (atualização) e volta para ela depois */
