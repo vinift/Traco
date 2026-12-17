@@ -402,6 +402,7 @@ async function openSettings(focus) {
     UI.check('Barras em vidro (transparentes)', S.glassBars !== false, (v) => { S.glassBars = v; Store.saveSettings(); const e = document.getElementById('editor'); if (e) e.classList.toggle('noglass', !v); }), /* v1.36 */
     el('div', { class: 'field' }, el('label', {}, 'Tom do vidro das barras'), UI.seg(GLASS_TONES.map((t) => [t[0], t[1]]), S.glassTone || 'light', (v) => { S.glassTone = v; Store.saveSettings(); glassTone(); })), /* v1.77.5 */
     UI.check('Botão de avançar a escrita (rola de lado até o fim da última palavra; arraste o botão para mudar o lugar dele)', S.advBtn !== false, (v) => { S.advBtn = v; Store.saveSettings(); if (typeof AdvBtn !== 'undefined') AdvBtn.sync(); }), /* v1.84 */
+    UI.slider('O botão de avançar só aparece com zoom a partir de', 100, 1000, 50, S.advMinZ ?? 500, (v) => { S.advMinZ = v; Store.saveSettings(); if (typeof AdvBtn !== 'undefined') AdvBtn.sync(); }, (v) => v + '%'), /* v2.22.3 */
     UI.slider('Onde a última letra da linha para ao avançar (0 = na borda esquerda, 50 = no meio)', 0, 60, 5, S.advTo ?? 25, (v) => { S.advTo = v; Store.saveSettings(); }, (v) => v + '%'), /* v1.88 */
     UI.check('Avançar sozinho ao levantar a caneta perto da borda direita', !!S.autoAdvance, (v) => { S.autoAdvance = v; Store.saveSettings(); }),
     UI.check('Esconder as barras do topo enquanto escrevo com a caneta', S.hideWhileWriting !== false, (v) => { S.hideWhileWriting = v; Store.saveSettings(); }),

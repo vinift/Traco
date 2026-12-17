@@ -608,7 +608,7 @@ const AdvBtn = {
   place(x, y) { const b = this.el; b.style.left = clamp(x, 4, innerWidth - 50) + 'px'; b.style.top = clamp(y, 40, innerHeight - 56) + 'px'; },
   defPos() { const sr = $('#subrail'), rr = $('#rail'), la = document.querySelector('#rail [data-tool="lasso"]'), r = (sr && sr.childElementCount && getComputedStyle(sr).display !== 'none' ? sr : rr).getBoundingClientRect(); return [r.right + 10, la ? la.getBoundingClientRect().top : innerHeight / 2]; },
   sync() {
-    const S = Store.settings, ed = $('#editor'), on = !!(ed && !ed.classList.contains('hidden') && Editor.note && Editor.note.mode !== 'infinite' && S.advBtn !== false && Editor.tool === 'pen' && Editor.hScrollable());
+    const S = Store.settings, ed = $('#editor'), on = !!(ed && !ed.classList.contains('hidden') && Editor.note && Editor.note.mode !== 'infinite' && S.advBtn !== false && Editor.tool === 'pen' && Editor.hScrollable() && Editor.cam.z * 100 >= (S.advMinZ ?? 500) - 0.5); /* v2.22.3: só com zoom ≥ S.advMinZ % (padrão 500) */
     if (!on) { if (this.el) this.el.classList.add('hidden'); return; } if (!this.el) this.make();
     const P = S.advPos; if (P) this.place(P.x * innerWidth, P.y * innerHeight); else { const [x, y] = this.defPos(); this.place(x, y); } this.el.classList.remove('hidden');
   },

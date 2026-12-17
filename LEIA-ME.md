@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.22.3
+- **Faixa de sugestões fixa e móvel:** ela não segue mais a palavra. Fica sempre no mesmo lugar (no começo, embaixo no meio). Para mudar o lugar, arraste a própria faixa com o dedo ou a caneta, e ela fica onde você soltar.
+- Quando não há sugestão, a faixa não some: fica quase invisível no lugar, só para dar para arrastar. Ela acende de novo do mesmo jeito de antes (ao parar a caneta numa palavra).
+- **Botão de avançar a escrita só com zoom alto:** aparece a partir de 500% de zoom. Dá para mudar em Configurações → Aparência e barras ("O botão de avançar só aparece com zoom a partir de").
+
 ## Novidades da v2.22.2
 
 - **Faixa de sugestões no zoom afastado:** a faixa agora acompanha o tamanho da escrita na tela. Com o zoom afastado ela fica menor e não cobre mais as linhas vizinhas (antes ficava enorme perto da letra miúda).
