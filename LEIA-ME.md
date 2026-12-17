@@ -156,6 +156,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 ## Novidades da v2.22.2
 
 - **Faixa de sugestões no zoom afastado:** a faixa agora acompanha o tamanho da escrita na tela. Com o zoom afastado ela fica menor e não cobre mais as linhas vizinhas (antes ficava enorme perto da letra miúda).
+- **Escrita gerada mais parecida com a sua:** a palavra completada, trocada ou sugerida agora tem a mesma largura da sua escrita naquela linha. As letras e os espaços encolhem juntos, então com letras estreitas e coladas como as suas ela não sai mais larga e espaçada (antes saía cerca de 30% mais larga).
 - **Fechar com o dedo:** um toque rápido com o dedo fora da faixa fecha as sugestões. Rolar, arrastar a tela e fazer pinça continuam sem fechar.
 
 ## Novidades da v2.22.1
