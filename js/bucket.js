@@ -7,6 +7,7 @@
    Marca-texto, imagens, texto, tabelas e outros preenchimentos não contam como parede. */
 const Bucket = {
   GAP: 1.6, /* frestas até ~3 unidades da página fecham */
+  HOLE_A: 500, HOLE_D: 18, /* v2.25.2: buraco com ≥ 500 un.² vazias e ≥ 18 un. nos dois lados = forma dentro da área, não é tapado (miolo de letra é bem menor) */
   walls(page, skip) {
     const out = [];
     for (const e of page.elements) {
@@ -20,16 +21,17 @@ const Bucket = {
   /* v2.18.1: duas passadas — a 1ª (grossa, ±1400 un.) acha a área; a 2ª refaz só na caixa dela com resolução alta (até 12 px por
      unidade, ~6 M pixels), senão no zoom alto a borda ficava serrilhada e com frestas brancas junto às linhas (print de 16/12, 750%) */
   region(page, lx, ly, inf) {
-    const c = this.region0(page, lx, ly, inf); if (c.err || !c.pts) return c;
+    const c = this.region0(page, lx, ly, inf, null, true); if (c.err || !c.pts) return c; /* v2.25.2: a 1ª passada só acha a caixa (sem buracos) */
+    const full = () => this.region0(page, lx, ly, inf);
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity; for (let i = 0; i < c.pts.length; i += 2) { bx0 = Math.min(bx0, c.pts[i]); bx1 = Math.max(bx1, c.pts[i]); by0 = Math.min(by0, c.pts[i + 1]); by1 = Math.max(by1, c.pts[i + 1]); }
     const M = 12 + 3 / c.s; let x0 = bx0 - M, y0 = by0 - M, x1 = bx1 + M, y1 = by1 + M;
     if (!inf) { x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(page.w, x1); y1 = Math.min(page.h, y1); }
     const s2 = Math.min(12, Math.sqrt(6e6 / Math.max(1, (x1 - x0) * (y1 - y0))));
-    if (s2 < c.s * 1.3) return c;
+    if (s2 < c.s * 1.3) return full();
     const f = this.region0(page, lx, ly, inf, { x0, y0, x1, y1, s: s2 });
-    return f.err ? c : f;
+    return f.err ? full() : f;
   },
-  region0(page, lx, ly, inf, box) {
+  region0(page, lx, ly, inf, box, noHoles) {
     const R = 1400; let x0 = lx - R, y0 = ly - R, x1 = lx + R, y1 = ly + R;
     if (!inf) { x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(page.w, x1); y1 = Math.min(page.h, y1); }
     if (box) ({ x0, y0, x1, y1 } = box);
@@ -57,11 +59,34 @@ const Bucket = {
     const out = new Uint8Array(N), q = []; const push = (i) => { if (!out[i] && !m[i]) { out[i] = 1; q.push(i); } };
     for (let x = 0; x < W; x++) { push(x); push(N - W + x); } for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
     while (q.length) { const i = q.pop(), x = i % W; if (x > 0) push(i - 1); if (x < W - 1) push(i + 1); if (i >= W) push(i - W); if (i < N - W) push(i + W); }
+    /* v2.25.2: buraco = pedaço cercado pela mancha. Pequeno (miolo de letra escrita dentro da área) é tapado como antes; grande e
+       com espaço vazio dentro (círculo/forma desenhado dentro da área, print de 17/12) fica DE FORA do preenchimento */
+    const holes = [], lab = new Int32Array(N), a2 = s * s, Q = new Int32Array(N);
+    if (!noHoles) for (let i0 = 0; i0 < N; i0++) { if (out[i0] || m[i0] || lab[i0]) continue;
+      const id = holes.length + 1; let qn = 1; Q[0] = i0; lab[i0] = id; let free = 0, hx0 = W, hy0 = H, hx1 = 0, hy1 = 0;
+      const add = (j) => { if (!out[j] && !m[j] && !lab[j]) { lab[j] = id; Q[qn++] = j; } };
+      for (let k = 0; k < qn; k++) { const i = Q[k], x = i % W, y = (i - x) / W; if (!wall[i]) free++; if (x < hx0) hx0 = x; if (x > hx1) hx1 = x; if (y < hy0) hy0 = y; if (y > hy1) hy1 = y;
+        if (x > 0) add(i - 1); if (x < W - 1) add(i + 1); if (i >= W) add(i - W); if (i < N - W) add(i + W); }
+      const big = free / a2 >= this.HOLE_A && Math.min(hx1 - hx0 + 1, hy1 - hy0 + 1) / s >= this.HOLE_D; holes.push({ id, comp: big ? Q.slice(0, qn) : null, big }); }
     for (let i = 0; i < N; i++) m[i] = out[i] ? 0 : 1;
+    const keep = holes.filter((h) => h.big); for (const h of keep) for (const i of h.comp) m[i] = 0;
     /* contorno de fora (Moore) */
-    let st0 = -1; for (let i = 0; i < N; i++) if (m[i]) { st0 = i; break; } if (st0 < 0) return { err: 'pequena' };
-    const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], dirOf = (dx, dy) => D.findIndex((v) => v[0] === dx && v[1] === dy);
-    const ins = (x, y) => x >= 0 && y >= 0 && x < W && y < H && m[y * W + x] === 1;
+    const P = this.trace(m, W, H, 1); if (!P || P.length < 4) return { err: 'pequena' };
+    const ep = Math.max(0.7, 0.12 * s); /* ~0,12 unidade da página */
+    let simp = this.simplify(P, ep);
+    /* cada buraco grande entra no MESMO polígono por um corte de largura zero (contorno do buraco ao contrário): o miolo fica vazio sem mudar o desenho da forma (web e Android) */
+    for (const h of keep) { const hm = new Uint8Array(N); for (const i of h.comp) hm[i] = 1; const HP = this.trace(hm, W, H, 1); if (!HP || HP.length < 4) continue;
+      const hs = this.simplify(HP, ep).reverse(); let bi = 0, bj = 0, bd = Infinity;
+      for (let i = 0; i < simp.length; i++) for (let j = 0; j < hs.length; j++) { const d = (simp[i][0] - hs[j][0]) ** 2 + (simp[i][1] - hs[j][1]) ** 2; if (d < bd) { bd = d; bi = i; bj = j; } }
+      simp = simp.slice(0, bi + 1).concat(hs.slice(bj), hs.slice(0, bj + 1), simp.slice(bi)); }
+    const pts = []; for (const [x, y] of simp) pts.push(Math.round((x0 + (x + 0.5) / s) * 100) / 100, Math.round((y0 + (y + 0.5) / s) * 100) / 100);
+    return { pts, s, holes: keep.length };
+  },
+  /* contorno (Moore) da região marcada com v na máscara; devolve [[x, y]] em pixels */
+  trace(m, W, H, v) {
+    const N = W * H; let st0 = -1; for (let i = 0; i < N; i++) if (m[i] === v) { st0 = i; break; } if (st0 < 0) return null;
+    const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], dirOf = (dx, dy) => D.findIndex((q) => q[0] === dx && q[1] === dy);
+    const ins = (x, y) => x >= 0 && y >= 0 && x < W && y < H && m[y * W + x] === v;
     let cx = st0 % W, cy = (st0 - cx) / W, b = 4; const P = [[cx, cy]], sX = cx, sY = cy; let first = null, guard = 4 * N + 16;
     while (guard-- > 0) { let found = -1; for (let k = 1; k <= 8; k++) { const nd = (b + k) % 8; if (ins(cx + D[nd][0], cy + D[nd][1])) { found = nd; break; } }
       if (found < 0) break; /* pixel isolado */
@@ -69,13 +94,12 @@ const Bucket = {
       b = dirOf(px - nx, py - ny); if (b < 0) b = (found + 4) % 8;
       if (cx === sX && cy === sY) { if (first && first[0] === nx && first[1] === ny) break; if (!first) first = [nx, ny]; }
       cx = nx; cy = ny; P.push([cx, cy]); }
-    if (P.length < 4) return { err: 'pequena' };
     if (P.length > 1 && P[P.length - 1][0] === P[0][0] && P[P.length - 1][1] === P[0][1]) P.pop();
-    const ep = Math.max(0.7, 0.12 * s); /* ~0,12 unidade da página */
+    return P;
+  },
+  simplify(P, ep) { /* laço fechado: simplifica em duas metades */
     let far = 0, fd = -1; for (let i = 1; i < P.length; i++) { const d = (P[i][0] - P[0][0]) ** 2 + (P[i][1] - P[0][1]) ** 2; if (d > fd) { fd = d; far = i; } }
-    const simp = this.rdp(P.slice(0, far + 1), ep).concat(this.rdp(P.slice(far).concat([P[0]]), ep).slice(1, -1)), pts = []; /* laço fechado: simplifica em duas metades */
-    for (const [x, y] of simp) pts.push(Math.round((x0 + (x + 0.5) / s) * 100) / 100, Math.round((y0 + (y + 0.5) / s) * 100) / 100);
-    return { pts, s };
+    return this.rdp(P.slice(0, far + 1), ep).concat(this.rdp(P.slice(far).concat([P[0]]), ep).slice(1, -1));
   },
   rdp(P, eps) {
     if (P.length < 3) return P; const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; const st = [[0, P.length - 1]];

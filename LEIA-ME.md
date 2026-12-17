@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.25.2
+- **Lata de tinta com formas dentro:** tocar entre o retângulo e um círculo desenhado dentro dele agora pinta só a parte de fora do círculo, e o miolo fica sem tinta. Antes, o círculo inteiro era pintado junto. A escrita dentro da área continua coberta como antes. Para pintar o círculo, toque dentro dele.
+
 ## Novidades da v2.25.1
 - **Flashcards e orientação mais certos nas questões do Estratégia:** nas questões de múltipla escolha, o gabarito "C" ou "E" ia para a IA como "Certo"/"Errado". Agora vai como "letra C"/"letra E".
 - **Questões com texto longo:** o material para a IA agora inclui o fim do enunciado (onde fica o item a julgar). Antes, nas questões de Português com texto grande, o item às vezes ficava de fora e a questão não virava cartão.
