@@ -1,5 +1,7 @@
 # Ponte notebook ↔ tablet (adb) e trabalho direto do notebook
 
+(17/12/2026: o jeito recomendado agora é UMA sessão só, a do notebook, aberta com `claude remote-control` DENTRO de `~/traco-ponte/Traco` (o CLAUDE.md e as skills carregam sozinhos; os scripts da ponte ficam em `..`). Ela aparece no app do Claude em todos os aparelhos da conta. A sessão auxiliar abaixo é o jeito antigo. Flashcards/IA pelo tablet: skill `tablet`.)
+
 (Movido do CLAUDE.md em 17/12/2026, v2.24.0. Leia quando a tarefa mexer nesta parte; ao mudar regra/arquitetura daqui, atualize ESTE arquivo.)
 
 ## 2c. Ponte notebook ↔ tablet (adb) — testar no tablet de verdade (montada em 28/11/2026)

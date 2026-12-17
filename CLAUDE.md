@@ -64,6 +64,7 @@ Este arquivo é o caderno de bordo: só o essencial. O detalhe de cada parte fic
 | Uma chave de `Store.settings` (o que existe, padrão, desde quando) | `docs/configuracoes.md` |
 | App nativo (`android/`, ponte `TracoNative`, tinta/PDF/escrita nativa, `tiles.js`/`natpage.js`), compilar o APK | `docs/nativo.md` |
 | Testar no tablet de verdade (adb, sessão do notebook, outra conta) | `docs/ponte.md` |
+| Flashcards/orientação/IA feitos direto no tablet (sessão do notebook) | skill `tablet` (`.claude/skills/tablet/SKILL.md`) |
 | Relatório de problema enviado pelo app (4 dedos / "Relatar problema") | `docs/relatorios.md` |
 | Detalhes de teste no navegador (além do kit) | `docs/testes.md` |
 | APK antigo do PWABuilder (TWA), `assetlinks`, "Abrir com" | `docs/apk-pwabuilder.md` |
