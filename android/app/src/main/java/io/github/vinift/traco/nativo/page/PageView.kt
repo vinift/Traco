@@ -76,15 +76,20 @@ class PageView(ctx: Context) : View(ctx) {
 
     /* ---- v2.19: PDF nativo (PdfLayer) — fica entre o papel e a miniatura/blocos (a página deixa a área do PDF transparente) ---- */
     private val pimgs = HashMap<String, PdfLayer.Img>()
-    val pdf = PdfLayer(java.io.File(ctx.filesDir, "pdf")) { img -> gotImg(img) }
+    val pdf = PdfLayer(java.io.File(ctx.filesDir, "pdf"), { img -> gotImg(img) }, { r -> synchronized(lock) { val im = pimgs[r.pid]; im != null && !im.bmp.isRecycled && im.file == r.file && im.index == r.index && Math.abs(im.k - r.k) <= r.k * 0.04f && im.rx <= r.rx + 0.5f && im.ry <= r.ry + 0.5f && im.rx + im.rw >= r.rx + r.rw - 0.5f && im.ry + im.rh >= r.ry + r.rh - 0.5f } })
     private val pdfJob = Runnable { pdfSchedule() }
     private fun gotImg(img: PdfLayer.Img) {
         val old: PdfLayer.Img?
         synchronized(lock) {
             if (frames.none { it.pid == img.pid && it.file == img.file && it.idx == img.index }) { img.bmp.recycle(); return } // a página saiu
+            val cur = pimgs[img.pid]
+            /* v2.21.1: o desenho que terminou depois de a tela andar não é jogado fora; só não troca uma imagem que já cobre mais na mesma escala */
+            if (cur != null && !cur.bmp.isRecycled && Math.abs(cur.k - img.k) <= img.k * 0.04f && cur.rx <= img.rx + 0.5f && cur.ry <= img.ry + 0.5f && cur.rx + cur.rw >= img.rx + img.rw - 0.5f && cur.ry + cur.rh >= img.ry + img.rh - 0.5f) { img.bmp.recycle(); return }
+            if (cur != null && !cur.bmp.isRecycled && cur.g > img.g && Math.abs(cur.k - img.k) > img.k * 0.04f) { img.bmp.recycle(); return } // escala de um zoom que já passou
             old = pimgs.put(img.pid, img)
         }
         retire(old?.bmp); postInvalidateOnAnimation()
+        pdfLater() // pode faltar outra página (a fila só anda uma de cada vez)
     }
     /** área visível (unidades da página/mundo) com folga, escala alvo; mesma conta do desenho (k = z·d px por unidade) */
     private fun wanted(s: Scene, f: Frame, margin: Float): FloatArray? {
@@ -102,24 +107,40 @@ class PageView(ctx: Context) : View(ctx) {
     }
     private fun covers(img: PdfLayer.Img?, w: FloatArray, k: Float): Boolean =
         img != null && !img.bmp.isRecycled && Math.abs(img.k - k) <= k * 0.04f && img.rx <= w[0] + 0.5f && img.ry <= w[1] + 0.5f && img.rx + img.rw >= w[0] + w[2] - 0.5f && img.ry + img.rh >= w[1] + w[3] - 0.5f
+    /* v2.21.1 (vídeo de 17/12: no caderno em rolo as questões passavam EM BRANCO ao rolar e só apareciam quando a rolagem parava):
+       1) o pedido era adiado a cada quadro do gesto (só saía 60 ms depois do último) → agora sai no máximo a cada 60 ms, também durante o gesto;
+       2) cada pedido novo jogava fora o desenho em andamento → o que termina é aproveitado (gotImg);
+       3) só a página na tela era pedida e a que saía era apagada → pede antes as páginas até ~0,7 tela adiante/atrás e guarda até ~1,5 tela. */
     private fun pdfSchedule() {
+        pdfPend = false
         val reqs = ArrayList<PdfLayer.Req>(); val drop = ArrayList<Bitmap>()
         synchronized(lock) {
             val s = scene ?: return
-            val vis = frames.filter { it.file != null }.mapNotNull { f -> wanted(s, f, 0f)?.let { f to it } }
+            val pf = frames.filter { it.file != null }
+            val vis = pf.mapNotNull { f -> wanted(s, f, 0f)?.let { f to it } }
             val k = capK(s, vis)
+            val seen = HashSet<String>()
             for ((f, w) in vis) {
+                seen.add(f.pid)
                 if (covers(pimgs[f.pid], w, k)) continue
                 val e = wanted(s, f, 0.3f) ?: w // pede com folga (rolar um pouco não pede de novo)
                 reqs.add(PdfLayer.Req(f.pid, f.file!!, f.idx, f.pw, f.ph, e[0], e[1], e[2], e[3], k))
             }
-            val keep = vis.map { it.first.pid }.toSet()
+            if (vis.isNotEmpty()) for (f in pf) { // as vizinhas, depois das da tela
+                if (f.pid in seen) continue
+                val w = wanted(s, f, 0.7f) ?: continue
+                val im = pimgs[f.pid]
+                if (im != null && !im.bmp.isRecycled && Math.abs(im.k - k) <= k * 0.04f) continue // já tem (pelo menos a parte que vai entrar primeiro)
+                reqs.add(PdfLayer.Req(f.pid, f.file!!, f.idx, f.pw, f.ph, w[0], w[1], w[2], w[3], k))
+            }
+            val keep = pf.filter { wanted(s, it, 1.5f) != null }.map { it.pid }.toSet()
             val it = pimgs.entries.iterator(); while (it.hasNext()) { val en = it.next(); if (en.key !in keep) { drop.add(en.value.bmp); it.remove() } }
         }
         for (b in drop) retire(b)
         if (reqs.isNotEmpty()) pdf.request(reqs)
     }
-    private fun pdfLater() { removeCallbacks(pdfJob); postDelayed(pdfJob, 60) }
+    @Volatile private var pdfPend = false
+    private fun pdfLater() { if (pdfPend) return; pdfPend = true; postDelayed(pdfJob, 60) }
     /** a página espera isto antes de mostrar a nota (Editor.whenShown): o PDF visível já está desenhado na escala atual */
     fun pdfReady(): Boolean = synchronized(lock) {
         val s = scene ?: return false // a cena ainda não chegou

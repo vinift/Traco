@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.21.1 (precisa do APK novo do Traço Nativo)
+
+- **Questões em branco ao rolar o caderno:** no caderno de questões em rolo, as questões que entravam na tela apareciam em branco (só com as pílulas Termos/PF/Rascunho) e o texto só surgia quando a rolagem parava. Agora o PDF das questões é desenhado também durante a rolagem, as questões logo acima e abaixo já ficam prontas antes de aparecer, e as que acabaram de sair da tela ficam guardadas (voltar não fica em branco).
+
 ## Novidades da v2.21.0 (precisa do APK novo do Traço Nativo)
 
 - **Leitura da escrita no próprio tablet:** o corretor e o completar passam a ler a sua letra com o modelo de português do Google instalado no aparelho (baixado uma vez, ~20 MB, só no Wi-Fi). Funciona sem internet e lê melhor a palavra que você acabou de escrever. Enquanto o modelo não baixa, continua lendo pela internet como antes. Dá para desligar no menu do corretor (segurar o botão Ab✓).

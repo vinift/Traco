@@ -16,10 +16,10 @@ import java.io.File
  * Os arquivos ficam em filesDir/pdf/<blobId>.pdf (a página manda uma vez, em pedaços: Bridge.pdfKeep).
  * O PdfRenderer não aceita duas páginas abertas nem duas threads: tudo passa pela mesma HandlerThread, um pedido por vez.
  */
-class PdfLayer(private val dir: File, private val onImg: (Img) -> Unit) {
+class PdfLayer(private val dir: File, private val onImg: (Img) -> Unit, private val done: (Req) -> Boolean = { false }) {
     /** pedido: página pid (arquivo, índice) cujo PDF ocupa pw×ph unidades da página; desenhar o recorte (rx, ry, rw, rh) com k px por unidade */
     class Req(val pid: String, val file: String, val index: Int, val pw: Float, val ph: Float, val rx: Float, val ry: Float, val rw: Float, val rh: Float, val k: Float)
-    class Img(val pid: String, val file: String, val index: Int, val bmp: Bitmap, val rx: Float, val ry: Float, val rw: Float, val rh: Float, val k: Float)
+    class Img(val pid: String, val file: String, val index: Int, val bmp: Bitmap, val rx: Float, val ry: Float, val rw: Float, val rh: Float, val k: Float, val g: Int = 0)
 
     private val th = HandlerThread("traco-pdf").apply { start() }
     private val h = Handler(th.looper)
@@ -53,7 +53,7 @@ class PdfLayer(private val dir: File, private val onImg: (Img) -> Unit) {
     fun request(list: List<Req>): Int {
         val g = ++gen
         h.removeCallbacksAndMessages(null)
-        if (list.isNotEmpty()) h.post { for (r in list) { if (gen != g) return@post; render(r, g) } }
+        if (list.isNotEmpty()) h.post { for (r in list) { if (gen != g) return@post; if (done(r)) continue; render(r, g) } /* v2.21.1: done = já chegou (pedido repetido enquanto desenhava) */ }
         return g
     }
 
@@ -79,10 +79,10 @@ class PdfLayer(private val dir: File, private val onImg: (Img) -> Unit) {
                 m.setScale(r.pw * r.k / pg.width, r.ph * r.k / pg.height) // pontos do PDF → px (o PDF ocupa pw×ph da página, como no drawImage da web)
                 m.postTranslate(-r.rx * r.k, -r.ry * r.k)
                 pg.render(bmp, null, m, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                if (gen != g) { bmp.recycle(); return } // já pediram outro recorte (rolou/deu zoom)
+                /* v2.21.1: mesmo se já pediram outro recorte, entrega (a PageView decide se serve): jogar fora fazia a página ficar em branco enquanto a rolagem não parava */
                 val hw = try { bmp.copy(Bitmap.Config.HARDWARE, false) } catch (_: Throwable) { null }
                 val out = if (hw != null) { bmp.recycle(); hw } else bmp
-                onImg(Img(r.pid, r.file, r.index, out, r.rx, r.ry, r.rw, r.rh, r.k))
+                onImg(Img(r.pid, r.file, r.index, out, r.rx, r.ry, r.rw, r.rh, r.k, g))
             } finally { pg.close() }
         } catch (_: Throwable) {} // PDF estragado ou memória: fica sem a camada (a página mostra o papel)
     }
