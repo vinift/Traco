@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.22.7
+
+- **Escrita em cima do enunciado (PDF) sem sombreado:** nas questões, o traço escrito sobre o PDF ficava com um "sombreado" borrado em volta, parecia mais grosso e mudava ao levantar a caneta. Era a miniatura da página (em baixa resolução) aparecendo por baixo da escrita. Agora o traço fica igual ao de uma folha comum. Precisa do APK novo (Traço Nativo).
+
 ## Novidades da v2.22.6
 - **Correção — itens de um grupo de questões:** no app nativo, ao tocar em outro item do grupo (1, 2, 3, 4), o enunciado e o "item X de N" continuavam os do item 1. Só as marcas e o rascunho mudavam. Agora o PDF do item certo aparece. A correção completa vem no APK novo; até instalá-lo, os cadernos com grupos usam o PDF desenhado pela página, como antes da v2.19.
 - **Botão Ab✓ da barra:** um toque liga ou desliga o corretor e as sugestões juntos. Se algum dos dois estiver ligado, o toque desliga os dois.

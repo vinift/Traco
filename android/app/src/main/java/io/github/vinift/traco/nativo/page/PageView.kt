@@ -318,12 +318,13 @@ class PageView(ctx: Context) : View(ctx) {
                     sr.set(r.left - e, r.top - e + sd * 0.5f, r.right + e, r.bottom + e + sd * 0.5f); c.drawRoundRect(sr, e, e, pShadow)
                 }
             }
+            pdfVis.clear()
             for (f in frames) { // papel + miniatura (a sombra já foi, por baixo de todas)
                 r.set(f.x * k, f.y * k, (f.x + f.w) * k, (f.y + f.h) * k)
                 if (c.quickReject(r.left, r.top, r.right, r.bottom, Canvas.EdgeType.AA)) continue // fora da tela
                 pPaper.color = f.color; c.drawRect(r, pPaper)
                 if (f.ink >= 0) { inkL.drawPage(c, f.ink, f.x, f.y, r, k.toDouble(), offX, offY); continue } // v2.20: escrita nativa (sem miniatura da página web)
-                if (f.file != null) pimgs[f.pid]?.let { im -> if (same(im, f)) { sr.set((f.x + im.rx) * k, (f.y + im.ry) * k, (f.x + im.rx + im.rw) * k, (f.y + im.ry + im.rh) * k); c.drawBitmap(im.bmp, null, sr, pBmp) } } // v2.19: PDF nativo (por baixo da miniatura e dos blocos, que deixam a área do PDF transparente)
+                if (f.file != null) pimgs[f.pid]?.let { im -> if (same(im, f)) { pdfVis.add(f); sr.set((f.x + im.rx) * k, (f.y + im.ry) * k, (f.x + im.rx + im.rw) * k, (f.y + im.ry + im.rh) * k); c.drawBitmap(im.bmp, null, sr, pBmp) } } // v2.19: PDF nativo (por baixo da miniatura e dos blocos, que deixam a área do PDF transparente)
                 val pb = prevOf[f.pid]?.let { bmps[it] } ?: prevLast[f.pid]?.let { bmps[it] }
                 if (pb != null && !pb.isRecycled) c.drawBitmap(pb, null, r, pBmp)
             }
@@ -338,11 +339,30 @@ class PageView(ctx: Context) : View(ctx) {
                 if (!missing || android.os.SystemClock.uptimeMillis() - lingerT > LINGER_MS) linger = emptyList()
                 else for (L in linger) drawLevel(c, L, (s.z * d / L).toFloat(), d)
             }
-            for ((L, sc, _) in s.lv) drawLevel(c, L, sc, d)
+            val top = s.lv.lastIndex
+            for ((i, t) in s.lv.withIndex()) drawLevel(c, t.first, t.second, d, if (i == top && pdfVis.isNotEmpty()) k else 0f)
             c.restore()
         }
     }
-    private fun drawLevel(c: Canvas, L: Double, sc: Float, d: Float) {
+    /* v2.22.7: com PDF nativo os blocos deixam a área do PDF transparente; a miniatura e os blocos de outros níveis (reserva, afastado,
+       linger) apareciam por baixo da escrita nítida = "sombreado"/traço mais grosso que mudava ao soltar a caneta. Antes de cada bloco do
+       nível de cima, papel + PDF de novo só no retângulo do bloco (onde ainda falta bloco, a reserva continua aparecendo). */
+    private val pdfVis = ArrayList<Frame>()
+    private fun coverPdf(c: Canvas, k: Float, sc: Float) {
+        for (f in pdfVis) {
+            val im = pimgs[f.pid] ?: continue
+            if (!same(im, f)) continue
+            val il = maxOf(dst.left, f.x * k / sc); val it2 = maxOf(dst.top, f.y * k / sc)
+            val ir = minOf(dst.right, (f.x + f.w) * k / sc); val ib = minOf(dst.bottom, (f.y + f.h) * k / sc)
+            if (il >= ir || it2 >= ib) continue
+            c.save(); c.clipRect(il, it2, ir, ib)
+            pPaper.color = f.color; c.drawRect(il, it2, ir, ib, pPaper)
+            cr2.set((f.x + im.rx) * k / sc, (f.y + im.ry) * k / sc, (f.x + im.rx + im.rw) * k / sc, (f.y + im.ry + im.rh) * k / sc); c.drawBitmap(im.bmp, null, cr2, pBmp)
+            c.restore()
+        }
+    }
+    private val cr2 = RectF()
+    private fun drawLevel(c: Canvas, L: Double, sc: Float, d: Float, cover: Float = 0f) {
         c.save(); if (sc != 1f) c.scale(sc, sc)
         for ((id, p) in places) {
             if (p.L != L) continue
@@ -353,7 +373,7 @@ class PageView(ctx: Context) : View(ctx) {
             /* borda de cada bloco arredondada ao pixel do aparelho (mesma conta para os dois vizinhos → sem fresta nem sobreposição) */
             val l = (Math.round(offX + x * sc) - offX) / sc; val t = (Math.round(offY + y * sc) - offY) / sc
             val rr = (Math.round(offX + (x + b.width) * sc) - offX) / sc; val bb = (Math.round(offY + (y + b.height) * sc) - offY) / sc
-            dst.set(l, t, rr, bb); c.drawBitmap(b, null, dst, pTile)
+            dst.set(l, t, rr, bb); if (cover > 0f) coverPdf(c, cover, sc); c.drawBitmap(b, null, dst, pTile)
         }
         c.restore()
     }
