@@ -157,6 +157,10 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 - **Questões em branco ao rolar o caderno:** no caderno de questões em rolo, as questões que entravam na tela apareciam em branco (só com as pílulas Termos/PF/Rascunho) e o texto só surgia quando a rolagem parava. Agora o PDF das questões é desenhado também durante a rolagem, as questões logo acima e abaixo já ficam prontas antes de aparecer, e as que acabaram de sair da tela ficam guardadas (voltar não fica em branco).
 
+- **Corretor mais atento:** a v2.21 deixava passar quase todo erro. Agora volta a marcar palavras compridas com até 2 letras trocadas (ex.: "adminstração", "contabilidae", "govenador") e só desiste quando a própria leitura da escrita parece ter errado.
+- **Completar palavra estilo teclado:** sugere bem mais vezes (o palpite mais provável pelo começo da palavra, pelas suas notas e pela palavra anterior). Se você ignora muito, ele fica mais exigente; se aceita, sugere mais. Não sugere quando só falta uma letra.
+- **Tempo da sugestão a partir de 0,1 s** (antes o mínimo era 0,5 s): segure o botão Ab✓ → "Completar palavra aparece depois de…".
+
 ## Novidades da v2.21.0 (precisa do APK novo do Traço Nativo)
 
 - **Leitura da escrita no próprio tablet:** o corretor e o completar passam a ler a sua letra com o modelo de português do Google instalado no aparelho (baixado uma vez, ~20 MB, só no Wi-Fi). Funciona sem internet e lê melhor a palavra que você acabou de escrever. Enquanto o modelo não baixa, continua lendo pela internet como antes. Dá para desligar no menu do corretor (segurar o botão Ab✓).

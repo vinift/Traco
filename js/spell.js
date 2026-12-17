@@ -146,20 +146,27 @@ const Spell = {
          ela também estiver errada; as sugestões vêm dessa leitura */
       for (const m of cand) { const wi = r.W.indexOf(m.w), pre = wi > 0 ? r.W.slice(Math.max(0, wi - 4), wi).map((x) => x.t).join(' ') : '', prev = wi > 0 ? this.norm(r.W[wi - 1].t) : ''; let c1; try { c1 = await this.read(m.w, page, pre); } catch (_) { continue; } if (this.page(pid) !== page) return;
         const T = c1.map((x) => this.tok(x)).filter((x) => x && !/\s/.test(x)); if (!T.length || !this.checkable(T[0]) || this.known(T[0]) || ((/\p{Ll}\p{Lu}/u.test(T[0]) || this.maxGap(m.w) > 0.3 * m.w.xh) && this.glued(T[0]))) continue; /* a 1ª leitura da palavra sozinha já é certa → a divisão da linha estava errada */
-        const t = T[0], cap = /^\p{Lu}/u.test(t), ac = this.accentOf(this.norm(t)), kn = T.slice(1).filter((a) => this.checkable(a) && this.known(a) && this.dist(this.norm(t), this.norm(a), 2) <= 2).map((a) => this.norm(a));
-        const pw = this.byPhon(t); let raw = [...new Set([...(ac ? [ac] : []), ...kn, ...(pw && pw !== this.norm(t) ? [pw] : []), ...(await this.suggestA(T.slice(0, 3), cap ? 1 : 2))])];
-        /* v2.21 (canal ruidoso): ordena pela chance de ser a palavra certa — frequência + vocabulário das suas notas + par com a palavra anterior
-           − distância da leitura; e só marca com correção CLARA (acento faltando, outra leitura que existe, ou uma palavra a 1 letra) */
-        const nt = this.norm(t), cost = (x) => this.dist(nt, this.norm(x), 2);
-        if (!kn.length && T.slice(1).some((a) => this.checkable(a) && this.known(a))) continue; /* outra leitura já é palavra (longe desta): foi o reconhecedor que errou ("Despero"/"apenas") */
-        const ph = this.phon(t);
-        raw = raw.map((x) => [x, this.lmScore(this.norm(x), prev) - 1.6 * cost(x) + (x === ac ? 3 : 0) + (kn.includes(x) ? 1.5 : 0) + (this.phon(x) === ph ? 2.5 : 0)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
-        if (!raw.length || !(raw[0] === ac || kn.includes(raw[0]) || cost(raw[0]) <= 1 || this.phon(raw[0]) === ph)) continue; /* sem correção clara (acento, outra leitura, 1 letra ou mesmo som): melhor não marcar (a leitura pode ter errado) */
-        const sug = raw.slice(0, 4).map((x) => (cap ? x[0].toUpperCase() + x.slice(1) : x));
+        const sug = await this.decide(T, prev); if (!sug) continue; const t = T[0];
         if (this.page(pid) !== page) return;
         const M = this.marks.get(page.id) || []; delete m.w; M.push({ ...m, word: t, sug }); this.marks.set(page.id, M); bad.push(t); }
       this.note({ t: r.c[0] || '', bad, n: r.W.length }); }
     Editor.requestRender();
+  },
+  /* leituras T da palavra sozinha (T[0] não é palavra) → sugestões, ou null = não marcar.
+     v2.21 (canal ruidoso): ordena pela chance de ser a palavra certa — frequência + vocabulário das suas notas + par com a anterior − distância.
+     v2.21.1 (pedido de 17/12: "aceitando quase tudo"): a v2.21 só marcava com correção "clara" e desistia se QUALQUER outra leitura fosse
+     palavra → quase nunca marcava. Agora: desiste só se a 2ª leitura for palavra (e longe desta); e marca também com sugestão a 2 letras
+     quando a palavra é comprida (≥ 6 letras) ou a sugestão é do vocabulário das suas notas. */
+  async decide(T, prev) {
+    const t = T[0], cap = /^\p{Lu}/u.test(t), ac = this.accentOf(this.norm(t)), kn = T.slice(1).filter((a) => this.checkable(a) && this.known(a) && this.dist(this.norm(t), this.norm(a), 2) <= 2).map((a) => this.norm(a));
+    const pw = this.byPhon(t); let raw = [...new Set([...(ac ? [ac] : []), ...kn, ...(pw && pw !== this.norm(t) ? [pw] : []), ...(await this.suggestA(T.slice(0, 3), cap ? 1 : 2))])];
+    const nt = this.norm(t), cost = (x) => this.dist(nt, this.norm(x), 2), U = (this.lm && this.lm.u) || {};
+    if (!kn.length && T[1] && this.checkable(T[1]) && this.known(T[1])) return null; /* a 2ª leitura já é palavra (longe desta): foi o reconhecedor que errou ("Despero"/"apenas") */
+    const ph = this.phon(t);
+    raw = raw.map((x) => [x, this.lmScore(this.norm(x), prev) - 1.6 * cost(x) + (x === ac ? 3 : 0) + (kn.includes(x) ? 1.5 : 0) + (this.phon(x) === ph ? 2.5 : 0)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+    if (!raw.length) return null; const r0 = raw[0];
+    if (!(r0 === ac || kn.includes(r0) || cost(r0) <= 1 || this.phon(r0) === ph || (cost(r0) <= 2 && ([...nt].length >= 6 || (U[this.norm(r0)] || 0) >= 2)))) return null; /* sem correção provável: a leitura pode ter errado */
+    return raw.slice(0, 4).map((x) => (cap ? x[0].toUpperCase() + x.slice(1) : x));
   },
   /* devolve true se marcou */
   judge(page, w) {
@@ -227,10 +234,10 @@ const Spell = {
     const prev = r.W.length > 1 ? this.norm(r.W[r.W.length - 2].t) : '';
     /* v2.21: só completa com certeza — nenhuma leitura pode já ser uma palavra inteira, e as leituras têm de concordar no começo da palavra
        (foto de 16/12: "acidentais" + "va", leitura embaralhada) */
-    const P = [w.t, ...w.alts.slice(0, 2)].filter(Boolean).map((x) => this.norm(x));
-    if (P.some((x) => /^[\p{L}]+$/u.test(x) && this.known(x))) return;
-    if (P.length > 1 && !(P[1].startsWith(P[0]) || P[0].startsWith(P[1]))) return;
-    const best = this.pickCompletion([w.t, ...w.alts.slice(0, 1)], prev);
+    /* v2.21.1: só a 1ª leitura decide se a palavra já está inteira (antes qualquer uma das 3 → quase nunca sugeria); a 2ª leitura só
+       entra como palpite se começa igual (3 letras) */
+    const P = [w.t, ...w.alts.slice(0, 1)].filter(Boolean).map((x) => this.norm(x));
+    const best = this.pickCompletion([w.t, ...(P[1] && P[1].slice(0, 3) === P[0].slice(0, 3) ? [w.alts[0]] : [])], prev);
     if (best && this.misread(w, best.p)) return; /* v2.16.1: a leitura perdeu letras ("Ativ" no "Ativo" → sugeria "os") */
     if (!best) return;
     let rest = best.w.slice(best.p.length); if (best.p === best.p.toUpperCase()) rest = rest.toUpperCase();
@@ -280,16 +287,22 @@ const Spell = {
     return gen + 1.1 * Math.log1p(U[w] || 0) + (prev ? 2.2 * Math.log1p(Bg[prev + ' ' + w] || 0) : 0) + 0.8 * (F[w] || 0);
   },
   /* v2.21: exigência do completar — sobe quando você ignora as sugestões e desce quando aceita (S.completeStats = {a aceitas, i ignoradas}) */
-  compBar() { const st = this.S.completeStats || {}, a = st.a || 0, i = st.i || 0, ign = (i + 1) / (a + i + 3); return { margin: 0.15 + 0.6 * ign, min: -1.45 + 0.6 * ign }; }, /* calibrado com o dicionário: só a frequência geral raramente passa (inform empata informação/informações); palavra das suas notas passa com folga */
+  /* v2.21.1: completar "estilo teclado" (pedido de 17/12: a v2.21 quase não sugeria — 2 de 40 começos comuns). Mostra o palpite mais
+     provável quando ele leva uma fatia razoável da chance entre os candidatos (softmax com β = 3 sobre o lmScore), em vez de exigir
+     folga sobre o 2º; candidatos com 1 letra a mais também concorrem (process → processo vence processar → não mostra nada).
+     A exigência continua se ajustando: sobe quando você ignora e desce quando aceita (S.completeStats = {a aceitas, i ignoradas}). */
+  compBar() { const st = this.S.completeStats || {}, a = st.a || 0, i = st.i || 0, ign = (i + 1) / (a + i + 3); return { share: 0.04 + 0.25 * ign, min: -1.9 + 0.6 * ign }; },
   pickCompletion(ps, prev) {
     this.buckets(); const U = (this.lm && this.lm.u) || {};
     const score = (w) => this.lmScore(w, prev), bar = this.compBar();
     let best = null;
     for (const p of ps) { if (!p || !/^[\p{L}]+$/u.test(p) || [...p].length < 3) continue; const n = this.norm(p), k = n.slice(0, 3), C = new Set();
-      for (const i of (this.byPre.get(k) || [])) { if (i >= 60000) break; const x = this.words[i]; if (x.length >= n.length + 2 && x.startsWith(n)) { C.add(x); if (C.size > 80) break; } }
-      for (const x of (this.lmPre && this.lmPre.get(k)) || []) if (x.length >= n.length + 2 && x.startsWith(n) && (this.rank.has(x) || this.en.has(x) || (U[x] || 0) >= 3) && !this.accentOf(x)) C.add(x);
-      if (!C.size) continue; let bw = null, bs = -Infinity, s2 = -Infinity; for (const x of C) { const sc = score(x); if (sc > bs) { s2 = bs; bs = sc; bw = x; } else if (sc > s2) s2 = sc; }
-      if (bs < bar.min || bs - s2 < bar.margin) continue; /* v2.21: candidato fraco ou empatado com outro → não sugere */
+      for (const i of (this.byPre.get(k) || [])) { if (i >= 60000) break; const x = this.words[i]; if (x.length >= n.length + 1 && x.startsWith(n)) { C.add(x); if (C.size > 80) break; } }
+      for (const x of (this.lmPre && this.lmPre.get(k)) || []) if (x.length >= n.length + 1 && x.startsWith(n) && (this.rank.has(x) || this.en.has(x) || (U[x] || 0) >= 3) && !this.accentOf(x)) C.add(x);
+      if (!C.size) continue; const L = [...C].map((x) => [x, score(x)]).sort((x, y) => y[1] - x[1]), [bw, bs] = L[0];
+      if (bw.length < n.length + 2) continue; /* o mais provável é só uma letra a mais: não vale escrever */
+      let Z = 0; for (const x of L) Z += Math.exp(3 * (x[1] - bs)); const sh = 1 / Z;
+      if (bs < bar.min || sh < bar.share) continue; /* palpite fraco demais */
       if (this.known(n) && (score(n) + 1 >= bs || bw.length - n.length < 3)) continue; /* o que já está escrito é palavra: só completa se a outra for bem mais provável e não só um plural (v2.16.1) */
       if (!best || bs > best.s) best = { w: p === p.toUpperCase() ? bw.toUpperCase() : bw, p, s: bs }; }
     return best;
@@ -425,7 +438,7 @@ const Spell = {
     const S = this.S, chk = (t, k) => UI.check(t, S[k] !== false, (v) => { S[k] = v; Store.saveSettings(); if (!v) this.clearMarks(); this.syncBtn(); });
     return el('div', {}, chk('Corretor da escrita (ondinha vermelha na palavra manuscrita errada; botão na barra da esquerda, entre o bloqueio e a mãozinha)', 'spell'),
       chk('Completar palavra (o fim da palavra aparece claro enquanto escreve; toque nele com a caneta para escrever na sua letra)', 'wordComplete'),
-      UI.slider('Completar palavra aparece depois de parar a caneta por', 0.5, 3, 0.1, S.completeWait ?? 1, (v) => { S.completeWait = v; Store.saveSettings(); }, (v) => String(v).replace('.', ',') + ' s'),
+      UI.slider('Completar palavra aparece depois de parar a caneta por', 0.1, 3, 0.05, S.completeWait ?? 1, (v) => { S.completeWait = v; Store.saveSettings(); }, (v) => String(Math.round(v * 100) / 100).replace('.', ',') + ' s') /* v2.21.1: a partir de 0,1 s (antes 0,5) */,
       UI.slider('Quão visível fica a sugestão do Completar palavra', 5, 50, 1, Math.round((S.ghostAlpha ?? 0.16) * 100), (v) => { S.ghostAlpha = v / 100; Store.saveSettings(); Editor.requestRender && Editor.requestRender(); }, (v) => v + '%'),
       el('button', { class: 'btn', onclick: () => this.handPage() }, '✍️ Minha letra — conferir as letras aprendidas'));
   },
