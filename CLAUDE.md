@@ -14,9 +14,9 @@ Este arquivo é o "caderno de bordo" do projeto: qualquer sessão nova, de qualq
    Se o GitHub recusar o push, a conta da sessão precisa ter o GitHub conectado com acesso ao repositório `vinift/Traco` (o Vinicius conecta em claude.ai → Configurações → Conectores / app do Claude no GitHub).
 4. Projeto em andamento: **desenho nativo da nota** (seção 3d). Veja lá qual etapa está feita e o que falta antes de mexer em `tiles.js`/`natpage.js`/`android/`.
 5. O histórico de versões está em `HISTORICO.md` — NÃO leia inteiro (é grande); procure com `grep -n` pela versão/função quando for mexer numa parte. Várias decisões foram ida-e-volta (zoom, memória, palma, rolagem) e não devem ser desfeitas sem perguntar.
-6. **Pendências (última versão: v2.21.1, publicada em 17/12/2026 — site + APK 1.0.46; v2.21.0 = APK 1.0.45):**
+6. **Pendências (última versão: v2.21.2, publicada em 17/12/2026 — só site; APK atual 1.0.46 da v2.21.1):**
    - **Questões em branco ao rolar o caderno em rolo (v2.21.1, `PageView.pdfSchedule`/`gotImg`, `PdfLayer`):** PUBLICADO (APK 1.0.46, CI compilou); falta o usuário testar no tablet.
-   - **Minha letra com o espaçamento da palavra + não aprender letra apagada (v2.21.2, `Spell.gapOf`/`learnLater`/`pruneNote`/`pruneOld`, só web):** no branch da sessão; falta publicar (perguntar) e o usuário testar.
+   - **Minha letra com o espaçamento da palavra + não aprender letra apagada (v2.21.2, `Spell.gapOf`/`learnLater`/`pruneNote`/`pruneOld`, só web):** PUBLICADO; falta o usuário testar (e confirmar se o "adiministração" do print de 17/12 foi escrito por ele ou saiu da correção).
    - **Corretor mais atento + completar estilo teclado + tempo a partir de 0,1 s (v2.21.1, `Spell.decide`/`pickCompletion`/`compBar`):** PUBLICADO junto (v2.21.1); falta o usuário testar.
    - **Corretor/completar v2.21.0 (leitura no aparelho com ML Kit `ink/InkRec.kt`, completar só com certeza, corretor por canal ruidoso):** feito e calibrado no notebook (node) e PUBLICADO (APK 1.0.45); falta o usuário testar no tablet (instalar o APK 1.0.45 + "Verificar atualização").
    - **Escrita nativa (v2.20.0, `page/InkLayer.kt` + `NatInk`):** testada no Traço Dev (seção 2c-bis); falta o usuário usar no dia a dia com o APK novo. Se algo sair diferente, o interruptor `S.nativeStrokes` volta ao caminho antigo.
