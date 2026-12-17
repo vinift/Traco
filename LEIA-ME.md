@@ -153,6 +153,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.22.0 — sugestões ao escrever no estilo do teclado
+
+- **Faixa de sugestões:** a palavra fantasma clara saiu. Agora, ao parar a caneta, aparece uma faixa logo acima da palavra com até **3 opções**, como no teclado do Google. A mais provável fica no meio, em destaque. Toque com a caneta ou com o dedo para escrever na sua letra. Se continuar escrevendo, a faixa some.
+- **Corrige e completa ao mesmo tempo:** "sufest" já sugere **sugestão**, e "correcq" sugere **correção**. Quando a opção só continua o que você escreveu, o resto é escrito na sua letra e sua escrita fica. Quando ela corrige letras, a palavra inteira é trocada pela versão na sua letra. Desfazer volta como estava.
+- **Próxima palavra:** depois de uma palavra inteira, a faixa sugere a seguinte pelo que você costuma escrever nas notas e nos PDFs (ex.: "princípio" → **da**, "administração pública" → **direta**/**indireta**). As que você escolhe passam a aparecer mais.
+- **Sem travas de "certeza":** antes a sugestão só aparecia quando o app tinha certeza (e quase nunca aparecia). Agora as opções são ordenadas pela chance: o que o reconhecedor leu, a frequência da palavra, o seu vocabulário e a palavra anterior.
+- O tempo para a faixa aparecer continua em Configurações ("As sugestões aparecem depois de parar a caneta por"). O ajuste de transparência da palavra fantasma saiu.
+
 ## Novidades da v2.21.2
 
 - **Sua letra com o seu espaçamento:** a sugestão do Completar palavra e a palavra trocada pelo corretor agora usam o mesmo espaço entre letras da palavra que você está escrevendo (antes usavam um espaço médio fixo: a sugestão saía mais espaçada e a correção às vezes encavalava letras).

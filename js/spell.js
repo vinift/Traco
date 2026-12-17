@@ -16,7 +16,7 @@
 const HAND_FONT = {"0":[1,"43 -150 21 -143 7 -121 0 -86 0 -64 7 -29 21 -7 43 0 57 0 79 -7 93 -29 100 -64 100 -86 93 -121 79 -143 57 -150 43 -150"],"1":[0.36,"0 -121 14 -129 36 -150 36 0"],"2":[1,"7 -114 7 -121 14 -136 21 -143 36 -150 64 -150 79 -143 86 -136 93 -121 93 -107 86 -93 71 -71 0 0 100 0"],"3":[1,"14 -150 93 -150 50 -93 71 -93 86 -86 93 -79 100 -57 100 -43 93 -21 79 -7 57 0 36 0 14 -7 7 -14 0 -29"],"4":[1.07,"71 -150 0 -50 107 -50|71 -150 71 0"],"5":[1,"86 -150 14 -150 7 -86 14 -93 36 -100 57 -100 79 -93 93 -79 100 -57 100 -43 93 -21 79 -7 57 0 36 0 14 -7 7 -14 0 -29"],"6":[0.93,"86 -129 79 -143 57 -150 43 -150 21 -143 7 -121 0 -86 0 -50 7 -21 21 -7 43 0 50 0 71 -7 86 -21 93 -43 93 -50 86 -71 71 -86 50 -93 43 -93 21 -86 7 -71 0 -50"],"7":[1,"100 -150 29 0|0 -150 100 -150"],"8":[1,"36 -150 14 -143 7 -129 7 -114 14 -100 29 -93 57 -86 79 -79 93 -64 100 -50 100 -29 93 -14 86 -7 64 0 36 0 14 -7 7 -14 0 -29 0 -50 7 -64 21 -79 43 -86 71 -93 86 -100 93 -114 93 -129 86 -143 64 -150 36 -150"],"9":[0.93,"93 -100 86 -79 71 -64 50 -57 43 -57 21 -64 7 -79 0 -100 0 -107 7 -129 21 -143 43 -150 50 -150 71 -143 86 -129 93 -100 93 -64 86 -29 71 -7 50 0 36 0 14 -7 7 -21"],"a":[0.86,"86 -100 86 0|86 -79 71 -93 57 -100 36 -100 21 -93 7 -79 0 -57 0 -43 7 -21 21 -7 36 0 57 0 71 -7 86 -21"],"b":[0.86,"0 -150 0 0|0 -79 14 -93 29 -100 50 -100 64 -93 79 -79 86 -57 86 -43 79 -21 64 -7 50 0 29 0 14 -7 0 -21"],"c":[0.86,"86 -79 71 -93 57 -100 36 -100 21 -93 7 -79 0 -57 0 -43 7 -21 21 -7 36 0 57 0 71 -7 86 -21"],"d":[0.86,"86 -150 86 0|86 -79 71 -93 57 -100 36 -100 21 -93 7 -79 0 -57 0 -43 7 -21 21 -7 36 0 57 0 71 -7 86 -21"],"e":[0.86,"0 -57 86 -57 86 -71 79 -86 71 -93 57 -100 36 -100 21 -93 7 -79 0 -57 0 -43 7 -21 21 -7 36 0 57 0 71 -7 86 -21"],"f":[0.57,"57 -150 43 -150 29 -143 21 -121 21 0|0 -100 50 -100"],"g":[0.86,"86 -100 86 14 79 36 71 43 57 50 36 50 21 43|86 -79 71 -93 57 -100 36 -100 21 -93 7 -79 0 -57 0 -43 7 -21 21 -7 36 0 57 0 71 -7 86 -21"],"h":[0.79,"0 -150 0 0|0 -71 21 -93 36 -100 57 -100 71 -93 79 -71 79 0"],"i":[0.14,"0 -150 7 -143 14 -150 7 -157 0 -150|7 -100 7 0"],"j":[0.43,"29 -150 36 -143 43 -150 36 -157 29 -150|36 -100 36 21 29 43 14 50 0 50"],"k":[0.79,"0 -150 0 0|71 -100 0 -29|29 -57 79 0"],"l":[0,"0 -150 0 0"],"m":[1.57,"0 -100 0 0|0 -71 21 -93 36 -100 57 -100 71 -93 79 -71 79 0|79 -71 100 -93 114 -100 136 -100 150 -93 157 -71 157 0"],"n":[0.79,"0 -100 0 0|0 -71 21 -93 36 -100 57 -100 71 -93 79 -71 79 0"],"o":[0.93,"36 -100 21 -93 7 -79 0 -57 0 -43 7 -21 21 -7 36 0 57 0 71 -7 86 -21 93 -43 93 -57 86 -79 71 -93 57 -100 36 -100"],"p":[0.86,"0 -100 0 50|0 -79 14 -93 29 -100 50 -100 64 -93 79 -79 86 -57 86 -43 79 -21 64 -7 50 0 29 0 14 -7 0 -21"],"q":[0.86,"86 -100 86 50|86 -79 71 -93 57 -100 36 -100 21 -93 7 -79 0 -57 0 -43 7 -21 21 -7 36 0 57 0 71 -7 86 -21"],"r":[0.57,"0 -100 0 0|0 -57 7 -79 21 -93 36 -100 57 -100"],"s":[0.79,"79 -79 71 -93 50 -100 29 -100 7 -93 0 -79 7 -64 21 -57 57 -50 71 -43 79 -29 79 -21 71 -7 50 0 29 0 7 -7 0 -21"],"t":[0.57,"21 -150 21 -29 29 -7 43 0 57 0|0 -100 50 -100"],"u":[0.79,"0 -100 0 -29 7 -7 21 0 43 0 57 -7 79 -29|79 -100 79 0"],"v":[0.86,"0 -100 43 0|86 -100 43 0"],"w":[1.14,"0 -100 29 0|57 -100 29 0|57 -100 86 0|114 -100 86 0"],"x":[0.79,"0 -100 79 0|79 -100 0 0"],"y":[0.93,"7 -100 50 0|93 -100 50 0 36 29 21 43 7 50 0 50"],"z":[0.79,"79 -100 0 0|0 -100 79 -100|0 0 79 0"],"A":[1.14,"57 -150 0 0|57 -150 114 0|21 -50 93 -50"],"B":[1,"0 -150 0 0|0 -150 64 -150 86 -143 93 -136 100 -121 100 -107 93 -93 86 -86 64 -79|0 -79 64 -79 86 -71 93 -64 100 -50 100 -29 93 -14 86 -7 64 0 0 0"],"C":[1.07,"107 -114 100 -129 86 -143 71 -150 43 -150 29 -143 14 -129 7 -114 0 -93 0 -57 7 -36 14 -21 29 -7 43 0 71 0 86 -7 100 -21 107 -36"],"D":[1,"0 -150 0 0|0 -150 50 -150 71 -143 86 -129 93 -114 100 -93 100 -57 93 -36 86 -21 71 -7 50 0 0 0"],"E":[0.93,"0 -150 0 0|0 -150 93 -150|0 -79 57 -79|0 0 93 0"],"F":[0.93,"0 -150 0 0|0 -150 93 -150|0 -79 57 -79"],"G":[1.07,"107 -114 100 -129 86 -143 71 -150 43 -150 29 -143 14 -129 7 -114 0 -93 0 -57 7 -36 14 -21 29 -7 43 0 71 0 86 -7 100 -21 107 -36 107 -57|71 -57 107 -57"],"H":[1,"0 -150 0 0|100 -150 100 0|0 -79 100 -79"],"I":[0,"0 -150 0 0"],"J":[0.71,"71 -150 71 -36 64 -14 57 -7 43 0 29 0 14 -7 7 -14 0 -36 0 -50"],"K":[1,"0 -150 0 0|100 -150 0 -50|36 -86 100 0"],"L":[0.86,"0 -150 0 0|0 0 86 0"],"M":[1.14,"0 -150 0 0|0 -150 57 0|114 -150 57 0|114 -150 114 0"],"N":[1,"0 -150 0 0|0 -150 100 0|100 -150 100 0"],"O":[1.14,"43 -150 29 -143 14 -129 7 -114 0 -93 0 -57 7 -36 14 -21 29 -7 43 0 71 0 86 -7 100 -21 107 -36 114 -57 114 -93 107 -114 100 -129 86 -143 71 -150 43 -150"],"P":[1,"0 -150 0 0|0 -150 64 -150 86 -143 93 -136 100 -121 100 -100 93 -86 86 -79 64 -71 0 -71"],"Q":[1.14,"43 -150 29 -143 14 -129 7 -114 0 -93 0 -57 7 -36 14 -21 29 -7 43 0 71 0 86 -7 100 -21 107 -36 114 -57 114 -93 107 -114 100 -129 86 -143 71 -150 43 -150|64 -29 107 14"],"R":[1,"0 -150 0 0|0 -150 64 -150 86 -143 93 -136 100 -121 100 -107 93 -93 86 -86 64 -79 0 -79|50 -79 100 0"],"S":[1,"100 -129 86 -143 64 -150 36 -150 14 -143 0 -129 0 -114 7 -100 14 -93 29 -86 71 -71 86 -64 93 -57 100 -43 100 -21 86 -7 64 0 36 0 14 -7 0 -21"],"T":[1,"50 -150 50 0|0 -150 100 -150"],"U":[1,"0 -150 0 -43 7 -21 21 -7 43 0 57 0 79 -7 93 -21 100 -43 100 -150"],"V":[1.14,"0 -150 57 0|114 -150 57 0"],"W":[1.43,"0 -150 36 0|71 -150 36 0|71 -150 107 0|143 -150 107 0"],"X":[1,"0 -150 100 0|100 -150 0 0"],"Y":[1.14,"0 -150 57 -79 57 0|114 -150 57 -79"],"Z":[1,"100 -150 0 0|0 -150 100 -150|0 0 100 0"],"-":[1.29,"0 -64 129 -64"],".":[0.14,"7 -36 0 -29 7 -21 14 -29 7 -36"],",":[0.14,"14 -29 7 -21 0 -29 7 -36 14 -29 14 -14 0 0"],";":[0.14,"7 -86 0 -79 7 -71 14 -79 7 -86|14 -29 7 -21 0 -29 7 -36 14 -29 14 -14 0 0"],":":[0.14,"7 -86 0 -79 7 -71 14 -79 7 -86|7 -36 0 -29 7 -21 14 -29 7 -36"],"!":[0.14,"7 -150 7 -50|7 -14 0 -7 7 0 14 -7 7 -14"],"?":[0.86,"0 -114 0 -121 7 -136 14 -143 29 -150 57 -150 71 -143 79 -136 86 -121 86 -107 79 -93 71 -86 43 -71 43 -50|43 -14 36 -7 43 0 50 -7 43 -14"],"(":[0.5,"50 -179 36 -164 21 -143 7 -114 0 -79 0 -50 7 -14 21 14 36 36 50 50"],")":[0.5,"0 -179 14 -164 29 -143 43 -114 50 -79 50 -50 43 -14 29 14 14 36 0 50"],"/":[1.29,"129 -179 0 50"]};
 const Spell = {
   words: null, rank: null, en: null, nf: 0, _p: null, hand: null, _hp: null, byLen: null, byPre: null,
-  cache: new Map(), marks: new Map(), ghost: null, _pend: new Set(), _pendPg: null, _last: null, _lastId: null, spT: 0, cpT: 0, _learned: new Set(),
+  cache: new Map(), marks: new Map(), _pend: new Set(), _pendPg: null, _last: null, _lastId: null, spT: 0, cpT: 0, _learned: new Set(),
   get S() { return Store.settings; },
   spellOn() { return this.S.spell !== false; },
   compOn() { return this.S.wordComplete !== false; },
@@ -123,12 +123,11 @@ const Spell = {
 
   /* ---------- entrada (Editor.endDraw) ---------- */
   onStroke(page, el) {
-    if (!this.active() || !page) { this.ghost = null; return; }
-    const g0 = this.ghost; if (this.ghost) { this.ghost = null; Editor.requestRender(); }
+    this.hideStrip(); if (!this.active() || !page) return;
     this.load(); const b = elBBox(el), L = this._last; this._lastId = el.id;
     if (this.hand && Editor.note && this._prunedFor !== Editor.note.id) { this._prunedFor = Editor.note.id; const nt = Editor.note; setTimeout(() => { if (Editor.note === nt) this.pruneNote(nt); this.pruneOld(); }, 4000); } /* v2.21.2 */
     if (this._pendPg && this._pendPg !== page.id && this._pend.size) this.flush(); /* outra página: confere a de antes */
-    else if (L && L.pg === page.id && this._pend.size) { const th = Math.max(L.h, 6); if (b.x - L.x2 > th * 0.9 || Math.abs(b.y + b.h / 2 - L.cy) > th * 1.6 || b.x + b.w < L.x1 - th * 2) this.flush(); if (g0 && g0.pg === page.id) this.feedback(g0.word, -1); } /* começou outra palavra (v2.16: sugestão que estava na tela foi ignorada) */
+    else if (L && L.pg === page.id && this._pend.size) { const th = Math.max(L.h, 6); if (b.x - L.x2 > th * 0.9 || Math.abs(b.y + b.h / 2 - L.cy) > th * 1.6 || b.x + b.w < L.x1 - th * 2) this.flush(); } /* começou outra palavra */
     this._pend.add(el.id); this._pendPg = page.id;
     if (b.h > 1.5) this._last = { pg: page.id, x1: b.x, x2: b.x + b.w, cy: b.y + b.h / 2, h: b.h };
     clearTimeout(this.spT); this.spT = setTimeout(() => this.flush(), 1000);
@@ -226,36 +225,98 @@ const Spell = {
     return [...best.entries()].sort((a, b) => a[1] - b[1]).slice(0, 4).map((x) => x[0]);
   },
 
-  /* ---------- completar palavra ---------- */
+  /* ---------- v2.22: faixa de sugestões (estilo teclado) ----------
+     Pedido de 17/12 (vídeo do Gboard): até 3 opções sempre que houver alguma, a melhor no meio; corrige e completa ao mesmo tempo
+     ("sufest" → sugestão: o começo pode ter letra mal lida); usa as palavras de antes; depois de uma palavra inteira sugere a próxima
+     (pares de palavras das suas notas e PDFs). Substituiu a palavra fantasma (ghost) e as travas de "certeza" (compBar, misread,
+     completeStats, "só com 2+ letras a mais"): como você escolhe, a ordem é só pela chance —
+     leitura (1ª, 2ª… do reconhecedor; cada letra diferente custa 2) + lmScore (frequência + suas notas + par com a anterior + escolhidas).
+     Tocar: continua a palavra na sua letra (a opção começa pelo que foi lido), troca a palavra inteira (corrigiu letras) ou escreve a próxima. */
+  sbar: null, /* a faixa aberta (NÃO chamar de strip: é a função que tira acentos) */
   async complete(pid, id) {
     if (!this.compOn() || !this.active()) return; await this.load(); if (!this.words) return; await this._hp;
     const page = this.page(pid); if (!page) return; const L = this.lines(page, new Set([id]))[0]; if (!L) return;
-    let r; try { r = await this.lineWords(L, page); } catch (_) { return; } if (this._lastId !== id || Editor.action) return; /* escreveu mais enquanto lia */
-    const w = r.W[r.W.length - 1]; if (!w || !w.items.some((o) => o.e.id === id)) return;
-    const prev = r.W.length > 1 ? this.norm(r.W[r.W.length - 2].t) : '';
-    /* v2.21: só completa com certeza — nenhuma leitura pode já ser uma palavra inteira, e as leituras têm de concordar no começo da palavra
-       (foto de 16/12: "acidentais" + "va", leitura embaralhada) */
-    /* v2.21.1: só a 1ª leitura decide se a palavra já está inteira (antes qualquer uma das 3 → quase nunca sugeria); a 2ª leitura só
-       entra como palpite se começa igual (3 letras) */
-    const P = [w.t, ...w.alts.slice(0, 1)].filter(Boolean).map((x) => this.norm(x));
-    const best = this.pickCompletion([w.t, ...(P[1] && P[1].slice(0, 3) === P[0].slice(0, 3) ? [w.alts[0]] : [])], prev);
-    if (best && this.misread(w, best.p)) return; /* v2.16.1: a leitura perdeu letras ("Ativ" no "Ativo" → sugeria "os") */
-    if (!best) return;
-    let rest = best.w.slice(best.p.length); if (best.p === best.p.toUpperCase()) rest = rest.toUpperCase();
-    const est = this.est(w, best.p), st = this.styleOf(w.items);
-    const sy = this.synth(rest, { x: w.x2, lead: 1, base: est.base, xh: est.xh, ...st, ...this.gapOf(w, best.p, est.xh) }); if (!sy.els.length) return; /* v2.21.2: espaço da palavra que você está escrevendo */
-    const b = bboxUnion(sy.els), pad = est.xh * 0.35;
-    this.ghost = { pg: page.id, els: sy.els, word: best.w, box: { x: b.x - pad, y: Math.min(b.y, est.base - est.xh) - pad, w: b.w + 2 * pad, h: Math.max(b.h, est.xh) + 2 * pad } }; Editor.requestRender();
+    const gone = () => this._lastId !== id || Editor.action || this.page(pid) !== page; /* escreveu mais enquanto lia */
+    let r; try { r = await this.lineWords(L, page); } catch (_) { return; } if (gone()) return;
+    const wi = r.W.length - 1, w = r.W[wi]; if (!w || !w.items.some((o) => o.e.id === id)) return;
+    const pre = r.W.slice(Math.max(0, wi - 4), wi).map((x) => x.t).join(' '), prev = wi > 0 ? this.norm(r.W[wi - 1].t) : '';
+    let c1 = []; try { c1 = await this.read(w, page, pre); } catch (_) {} if (gone()) return; /* a palavra sozinha, com as anteriores de contexto (lê melhor a palavra pela metade) */
+    const R = []; for (const s of [c1[0], w.t, c1[1], c1[2], w.alts[0]]) { const t = this.tok(s); if (t && !/\s/.test(t) && !R.includes(t)) R.push(t); }
+    if (!R.length) return;
+    const C = await this.rankCands(R, prev); if (gone() || !C.length) return;
+    const est = this.est(w, R[0]), gaps = []; for (let i = 1; i < r.W.length; i++) { const g = r.W[i].x1 - r.W[i - 1].x2; if (g > 0) gaps.push(g); } gaps.sort((a, b) => a - b);
+    const wg = gaps.length ? clamp(gaps[gaps.length >> 1], 0.5 * est.xh, 2.5 * est.xh) : Math.max(1.15, (this.S.spellGap ?? 0.6) * 2) * est.xh; /* espaço entre palavras da própria linha */
+    this.note({ t: R.join(' / '), bad: [], n: 1, sug: C.map((c) => c.w) });
+    this.showStrip({ pg: page.id, C, r0: R[0], w: { ids: w.items.map((o) => o.e.id), box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: est.xh, items: w.items }, est, st: this.styleOf(w.items), gap: this.gapOf(w, R[0], est.xh).gap, wg, x2: w.x2, top: Math.min(w.y1, est.base - est.xh) });
   },
+  /* distância (Damerau, acento 0,25) entre a e o COMEÇO de b (o melhor tamanho entre |a|−lim e |a|+lim) */
+  pdist(a, b, lim) {
+    const n = a.length, m = Math.min(b.length, n + lim); if (m < n - lim) return lim + 1;
+    let pp = null, p = Array.from({ length: m + 1 }, (_, j) => j);
+    for (let i = 1; i <= n; i++) { const c = [i]; let mn = i;
+      for (let j = 1; j <= m; j++) { const x = a[i - 1], y = b[j - 1], sc = x === y ? 0 : this.strip(x) === this.strip(y) ? 0.25 : 1; let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + sc);
+        if (pp && i > 1 && j > 1 && x === b[j - 2] && a[i - 2] === y) v = Math.min(v, pp[j - 2] + 1); c[j] = v; if (v < mn) mn = v; }
+      if (mn > lim) return lim + 1; pp = p; p = c; }
+    let d = lim + 1; for (let j = Math.max(0, n - lim); j <= m; j++) d = Math.min(d, p[j]); return d;
+  },
+  /* leituras R da palavra (R[0] = o que está escrito) → até 3 opções {w, k: 'add' continua | 'rep' troca | 'next' próxima palavra, s} */
+  async rankCands(R, prev) {
+    this.buckets(); this.firsts(); const A = this.ACC, U = (this.lm && this.lm.u) || {}, best = new Map(), N = Math.min(this.nf, 60000); let t0 = performance.now();
+    const ok = (x) => /^[\p{L}]+(?:-[\p{L}]+)*$/u.test(x), n0 = this.norm(R[0]);
+    if (!this._vp || this._vpOf !== this.lm) { this._vpOf = this.lm; this._vp = Object.keys(U).filter((x) => x.length >= 3 && !((this.rank.get(x) ?? 1e9) < N) && (this.rank.has(x) || this.en.has(x) || U[x] >= 3) && !this.accentOf(x)); } /* palavras das suas notas fora das 60 mil comuns (termos técnicos, impessoalidade) */
+    for (let i = 0; i < Math.min(R.length, 4); i++) {
+      const n = this.norm(R[i]); if (!ok(n)) continue; const L = n.length; if (L < 2) continue;
+      if (R.slice(0, i).some((r) => this.norm(r) === n)) continue; const pr = -0.8 * i, a0 = A[n[0]] || n[0], a1 = A[n[1]] || n[1];
+      const lim = i >= 2 ? 0 : L >= 6 ? 2 : L >= 3 ? 1 : 0; /* 3ª leitura em diante: só o começo exato (a busca com erro custa ~3× mais) */
+      const test = (x) => { if (x.length < L - 1 || x === n0) return; const d = this.pdist(n, x, lim); if (d > lim) return; const s = pr - 2 * d - (x.length < L ? 0.6 : 0); const o = best.get(x); if (!o || o.s < s) best.set(x, { w: x, s }); };
+      const ph = L >= 3 && this.byPhon(n); if (ph && ph !== n) { const s = pr - 1.2, o = best.get(ph); if (!o || o.s < s) best.set(ph, { w: ph, s }); } /* mesmo som (xuva → chuva) */
+      if (!lim) { const I = L >= 3 ? this.byPre.get(n.slice(0, 3)) || [] : null; if (I) { for (const k of I) { if (k >= N) break; if (this.words[k].startsWith(n)) test(this.words[k]); } } else for (let k = 0; k < 20000; k++) if (this.words[k].startsWith(n)) test(this.words[k]); }
+      else for (let k = 0; k < N; k++) { if (this._f0[k] !== a0 && this._f1[k] !== a1) continue; test(this.words[k]); if ((k & 2047) === 0 && performance.now() - t0 > 6) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } }
+      for (const x of this._vp) { if ((A[x[0]] || x[0]) !== a0 && (A[x[1]] || x[1]) !== a1) continue; test(x); }
+    }
+    const out = [];
+    const k0 = ok(n0) && this.known(n0);
+    for (const o of best.values()) { o.s += this.lmScore(o.w, prev); o.k = o.w.startsWith(n0) ? 'add' : 'rep'; if (o.k === 'rep' && k0) o.s -= 1.5; out.push(o); } /* o que está escrito já é palavra: trocar fica menos provável */
+    /* palavra já inteira → a próxima: P(próxima | esta) dos pares das suas notas (≥ 2 vezes, ≥ 5%) */
+    if (k0) { const sd = this.lmScore(n0, prev); for (const [x, p] of this.nextOf(n0)) out.push({ w: x, k: 'next', s: sd + Math.log(p) }); }
+    out.sort((a, b) => b.s - a.s); const cap = /^\p{Lu}/u.test(R[0]), all = R[0].length > 1 && R[0] === R[0].toUpperCase();
+    return out.slice(0, 3).map((o) => ({ ...o, w: o.k === 'next' ? o.w : all ? o.w.toUpperCase() : cap ? o.w[0].toUpperCase() + o.w.slice(1) : o.w }));
+  },
+  nextOf(w) { const L = (this.lmNext && this.lmNext.get(w)) || [], U = (this.lm && this.lm.u) || {}, tot = Math.max(U[w] || 0, L.reduce((s, x) => s + x[1], 0)); return L.map(([x, n]) => [x, n / Math.max(1, tot)]).filter((x) => x[1] >= 0.05); },
 
-  /* v2.16.1: a leitura parece ter menos letras do que a escrita tem? (largura da palavra ÷ largura média de uma letra sua) — ou uma das outras
-     leituras já é uma palavra inteira mais comprida */
-  misread(w, p) {
-    const n = [...p].length; if (w.alts.some((a) => [...a].length > n && this.known(a))) return true;
-    const H = this.hand && this.hand.g, ws = []; if (H) for (const L of Object.values(H)) for (const x of L) if (x.w) ws.push(x.w); ws.sort((a, b) => a - b);
-    if (ws.length < 8) return false; /* sem letras suas aprendidas o tamanho de uma letra não é confiável */
-    const k = ws[ws.length >> 1] + ((this.hand && this.hand.gap) || 0.22), xh = this.est(w, p).xh, nEst = (w.x2 - w.x1) / Math.max(1, xh * k);
-    return n < nEst - 0.8;
+  /* faixa flutuante logo acima da palavra (no #editor, posição pela câmera a cada quadro enquanto aparece) */
+  showStrip(S) {
+    this.hideStrip(); if (!S.C.length) return; this.sbar = S;
+    const o = [S.C[1], S.C[0], S.C[2]].filter(Boolean), box = el('div', { class: 'spl-strip' });
+    for (const c of o) { const b = el('button', { class: 'spl-chip' + (c === S.C[0] ? ' best' : '') + (c.k === 'next' ? ' next' : '') }, c.k === 'next' ? '→ ' + c.w : c.w), k = S.C.indexOf(c);
+      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
+      b.addEventListener('pointerup', (e) => { e.stopPropagation(); e.preventDefault(); this.accept(k); });
+      b.addEventListener('click', (e) => e.stopPropagation()); box.append(b); }
+    box.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
+    ($('#editor') || document.body).append(box); S.el = box; S.cam = ''; this.placeStrip();
+    if (!this._sd) { this._sd = (e) => { const s = this.sbar; if (s && s.el && !s.el.contains(e.target)) this.hideStrip(); }; window.addEventListener('pointerdown', this._sd, true); }
+    const loop = () => { if (this.sbar !== S) return; this.placeStrip(); S.raf = requestAnimationFrame(loop); }; S.raf = requestAnimationFrame(loop);
+  },
+  placeStrip() {
+    const S = this.sbar, E = Editor; if (!S || !S.el) return; const page = this.page(S.pg); if (!page || !E.note) return this.hideStrip();
+    const k = E.cam.x + ',' + E.cam.y + ',' + E.cam.z; if (k === S.cam) return; S.cam = k;
+    const p = this.screen(page, S.w.box.x, S.top - S.est.xh * 0.25), q = this.screen(page, S.w.box.x, S.w.box.y + S.w.box.h + S.est.xh * 0.35), r = E.stage.getBoundingClientRect(), b = S.el;
+    const bw = b.offsetWidth, bh = b.offsetHeight, below = p.y - bh < r.top + 8; /* sem espaço em cima: vai para baixo da palavra */
+    b.style.left = clamp(p.x - 6, r.left + 6, Math.max(r.left + 6, r.right - bw - 6)) + 'px'; b.style.top = (below ? q.y : p.y - bh) + 'px';
+    b.style.visibility = p.y < r.top - 40 || p.y > r.bottom + 40 ? 'hidden' : '';
+  },
+  hideStrip() { const S = this.sbar; if (!S) return; this.sbar = null; cancelAnimationFrame(S.raf); if (S.el) S.el.remove(); },
+  accept(k) {
+    const S = this.sbar, c = S && S.C[k]; this.hideStrip(); if (!c) return; const page = this.page(S.pg); if (!page) return;
+    const e0 = S.w.ids.map((id) => page.elements.find((e) => e.id === id)); if (e0.some((e) => !e)) return; /* a palavra mudou */
+    let x2 = S.x2, word = c.w;
+    if (c.k === 'add') { let rest = c.w.slice(S.r0.length); if (!rest) return; const sy = this.synth(rest, { x: S.x2, lead: 1, base: S.est.base, xh: S.est.xh, ...S.st, gap: S.gap }); if (!sy.els.length) return; for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; }
+    else if (c.k === 'rep') { const r = this.replace(page, { ids: S.w.ids, box: S.w.box, xh: S.est.xh, word: S.r0 }, c.w); if (!r) return; x2 = r.x2; }
+    else { const sy = this.synth(c.w, { x: S.x2 + S.wg, base: S.est.base, xh: S.est.xh, ...S.st, gap: S.gap }); if (!sy.els.length) return; if (sy.x2 > page.w - 2) return toast('A palavra não cabe nesta linha', 1400); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; }
+    this.feedback(word, 2); this._last = null; Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10);
+    /* como no teclado: depois de escolher, já mostra a próxima palavra (se as suas notas tiverem pares com esta) */
+    const nw = this.nextOf(this.norm(word)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([x, p]) => ({ w: x, k: 'next', s: Math.log(p) }));
+    if (nw.length) this.showStrip({ ...S, C: nw, r0: word, x2, w: { ...S.w, ids: [], box: { ...S.w.box, x: Math.max(S.w.box.x, x2 - 2 * S.est.xh) } }, el: null, raf: 0 }); /* a faixa vai para o fim do que já está escrito */
   },
   /* ---------- v2.16: vocabulário das suas notas (palavras + pares de palavras), refeito 1×/dia em segundo plano ----------
      meta 'spellLM' = {at, u: {palavra: n}, b: {"ant prox": n}} (derivado, não vai no backup); S.completeFb = {palavra: −3…6} (aceitas/ignoradas, vai). */
@@ -264,7 +325,9 @@ const Spell = {
     if (!this._lmP) this._lmP = DB.get('meta', 'spellLM').then((m) => { if (m && m.u) this.setLM(m); if (!m || Date.now() - (m.at || 0) > 864e5) setTimeout(() => this.buildLM().catch((e) => logError(e, 'vocabulário do completar')), 20000); }).catch(() => {});
     return this._lmP;
   },
-  setLM(m) { this.lm = m; const P = new Map(); for (const w of Object.keys(m.u)) { if (w.length < 4) continue; const k = w.slice(0, 3); let a = P.get(k); if (!a) P.set(k, (a = [])); a.push(w); } this.lmPre = P; },
+  setLM(m) { this.lm = m; this._vp = null;
+    const X = new Map(); for (const [k, n] of Object.entries(m.b || {})) { const i = k.indexOf(' '); if (i < 1) continue; const a = k.slice(0, i); let L = X.get(a); if (!L) X.set(a, (L = [])); L.push([k.slice(i + 1), n]); } /* v2.22: próxima palavra (pares das suas notas e PDFs) */
+    for (const L of X.values()) { L.sort((p, q) => q[1] - p[1]); L.length = Math.min(L.length, 8); } this.lmNext = X; },
   async buildLM() {
     if (this._lmBusy) return; this._lmBusy = 1;
     try {
@@ -280,41 +343,15 @@ const Spell = {
       const m = { at: Date.now(), u: top(U, 2, 40000), b: top(B, 2, 40000) }; await DB.put('meta', m, 'spellLM'); this.setLM(m);
     } finally { this._lmBusy = 0; }
   },
-  feedback(w, d) { if (!w) return; const S = this.S, F = (S.completeFb = S.completeFb || {}), n = this.norm(w); const st = (S.completeStats = S.completeStats || { a: 0, i: 0 }); if (d > 0) st.a = Math.min(500, (st.a || 0) + 1); else st.i = Math.min(500, (st.i || 0) + 1); if (st.a + st.i > 400) { st.a = Math.round(st.a / 2); st.i = Math.round(st.i / 2); } F[n] = clamp((F[n] || 0) + d, -3, 6); const ks = Object.keys(F); if (ks.length > 2000) delete F[ks[0]]; Store.saveSettings(); },
-  /* melhor fim de palavra: vocabulário das suas notas + palavra anterior + o que você aceitou/ignorou + frequência geral */
-  /* chance de uma palavra (maior = mais provável): frequência geral + vocabulário das suas notas + par com a anterior + aceitas/ignoradas */
+  /* v2.22: só conta o que você ESCOLHEU (a faixa aparece sempre; seguir escrevendo não é "errado"). Os negativos antigos (fantasma ignorado) não pesam mais. */
+  feedback(w, d) { if (!w || d <= 0) return; const S = this.S, F = (S.completeFb = S.completeFb || {}), n = this.norm(w); F[n] = clamp(Math.max(0, F[n] || 0) + d, 0, 6); const ks = Object.keys(F); if (ks.length > 2000) delete F[ks[0]]; Store.saveSettings(); },
+  /* chance de uma palavra (maior = mais provável): frequência geral + vocabulário das suas notas + par com a anterior + escolhidas */
   lmScore(w, prev) {
     const U = (this.lm && this.lm.u) || {}, Bg = (this.lm && this.lm.b) || {}, F = this.S.completeFb || {}, r = this.rank.get(w), gen = r != null && r < this.nf ? -0.35 * Math.log10(r + 10) : r != null ? -2.2 : -3;
-    return gen + 1.1 * Math.log1p(U[w] || 0) + (prev ? 2.2 * Math.log1p(Bg[prev + ' ' + w] || 0) : 0) + 0.8 * (F[w] || 0);
+    return gen + 1.1 * Math.log1p(U[w] || 0) + (prev ? 2.2 * Math.log1p(Bg[prev + ' ' + w] || 0) : 0) + 0.8 * Math.max(0, F[w] || 0);
   },
-  /* v2.21: exigência do completar — sobe quando você ignora as sugestões e desce quando aceita (S.completeStats = {a aceitas, i ignoradas}) */
-  /* v2.21.1: completar "estilo teclado" (pedido de 17/12: a v2.21 quase não sugeria — 2 de 40 começos comuns). Mostra o palpite mais
-     provável quando ele leva uma fatia razoável da chance entre os candidatos (softmax com β = 3 sobre o lmScore), em vez de exigir
-     folga sobre o 2º; candidatos com 1 letra a mais também concorrem (process → processo vence processar → não mostra nada).
-     A exigência continua se ajustando: sobe quando você ignora e desce quando aceita (S.completeStats = {a aceitas, i ignoradas}). */
-  compBar() { const st = this.S.completeStats || {}, a = st.a || 0, i = st.i || 0, ign = (i + 1) / (a + i + 3); return { share: 0.04 + 0.25 * ign, min: -1.9 + 0.6 * ign }; },
-  pickCompletion(ps, prev) {
-    this.buckets(); const U = (this.lm && this.lm.u) || {};
-    const score = (w) => this.lmScore(w, prev), bar = this.compBar();
-    let best = null;
-    for (const p of ps) { if (!p || !/^[\p{L}]+$/u.test(p) || [...p].length < 3) continue; const n = this.norm(p), k = n.slice(0, 3), C = new Set();
-      for (const i of (this.byPre.get(k) || [])) { if (i >= 60000) break; const x = this.words[i]; if (x.length >= n.length + 1 && x.startsWith(n)) { C.add(x); if (C.size > 80) break; } }
-      for (const x of (this.lmPre && this.lmPre.get(k)) || []) if (x.length >= n.length + 1 && x.startsWith(n) && (this.rank.has(x) || this.en.has(x) || (U[x] || 0) >= 3) && !this.accentOf(x)) C.add(x);
-      if (!C.size) continue; const L = [...C].map((x) => [x, score(x)]).sort((x, y) => y[1] - x[1]), [bw, bs] = L[0];
-      if (bw.length < n.length + 2) continue; /* o mais provável é só uma letra a mais: não vale escrever */
-      let Z = 0; for (const x of L) Z += Math.exp(3 * (x[1] - bs)); const sh = 1 / Z;
-      if (bs < bar.min || sh < bar.share) continue; /* palpite fraco demais */
-      if (this.known(n) && (score(n) + 1 >= bs || bw.length - n.length < 3)) continue; /* o que já está escrito é palavra: só completa se a outra for bem mais provável e não só um plural (v2.16.1) */
-      if (!best || bs > best.s) best = { w: p === p.toUpperCase() ? bw.toUpperCase() : bw, p, s: bs }; }
-    return best;
-  },
-
   /* ---------- toques ---------- */
   tap(page, x, y, pen) {
-    const G = this.ghost;
-    if (G && G.pg === page.id && x >= G.box.x && x <= G.box.x + G.box.w && y >= G.box.y && y <= G.box.y + G.box.h) { /* aceita a sugestão */
-      for (const e of G.els) Editor.recAdd(page, e); Editor.opCommit(); this.feedback(G.word, 2); this.ghost = null; this._last = null; Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10); return true;
-    }
     const M = this.marks.get(page.id); if (!M || !M.length) return false;
     const m = M.find((m) => { const b = m.box, k = m.xh; return x >= b.x - k * 0.15 && x <= b.x + b.w + k * 0.15 && (pen ? y >= b.y + b.h - k * 0.1 && y <= b.y + b.h + k * 0.7 : y >= b.y - k * 0.2 && y <= b.y + b.h + k * 0.7); });
     if (!m) return false; this.pop(page, m); return true;
@@ -329,7 +366,7 @@ const Spell = {
   },
   drop(page, m) { const M = this.marks.get(page.id); if (M) { const i = M.indexOf(m); if (i >= 0) M.splice(i, 1); } Editor.requestRender(); },
   addWord(w) { const n = this.norm(w), S = this.S; S.spellWords = [...new Set([...(S.spellWords || []), n])].slice(-3000); Store.saveSettings(); for (const M of this.marks.values()) for (let k = M.length - 1; k >= 0; k--) if (this.norm(M[k].word) === n) M.splice(k, 1); Editor.requestRender(); toast(`“${w}” entrou no dicionário`, 1400); },
-  clearMarks() { this.marks.clear(); this.ghost = null; this._pend.clear(); clearTimeout(this.spT); clearTimeout(this.cpT); if (typeof Editor !== 'undefined' && Editor.note) Editor.requestRender(); },
+  clearMarks() { this.marks.clear(); this.hideStrip(); this._pend.clear(); clearTimeout(this.spT); clearTimeout(this.cpT); if (typeof Editor !== 'undefined' && Editor.note) Editor.requestRender(); },
   replace(page, m, word) {
     const els = m.ids.map((id) => page.elements.find((e) => e.id === id)).filter(Boolean); if (!els.length) return this.drop(page, m);
     const w = { items: els.map((e) => ({ e, b: elBBox(e) })), x1: m.box.x, x2: m.box.x + m.box.w, y1: m.box.y, y2: m.box.y + m.box.h, h: m.box.h, xh: m.xh };
@@ -341,7 +378,7 @@ const Spell = {
       if (after.length && mx + dx <= page.w - 2) for (const e of after) Editor.recReplace(page, e, { ...e, pts: Array.from(e.pts, (v, i) => (i % 3 === 0 ? r2(v + dx) : v)) });
     }
     for (const e of els) Editor.recRemove(page, e); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit();
-    this.cache.set(sy.els.map((e) => e.id).sort().join(','), [word]); this.drop(page, m);
+    this.cache.set(sy.els.map((e) => e.id).sort().join(','), [word]); this.drop(page, m); return sy; /* v2.22: a faixa continua a partir do fim (x2) */
   },
   styleOf(items) { const e = (items[0] && items[0].e) || {}; return { color: e.color || '#222', width: e.width || 1.5, pen: e.pen }; },
 
@@ -450,29 +487,26 @@ const Spell = {
   },
 
   /* ---------- desenho (Editor.draw) ---------- */
-  /* v2.15.5: sugestão mais clara (pedido: "muito forte"); S.ghostAlpha 0,05–0,5, padrão 0,16 */
-  fade(c) { const a = clamp(this.S.ghostAlpha ?? 0.16, 0.05, 0.5), h = Math.round(a * 255).toString(16).padStart(2, '0'), m = /^#([0-9a-f]{6})/i.exec(c || ''); return m ? '#' + m[1] + h : `rgba(80,80,80,${a})`; },
-  need() { if (this.ghost) return true; for (const M of this.marks.values()) if (M.length) return true; return false; },
+  need() { for (const M of this.marks.values()) if (M.length) return true; return false; },
   draw(ctx) {
-    const E = Editor; if (!E.note || (!this.marks.size && !this.ghost)) return; const z = E.cam.z, px = 1 / z;
+    const E = Editor; if (!E.note || !this.marks.size) return; const z = E.cam.z, px = 1 / z;
     E.note.pages.forEach((pg, pi) => {
-      const M = this.marks.get(pg.id), G = this.ghost && this.ghost.pg === pg.id ? this.ghost : null; if ((!M || !M.length) && !G) return; if (!E.layout[pi]) return;
+      const M = this.marks.get(pg.id); if (!M || !M.length) return; if (!E.layout[pi]) return;
       ctx.save(); E.pageTf(ctx, pi);
       if (M && M.length) { const ids = new Set(pg.elements.map((e) => e.id)); ctx.strokeStyle = '#e5484d'; ctx.lineWidth = 1.5 * px; ctx.lineCap = 'round';
         for (let k = M.length - 1; k >= 0; k--) { const m = M[k]; if (!m.ids.every((i) => ids.has(i))) { M.splice(k, 1); continue; }
           const y = m.box.y + m.box.h + Math.max(2 * px, m.xh * 0.12), a = Math.max(1.3 * px, m.xh * 0.06), wl = Math.max(5 * px, m.xh * 0.3); ctx.beginPath();
           for (let x = m.box.x, i = 0; x <= m.box.x + m.box.w + 0.01; x += wl / 2, i++) i ? ctx.lineTo(x, y + (i % 2 ? a : -a)) : ctx.moveTo(x, y - a); ctx.stroke(); } }
-      if (G) for (const e of G.els) drawElement(ctx, { ...e, color: this.fade(e.color) }); /* sugestão clara (o drawElement põe a própria opacidade) */
       ctx.restore();
     });
   },
 
   /* ---------- botão da barra (segurar) e telas ---------- */
   menu(anchor) {
-    const S = this.S, row = (t, k, sub) => { const c = el('input', { type: 'checkbox' }); c.checked = S[k] !== false; c.onchange = () => { S[k] = c.checked; Store.saveSettings(); if (!c.checked && k === 'spell') this.marks.clear(); if (!c.checked && k === 'wordComplete') this.ghost = null; this.syncBtn(); Editor.requestRender(); }; return el('label', { class: 'chk' }, c, el('span', {}, t, sub ? el('small', { style: { display: 'block', opacity: 0.7 } }, sub) : null)); };
+    const S = this.S, row = (t, k, sub) => { const c = el('input', { type: 'checkbox' }); c.checked = S[k] !== false; c.onchange = () => { S[k] = c.checked; Store.saveSettings(); if (!c.checked && k === 'spell') this.marks.clear(); if (!c.checked && k === 'wordComplete') this.hideStrip(); this.syncBtn(); Editor.requestRender(); }; return el('label', { class: 'chk' }, c, el('span', {}, t, sub ? el('small', { style: { display: 'block', opacity: 0.7 } }, sub) : null)); };
     const n = this.hand ? Object.values(this.hand.g).filter((a) => a.length).length : 0;
     openPop(anchor, el('div', { class: 'spl-menu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Corretor da escrita'), el('small', {}, OCR.localOn() ? (OCR.local.st === 1 ? 'lê a escrita no próprio tablet (sem internet)' : 'baixando a leitura no aparelho (Wi-Fi); até lá lê pelo Google') : 'precisa de internet (lê a escrita pelo Google)'))),
-      row('Corretor', 'spell', 'ondinha vermelha na palavra errada; toque com o dedo para as sugestões'), row('Completar palavra', 'wordComplete', 'o fim da palavra aparece claro; toque nele com a caneta para escrever'),
+      row('Corretor', 'spell', 'ondinha vermelha na palavra errada; toque com o dedo para as sugestões'), row('Sugestões ao escrever', 'wordComplete', 'faixa com até 3 palavras acima da que você escreve (completa, corrige ou sugere a próxima); toque para escrever na sua letra'),
       typeof Native !== 'undefined' && Native.on && Native.info && Native.info.rec ? row('Ler a escrita no aparelho', 'recLocal', 'modelo de português do Google no tablet (~20 MB, baixado uma vez no Wi-Fi): funciona sem internet e lê melhor a palavra nova') : null, /* v2.21 */
       el('button', { class: 'btn', style: { width: '100%', marginTop: '6px' }, onclick: () => { closePop(); this.handPage(); } }, `✍️ Minha letra (${n} ${n === 1 ? 'letra aprendida' : 'letras aprendidas'})`),
       this.diagEl()));
@@ -481,15 +515,14 @@ const Spell = {
   diagEl() {
     const st = !navigator.onLine && OCR.local.st !== 1 ? 'sem internet — o corretor fica parado' : this.words ? `dicionário: ${Math.round(this.words.length / 1000)} mil palavras` : this._p ? 'baixando o dicionário…' : 'dicionário ainda não carregado (escreva algo)';
     const hm = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    return el('div', { class: 'spl-diag' }, el('small', {}, st), ...(this.diag.length ? this.diag.slice(0, 5).map((d) => el('small', {}, `${hm(d.at)} · ` + (d.err ? '⚠ ' + d.err : `leu “${d.t}” (${d.n} ${d.n === 1 ? 'palavra' : 'palavras'})` + (d.bad.length ? ' → marcou: ' + d.bad.join(', ') : ' → nada errado')))) : [el('small', {}, 'nenhuma leitura ainda nesta sessão')]));
+    return el('div', { class: 'spl-diag' }, el('small', {}, st), ...(this.diag.length ? this.diag.slice(0, 5).map((d) => el('small', {}, `${hm(d.at)} · ` + (d.err ? '⚠ ' + d.err : d.sug ? `sugestões para “${d.t}”: ${d.sug.join(', ')}` : `leu “${d.t}” (${d.n} ${d.n === 1 ? 'palavra' : 'palavras'})` + (d.bad.length ? ' → marcou: ' + d.bad.join(', ') : ' → nada errado')))) : [el('small', {}, 'nenhuma leitura ainda nesta sessão')]));
   },
   syncBtn() { const b = $('#btnSpell'); if (b) b.classList.toggle('soft-on', this.spellOn() || this.compOn()); },
   section() {
     const S = this.S, chk = (t, k) => UI.check(t, S[k] !== false, (v) => { S[k] = v; Store.saveSettings(); if (!v) this.clearMarks(); this.syncBtn(); });
     return el('div', {}, chk('Corretor da escrita (ondinha vermelha na palavra manuscrita errada; botão na barra da esquerda, entre o bloqueio e a mãozinha)', 'spell'),
-      chk('Completar palavra (o fim da palavra aparece claro enquanto escreve; toque nele com a caneta para escrever na sua letra)', 'wordComplete'),
-      UI.slider('Completar palavra aparece depois de parar a caneta por', 0.1, 3, 0.05, S.completeWait ?? 1, (v) => { S.completeWait = v; Store.saveSettings(); }, (v) => String(Math.round(v * 100) / 100).replace('.', ',') + ' s') /* v2.21.1: a partir de 0,1 s (antes 0,5) */,
-      UI.slider('Quão visível fica a sugestão do Completar palavra', 5, 50, 1, Math.round((S.ghostAlpha ?? 0.16) * 100), (v) => { S.ghostAlpha = v / 100; Store.saveSettings(); Editor.requestRender && Editor.requestRender(); }, (v) => v + '%'),
+      chk('Sugestões ao escrever (faixa com até 3 palavras acima da palavra manuscrita, como no teclado: completa, corrige ou sugere a próxima; toque para escrever na sua letra)', 'wordComplete'),
+      UI.slider('As sugestões aparecem depois de parar a caneta por', 0.1, 3, 0.05, S.completeWait ?? 1, (v) => { S.completeWait = v; Store.saveSettings(); }, (v) => String(Math.round(v * 100) / 100).replace('.', ',') + ' s') /* v2.21.1: a partir de 0,1 s (antes 0,5) */,
       el('button', { class: 'btn', onclick: () => this.handPage() }, '✍️ Minha letra — conferir as letras aprendidas'));
   },
   async handPage() {
