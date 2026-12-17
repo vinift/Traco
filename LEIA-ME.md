@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.22.1
+
+- **Faixa de sugestões:** a opção mais provável (no meio) ficou bem visível, em azul-petróleo com letra branca.
+- **A faixa não some mais quando você mexe a tela com o dedo:** rolar ou arrastar a folha mantém a faixa acompanhando a palavra, para você ainda conseguir escolher. Ela só some quando a caneta encosta em outro lugar da folha (ou quando você escolhe uma opção).
+
 ## Novidades da v2.22.0 — sugestões ao escrever no estilo do teclado
 
 - **Faixa de sugestões:** a palavra fantasma clara saiu. Agora, ao parar a caneta, aparece uma faixa discreta e meio transparente logo acima da palavra, com até **3 opções**, como no teclado do Google. A mais provável fica no meio, em destaque. Toque com a caneta ou com o dedo para escrever na sua letra. Se continuar escrevendo, a faixa some.

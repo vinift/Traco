@@ -294,7 +294,7 @@ const Spell = {
       b.addEventListener('click', (e) => e.stopPropagation()); box.append(b); }
     box.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
     ($('#editor') || document.body).append(box); S.el = box; S.cam = ''; this.placeStrip();
-    if (!this._sd) { this._sd = (e) => { const s = this.sbar; if (s && s.el && !s.el.contains(e.target)) this.hideStrip(); }; window.addEventListener('pointerdown', this._sd, true); }
+    if (!this._sd) { this._sd = (e) => { const s = this.sbar; if (e.pointerType === 'pen' && s && s.el && !s.el.contains(e.target)) this.hideStrip(); }; /* v2.22.1: só a caneta fecha; o dedo rola/arrasta a tela e a faixa acompanha a palavra (pedido: "não sumir quando mexo um pouco a tela") */ window.addEventListener('pointerdown', this._sd, true); }
     const loop = () => { if (this.sbar !== S) return; this.placeStrip(); S.raf = requestAnimationFrame(loop); }; S.raf = requestAnimationFrame(loop);
   },
   placeStrip() {
