@@ -174,7 +174,9 @@ function buildShapePath(e) {
     case 'triangle': p.moveTo((g.x1 + g.x2) / 2, g.y1); p.lineTo(g.x2, g.y2); p.lineTo(g.x1, g.y2); p.closePath(); break;
     case 'diamond': p.moveTo((g.x1 + g.x2) / 2, g.y1); p.lineTo(g.x2, (g.y1 + g.y2) / 2); p.lineTo((g.x1 + g.x2) / 2, g.y2); p.lineTo(g.x1, (g.y1 + g.y2) / 2); p.closePath(); break;
     case 'path': { const q = pathSamples(e); p.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) p.lineTo(q[i][0], q[i][1]); break; }
-    case 'poly': { const q = e.pts; p.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) p.lineTo(q[i], q[i + 1]); if (e.closed) p.closePath(); break; }
+    case 'poly': { const q = e.pts; p.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) p.lineTo(q[i], q[i + 1]); if (e.closed) p.closePath();
+      if (e.holes) for (const h of e.holes) { p.moveTo(h[0], h[1]); for (let i = 2; i < h.length; i += 2) p.lineTo(h[i], h[i + 1]); p.closePath(); } /* v2.25.3: buracos da lata de tinta (preencher com 'evenodd') */
+      break; }
   }
   return p;
 }
@@ -255,7 +257,7 @@ function hitElement(e, x, y, tol) {
     return false;
   }
   if (e.type === 'shape') {
-    if (e.fill && e.kind !== 'line' && e.kind !== 'arrow') { measureCtx.setTransform(1, 0, 0, 1, 0, 0); if (measureCtx.isPointInPath(elPath(e), ux, uy)) return true; }
+    if (e.fill && e.kind !== 'line' && e.kind !== 'arrow') { measureCtx.setTransform(1, 0, 0, 1, 0, 0); if (measureCtx.isPointInPath(elPath(e), ux, uy, e.holes ? 'evenodd' : 'nonzero')) return true; }
     const s = shapeSamples(e), wr = e.width / 2 + tol;
     for (let i = 1; i < s.length; i++) if (distSeg(x, y, s[i - 1][0], s[i - 1][1], s[i][0], s[i][1]) <= wr) return true;
     return false;
@@ -319,7 +321,7 @@ function transformEl(e, f) { // f: {sx, sy, ox, oy, dx, dy}  x' = ox + (x-ox)*sx
       n.br = { ...b, sx: r2(C(b.sx)), top: r2(A(b.top)), bot: r2(A(b.bot)), hT: r2(b.hT * kc), hB: r2(b.hB * kc), rT: r2(b.rT * kr), rB: r2(b.rB * kr) };
       const g = bracketShape(n.br); n.pts = g.pts; n.br = g.br;
     }
-    else if (e.kind === 'poly' || e.kind === 'path') { n.pts = e.pts.map((v, i) => r2(i % 2 ? Y(v) : X(v))); delete n.br; if (e.rr && s !== 1) n.rr = e.rr.map((r) => r2(r * Math.sqrt(Math.abs(f.sx * f.sy)))); }
+    else if (e.kind === 'poly' || e.kind === 'path') { n.pts = e.pts.map((v, i) => r2(i % 2 ? Y(v) : X(v))); if (e.holes) n.holes = e.holes.map((h) => h.map((v, i) => r2(i % 2 ? Y(v) : X(v)))); delete n.br; if (e.rr && s !== 1) n.rr = e.rr.map((r) => r2(r * Math.sqrt(Math.abs(f.sx * f.sy)))); }
     else { n.x1 = X(e.x1); n.y1 = Y(e.y1); n.x2 = X(e.x2); n.y2 = Y(e.y2); }
     if (s !== 1) { n.width = e.width * s; if (e.hl) n.hl = e.hl * s; }
   } else if (e.type === 'text') {
@@ -742,7 +744,7 @@ function rawCenter(e) { const b = rawBox(e); return { x: b.x + b.w / 2, y: b.y +
 function rotateEl(e, ang, cx, cy) {
   const R = (x, y) => rotPt(x, y, cx, cy, ang), n = { ...e };
   if (e.type === 'stroke') { const p = e.pts.slice(); for (let i = 0; i < p.length; i += 3) { const q = R(p[i], p[i + 1]); p[i] = r2(q[0]); p[i + 1] = r2(q[1]); } n.pts = p; return n; }
-  if (e.type === 'shape' && (e.kind === 'poly' || e.kind === 'path')) { delete n.br; const p = e.pts.slice(); for (let i = 0; i < p.length; i += 2) { const q = R(p[i], p[i + 1]); p[i] = r2(q[0]); p[i + 1] = r2(q[1]); } n.pts = p; return n; }
+  if (e.type === 'shape' && (e.kind === 'poly' || e.kind === 'path')) { delete n.br; const p = e.pts.slice(); for (let i = 0; i < p.length; i += 2) { const q = R(p[i], p[i + 1]); p[i] = r2(q[0]); p[i + 1] = r2(q[1]); } if (e.holes) n.holes = e.holes.map((h) => { const o = h.slice(); for (let i = 0; i < o.length; i += 2) { const q = R(o[i], o[i + 1]); o[i] = r2(q[0]); o[i + 1] = r2(q[1]); } return o; }); n.pts = p; return n; }
   if (e.type === 'shape' && (e.kind === 'line' || e.kind === 'arrow')) { const a = R(e.x1, e.y1), b = R(e.x2, e.y2); n.x1 = a[0]; n.y1 = a[1]; n.x2 = b[0]; n.y2 = b[1]; return n; }
   if (hasRot(e)) {
     const c = rawCenter(e), q = R(c.x, c.y), dx = q[0] - c.x, dy = q[1] - c.y;

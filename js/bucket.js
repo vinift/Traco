@@ -74,13 +74,10 @@ const Bucket = {
     const P = this.trace(m, W, H, 1); if (!P || P.length < 4) return { err: 'pequena' };
     const ep = Math.max(0.7, 0.12 * s); /* ~0,12 unidade da página */
     let simp = this.simplify(P, ep);
-    /* cada buraco grande entra no MESMO polígono por um corte de largura zero (contorno do buraco ao contrário): o miolo fica vazio sem mudar o desenho da forma (web e Android) */
-    for (const h of keep) { const hm = new Uint8Array(N); for (const i of h.comp) hm[i] = 1; const HP = this.trace(hm, W, H, 1); if (!HP || HP.length < 4) continue;
-      const hs = this.simplify(HP, ep).reverse(); let bi = 0, bj = 0, bd = Infinity;
-      for (let i = 0; i < simp.length; i++) for (let j = 0; j < hs.length; j++) { const d = (simp[i][0] - hs[j][0]) ** 2 + (simp[i][1] - hs[j][1]) ** 2; if (d < bd) { bd = d; bi = i; bj = j; } }
-      simp = simp.slice(0, bi + 1).concat(hs.slice(bj), hs.slice(0, bj + 1), simp.slice(bi)); }
-    const pts = []; for (const [x, y] of simp) pts.push(Math.round((x0 + (x + 0.5) / s) * 100) / 100, Math.round((y0 + (y + 0.5) / s) * 100) / 100);
-    return { pts, s, holes: keep.length };
+    /* v2.25.3: cada buraco grande vira um contorno em `holes` (preenchido par-ímpar). O corte de largura zero da v2.25.2 deixava um fio branco no desenho do Android (print 17/12) */
+    const toPg = (L) => { const o = []; for (const [x, y] of L) o.push(Math.round((x0 + (x + 0.5) / s) * 100) / 100, Math.round((y0 + (y + 0.5) / s) * 100) / 100); return o; };
+    const hl = []; for (const h of keep) { const hm = new Uint8Array(N); for (const i of h.comp) hm[i] = 1; const HP = this.trace(hm, W, H, 1); if (HP && HP.length >= 4) hl.push(toPg(this.simplify(HP, ep))); }
+    return { pts: toPg(simp), s, holes: hl };
   },
   /* contorno (Moore) da região marcada com v na máscara; devolve [[x, y]] em pixels */
   trace(m, W, H, v) {
@@ -117,6 +114,7 @@ Object.assign(Editor, {
     let r; try { r = Bucket.region(page, l.x, l.y, inf); } catch (e) { console.warn('lata de tinta', e); return toast('Não deu para preencher aqui', 1800); }
     if (r.err) return toast({ aberta: 'A área não está fechada: feche a abertura nas linhas e toque de novo', linha: 'Toque dentro da área, não em cima da linha', pequena: 'Área pequena demais', fora: 'Toque dentro da página' }[r.err] || 'Não deu para preencher', 2200);
     const el = { id: uid(), type: 'shape', kind: 'poly', closed: true, pts: r.pts, color: st.color, width: 0, fill: st.color, fillA: st.opacity ?? 0.45, bucket: 1 };
+    if (r.holes && r.holes.length) el.holes = r.holes; /* v2.25.3: formas fechadas dentro da área ficam sem tinta */
     this.recAdd(page, el, 0); this.opCommit();
   },
 });

@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.25.3
+- **Lata de tinta sem o fio branco:** ao pintar em volta de um círculo, aparecia uma linha branca fina ligando o círculo à borda. Agora a forma de dentro fica sem tinta sem nenhuma emenda. As áreas já pintadas na v2.25.2 continuam com o fio: desfaça ou apague essa tinta e pinte de novo.
+
 ## Novidades da v2.25.2
 - **Lata de tinta com formas dentro:** tocar entre o retângulo e um círculo desenhado dentro dele agora pinta só a parte de fora do círculo, e o miolo fica sem tinta. Antes, o círculo inteiro era pintado junto. A escrita dentro da área continua coberta como antes. Para pintar o círculo, toque dentro dele.
 

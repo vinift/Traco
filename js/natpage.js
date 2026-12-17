@@ -174,6 +174,7 @@ const NatInk = {
   SHAPES: new Set(['line', 'arrow', 'rect', 'ellipse', 'triangle', 'diamond', 'path', 'poly']),
   elOk(e) {
     if (e.fade && e.fade.c) return false;
+    if (e.holes) return false; /* v2.25.3: preenchimento com buracos (lata de tinta) vai como figurinha até o InkLayer saber 'evenodd' */
     if (e.type === 'stroke') return !!(e.pts && e.pts.length >= 3);
     if (e.type === 'shape') return this.SHAPES.has(e.kind) && (e.kind !== 'poly' && e.kind !== 'path' || (e.pts && e.pts.length >= 4));
     return false;

@@ -91,7 +91,7 @@ function drawElement(ctx, e) {
     }
   } else if (e.type === 'shape') {
     const p = elPath(e); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.globalAlpha = e.opacity ?? 1;
-    if (e.fill && e.kind !== 'line' && e.kind !== 'arrow') { ctx.fillStyle = e.fill; if (e.fillA != null && e.fillA < 1) { ctx.globalAlpha = (e.opacity ?? 1) * e.fillA; ctx.fill(p); ctx.globalAlpha = e.opacity ?? 1; } else ctx.fill(p); } /* v1.84: opacidade só do preenchimento (fillA) */
+    if (e.fill && e.kind !== 'line' && e.kind !== 'arrow') { ctx.fillStyle = e.fill; if (e.fillA != null && e.fillA < 1) { ctx.globalAlpha = (e.opacity ?? 1) * e.fillA; ctx.fill(p, e.holes ? 'evenodd' : 'nonzero'); ctx.globalAlpha = e.opacity ?? 1; } else ctx.fill(p, e.holes ? 'evenodd' : 'nonzero'); } /* v1.84: opacidade só do preenchimento (fillA) */
     if (e.width > 0 && e.fade && e.fade.c && typeof Fades !== 'undefined' && Fades.drawShape(ctx, e)) { /* v1.42.15: forma em degradê */ }
     else if (e.width > 0) {
       ctx.strokeStyle = e.color; ctx.lineWidth = e.width;
