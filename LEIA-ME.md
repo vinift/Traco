@@ -155,7 +155,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 ## Novidades da v2.22.0 — sugestões ao escrever no estilo do teclado
 
-- **Faixa de sugestões:** a palavra fantasma clara saiu. Agora, ao parar a caneta, aparece uma faixa logo acima da palavra com até **3 opções**, como no teclado do Google. A mais provável fica no meio, em destaque. Toque com a caneta ou com o dedo para escrever na sua letra. Se continuar escrevendo, a faixa some.
+- **Faixa de sugestões:** a palavra fantasma clara saiu. Agora, ao parar a caneta, aparece uma faixa discreta e meio transparente logo acima da palavra, com até **3 opções**, como no teclado do Google. A mais provável fica no meio, em destaque. Toque com a caneta ou com o dedo para escrever na sua letra. Se continuar escrevendo, a faixa some.
 - **Corrige e completa ao mesmo tempo:** "sufest" já sugere **sugestão**, e "correcq" sugere **correção**. Quando a opção só continua o que você escreveu, o resto é escrito na sua letra e sua escrita fica. Quando ela corrige letras, a palavra inteira é trocada pela versão na sua letra. Desfazer volta como estava.
 - **Próxima palavra:** depois de uma palavra inteira, a faixa sugere a seguinte pelo que você costuma escrever nas notas e nos PDFs (ex.: "princípio" → **da**, "administração pública" → **direta**/**indireta**). As que você escolhe passam a aparecer mais.
 - **Sem travas de "certeza":** antes a sugestão só aparecia quando o app tinha certeza (e quase nunca aparecia). Agora as opções são ordenadas pela chance: o que o reconhecedor leu, a frequência da palavra, o seu vocabulário e a palavra anterior.

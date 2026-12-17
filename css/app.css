@@ -2502,10 +2502,9 @@ html.booting,html.booting body{background:var(--home)}
 @keyframes libHold { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 /* v2.20: desenho nativo da nota — barras em vidro SEM desfoque (a pedido: o liga/desliga da v2.19.1 ficou estranho). O backdrop-filter do WebView lê a nota nativa a cada quadro: sem ele, pinça 21–26% → 4–6% de quadros travados */
 html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-topright .cpill,.ch-topleft>.cbtn.round,.ch-topright>.cbtn.round){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-/* v2.22: faixa de sugestões ao escrever (Spell.showStrip) — como a do teclado, a melhor no meio */
-.spl-strip { position: fixed; z-index: 30; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--panel, #fff) 92%, transparent); box-shadow: 0 3px 14px rgba(0,0,0,.16); animation: tr-pop .14s ease-out; touch-action: none; user-select: none; -webkit-user-select: none; }
-.spl-chip { border: 0; background: transparent; color: var(--text, #222); font: inherit; font-size: 16px; padding: 7px 14px; border-radius: 999px; white-space: nowrap; min-height: 36px; }
-.spl-chip.best { background: var(--accent); color: #fff; font-weight: 600; }
-.spl-chip.next { color: var(--accent); }
-.spl-chip.best.next { color: #fff; }
+/* v2.22: faixa de sugestões ao escrever (Spell.showStrip) — como a do teclado, a melhor no meio; discreta (pedido: "menos impactante") */
+.spl-strip { position: fixed; z-index: 30; display: flex; gap: 1px; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--panel, #fff) 55%, transparent); border: 1px solid color-mix(in srgb, var(--text, #222) 8%, transparent); box-shadow: 0 1px 6px rgba(0,0,0,.06); opacity: .88; animation: tr-fade .18s ease-out; touch-action: none; user-select: none; -webkit-user-select: none; }
+.spl-chip { border: 0; background: transparent; color: color-mix(in srgb, var(--text, #222) 70%, transparent); font: inherit; font-size: 14px; padding: 5px 11px; border-radius: 999px; white-space: nowrap; min-height: 30px; }
+.spl-chip.best { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
+.spl-chip.next { color: color-mix(in srgb, var(--accent) 75%, transparent); }
 .spl-chip:active { transform: scale(.94); }
