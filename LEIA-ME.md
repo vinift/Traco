@@ -154,6 +154,8 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
 ## Novidades da v2.28.1
+- **Sessões do relatório mais limpas:** sessões seguidas do mesmo tipo e matéria viram um bloco só ("Caderno de erros · 4 partes"), e pedacinhos de menos de 2 min entram no bloco vizinho. Cada linha tem a matéria e a duração em cima e o horário e os detalhes embaixo. No topo de cada dia há uma linha do tempo colorida por matéria: tocar num pedaço abre a sessão.
+- **Ajustar sessão mais rápido:** matéria e tipo em botões, início e fim com −5 / +5 min, a duração na hora (com aviso se o fim ficar antes do início) e "Juntar com a anterior" (mesma matéria e tipo da sessão de antes).
 - **"Revisão de ontem e hoje" sem lista de questões:** a tela que abre pela Revisão do plano agora mostra, para cada matéria, até 3 temas em que você mais errou, com as páginas do seu caderno para reler e o botão "✓ Reli" (que passa para o próximo tema). As questões erradas aparecem só como contagem: elas ficam no tempo de erros.
 - **Revisão contada duas vezes no relatório:** revisão feita com uma matéria escolhida, mas sem revisão dela no plano, vai para a Revisão geral, e o painel "Matérias no período" também a somava na linha da matéria. O total ficava maior que o real e as linhas pareciam cumpridas. Agora ela aparece como "🔄 19m → revisão geral" e conta uma vez só.
 - **"1 erro para hoje" com o tempo cumprido:** se o tempo de erros do dia já estava cumprido, sobravam alguns segundos e o painel ainda mostrava 1 erro. Corrigido.
