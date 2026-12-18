@@ -15,6 +15,7 @@ const Tec = {
   async check(note) {
     if (!note || this._no.has(note.id) || this._busy.has(note.id)) return;
     this.bankBar(note); /* v1.26; v1.81.2: também liga o botão Reorganizar */
+    if (note.bank && note.bank.st !== 'everwrong' && note.bank.day !== StudyTimer.dayKey(Date.now())) { let k = 0; const go = () => { if (Editor.note !== note || note.bank.day === StudyTimer.dayKey(Date.now())) return; if (this._mounting || this._bg) { if (++k < 40) setTimeout(go, 500); return; } this.bankMount(note, note.bank.mats, 'redo'); }; setTimeout(go, 400); } /* v2.28.0: 1º acesso do dia → a cota de hoje */
     if (note.tec) { this.reg(note); try { this.upDoubt(note); this.gSyncAll(note); this.redrawMarks(note); if (note.tec.roll) { if (!note.tec.rf1) { const k = this.fixRollInk(note); if (Editor.note === note) { Editor.markChanged(); if (k) Editor.requestRender(); } } if (note.bank) this.loadOink().then(() => { if (Editor.note === note) this.rollSync(note); }); else this.rollSync(note); } } catch (e) { logError(e, 'dúvidas antigas'); } this.reconcile(note); if (this.needsRebuild(note.tec)) setTimeout(() => this.rebuild(note).catch((e) => logError(e, 'cabeçalho')), 300); if (!(note.tec.v >= 2)) await this.upgrade(note); if (!note.bank) this.repeats(note); return; } /* v1.27: no caderno de erros tudo já foi feito — sem etiquetas */ if (note.tec !== undefined) return;
     const P = note.pages.filter((p) => p.pdf); if (!P.length) return;
     this._busy.add(note.id);
@@ -726,13 +727,13 @@ const Tec = {
       H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); /* v2.7.0 */ const srcs = await this.bankSources(); if (!srcs.length) { H.close(); toast('Nenhum caderno do TEC ainda — importe ou abra um PDF do TEC primeiro', 4000); return; }
       const EC = this.errCap(), R = await this.build(srcs, { filter: 'redo', cap: EC.cap, skip: srcs.drop, notes: this.noteMap(), order: this.bankOrd() }, this.prog(H).step); if (R.empty) { H.close(); toast('Nenhum erro para refazer nos cadernos do TEC 🎉', 3500); return; }
       const note = await this.makeNote(R, 'Caderno de erros', folder); this.noteEls(note.tec, note.pages);
-      note.bank = { mats: null, st: 'redo', all: R.matCount, ink: {} }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); H.ok(this.errMsg(R.n, EC));
+      note.bank = { mats: null, st: 'redo', all: R.matCount, ink: {}, day: StudyTimer.dayKey(Date.now()) }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); H.ok(this.errMsg(R.n, EC));
       if (typeof Library !== 'undefined') Library.render(); App.openNote(note.id);
     } catch (e) { logError(e, 'caderno de respostas'); if (H) H.fail('Não deu para montar: ' + e.message); else toast('Não deu para montar: ' + e.message, 6000); }
   },
   /* remonta com o filtro: guarda a escrita por questão, gera o PDF novo, põe a escrita de volta e reabre a nota */
   async bankMount(note, mats, st) {
-    if (this._mounting) return; this._mounting = true; let H = null;
+    if (this._mounting) return; this._mounting = true; let H = null; if (note.bank && st === 'redo') note.bank.day = StudyTimer.dayKey(Date.now()); /* v2.28.0: virada do dia */
     try {
       this.reconcile(note); const T = note.tec, B = note.bank, ink = {};
       /* v1.31.2: sem spoiler — o caderno de erros não traz escrita antiga (nem da origem nem de tentativa anterior aqui); só
@@ -748,7 +749,7 @@ const Tec = {
       this.inkPlace(pages, T2, ink); this.rollPost(T2, pages); this.keepScratch(note.pages, pages); this.fitScratch(pages); this.noteEls(T2, pages);
       if (loose.length && pages[0]) pages[0].elements.push(...loose);
       if (typeof NatPdf !== 'undefined' && NatPdf.on() && pages[0] && pages[0].pdf) { H.set({ phase: 'Preparando o PDF nativo' }); await NatPdf.push(pages[0].pdf.blobId); } /* v2.19 */ await Editor.close();
-      note.pages = pages; note.tec = T2; note.bank = { mats: mats && mats.length ? mats : null, st, all: R.matCount, ink: {} }; this.reg(note);
+      note.pages = pages; note.tec = T2; note.bank = { mats: mats && mats.length ? mats : null, st, all: R.matCount, ink: {}, day: StudyTimer.dayKey(Date.now()) }; this.reg(note);
       await Store.putNote(note); try { await DB.del('blobs', oldBlob); } catch (_) {} if (typeof NatPdf !== 'undefined') NatPdf.drop(oldBlob);
       App._busy = false; await App.openNote(note.id); H.ok(st === 'redo' ? this.errMsg(R.n, EC) : `📕 ${R.n} questões no caderno de erros`);
     } catch (e) { logError(e, 'remontar caderno de respostas'); if (H) H.fail('Não deu para remontar: ' + e.message); else toast('Não deu para remontar: ' + e.message, 6000); }
@@ -910,11 +911,30 @@ const Tec = {
     this.inkPlace(pages, T2, ink); this.rollPost(T2, pages); this.keepScratch(note.pages, pages); this.fitScratch(pages);
     if (loose.length && pages[0]) pages[0].elements.push(...loose);
     if (typeof NatPdf !== 'undefined' && NatPdf.on() && pages[0] && pages[0].pdf) { if (this._H) this._H.set({ phase: 'Preparando o PDF nativo' }); await NatPdf.push(pages[0].pdf.blobId); } /* v2.19: o caderno remontado já abre com o PDF nativo */
-    await Editor.close();
+    const open = !!Editor.note && Editor.note.id === note.id; if (open) await Editor.close(); /* v2.28.0: ao sair do caderno ele é refeito fechado */
     note.pages = pages; note.tec = T2; note.tecOut = out; this.reg(note);
     await Store.putNote(note); if (oldBlob && !srcs.some((x) => x.blobId === oldBlob)) { try { await DB.del('blobs', oldBlob); } catch (_) {} if (typeof NatPdf !== 'undefined') NatPdf.drop(oldBlob); }
-    App._busy = false; await App.openNote(note.id);
+    if (open) { App._busy = false; await App.openNote(note.id); }
     return { R, novas, done };
+  },
+  /* v2.28.0 (pedido de 18/12: "quando saio de um caderno ele já se refaz com o que eu ainda não fiz"): ao fechar um caderno MONTADO
+     do TEC (T.built) com questões respondidas, ele é remontado em segundo plano só com as não respondidas, na mesma ordem e com a
+     escrita delas (a das respondidas vai para tecOut, como no Reorganizar). Tudo respondido: fica como está. Abrir a mesma nota
+     enquanto refaz espera terminar (App.openNote olha Tec._bg). */
+  leave(note) {
+    const T = note && note.tec; if (!T || !T.built || this._mounting || this._bg) return; const ns = Object.keys(T.q);
+    const left = ns.filter((n) => !T.ans[n]).sort((a, b) => +a - +b); if (left.length === ns.length || !left.length) return;
+    let fin; this._bg = { id: note.id, p: new Promise((r) => (fin = r)) };
+    setTimeout(async () => { try { await this.autoTrim(note, left); } catch (e) { logError(e, 'refazer caderno ao sair'); } finally { this._bg = null; fin(); } }, 250);
+  },
+  async autoTrim(note, left) {
+    const T = note.tec, only = new Set(left.map((n) => T.q[n].id)), keep = {}; left.forEach((n, i) => { keep[T.q[n].id] = i + 1; }); const gone = Object.keys(T.q).length - left.length;
+    const srcs = note.bank ? await this.bankSources() : T.srcs || [{ name: note.title, blobId: T.blob }];
+    this._mounting = true; this._H = Progress.open('Refazendo o caderno', { unit: 'passos', phase: `${note.title}: tirando as ${gone} respondidas` });
+    try { const r = await this.remount(note, srcs, { only, keep, skip: srcs.drop || (note.tecDrop && note.tecDrop.length ? new Set(note.tecDrop) : null), notes: note.bank ? this.noteMap() : null });
+      if (r.empty) this._H.close(); else this._H.ok(`${note.title}: ${gone} respondidas saíram · ${r.R.n} para fazer`); if (typeof Library !== 'undefined' && !Editor.note) Library.render(); }
+    catch (e) { logError(e, 'refazer caderno'); this._H.fail('Não deu para refazer o caderno: ' + e.message); }
+    finally { this._mounting = false; this._H = null; }
   },
   /* v1.37: ordem do caderno (interruptor no ⋯): 'seq' = como o TEC imprimiu (PDFs na ordem em que entraram), 'mix' = embaralhado.
      Sem T.ord: caderno com questões = 'mix' (era assim até a v1.36), vazio = 'seq'. Vale para o "Adicionar questões" também. */
@@ -1339,3 +1359,5 @@ const Tec = {
 
 /* v1.24: desfazer/refazer no editor → as respostas do TEC acompanham as marcas (Tec.reconcile) */
 (() => { for (const k of ['undo', 'redo']) { const f = Editor[k]; if (typeof f !== 'function') continue; Editor[k] = function (...a) { const r = f.apply(this, a); try { if (this.note && this.note.tec) Tec.reconcile(this.note); } catch (e) { console.warn(e); } return r; }; } })();
+/* v2.28.0: sair de um caderno montado → refaz só com as não respondidas (Tec.leave) */
+(() => { const f = Editor.close; if (typeof f !== 'function') return; Editor.close = async function (...a) { const n = this.note; const r = await f.apply(this, a); try { if (n && n.tec && n.tec.built && !Tec._mounting) Tec.leave(n); } catch (e) { logError(e, 'refazer caderno'); } return r; }; })();

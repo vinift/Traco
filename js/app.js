@@ -112,6 +112,7 @@ const App = {
   },
   applyTheme() { const t = Store.settings.theme; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; try { localStorage.setItem('traco-theme', t || 'auto'); } catch (_) {} if (typeof Native !== 'undefined' && Native.on && Native.bootBg) Native.bootBg(); },
   async openNote(id, focus) {
+    if (typeof Tec !== 'undefined' && Tec._bg && Tec._bg.id === id) await Tec._bg.p; /* v2.28.0: o caderno está sendo refeito: espera */
     if (this._busy) return; this._busy = true;
     try {
       if (Editor.note && Editor.note.id !== id) await Editor.close(); // trocar de nota direto: fecha a anterior direito
