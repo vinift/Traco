@@ -13,7 +13,7 @@ Este arquivo é o caderno de bordo: só o essencial. O detalhe de cada parte fic
 3. Se o GitHub recusar o push: a conta da sessão precisa do GitHub conectado com acesso a `vinift/Traco` (claude.ai → Configurações → Conectores / app do Claude no GitHub).
 4. `HISTORICO.md` (uma linha por versão): **NUNCA leia inteiro** (~390 KB). `grep -n` pela versão ou função antes de mexer numa parte. Várias decisões foram ida-e-volta (zoom, memória, palma, rolagem, caderno do TEC) e não se desfazem sem perguntar.
 5. **Pendências** (só trabalho realmente aberto; ver regra "testes" na seção 2):
-   - **Sentry** (projeto "traco", org `traco-xo`; `ErrSend` no util.js): leia os erros com o conector Sentry (`search_issues`) quando o usuário falar de e-mail de erro. TRACO-1/TRACO-2 (17/12) tratados na v2.24.0 e marcados como resolvidos.
+   - **Sentry** (projeto "traco", org `traco-xo`; `ErrSend` no util.js): leia os erros com o conector Sentry (`search_issues`) quando o usuário falar de e-mail de erro. TRACO-2/TRACO-3 (ruído: app fechado nos recentes, internet caída) filtrados na v2.26.2 e resolvidos. Desde 18/12 a tarefa agendada "Erros do Traço no Sentry" (todo dia ~21h50, nuvem) investiga issues novas, corrige num branch `claude/sentry-AAAA-MM-DD` sem publicar e avisa no celular; ela precisa do conector Sentry adicionado na própria tarefa (claude.ai/code → rotinas).
    - **Desenho nativo da nota:** etapas seguintes (aumentar `tileCap`, envio só do visível, gestos no nativo) em `docs/nativo.md`. Nada combinado para agora.
 
 ## 2. Como trabalhar com o Vinicius
