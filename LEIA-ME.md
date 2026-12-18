@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.26.2
+- **Menos alarmes falsos de erro:** fechar o app arrastando-o para fora dos apps recentes e a internet cair no meio do backup do Drive não contam mais como erro do app (os dois continuam anotados no Diagnóstico).
+
 ## Novidades da v2.26.1
 - **Trocar a cor de uma área pintada:** selecione a área com o laço e toque em "Mudar cor" na barra da seleção; escolha nas suas paletas. Antes, essa troca não mudava a cor da tinta.
 - Saiu a troca de cor por toque da v2.26.0. A lata de tinta voltou a mostrar só as cores dela.
