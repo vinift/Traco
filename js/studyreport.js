@@ -326,7 +326,7 @@ const StudyReport = {
   subjCard(r, list, planOn) {
     const T = StudyTimer, sd = (v) => this.shortDur(v) || '0m', pl = planOn && this.unit !== 'year' ? StudyPlan.stats(r.a, r.b) : null;
     let rows;
-    if (pl) rows = pl.filter((c) => StudyPlan.has(c)).map((c) => ({ ...c, d: c.e + c.q + c.v, g: c.ge + c.gq + c.gv }));
+    if (pl) rows = pl.filter((c) => StudyPlan.has(c)).map((c) => ({ ...c, v: c.v - (c.vx || 0), d: c.e + c.q + c.v - (c.vx || 0), g: c.ge + c.gq + c.gv })); /* v2.28.1: sem contar duas vezes a revisão que foi para a revisão geral */
     else { const m = new Map(); for (const [x, v] of list) { const sb = this.subj(x), c = m.get(sb.key) || { ...sb, e: 0, q: 0, v: 0, ge: 0, gq: 0, gv: 0 }; if (x.q) c.q += v; else if (x.v) c.v += v; else c.e += v; m.set(sb.key, c); } rows = [...m.values()].map((c) => ({ ...c, d: c.e + c.q + c.v, g: 0 })); }
     rows.sort((a, b) => b.d - a.d || b.g - a.g);
     const head = el('div', { class: 'rp-h' }, 'Matérias no período');
@@ -342,7 +342,7 @@ const StudyReport = {
       return el('div', { class: 'rp-sx' + (hit ? ' hit' : '') },
         el('div', { class: 'rp-sxh' }, el('i', { class: 'sr-dot', style: { background: c.color } }), el('span', { class: 'rp-sxn' }, c.name), el('span', { class: 'rp-sxv' }, el('b', {}, sd(c.d)), c.g ? el('small', {}, ' / ' + sd(c.g)) : null, hit ? el('em', {}, '✓') : null)),
         el('div', { class: 'rp-sxbar' }, seg(c.e, c.color), seg(c.q, this.qColor(c.color)), seg(c.v, `color-mix(in srgb, ${c.color} 45%, #fff)`), c.g ? el('u', { style: { left: `calc(${(c.g / mx) * 100}% - 1px)` } }) : null),
-        el('div', { class: 'rp-sxd' }, ...(sp ? [chip(c.key === '_r' ? '🔁' : '🔄', c.e, c.ge, c.eend)] : [chip('📖', c.e, c.ge, c.eend, c.edef), chip('✍️', c.q, c.gq, c.qend, c.qdef), chip('🔄', c.v, c.gv, c.vend, c.vdef)]).filter(Boolean),
+        el('div', { class: 'rp-sxd' }, ...(sp ? [chip(c.key === '_r' ? '🔁' : '🔄', c.e, c.ge, c.eend)] : [chip('📖', c.e, c.ge, c.eend, c.edef), chip('✍️', c.q, c.gq, c.qend, c.qdef), chip('🔄', c.v, c.gv, c.vend, c.vdef), c.vx >= 30000 ? el('span', { class: 'rp-sxc' }, `🔄 ${sd(c.vx)} → revisão geral`) : null]).filter(Boolean),
           c.ok + c.no ? el('span', { class: 'rp-sxc' }, `✓${c.ok} ✗${c.no}`) : null, c.key === '_r' && typeof StudyPlan !== 'undefined' ? el('span', { class: 'rp-sxc warn' }, `${StudyPlan.pending().length} para refazer`) : null));
     };
     return el('div', { class: 'rp-card rp-subjcard' }, head, top, el('div', { class: 'rp-sxlist' }, ...rows.map(row)),

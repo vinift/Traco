@@ -155,6 +155,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 ## Novidades da v2.28.1
 - **"Revisão de ontem e hoje" sem lista de questões:** a tela que abre pela Revisão do plano agora mostra, para cada matéria, até 3 temas em que você mais errou, com as páginas do seu caderno para reler e o botão "✓ Reli" (que passa para o próximo tema). As questões erradas aparecem só como contagem: elas ficam no tempo de erros.
+- **Revisão contada duas vezes no relatório:** revisão feita com uma matéria escolhida, mas sem revisão dela no plano, vai para a Revisão geral, e o painel "Matérias no período" também a somava na linha da matéria. O total ficava maior que o real e as linhas pareciam cumpridas. Agora ela aparece como "🔄 19m → revisão geral" e conta uma vez só.
 - **"1 erro para hoje" com o tempo cumprido:** se o tempo de erros do dia já estava cumprido, sobravam alguns segundos e o painel ainda mostrava 1 erro. Corrigido.
 
 ## Novidades da v2.28.0

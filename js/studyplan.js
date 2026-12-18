@@ -122,7 +122,7 @@ const StudyPlan = {
     if (!any) return null;
     let allV = 0; for (const [x, v] of R.within(a, b)) { if (x.r) { get(RV_SUBJ).e += v; continue; } if (x.v) { allV += v; const sb = R.subj(x); if (sb.key !== '_v') get(sb).v += v; continue; } /* v1.16: revisão */ /* v1.15: o tempo do caderno de erros vai para a linha própria */ const c = get(R.subj(x)); if (x.q) c.q += v; else c.e += v; }
     /* revisão geral = toda a revisão do período menos o que já cumpriu a revisão de matérias específicas */
-    if (allV || m.has('_v')) { let used = 0; for (const c of m.values()) if (c.key !== '_v') used += Math.min(c.v, c.gv); get(RW_SUBJ).e = Math.max(0, allV - used); }
+    if (allV || m.has('_v')) { let used = 0; for (const c of m.values()) if (c.key !== '_v') { used += Math.min(c.v, c.gv); c.vx = Math.max(0, c.v - c.gv); } get(RW_SUBJ).e = Math.max(0, allV - used); } /* v2.28.1: c.vx = revisão da matéria além da meta dela — já conta na revisão geral (não soma de novo na linha da matéria) */
     for (const r of StudyTimer.log.qa || []) if (r[0] >= a && r[0] < b) { const c = m.get(StudyTimer.ansSubj(r).key); if (c) { if (r[1]) c.ok++; else c.no++; } }
     return [...m.values()].sort((p, q) => q.ge + q.gq + q.gv - (p.ge + p.gq + p.gv) || q.e + q.q + q.v - (p.e + p.q + p.v));
   },
