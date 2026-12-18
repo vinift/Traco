@@ -356,11 +356,10 @@ const PageManager = {
         A('Selecionar todas', () => { n.pages.forEach((p) => this.selected.add(p.id)); this.render(); }),
         A('Marcar', () => { const all = n.pages.filter((p) => this.selected.has(p.id)); const v = !all.every((p) => p.bookmark); all.forEach((p) => (p.bookmark = v)); Editor.markChanged(); this.render(); }),
         A('Duplicar', () => { const ids = [...this.selected]; Editor.recPages(() => { for (const id of ids) { const i = n.pages.findIndex((p) => p.id === id); const c = clone(n.pages[i]); c.id = uid(); c.elements.forEach((e) => (e.id = uid())); n.pages.splice(i + 1, 0, c); } }); this.selected.clear(); this.render(); }),
-        A('Excluir', async () => {
+        holdAct(A('Excluir', null, true), async () => { /* v2.27: segurar para excluir */
           if (this.selected.size >= n.pages.length) return toast('A nota precisa de pelo menos uma página');
-          if (!(await confirmBox('Excluir páginas', `Excluir ${this.selected.size} página(s)? Dá para voltar atrás com o botão Desfazer.`, 'Excluir', true))) return;
           const k = this.selected.size; Editor.sel = null; Editor.recPages(() => { n.pages = n.pages.filter((p) => !this.selected.has(p.id)); }); this.selected.clear(); this.render(); toast(`${k} página(s) excluída(s) · Desfazer traz de volta`, 2200);
-        }, true)));
+        })));
     }
     const grid = el('div', { class: 'pm-grid' });
     /* v0.56.1: miniaturas sob demanda — antes pedia a de TODAS as páginas de uma vez (PDF grande travava) e refazia tudo a cada toque.
@@ -435,9 +434,8 @@ const PageManager = {
       { label: p.bookmark ? 'Remover marcador' : 'Marcar página', icon: 'bookmark', run: () => { p.bookmark = !p.bookmark; Editor.markChanged(); this.render(); } },
       { label: 'Modelo desta página…', icon: 'grid', run: () => { this.close(); templateModal(i); } },
       '-',
-      { label: 'Excluir página', icon: 'trash', danger: true, run: async () => {
+      { label: 'Excluir página', icon: 'trash', danger: true, hold: true, run: async () => { /* v2.27: segurar para excluir (Desfazer traz de volta) no lugar da confirmação */
         if (n.pages.length <= 1) return toast('A nota precisa de pelo menos uma página');
-        if (!(await confirmBox('Excluir página', `Excluir a página ${i + 1}? Dá para voltar atrás com o botão Desfazer.`, 'Excluir', true))) return;
         Editor.sel = null; Editor.recPages(() => n.pages.splice(n.pages.indexOf(p), 1)); this.render(); toast('Página excluída · Desfazer traz de volta', 2000);
       } },
     ]);

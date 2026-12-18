@@ -309,6 +309,7 @@ function openPop(anchor, content, { onClose } = {}) {
   if (anchor.closest && anchor.closest('#subrail,#rail')) { x = r.right + 12; y = clamp(r.top - 12, 8, innerHeight - ph - 8); } // barras laterais: abre à direita
   else if (y + ph > innerHeight - 8) y = Math.max(8, r.top - ph - 8);
   pop.style.left = clamp(x, 8, innerWidth - pw - 8) + 'px'; pop.style.top = y + 'px';
+  { const px = parseFloat(pop.style.left), ox = clamp(r.left + r.width / 2 - px, 0, pw), oy = clamp((y >= r.bottom - 1 ? r.bottom : y + ph <= r.top + 1 ? r.top : r.top + r.height / 2) - y, 0, ph); pop.style.transformOrigin = `${Math.round(ox)}px ${Math.round(oy)}px`; } /* v2.27: abre crescendo a partir do botão que o chamou */
   back.addEventListener('pointerdown', () => closePop());
   openPop._close = onClose;
   return pop;
@@ -318,10 +319,50 @@ function menu(anchor, items) {
   const m = el('div', { class: 'menu' });
   for (const it of items) {
     if (it === '-') { m.append(el('hr')); continue; }
-    m.append(el('button', { class: it.danger ? 'danger' : '', onclick: () => { closePop(); it.run(); } }, it.icon ? iconEl(it.icon) : null, it.label));
+    const b = el('button', { class: it.danger ? 'danger' : '', onclick: () => { closePop(); it.run(); } }, it.icon ? iconEl(it.icon) : null, it.label);
+    if (it.hold) holdAct(b, () => { closePop(); it.run(); });
+    m.append(b);
   }
   openPop(anchor, m);
 }
+/* v2.27: "segurar para excluir": o botão se enche enquanto o dedo/caneta segura; completou → executa (sem caixa de confirmação).
+   Soltou antes → mostra "Segure para excluir" por um instante. O toque simples não faz nada (o clique é barrado aqui). */
+function holdAct(b, done, tip = 'Segure para excluir', ms = 650) {
+  let t = 0, tt = 0;
+  b.classList.add('hold'); b.dataset.tip = tip;
+  const stop = () => { if (!t) return false; clearTimeout(t); t = 0; b.classList.remove('holding'); return true; };
+  b.addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+  b.addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || b.disabled) return; stop(); b.classList.remove('tip'); clearTimeout(tt);
+    void b.offsetWidth; b.classList.add('holding');
+    t = setTimeout(() => { t = 0; b.classList.remove('holding'); try { navigator.vibrate && navigator.vibrate(12); } catch (_) {} done(); }, ms);
+  });
+  b.addEventListener('pointerup', () => { if (stop()) { b.classList.add('tip'); clearTimeout(tt); tt = setTimeout(() => b.classList.remove('tip'), 1400); } });
+  for (const k of ['pointerleave', 'pointercancel']) b.addEventListener(k, stop);
+  return b;
+}
+/* v2.27: pílula deslizante nos seletores .seg — o destaque desliza da opção antiga até a tocada (vale para todos os .seg, sem mexer em cada um) */
+document.addEventListener('click', (e) => {
+  const b = e.target && e.target.closest && e.target.closest('.seg > button'); if (!b) return;
+  const s = b.parentElement, old = s.querySelector(':scope > button.on'); if (!old || old === b) return;
+  const r0 = old.getBoundingClientRect(), cs = getComputedStyle(old), bg = cs.backgroundColor, rad = cs.borderRadius;
+  setTimeout(() => {
+    const nb = s.isConnected && s.querySelector(':scope > button.on'); if (!nb || nb === old || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r1 = nb.getBoundingClientRect(), rs = s.getBoundingClientRect(); if (!r1.width || !r0.width) return;
+    const x0 = r0.left - rs.left - s.clientLeft + s.scrollLeft, y0 = r0.top - rs.top - s.clientTop, x1 = r1.left - rs.left - s.clientLeft + s.scrollLeft, y1 = r1.top - rs.top - s.clientTop;
+    s.querySelectorAll(':scope > .seg-pill').forEach((p) => p.remove());
+    const p = el('i', { class: 'seg-pill', style: { left: x1 + 'px', top: y1 + 'px', width: r1.width + 'px', height: r1.height + 'px', background: bg, borderRadius: rad, transform: `translate(${x0 - x1}px,${y0 - y1}px) scaleX(${r0.width / r1.width})` } });
+    s.classList.add('seg-gl'); s.append(p); void p.offsetWidth; p.style.transform = 'none';
+    const end = () => { p.remove(); if (!s.querySelector(':scope > .seg-pill')) s.classList.remove('seg-gl'); };
+    p.addEventListener('transitionend', end, { once: true }); setTimeout(end, 500);
+  }, 0);
+}, true);
+/* v2.27: interruptor elástico — a bolinha se estica no meio da troca */
+document.addEventListener('change', (e) => {
+  const sp = e.target && e.target.matches && e.target.matches('.switch input') && e.target.nextElementSibling; if (!sp) return;
+  sp.classList.remove('sw-go'); void sp.offsetWidth; sp.classList.add('sw-go'); setTimeout(() => sp.classList.remove('sw-go'), 400);
+}, true);
 /* v1.89: cor de destaque do app (azul-petróleo) para o que é desenhado em canvas por cima da folha: laço, alças, régua, tabela em edição */
 const UI_ACC = '#1c6b80', UI_ACCA = (a) => `rgba(28,107,128,${a})`;
 const PALETTE = ['#111827', '#4b5563', '#9ca3af', '#ffffff', '#dc2626', '#ea580c', '#d97706', '#facc15', '#16a34a', '#0d9488', '#0284c7', '#2563eb', '#4f46e5', '#7c3aed', '#c026d3', '#db2777', '#92400e', '#065f46'];

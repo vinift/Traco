@@ -293,7 +293,7 @@ const Library = {
       { label: 'Compartilhar PDF…', icon: 'external', run: async () => ExportPanel.open(await Store.getNote(h.id), { share: true }) },
       { label: 'Abrir no Google Drive', icon: 'external', run: () => Drive.openInDrive(h.id) },
       '-',
-      { label: 'Excluir', icon: 'trash', danger: true, run: async () => { await Store.trashNote(h.id); this.render(); toast(`"${h.title}" foi para a Lixeira (30 dias para restaurar)`, 2500); } },
+      { label: 'Excluir', icon: 'trash', danger: true, hold: true, run: async () => { await Store.trashNote(h.id); this.render(); toast(`"${h.title}" foi para a Lixeira (30 dias para restaurar)`, 2500); } },
     ]);
   },
   async moveDialog(h) {

@@ -841,9 +841,22 @@ input:not(:focus),textarea:not(:focus){-webkit-user-select:none;user-select:none
 .pop{border-color:transparent;border-radius:20px;box-shadow:0 14px 44px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.06);animation:tr-pop .16s cubic-bezier(.2,.8,.2,1)}
 .menu button{border-radius:12px;transition:background-color .15s ease}
 @keyframes tr-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
-@keyframes tr-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes tr-pop{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:none}} /* v2.27: cresce a partir do botão (transform-origin no openPop) */
 @keyframes tr-fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.modal,.pop,.modal-back{animation:none}}
+/* v2.27: microinterações — pílula deslizante (.seg), segurar para excluir (.hold), interruptor elástico (.switch) */
+.seg.seg-gl{position:relative}
+.seg.seg-gl>button{position:relative;z-index:1}
+.seg.seg-gl>button.on{background:transparent!important}
+.seg-pill{position:absolute;z-index:0;pointer-events:none;transform-origin:0 0;transition:transform .26s cubic-bezier(.3,1.25,.5,1)}
+.hold{position:relative;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.hold::before{content:"";position:absolute;inset:0;background:currentColor;opacity:.18;transform:scaleX(0);transform-origin:0 50%;transition:transform .18s ease;pointer-events:none;border-radius:inherit}
+.hold.holding::before{transform:scaleX(1);transition:transform .65s linear}
+.hold.tip::after{content:attr(data-tip);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--panel);color:var(--danger,#dc2626);font-size:13px;font-weight:600;border-radius:inherit;animation:tr-fade .12s ease;pointer-events:none}
+.switch span::after{transition:transform .26s cubic-bezier(.3,1.3,.5,1),background .15s}
+.switch span.sw-go::after{animation:sw-sq .3s ease}
+@keyframes sw-sq{45%{scale:1.3 .82}}
+@media (prefers-reduced-motion:reduce){.switch span.sw-go::after{animation:none}.hold.holding::before{transition-duration:.65s}}
 
 /* tela de exportar */
 .xp{display:flex;flex-direction:column;gap:12px}

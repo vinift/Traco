@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.27.0
+- **Seletores que deslizam:** nas opções lado a lado (como Dia / Semana, Normal / Compacta), o destaque escorrega até a opção tocada em vez de pular.
+- **Menus saem do botão:** menus e janelinhas abrem crescendo a partir do botão que você tocou.
+- **Segurar para excluir:** "Excluir nota", "Excluir página" (menu da página e páginas selecionadas) e "Excluir" na lista de notas agora pedem para **segurar** o botão até ele se encher, no lugar da caixa "Tem certeza?". Um toque rápido só mostra "Segure para excluir". A nota continua indo para a Lixeira (30 dias) e a página volta com Desfazer. O que apaga de vez (esvaziar lixeira, excluir de vez) continua com a confirmação.
+- **Interruptores elásticos:** a bolinha dos interruptores estica um pouco ao trocar de lado.
+
 ## Novidades da v2.26.2
 - **Menos alarmes falsos de erro:** fechar o app arrastando-o para fora dos apps recentes e a internet cair no meio do backup do Drive não contam mais como erro do app (os dois continuam anotados no Diagnóstico).
 

@@ -177,7 +177,7 @@ const NoteMenu = {
         typeof BugRec !== 'undefined' ? item('bug', 'Relatar problema visual', () => BugRec.capture('menu'), 'grava os últimos 30 s · ou toque com 4 dedos') : null,
         item('refresh', 'Verificar atualização', () => App.checkUpdate(null), 'volta nesta mesma página · v' + App.version),
         el('div', { class: 'nm-sep' }),
-        item('trash', 'Excluir nota', async () => { if (!(await confirmBox('Excluir nota', `Mandar "${note.title}" para a Lixeira? (30 dias para restaurar)`, 'Excluir', true))) return; const id = note.id; await App.closeNote(); await Store.trashNote(id); Library.render(); toast('Nota na Lixeira', 2000); }, null, 'danger')));
+        holdAct(item('trash', 'Excluir nota', () => {}, 'segure · vai para a Lixeira (30 dias)', 'danger'), async () => { close(); const id = note.id; await App.closeNote(); await Store.trashNote(id); Library.render(); toast('Nota na Lixeira', 2000); })));
     openPop(anchor, box);
   },
 };
