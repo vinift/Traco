@@ -54,13 +54,37 @@ const Cards = {
   /* o que tem para hoje: revisões vencidas + novos até o limite do dia */
   /* v2.13.0: pulado (⤼) = matéria que ainda não estudei → fica fora de tudo por SKIP_D dias (c.sk), sem nota */
   SKIP_D: 7, skd(c) { return !!(c.sk && c.sk > Date.now()); },
-  todo(sb) {
+  todo(sb, nocap) {
     const D = this.D; if (!D) return { rev: [], nw: [] }; const end = this.d0(Date.now()) + 864e5;
     const ok = (c) => !c.sus && !this.skd(c) && this.inSb(c, sb);
-    const rev = D.list.filter((c) => ok(c) && c.r + c.l > 0 && c.due < end).sort((a, b) => a.due - b.due);
-    const nw = D.list.filter((c) => ok(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t).slice(0, this.newLeft());
+    let rev = D.list.filter((c) => ok(c) && c.r + c.l > 0 && c.due < end).sort((a, b) => a.due - b.due);
+    let nw = D.list.filter((c) => ok(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t).slice(0, this.newLeft());
+    if (nocap) return { rev, nw };
+    /* v2.28.0: cota pelo tempo de revisão do plano — os errados de hoje sempre voltam; dos outros, os mais esquecidos primeiro
+       (FSRS.R menor); ~20% da cota fica para os novos. O que não coube fica para os próximos dias. */
+    const t0 = this.d0(Date.now()), again = rev.filter((c) => (c.u || 0) >= t0), cap = this.quotaLeft(sb), now = Date.now();
+    const rr = (c) => (c.fs ? FSRS.R(Math.max(0, (now - (c.u || c.t || now)) / 864e5), c.fs) : 0.5);
+    const rest = rev.filter((c) => !((c.u || 0) >= t0)).sort((a, b) => rr(a) - rr(b) || a.due - b.due), nr = Math.min(nw.length, Math.ceil(cap * 0.2));
+    rev = [...again, ...rest.slice(0, Math.max(0, cap - nr))]; nw = nw.slice(0, Math.max(0, cap - (rev.length - again.length)));
     return { rev, nw };
   },
+  /* v2.28.0: cota de flashcards do dia = (minutos de revisão do plano × FC_SHARE) ÷ ritmo (s por cartão, medido nas sessões:
+     S.fcPace, começa em 20) − cartões já feitos hoje. Item do plano da matéria → só os minutos e os cartões dela; senão, toda a
+     revisão do dia (sem revisão no plano: 15 min). O resto do tempo de revisão fica para reler as notas. */
+  FC_SHARE: 0.65,
+  pace() { return clamp(+Store.settings.fcPace || 20, 6, 90); },
+  quotaLeft(sb) {
+    const now = Date.now(), t0 = this.d0(now); let it = []; try { it = ((typeof StudyPlan !== 'undefined' && StudyPlan.dayItems0(now)) || []).filter((x) => x.k === 'v'); } catch (_) {}
+    const one = sb != null && !Array.isArray(sb) ? sb : null, mine = one ? it.filter((x) => x.f === one) : [], sum = (L) => L.reduce((n, x) => n + (+x.min || 0), 0);
+    const min = mine.length ? sum(mine) : it.length ? sum(it) : 15, done = this.D ? this.D.list.filter((c) => (c.u || 0) >= t0 && (!mine.length || (c.sb || '~') === one)).length : 0;
+    return Math.max(0, Math.floor((min * 60 * this.FC_SHARE) / this.pace()) - done);
+  },
+  /* v2.28.0: espalha a volta — o intervalo vira uma faixa (×0,88 a ×1,25) e o cartão cai no dia com menos cartões marcados nela
+     (empate: sorteio). Cartões feitos juntos não voltam todos no mesmo dia. */
+  spread(iv) { if (!(iv >= 3) || !this.D) return iv; const lo = Math.max(2, Math.round(iv * 0.88)), hi = Math.max(lo, Math.round(iv * 1.25)), t0 = this.d0(Date.now()), cnt = new Map();
+    for (const c of this.D.list) if (!c.sus && c.r + c.l > 0 && c.due) { const k = Math.round((this.d0(c.due) - t0) / 864e5); if (k >= lo && k <= hi) cnt.set(k, (cnt.get(k) || 0) + 1); }
+    let best = [], bn = Infinity; for (let k = lo; k <= hi; k++) { const n = cnt.get(k) || 0; if (n < bn) { bn = n; best = [k]; } else if (n === bn) best.push(k); }
+    return best[Math.floor(Math.random() * best.length)]; },
   shuf(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, /* v2.6.4: sessões em ordem embaralhada */
   inSb(c, sb) { return sb == null || (Array.isArray(sb) ? sb.includes(c.sb || '~') : (c.sb || '~') === sb); }, /* v2.0.5: sb pode ser uma lista de matérias */
   dueCount() { const t = this.todo(); return t.rev.length + t.nw.length; },
@@ -73,18 +97,18 @@ const Cards = {
 
   /* ---------- repetição espaçada (g: 0 errei, 1 difícil, 2 bom, 3 fácil) ----------
      v2.25.0: FSRS (util.js) no lugar da conta do tipo SM-2 (iv × ef). Estado em c.fs (estabilidade, dias) e c.fd (dificuldade 1–10);
-     cartão antigo sem c.fs começa de c.iv/c.ef. Pisos combinados antes continuam: novo acertado volta em ≥ 3 dias (v2.6.4), errado e
+     cartão antigo sem c.fs começa de c.iv/c.ef. Pisos combinados antes continuam: novo acertado volta em ≥ 3 dias (v2.6.4; ≥ 7 desde a v2.28.0), errado e
      depois lembrado em ≥ 2 (v2.17). Errei = volta em S.fcAgain min (againMin), como antes. c.iv = intervalo dado (dias), c.ef fica parado. */
   fsOf(c) { if (c.fs) return { s: c.fs, d: c.fd || 5 }; if (c.r + c.l === 0) return null; return { s: Math.max(c.iv || 0, 1), d: clamp(5 + (2.5 - (c.ef || 2.5)) * 5, 1, 10) }; },
   next(c, g) {
     const seen = c.r + c.l > 0, t = seen && c.u ? Math.max(0, Math.round((this.d0(Date.now()) - this.d0(c.u)) / 864e5)) : 0;
     const st = FSRS.step(this.fsOf(c), g + 1, t); if (g === 0) return { iv: 0, ef: c.ef, s: st.s, d: st.d };
-    let iv = FSRS.ivl(st.s); if (!seen) iv = Math.max(iv, g === 1 ? 1 : g === 2 ? 3 : 4); else if (!c.iv && g >= 2) iv = Math.max(iv, 2);
+    let iv = FSRS.ivl(st.s, 0.85); if (!seen) iv = Math.max(iv, g === 1 ? 1 : g === 2 ? 7 : 10); /* v2.28.0: lembrança-alvo 85% (era 90%) e novo acertado ≥ 7 dias (era 3) */ else if (!c.iv && g >= 2) iv = Math.max(iv, 2);
     return { iv, ef: c.ef, s: st.s, d: st.d };
   },
   grade(c, g) {
     const was = c.r + c.l === 0, n = this.next(c, g), now = Date.now();
-    c.iv = n.iv; c.ef = n.ef; c.fs = n.s; c.fd = n.d; c.u = now; if (g === 0) { c.l = (c.l || 0) + 1; c.due = now + this.againMin() * 60000; } else { c.r = (c.r || 0) + 1; c.due = this.d0(now) + n.iv * 864e5; }
+    c.iv = n.iv; c.ef = n.ef; c.fs = n.s; c.fd = n.d; c.u = now; if (g === 0) { c.l = (c.l || 0) + 1; c.due = now + this.againMin() * 60000; } else { c.r = (c.r || 0) + 1; c.iv = n.iv = this.spread(n.iv); c.due = this.d0(now) + n.iv * 864e5; }
     if (was) { const k = this.dk(now), D = this.D; if (!D.day || D.day.d !== k) D.day = { d: k, n: 0 }; D.day.n++; }
     this.save();
   },
@@ -426,6 +450,7 @@ const Cards = {
     if (opt.free) { const have = new Set(t.rev.map((c) => c.id)), ok1 = (c) => !c.sus && !this.skd(c) && this.inSb(c, sb) && !have.has(c.id); /* v2.5.1: estudo livre — vencidos, depois TODOS os novos (sem o limite do dia), depois o resto pelo vencimento */
       q = [...t.rev, ...this.D.list.filter((c) => ok1(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t), ...this.ahead((c) => ok1(c) && c.r + c.l > 0, 1e9)]; }
     /* v2.13.0: no tempo de revisão, sem nada vencido NÃO puxa mais os próximos (repetia sempre os mesmos cartões) */
+    if (!q.length && opt.rev && !opt.free && this.D) { const n0 = this.todo(sb, true); if (n0.rev.length + n0.nw.length || this.D.list.length) { q = this.ahead((c) => this.inSb(c, sb), 10); if (q.length) toast('Cota de flashcards de hoje já feita: 10 a mais', 2200); } } /* v2.28.0 */
     this.shuf(q); /* v2.6.4: novos, vencidos e antigos intercalados (antes: vencidos primeiro, depois os novos) */
     if (!q.length) return toast(opt.rev || opt.free ? 'Nenhum flashcard aqui ainda' : 'Nada para hoje aqui ✓', 2200);
     /* v2.3.7: revisão geral (rev sem matéria) vai matéria por matéria: começa pela 1ª com cartões para hoje e, ao acabar, segue
@@ -438,8 +463,8 @@ const Cards = {
     let curK = chain ? null : sb; /* matéria em estudo (revisão) */
     /* v2.3.11: na revisão, ao acabar o lote, continua na MESMA matéria com os próximos 20 cartões dela (antes parava em 20 ou pulava
        de matéria); só passa para a próxima quando a matéria não tem mais cartão (ou pelo botão "Próxima matéria ⏭"). */
-    const moreSame = () => { if (!opt.rev || (curK == null && !opt.mix)) return false; const inS = new Set([...q.map((c) => c.id), ...wait.map((x) => x.c.id)]), now = Date.now();
-      const L = this.ahead((c) => !inS.has(c.id) && (chain ? (c.sb || '~') === curK : opt.mix ? true : this.inSb(c, curK)) && !(c.l > 0 && c.due > now));
+    const moreSame = (nMax) => { if (!opt.rev || (curK == null && !opt.mix)) return false; const inS = new Set([...q.map((c) => c.id), ...wait.map((x) => x.c.id)]), now = Date.now();
+      const L = this.ahead((c) => !inS.has(c.id) && (chain ? (c.sb || '~') === curK : opt.mix ? true : this.inSb(c, curK)) && !(c.l > 0 && c.due > now), nMax || 20);
       if (!L.length) return false; q.push(...this.shuf(L)); toast(`Mais ${L.length} ${L.length === 1 ? 'cartão' : 'cartões'} desta matéria`, 1600); return true; };
     const nextSubj = (quiet) => { const inS = new Set([...q.map((c) => c.id)]); for (const k of order) { if (done.has(k)) continue; done.add(k);
         let L = (pend.get(k) || []).filter((c) => !inS.has(c.id)); if (!L.length) { const t2 = this.todo(k); L = [...t2.rev, ...t2.nw].filter((c) => !inS.has(c.id)); }
@@ -465,13 +490,14 @@ const Cards = {
     const paint = () => {
       clearTimeout(wt); pull(); stack.innerHTML = ''; const all = q.length + wait.length; bar.style.width = (Math.min(i, all) / Math.max(1, all)) * 100 + '%';
       const c = q[i]; top.innerHTML = '';
-      if (!c && (moreSame() || (chain && nextSubj()))) return paint(); /* a matéria acabou (os errados esperam o tempo e voltam no meio da próxima) */
+      const capped = () => !!opt.rev && !opt.free && this.quotaLeft(chain ? null : sb) <= 0; /* v2.28.0: cota feita → não puxa mais sozinho */
+      if (!c && !capped() && (moreSame() || (chain && nextSubj()))) return paint(); /* a matéria acabou (os errados esperam o tempo e voltam no meio da próxima) */
       if (!c && wait.length) { /* só sobraram os que esperam o tempo: mostra quanto falta e volta sozinho */
         ctr.style.visibility = hint.style.visibility = 'hidden'; const left = wait[0].at - Date.now(), tx = el('p', {}, '');
         const upd = () => { const ms = Math.max(0, wait[0] ? wait[0].at - Date.now() : 0); tx.textContent = `${wait.length} ${wait.length === 1 ? 'cartão volta' : 'cartões voltam'} em ${mmss(ms)} (os que você não lembrou).`; if (ms <= 0) return paint(); wt = setTimeout(upd, ms > 60000 ? 15000 : 1000); };
         stack.append(el('div', { class: 'fc-done' }, el('b', {}, 'Pausa curta ⏳'), tx, el('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' } }, hist.length ? el('button', { class: 'btn', onclick: () => undo() }, '↶ Desfazer o último') : null, el('button', { class: 'btn', onclick: close }, 'Sair (voltam mais tarde)'), el('button', { class: 'btn primary', onclick: () => { pull(1); paint(); } }, 'Revisar agora'))));
         upd(); return; }
-      if (!c) { ctr.style.visibility = hint.style.visibility = 'hidden'; stack.append(el('div', { class: 'fc-done' }, el('b', {}, opt.free ? 'Acabaram os cartões 🎉' : 'Fim por hoje 🎉'), el('p', {}, `${ok} de ${tot} lembrados de primeira.`), el('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center' } }, hist.length ? el('button', { class: 'btn', onclick: () => undo() }, '↶ Desfazer o último') : null, el('button', { class: 'btn' + (opt.after ? '' : ' primary'), onclick: close }, 'Fechar'), opt.after ? el('button', { class: 'btn primary', onclick: () => { close(); opt.after(); } }, opt.afterLabel || 'Continuar') : null))); return; }
+      if (!c) { ctr.style.visibility = hint.style.visibility = 'hidden'; stack.append(el('div', { class: 'fc-done' }, el('b', {}, opt.free ? 'Acabaram os cartões 🎉' : capped() ? 'Cota de hoje feita 🎉' : 'Fim por hoje 🎉'), el('p', {}, `${ok} de ${tot} lembrados de primeira.`), el('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center' } }, hist.length ? el('button', { class: 'btn', onclick: () => undo() }, '↶ Desfazer o último') : null, el('button', { class: 'btn' + (opt.after ? '' : ' primary'), onclick: close }, 'Fechar'), capped() ? el('button', { class: 'btn', onclick: () => { const n0 = q.length; if (!moreSame(10) && chain) nextSubj(true); if (q.length > n0) paint(); else toast('Não há mais cartões agora', 1800); } }, 'Mais 10') : null, opt.after ? el('button', { class: 'btn primary', onclick: () => { close(); opt.after(); } }, opt.afterLabel || 'Continuar') : null))); return; }
       ctr.style.visibility = hint.style.visibility = '';
       top.append(...[el('span', { class: 'fc-prog' }, `${i + 1} / ${q.length + wait.length}`), c.r + c.l === 0 ? el('em', { class: 'fc-new' }, 'novo') : null, opt.rev ? el('span', { class: 'fc-revt' }, '🔄 revisão') : opt.free ? el('span', { class: 'fc-revt' }, '🃏 estudo livre') : null, chain ? el('button', { class: 'btn ghost fc-nsub', title: 'Deixar o resto desta matéria para depois e ir para a próxima', onclick: skipSubj }, 'Próxima matéria ⏭') : null].filter(Boolean));
       for (let k = Math.min(q.length - 1, i + 2); k > i; k--) { const sbj = this.subj(q[k]), b = el('div', { class: 'fc-sc behind' }); b.style.setProperty('--d', k - i); b.style.setProperty('--sc', sbj.color); stack.append(b); }
@@ -481,7 +507,8 @@ const Cards = {
     };
     const turn = () => { if (!card) return; flip = !flip; inner.classList.toggle('flip', flip); };
     const fly = (dx, dy, done) => { if (!card) return done(); const c = card; card = null; const m = (c.style.transform.match(/rotate\((-?[\d.]+)deg\)/) || [])[1] || dx / 25; c.style.transition = 'transform .3s cubic-bezier(.4,0,1,1), opacity .3s'; c.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${m * 1.6}deg)`; c.style.opacity = '0'; setTimeout(done, 230); };
-    const out = (g) => { const c = q[i]; if (!c || !card) return; const W = window.innerWidth;
+    let lastAt = 0; /* v2.28.0: ritmo (s por cartão) — média móvel dos intervalos entre respostas (6–90 s; pausas maiores não contam) */
+    const out = (g) => { const c = q[i]; if (!c || !card) return; const W = window.innerWidth; { const nowA = Date.now(), gap = (nowA - lastAt) / 1000; if (lastAt && gap >= 2 && gap <= 120) { const S = Store.settings; S.fcPace = Math.round((this.pace() * 0.85 + clamp(gap, 6, 90) * 0.15) * 10) / 10; Store.saveSettings(); } lastAt = nowA; }
       hist.push({ c, s: { iv: c.iv, ef: c.ef, fs: c.fs, fd: c.fd, due: c.due, r: c.r, l: c.l, u: c.u }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), w: wait.map((x) => ({ ...x })), i, ok });
       if (g > 0 && !seen.has(c.id)) ok++; seen.add(c.id);
       if (!(opt.free && g > 0 && c.r + c.l > 0 && c.due >= this.d0(Date.now()) + 864e5)) this.grade(c, g); else { c.u = Date.now(); this.save(); } /* v2.17: marca a última vez (não repete no próximo estudo livre) */ /* v2.5.1: no estudo livre, "Lembrei" num cartão que ainda não venceu não mexe na data (não infla o intervalo); "Não lembrei" conta */ if (g === 0) { q.splice(i, 1); i--; wait.push({ c, at: c.due }); } /* v2.3.6: volta pelo tempo (fora da fila até c.due) */

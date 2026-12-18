@@ -314,28 +314,44 @@ const Tec = {
      dúvida → 3, depois 7, depois 15 dias, depois sai (out). Resposta certa antes do dia marcado não avança. Lido de log.qa. */
   REV: [3, 7, 15], /* sem uso desde a v2.25.0 (FSRS no rev()); v2.13.0: sem a volta no dia seguinte (pedido de 14/12: "pule essa etapa, já para o dia 3") */
   rev() {
-    const QA = (typeof StudyTimer !== 'undefined' && StudyTimer.log && StudyTimer.log.qa) || [], day = StudyTimer.dayKey(Date.now()); if (this._rev && this._rev.len === QA.length && this._rev.day === day) return this._rev.m;
+    const QA = (typeof StudyTimer !== 'undefined' && StudyTimer.log && StudyTimer.log.qa) || [], day = StudyTimer.dayKey(Date.now()); const EL = (StudyTimer.log && StudyTimer.log.errs) || [], ek = EL.length + ':' + EL.filter((e) => e.done).length + ':' + EL.reduce((n, e) => n + (e.miss || 0), 0); if (this._rev && this._rev.len === QA.length && this._rev.day === day && this._rev.ek === ek) return this._rev.m;
     const H = new Map(); for (const x of QA) { if (x[6] !== 'tec' || !x[8]) continue; let o = H.get(x[8]); if (!o) H.set(x[8], (o = [])); o.push(x); }
+    const EI = new Map(); for (const e of (StudyTimer.log && StudyTimer.log.errs) || []) if (e.tec && e.tec.id) { const o = EI.get(e.tec.id); if (!o || o.t <= e.t) EI.set(e.tec.id, e); } /* v2.28.0: ✓ manual */
     const ds = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }, add = (t, n) => { const d = new Date(ds(t)); d.setDate(d.getDate() + n); return d.getTime(); }, m = new Map();
     for (const [id, L] of H) {
       /* v2.13.0 (pedido de 14/12, "estou fazendo as mesmas coisas muito repetitivamente"): começa no último ERRO (sem erro: na 1ª
          dúvida); acerto com dúvida volta UMA etapa (antes zerava); acerto sem dúvida avança mesmo antes da data, se for noutro dia
          que a última resposta que contou (antes só contava depois de vencer) */
       L.sort((a, b) => a[0] - b[0]); let lb = -1; for (let i = 0; i < L.length; i++) if (!L[i][1]) lb = i; if (lb < 0) lb = L.findIndex((x) => x[5]); if (lb < 0) continue;
-      /* v2.25.0: FSRS (util.js) no lugar das etapas fixas 3/7/15. Todas as respostas da questão contam (uma nota por dia: a pior do dia —
-         errei 1, acertei com dúvida 2, acertei 3); a próxima volta é quando a chance de lembrar cai a `ret`, nunca antes de 3 dias (pedido
-         de 14/12: sem a volta no dia seguinte). Sai da revisão ("fixada") quando, depois do último erro, o próximo intervalo passa de `out`
-         dias. Foco: ★★★ ret 0,93 e out 60; fora do foco sai no 1º acerto; normal ret 0,9 e out 30. */
-      const B = L[lb], pf = typeof PFoco !== 'undefined' && PFoco.rev(id, B[4]), cfg = !pf ? { ret: 0.9, out: 30 } : pf.length === 1 ? { ret: 0.85, out: 0 } : { ret: 0.93, out: 60 };
-      const days = []; for (const x of L) { const d = ds(x[0]), g = !x[1] ? 1 : x[5] ? 2 : 3, o = days[days.length - 1]; if (o && o.d === d) o.g = Math.min(o.g, g); else days.push({ d, g }); }
-      let st = null, prev = null, gl = 0; for (const D of days) { st = FSRS.step(st, D.g, prev == null ? 0 : Math.round((D.d - prev) / 864e5)); prev = D.d; gl = D.g; }
-      const s = days.filter((D) => D.d > ds(B[0]) && D.g === 3).length; /* acertos (sem dúvida) em dias depois do último erro */
-      const iv = Math.max(3, FSRS.ivl(st.s, cfg.ret)), due = add(prev, iv), out = gl === 3 && s > 0 && (cfg.out ? iv > cfg.out : true);
+      /* v2.28.0 (pedido de 18/12: "não quero ficar repetindo os erros que já acertei depois"): sai do FSRS. A partir do último erro
+         (sem erro: da 1ª dúvida), dia a dia (a pior resposta do dia): errou → volta em 3 dias; acertou com dúvida → volta em 7;
+         acertou sem dúvida num dia DEPOIS do erro → sai de vez (out). Dúvida depois de ter saído → volta (7 dias). ✓ manual no
+         "Refazer erros" (errs[].done depois do erro) também tira. Foco (PFoco) não muda mais a regra. */
+      const B = L[lb], dB = ds(B[0]); let due = add(B[0], B[1] ? 7 : 3), out = false, s = 0;
+      const days = []; for (const x of L) { if (x[0] < B[0]) continue; const d = ds(x[0]), g = !x[1] ? 1 : x[5] ? 2 : 3, o = days[days.length - 1]; if (o && o.d === d) o.g = Math.min(o.g, g); else days.push({ d, g }); }
+      for (const D of days) { if (D.d <= dB) continue; if (D.g === 1) { due = add(D.d, 3); out = false; } else if (D.g === 2) { due = add(D.d, 7); out = false; } else { out = true; s++; } }
+      { const e = EI.get(id); if (e && e.done && (e.doneAt || e.t) >= B[0] && !days.some((D) => D.d > ds(e.doneAt || e.t) && D.g < 3)) out = true; if (e && !e.done && e.tryAt && e.tryAt >= B[0] && !out) due = Math.max(due, add(e.tryAt, 3)); } /* ✗ manual = errou de novo → 3 dias */
       const last = L[L.length - 1]; m.set(id, { id, st: B[1] ? 'duv' : 'err', s, due, out, nE: L.filter((x) => !x[1]).length, nD: L.filter((x) => x[1] && x[5]).length, n: L.length, t: last[0], note: last[2], num: last[7], ass: last[4] || B[4] || '', subj: typeof RevPlan !== 'undefined' ? RevPlan.subjFor(id, L) : StudyTimer.ansSubj(last), fixed: s > 0 }); /* v1.86: matéria também pelo caderno / matéria do TEC */
     }
-    this._rev = { len: QA.length, day, m }; return m;
+    this._rev = { len: QA.length, day, ek, m }; return m;
   },
   revDue(id) { const R = this.rev().get(id); return !!R && !R.out && R.due <= Date.now(); },
+  /* v2.28.0: cota do caderno de erros pelo tempo do plano ("o quanto tenho que revisar deve condizer com o tempo").
+     errPace = tempo no cronômetro em "erros" ÷ questões respondidas dentro desses trechos (últimos 21 dias; com menos de 8, 5 min).
+     errQuota = (minutos de erros do plano hoje − o que já fez) ÷ ritmo; sem item de erros no plano, conta 30 min.
+     errDue = pendentes vencidas, as mais antigas primeiro. */
+  errPace() {
+    const now = Date.now(); if (this._pace && now - this._pace.t < 6e5) return this._pace.v; const a = now - 21 * 864e5, iv = []; let ms = 0, n = 0;
+    try { for (const [x, d] of StudyReport.within(a, now)) if (x.r) { ms += d; iv.push([x.s, x.e]); } } catch (_) {}
+    if (iv.length) for (const x of (StudyTimer.log && StudyTimer.log.qa) || []) if (x[0] >= a && x[6] === 'tec' && iv.some((r) => x[0] >= r[0] && x[0] <= r[1])) n++;
+    const v = n >= 8 && ms > 0 ? clamp(ms / n, 90e3, 15 * 60e3) : 5 * 60e3; this._pace = { t: now, v }; return v;
+  },
+  errMin(t = Date.now()) { let min = 30; try { const it = typeof StudyPlan !== 'undefined' && StudyPlan.dayItems0(t); const r = it ? it.filter((x) => x.k === 'r') : []; if (r.length) min = r.reduce((s, x) => s + x.min, 0); } catch (_) {} return min; },
+  errQuota() { const now = Date.now(); let done = 0; try { done = StudyPlan.rDone(now); } catch (_) {} return Math.max(0, Math.ceil((this.errMin(now) * 60000 - done) / this.errPace())); },
+  /* cap para o build: a cota; cota já cumprida e ainda há pendentes → 5 a mais (Atualizar é um pedido explícito) */
+  errCap() { const q = this.errQuota(); return { cap: q > 0 ? q : 5, extra: q <= 0 }; },
+  errMsg(n, c) { return c.extra ? `📕 Tempo de erros de hoje já cumprido: vieram ${n} a mais` : `📕 ${n} ${n === 1 ? 'questão' : 'questões'} para hoje (~${Math.round((n * this.errPace()) / 60000)} min)`; },
+  errDue() { const now = Date.now(); return [...this.rev().values()].filter((x) => !x.out && x.due <= now).sort((a, b) => a.due - b.due); },
   /* abre a nota na questão (pelo id; o caderno pode ter sido remontado) */
   async openQ(noteId, qid) {
     if (!Store.heads[noteId]) return toast('A nota dessa questão não existe mais', 2200); if (!Editor.note || Editor.note.id !== noteId) { closePop(); await App.openNote(noteId); }
@@ -409,7 +425,7 @@ const Tec = {
      última resposta errada/com dúvida) e gera um PDF: cada questão recortada do original (embedPage, continua vetor) com uma
      faixa de cabeçalho própria (número · assunto · banca) e o número novo por cima do antigo. Devolve {bytes, tec} — tec já
      com os retângulos no PDF novo (não precisa reconhecer de novo). */
-  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, order = 'mix', sp = 'none', notes = null, group = true, regroup = false, focus = false } = {}, onStep = () => {}) {
+  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, cap = null, order = 'mix', sp = 'none', notes = null, group = true, regroup = false, focus = false } = {}, onStep = () => {}) {
     const lib = await PdfCache.loadLib(), PL = await loadPdfLib(), out = await PL.PDFDocument.create(), seen = this.seen();
     const font = await out.embedFont(PL.StandardFonts.Helvetica), bold = await out.embedFont(PL.StandardFonts.HelveticaBold);
     const items = [], byId = new Set();
@@ -432,6 +448,7 @@ const Tec = {
     const stOk = ({ q }) => { const s = seen.get(q.id); return filter === 'new' ? !s : filter === 'newwrong' ? !s || !s.ok || s.d : filter === 'redo' ? this.revDue(q.id) /* v1.84: revisão espaçada */ : filter === 'everwrong' ? ever.has(q.id) || (!!s && !!s.d) : true; };
     const matCount = {}; for (const it of items) if (stOk(it)) matCount[it.q.mat || '—'] = (matCount[it.q.mat || '—'] || 0) + 1; /* v1.26: matérias (para os chips do caderno de erros), já com o filtro de situação */
     let list = items.filter((it) => { if (skip && skip.has(it.q.id)) return false; if (focus && typeof PFoco !== 'undefined' && PFoco.of(it.q).off) return false; /* v2.10.1 */ if (only && !only.has(it.q.id)) return false; if (mats && mats.length && !mats.includes(it.q.mat || '—')) return false; return stOk(it); });
+    if (cap != null && filter === 'redo' && list.length > cap) { const RV = this.rev(), du = (it) => (RV.get(it.q.id) || {}).due || 0; list = list.sort((a, b) => du(a) - du(b)).slice(0, Math.max(0, cap)); } /* v2.28.0: cota do dia, as mais antigas primeiro */
     if (keep) list.sort((a, b) => (keep[a.q.id] || 1e9) - (keep[b.q.id] || 1e9)); else if (order === 'prio' && typeof PFoco !== 'undefined') list = PFoco.order(list); /* v2.10.0: mais estrelas primeiro, fora do foco no fim */ else if (order === 'seq') list.sort((a, b) => a.si - b.si || +a.num - +b.num); /* v1.37: em ordem = a ordem dos PDFs (os novos no fim) e a de dentro de cada um */ else for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
     if (!keep && order !== 'seq' && order !== 'prio') this.spreadHi(list); /* v1.49: PF/PRF espalhadas pelo caderno */
     /* v1.68: questões com o MESMO enunciado (só muda o item final) ficam em sequência; as seguintes mostram só o item */
@@ -707,9 +724,9 @@ const Tec = {
     const folder = typeof Library !== 'undefined' ? await Library.folderPicker('Onde fica o caderno de erros?', new Set(), Library.folder) : null; if (folder === undefined) return;
     let H = null; try {
       H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); /* v2.7.0 */ const srcs = await this.bankSources(); if (!srcs.length) { H.close(); toast('Nenhum caderno do TEC ainda — importe ou abra um PDF do TEC primeiro', 4000); return; }
-      const R = await this.build(srcs, { filter: 'redo', skip: srcs.drop, notes: this.noteMap(), order: this.bankOrd() }, this.prog(H).step); if (R.empty) { H.close(); toast('Nenhum erro para refazer nos cadernos do TEC 🎉', 3500); return; }
+      const EC = this.errCap(), R = await this.build(srcs, { filter: 'redo', cap: EC.cap, skip: srcs.drop, notes: this.noteMap(), order: this.bankOrd() }, this.prog(H).step); if (R.empty) { H.close(); toast('Nenhum erro para refazer nos cadernos do TEC 🎉', 3500); return; }
       const note = await this.makeNote(R, 'Caderno de erros', folder); this.noteEls(note.tec, note.pages);
-      note.bank = { mats: null, st: 'redo', all: R.matCount, ink: {} }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); H.ok(`📕 Caderno de erros: ${R.n} questões para refazer`);
+      note.bank = { mats: null, st: 'redo', all: R.matCount, ink: {} }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); H.ok(this.errMsg(R.n, EC));
       if (typeof Library !== 'undefined') Library.render(); App.openNote(note.id);
     } catch (e) { logError(e, 'caderno de respostas'); if (H) H.fail('Não deu para montar: ' + e.message); else toast('Não deu para montar: ' + e.message, 6000); }
   },
@@ -723,7 +740,7 @@ const Tec = {
       const answered = new Set(Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean)), pk = this.inkPack(note), loose = pk.loose;
       for (const [id, els] of Object.entries(pk.byId)) if (!answered.has(id)) ink[id] = els;
       H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); const srcs = await this.bankSources(); /* v2.7.0 */
-      const HP = this.prog(H), R = await this.build(srcs, { filter: st, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap(), order: this.bankOrd() }, HP.step);
+      const EC = st === 'redo' ? this.errCap() : { cap: null }, HP = this.prog(H), R = await this.build(srcs, { filter: st, cap: EC.cap, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap(), order: this.bankOrd() }, HP.step);
       if (R.empty) { B.all = R.matCount; await Store.putNote(note); H.close(); toast('Nenhuma questão nesse filtro 🎉', 3500); return; }
       const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file, HP.pdf), R.tec);
       const T2 = { ...R.tec, blob: pages[0].pdf.blobId };
@@ -733,7 +750,7 @@ const Tec = {
       if (typeof NatPdf !== 'undefined' && NatPdf.on() && pages[0] && pages[0].pdf) { H.set({ phase: 'Preparando o PDF nativo' }); await NatPdf.push(pages[0].pdf.blobId); } /* v2.19 */ await Editor.close();
       note.pages = pages; note.tec = T2; note.bank = { mats: mats && mats.length ? mats : null, st, all: R.matCount, ink: {} }; this.reg(note);
       await Store.putNote(note); try { await DB.del('blobs', oldBlob); } catch (_) {} if (typeof NatPdf !== 'undefined') NatPdf.drop(oldBlob);
-      App._busy = false; await App.openNote(note.id); H.ok(`📕 ${R.n} questões no caderno de erros`);
+      App._busy = false; await App.openNote(note.id); H.ok(st === 'redo' ? this.errMsg(R.n, EC) : `📕 ${R.n} questões no caderno de erros`);
     } catch (e) { logError(e, 'remontar caderno de respostas'); if (H) H.fail('Não deu para remontar: ' + e.message); else toast('Não deu para remontar: ' + e.message, 6000); }
     finally { this._mounting = false; }
   },
@@ -757,9 +774,9 @@ const Tec = {
         el('div', { class: 'tm-hint' }, 'Matérias'),
         el('div', { class: 'pl-chips' }, chip('Todas', !sel.size, () => sel.clear(), names.reduce((s, k) => s + all[k], 0)), ...names.map((k) => chip(k, sel.has(k), () => (sel.has(k) ? sel.delete(k) : sel.add(k)), all[k]))),
         el('div', { class: 'tm-hint' }, 'Situação'),
-        el('div', { class: 'pl-chips' }, ...[['redo', 'Para refazer hoje'], ['everwrong', 'Todas que já errei']].map(([k, l]) => chip(l, st === k, () => { st = k; }))),
+        el('div', { class: 'pl-chips' }, ...[['redo', 'Para hoje (cabe no tempo)'], ['everwrong', 'Todas que já errei']].map(([k, l]) => chip(l, st === k, () => { st = k; }))),
         (() => { const R = [...this.rev().values()].filter((x) => !x.out), now = Date.now(), tm = new Date(); tm.setHours(24, 0, 0, 0); const today = R.filter((x) => x.due <= now).length, tom = R.filter((x) => x.due > now && x.due <= tm.getTime()).length;
-          return el('small', { class: 'tm-hint' }, `Revisão espaçada: errou → volta em 3 dias; acertou → 7, depois 15 dias, e sai (★★★ PF: mais uma aos 25); acerto com dúvida volta uma etapa. Hoje: ${today} · amanhã: ${tom} · em revisão: ${R.length}.`); })(),
+          const q = this.errQuota(); return el('small', { class: 'tm-hint' }, `Errou → volta em 3 dias · acertou com dúvida → em 7 · acertou → sai de vez. Hoje cabem ${q} no seu tempo de erros (${this.errMin()} min, ~${Math.round(this.errPace() / 60000)} min por questão)${today > q ? '; o resto fica para os próximos dias, as mais antigas primeiro' : ''}.`); })(),
         el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost', onclick: () => closePop() }, 'Cancelar'), el('button', { class: 'btn primary', onclick: () => { closePop(); this.bankMount(note, [...sel], st); } }, 'Montar (embaralhado)')),
         el('small', { class: 'tm-hint' }, 'O que você escreveu em cada questão fica guardado e volta quando ela aparecer de novo.'));
     };

@@ -343,7 +343,11 @@ const StudyPlan = {
     openPop({ getBoundingClientRect: () => r }, box);
   },
   /* v1.15: erros ainda não refeitos (mais antigos primeiro) */
-  pending() { const L = typeof StudyTimer !== 'undefined' && StudyTimer.log; return ((L && L.errs) || []).filter((x) => !x.done).sort((a, b) => a.t - b.t); },
+  /* v2.28.0: uma lista só com o caderno de erros — questão do TEC entra pelo registro mais novo dela e só se está vencida pela regra
+     de Tec.rev (errou 3 dias, dúvida 7, acertou sai); erros sem questão do TEC (✗ no modo Questões) continuam até o ✓ */
+  pending() { const L = typeof StudyTimer !== 'undefined' && StudyTimer.log, E = (L && L.errs) || [], TC = typeof Tec !== 'undefined' ? Tec : null, seen = new Set(), out = [];
+    for (let i = E.length - 1; i >= 0; i--) { const x = E[i], id = x.tec && x.tec.id; if (id && TC) { if (seen.has(id)) continue; seen.add(id); if (!x.done && TC.revDue(id)) out.push(x); } else if (!x.done) out.push(x); }
+    return out.sort((a, b) => a.t - b.t); },
   /* lista para refazer: ✓ acertei (sai da lista) / ✗ errei de novo (continua, conta as vezes) */
   redoPop(anchor) {
     const T = StudyTimer, box = el('div', { class: 'er-pop rv-pop' }), cs = T.st ? T.curSubj() : null;
@@ -355,7 +359,7 @@ const StudyPlan = {
       const chip = (k, lab, n) => el('button', { class: 'tm-chip' + (flt === k ? ' on' : ''), onclick: () => { flt = k; paint(); } }, `${lab} ${n}`);
       box.innerHTML = '';
       const eid = typeof Tec !== 'undefined' ? Tec.errBookId() : null; /* v1.92: entrar no caderno de erros direto daqui */
-      box.append(...[el('div', { class: 'er-head' }, el('b', { class: 'rv-t' }, '🔁 Refazer erros'), el('small', {}, P.length ? `${P.length} pendentes` : 'tudo refeito ✓')),
+      box.append(...[el('div', { class: 'er-head' }, el('b', { class: 'rv-t' }, '🔁 Refazer erros'), el('small', {}, P.length ? (() => { const q = typeof Tec !== 'undefined' ? Tec.errQuota() : P.length; return q >= P.length ? `${P.length} para hoje` : `cabem ${q} no tempo de hoje · as mais antigas primeiro`; })() : 'tudo refeito ✓')),
         eid ? el('button', { class: 'btn primary er-open', onclick: () => { closePop(); App.openNote(eid); } }, '📕 Abrir o caderno de erros') : null,
         keys.length > 1 ? el('div', { class: 'pl-chips' }, chip('', 'Todas', P.length), ...keys.map((k) => chip(k, sb(k).name, P.filter((x) => x.f === k).length))) : null,
         L.length ? el('div', { class: 'rv-list' }, ...L.map((x) => el('div', { class: 'rv-row' },
@@ -364,7 +368,7 @@ const StudyPlan = {
           x.tec && typeof Tec !== 'undefined' ? el('button', { class: 'rv-b go', title: 'Ver a questão no caderno', onclick: () => { closePop(); Tec.goErr(x); } }, 'Ver') : null,
           x.tec && !String(x.tec.id).startsWith('e:') ? el('button', { class: 'rv-b go', title: 'Abrir no TEC (comentários e explicação)', onclick: () => window.open(Tec.url(x.tec.id), '_blank') }, 'TEC') : null,
           el('button', { class: 'rv-b ok', title: 'Acertei (sai da lista)', onclick: () => { x.done = true; x.doneAt = Date.now(); T.saveLog(); QuizPad.sync(true); paint(); } }, '✓'),
-          el('button', { class: 'rv-b no', title: 'Errei de novo (continua na lista)', onclick: () => { x.miss = (x.miss || 0) + 1; x.tryAt = Date.now(); T.saveLog(); paint();  } }, '✗'))))
+          el('button', { class: 'rv-b no', title: 'Errei de novo (volta em 3 dias)', onclick: () => { x.miss = (x.miss || 0) + 1; x.tryAt = Date.now(); T.saveLog(); paint();  } }, '✗'))))
           : el('p', { class: 'tm-hint' }, 'Nenhum erro para refazer. Os erros entram aqui quando você toca em ✗ no modo Questões.'),
         el('div', { class: 'pl-btns' }, el('button', { class: 'btn primary', onclick: () => closePop() }, 'Pronto'))].filter(Boolean)); /* v1.21: append nativo escrevia "null" */
     };

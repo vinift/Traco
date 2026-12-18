@@ -93,7 +93,7 @@ const StudyReport = {
     return el('div', { class: 'rp-quest' }, tiles, table, this.assCard(r.a, r.b), typeof StudyPlan !== 'undefined' ? StudyPlan.errCard(r.a, r.b, render) : null);
   },
   /* v1.84: aba Revisão — questões dos cadernos (TEC/Estratégia) que você errou ou respondeu com dúvida, pela revisão espaçada
-     (Tec.rev: 3 → 7 → 15 dias desde a v2.13). Agrupadas por matéria e assunto (onde mais erro primeiro); tocar numa questão abre a nota nela. */
+     (Tec.rev; v2.28.0: errou 3 dias, dúvida 7, acertou sai). Agrupadas por matéria e assunto (onde mais erro primeiro); tocar numa questão abre a nota nela. */
   /* v2.0.4: flashcards como opção de revisão (pedido): faixa no topo da aba Revisão */
   fcBanner() {
     if (typeof Cards === 'undefined' || !Cards.D || !Cards.D.list.length) return null; const t = Cards.todo(null), n = t.rev.length + t.nw.length;
@@ -108,14 +108,14 @@ const StudyReport = {
     if (typeof Tec === 'undefined') return el('p', { class: 'tm-hint' }, 'Indisponível.');
     const T = StudyTimer, now = Date.now(), tm = new Date(); tm.setHours(24, 0, 0, 0); const R = [...Tec.rev().values()], act = R.filter((x) => !x.out), today = act.filter((x) => x.due <= now), tom = act.filter((x) => x.due > now && x.due <= tm.getTime());
     const tile = (lab, val, sub, cls = '') => el('div', { class: 'rp-tile ' + cls, onclick: cls === 'rv-dtile' ? () => { this._rvF = 'duv'; render(); } : null }, el('small', {}, lab), el('b', {}, val), sub ? el('span', {}, sub) : null);
-    const tiles = el('div', { class: 'rp-tiles' }, tile('Para revisar hoje', String(today.length), tom.length ? `+${tom.length} amanhã` : 'nenhuma amanhã', today.length ? 'down' : 'up'), tile('Erradas', String(act.filter((x) => x.st === 'err').length), 'última vez que errou'), tile('Com dúvida', String(act.filter((x) => x.st === 'duv').length), 'toque para ver as questões', 'rv-dtile'), tile('Fixadas', String(R.filter((x) => x.out).length), 'acertou em 1, 3, 7 e 15 dias', 'up'));
-    const bank = el('div', { class: 'rp-goalrow' }, el('button', { class: 'btn primary', onclick: () => { const pg = this._page; Tec.bankCreate(); } }, '📕 Abrir o caderno de erros'), el('small', {}, 'Errou → volta em 3 dias · acertou → em 7, depois 15, e sai (★★★ PF: mais uma aos 25) · acerto com dúvida volta uma etapa.'));
+    const tiles = el('div', { class: 'rp-tiles' }, (() => { const q = Math.min(today.length, Tec.errQuota()); return tile('Para refazer hoje', String(q), today.length > q ? 'o que cabe no seu tempo de erros' : tom.length ? `+${tom.length} amanhã` : 'nenhuma amanhã', q ? 'down' : 'up'); })(), tile('Erradas', String(act.filter((x) => x.st === 'err').length), 'última vez que errou'), tile('Com dúvida', String(act.filter((x) => x.st === 'duv').length), 'toque para ver as questões', 'rv-dtile'), tile('Resolvidas', String(R.filter((x) => x.out).length), 'acertou depois do erro', 'up'));
+    const bank = el('div', { class: 'rp-goalrow' }, el('button', { class: 'btn primary', onclick: () => { const pg = this._page; Tec.bankCreate(); } }, '📕 Abrir o caderno de erros'), el('small', {}, 'Errou → volta em 3 dias · acertou com dúvida → em 7 · acertou → sai de vez. Cada dia vem só o que cabe no seu tempo de erros, as mais antigas primeiro.'));
     if (!R.length) return el('div', { class: 'rp-quest' }, tiles, el('div', { class: 'rp-card' }, el('p', { class: 'tm-hint' }, 'Nada para revisar ainda. Responda questões nos cadernos (TEC ou Estratégia): as que você errar ou marcar dúvida aparecem aqui.')));
     const fd = (t) => { const d = Math.round((StudyReport.dayStart(t) - StudyReport.dayStart(now)) / 864e5); return d <= 0 ? 'para hoje' : d === 1 ? 'amanhã' : `em ${d} dias`; };
     const leave = () => {}; /* v2.5.2: a tela fica guardada (App._held) */
     const qRow = (x) => el('button', { class: 'rv-q', onclick: () => { leave(); Tec.openQ(x.note, x.id).then(() => typeof RevPlan !== 'undefined' && RevPlan.backPill()); } },
       el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `Questão ${x.num || ''}`), el('small', {}, `${x.nE ? `errou ${x.nE}×` : ''}${x.nE && x.nD ? ' · ' : ''}${x.nD ? `dúvida ${x.nD}×` : ''} · ${(Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada'}`)),
-      el('span', { class: 'rv-due' + (x.due <= now ? ' now' : '') }, x.out ? 'fixada ✓' : fd(x.due)));
+      el('span', { class: 'rv-due' + (x.due <= now ? ' now' : '') }, x.out ? 'resolvida ✓' : fd(x.due)));
     /* v1.85: por matéria, os assuntos juntados em TEMAS pelo material (RevPlan): páginas para reler + questões para refazer */
     /* v1.86: filtro Todas / Erradas / Dúvidas — nas dúvidas, cada questão aparece com o recorte dela */
     const f = this._rvF || 'all', sel = f === 'all' ? act : act.filter((x) => x.st === f), seg = RevPlan.filtSeg(f, act, (v) => { this._rvF = v; render(); });

@@ -372,7 +372,7 @@ const RevPlan = {
     const q = this.qi(x.id), why = this.whyOf(x.id), now = Date.now(), img = el('div', { class: 'rt-qimg' }, el('small', {}, this.qiReady() ? (q && q.ref ? 'carregando a questão…' : 'questão não encontrada no caderno') : 'procurando…'));
     const load = () => { this.qImg(x.id, 1100).then((cv) => { img.innerHTML = ''; if (cv) img.append(cv); else img.append(el('small', {}, 'sem imagem desta questão')); }).catch(() => { img.innerHTML = ''; img.append(el('small', {}, 'não consegui mostrar a questão')); }); };
     if (q && q.ref) { if (typeof IntersectionObserver !== 'undefined') { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '300px' }); requestAnimationFrame(() => io.observe(img)); } else load(); }
-    const fd = x.out ? 'fixada ✓' : x.due <= now ? 'para hoje' : 'volta ' + new Date(x.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    const fd = x.out ? 'resolvida ✓' : x.due <= now ? 'para hoje' : 'volta ' + new Date(x.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
     return el('div', { class: 'rt-qc ' + x.st },
       el('div', { class: 'rt-qh' }, el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `${x.ass || (q && q.ass) || 'Questão'}`), el('small', {}, [`questão ${x.num || ''}`, (Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada', x.nD ? `dúvida ${x.nD}×` : null, x.nE ? `errou ${x.nE}×` : null].filter(Boolean).join(' · '))), el('span', { class: 'rv-due' + (x.due <= now && !x.out ? ' now' : '') }, fd)),
       why ? el('div', { class: 'rt-why' }, '💭 ', why) : null, img,

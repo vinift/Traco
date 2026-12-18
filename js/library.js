@@ -797,13 +797,13 @@ const HomeTop = {
         o.k === 'v' ? el('span', { class: 'hc-pc hc-play' + (hit ? ' hit' : ''), role: 'button', title: 'Ligar o cronômetro', onclick: (e) => { e.stopPropagation(); this.go(o, e.currentTarget.closest('.hc-pi'), true); } }, hit ? '✓' : '▶') /* v2.0.5: o canto liga o cronômetro; o resto abre o que revisar */
         : el('span', { class: 'hc-pc' }, hit ? '✓' : '▶'));
     });
-    const pend = P.pending().length, w = P.week(now); let due = 0; try { if (typeof Tec !== 'undefined') for (const r of Tec.rev().values()) if (!r.out && r.due <= now) due++; } catch (_) {} /* v1.89: questões com revisão vencida */
+    let pend = P.pending().length; const w = P.week(now), due = 0; /* v2.28.0: questões saíram da revisão (ficam no tempo de erros); erros = só o que cabe no tempo de hoje */ try { if (pend && typeof Tec !== 'undefined') pend = Math.min(pend, Math.max(Tec.errQuota(), 0)); } catch (_) {}
     let fc = 0; try { if (typeof Cards !== 'undefined' && Cards.D) fc = Cards.dueCount(); } catch (_) {} /* v2.0: flashcards do dia */
     return el('div', { class: 'hc-card hc-plan' },
       el('div', { class: 'hc-ph' }, el('small', {}, '📅 Hoje no plano'), el('b', {}, P.label(w)), tg ? el('span', { class: 'hc-meta' }, `${sd(td)} de ${sd(tg)} · ${rows.filter((r) => r.classList.contains('hit')).length} de ${rows.length} feitos`) : null,
         el('button', { class: 'hc-plink', onclick: () => P.open(() => this.refreshPlan()) }, 'Ver plano')),
       rows.length ? el('div', { class: 'hc-plist' }, ...rows) : el('p', { class: 'hc-meta' }, w && w.name === 'Descanso' ? 'Semana de descanso 😌' : 'Nada planejado para hoje.'),
-      pend || due || fc ? el('div', { class: 'hc-foot' }, pend ? el('button', { class: 'hc-prv', onclick: () => P.redoPop() }, `🔁 ${pend} ${pend === 1 ? 'erro' : 'erros'} para refazer`) : null,
+      pend || due || fc ? el('div', { class: 'hc-foot' }, pend ? el('button', { class: 'hc-prv', onclick: () => P.redoPop() }, `🔁 ${pend} ${pend === 1 ? 'erro' : 'erros'} para hoje`) : null,
         due ? el('button', { class: 'hc-rev', onclick: () => StudyReport.open({ tab: 'rev' }) }, `🔄 ${due} ${due === 1 ? 'questão' : 'questões'} para revisar hoje`) : null,
         fc ? el('button', { class: 'hc-rev hc-fc', onclick: () => Cards.open() }, `🃏 ${fc} ${fc === 1 ? 'flashcard' : 'flashcards'} para hoje`) : null) : null);
   },
