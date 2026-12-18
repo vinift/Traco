@@ -2525,3 +2525,9 @@ html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-t
 #editor .hbar .hb-sg{transition:opacity .25s ease,background-color .25s ease,color .25s ease}
 #editor .hbar .hb-sug.fade .hb-sg{opacity:0;transition-duration:.15s}
 #editor .hbar .hb-sg:active{transform:scale(.94)}
+/* v2.28.1: Revisão de ontem e hoje — temas para reler */
+.rcv-t .rt-h2{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;cursor:default}
+.rcv-t .rt-h2 .btn{flex:none;white-space:nowrap;width:auto;height:auto;padding:6px 12px;border-radius:999px}
+.rcv-t>p.tm-hint{margin:0;padding:0 16px 12px}
+.rcv-t>.rt-pgs{padding:0 12px 12px}
+.rcv-s>small.tm-hint{display:block;margin-top:10px}

@@ -295,21 +295,29 @@ const RevPlan = {
     const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
     const S = this.recentSubjs(), keys = S.map((o) => o.sb.key), now = Date.now(), R = [...Tec.rev().values()].filter((x) => !x.out && x.subj && keys.includes(x.subj.key));
     const cardsOf = (k) => (typeof Cards !== 'undefined' && Cards.D ? Cards.D.list.filter((c) => !c.sus && c.sb === k) : []);
-    const qRow = (x) => el('button', { class: 'rv-q', onclick: () => { Tec.openQ(x.note, x.id); } },
-      el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `Questão ${x.num || ''}`), el('small', {}, `${x.ass || ''} · ${(Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada'}`)),
-      el('span', { class: 'rv-due' + (x.due <= now ? ' now' : '') }, x.due <= now ? 'hoje' : new Date(x.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })));
-    if (!S.length) body.append(el('p', { class: 'tm-hint rp-empty' }, 'Nenhuma matéria estudada ontem nem hoje (com tempo no cronômetro ou questões respondidas).'));
-    else {
-      body.append(el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `${S.length} ${S.length === 1 ? 'matéria' : 'matérias'} · ${R.length} ${R.length === 1 ? 'questão' : 'questões'}`), el('small', {}, 'Refaça as questões abaixo. Os flashcards ficam no 🃏 da tela inicial.')))); /* v2.17: flashcards só pelo painel inicial */
+        /* v2.28.1 (pedido de 18/12: "por que ainda tem um monte de questões para refazer na revisão?"): revisão = flashcards + reler
+       (v2.28.0). Esta tela não lista mais as questões: por matéria, até 3 temas em que mais errou (RevPlan.themes) com as 2 melhores
+       páginas do caderno para reler e "✓ Reli"; as questões erradas ficam no tempo de erros (só a contagem aparece). */
+    const render = () => {
+      body.innerHTML = '';
+      if (!S.length) return body.append(el('p', { class: 'tm-hint rp-empty' }, 'Nenhuma matéria estudada ontem nem hoje (com tempo no cronômetro ou questões respondidas).'));
+      body.append(el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `${S.length} ${S.length === 1 ? 'matéria' : 'matérias'} de ontem e hoje`), el('small', {}, 'Releia os temas em que você mais errou. Os flashcards ficam no 🃏 da tela inicial; as questões erradas, no tempo de erros (📕 caderno de erros).'))));
       for (const o of S) {
-        const L = R.filter((x) => x.subj.key === o.sb.key).sort((x, y) => (x.due > now) - (y.due > now) || x.due - y.due), C = cardsOf(o.sb.key), open = { n: 6 };
-        const list = el('div', { class: 'rv-ql' }), paint = () => { list.innerHTML = ''; list.append(...L.slice(0, open.n).map(qRow)); if (L.length > open.n) list.append(el('button', { class: 'btn ghost', onclick: () => { open.n = L.length; paint(); } }, `Ver as ${L.length} questões`)); };
-        paint();
+        const sk = o.sb.key, act = R.filter((x) => x.subj.key === sk), has = this.real(o.sb) && this.materialIds(sk).length > 0, rd = has && this.ready(sk), I = rd ? this._idx.get(sk) : null;
+        if (has && !rd && !this._bld.has(sk)) this.build(sk).then(() => page && render()).catch((e) => logError(e, 'material da revisão'));
+        const th = act.length && this.real(o.sb) ? this.themes(sk, act).filter((t) => !t.done).slice(0, 3) : [];
+        const tRow = (t) => { const nE = t.items.filter((x) => x.st === 'err').length, nD = t.items.length - nE, p = t.rate == null || t.nq < this.FEW ? null : Math.round(t.rate * 100);
+          const pgs = (t.pages || []).slice(0, 2).map((pg) => el('button', { class: 'rt-pg' + (this.isRead(pg) ? ' read' : ''), onclick: () => this.goPage(I, pg, () => {}) }, el('span', { class: 'rt-pt' }, el('b', {}, `${pg.nt} · pág. ${pg.pi + 1}`), pg.sub ? el('small', {}, this.pretty(pg.sub)) : null), el('span', { class: 'rt-go' }, 'reler ›')));
+          return el('div', { class: 'rv-ass rt rt-tile open rcv-t' }, el('div', { class: 'rt-h2' }, el('span', { class: 'rt-n2' }, el('b', {}, t.n), el('small', {}, [nE ? `${nE} ${nE === 1 ? 'errada' : 'erradas'}` : null, nD ? `${nD} ${nD === 1 ? 'dúvida' : 'dúvidas'}` : null, p != null ? `acerto ${p}%` : null].filter(Boolean).join(' · '))),
+              el('button', { class: 'btn ghost', onclick: () => { this.setDone(sk, t.k, true); render(); } }, '✓ Reli')),
+            pgs.length ? el('div', { class: 'rt-pgs' }, ...pgs) : el('p', { class: 'tm-hint' }, !has ? 'Sem o caderno da matéria para achar o que reler.' : rd ? 'Não achei este tema no seu caderno.' : 'Procurando no seu caderno…')); };
         body.append(el('div', { class: 'rp-card rcv-s' }, el('div', { class: 'rcv-h' }, el('i', { class: 'sr-dot', style: { background: o.sb.color } }), el('b', {}, o.sb.name), el('small', {}, o.ms ? StudyReport.shortDur(o.ms) + ' estudados' : 'questões respondidas'),
-          el('button', { class: 'btn ghost', onclick: () => { this.open(o.sb.key); } }, '🧭 O que revisar')),
-          L.length ? list : el('p', { class: 'tm-hint' }, 'Nenhuma questão errada ou com dúvida nesta matéria.')));
+            el('button', { class: 'btn ghost', onclick: () => { this.open(sk); } }, '🧭 O que revisar')),
+          th.length ? el('div', { class: 'rt-grid' }, ...th.map(tRow)) : el('p', { class: 'tm-hint' }, act.length ? 'Temas desta matéria já relidos ✓' : 'Nenhum erro nesta matéria: só os flashcards.'),
+          act.length ? el('small', { class: 'tm-hint' }, `${act.length} ${act.length === 1 ? 'questão errada fica' : 'questões erradas ficam'} no tempo de erros.`) : null));
       }
-    }
+    };
+    render();
     page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Revisão de ontem e hoje'), typeof Coach !== 'undefined' ? el('span', { style: { marginLeft: 'auto' } }, Coach.button()) : null), body);
     document.body.append(page);
   },
@@ -354,7 +362,7 @@ const RevPlan = {
       const body = el('div', { class: 'rt-body' },
         el('div', { class: 'rt-sec' }, '📖 No seu caderno', el('small', {}, pages.length ? 'onde o assunto e o texto das questões aparecem · toque para abrir com os trechos marcados · ✓ = já reli' : '')),
         pages.length ? el('div', { class: 'rt-pgs' }, ...pages) : el('p', { class: 'tm-hint' }, has ? (rd ? 'Não achei este assunto no seu caderno (a escrita precisa ter sido lida pelo OCR). Vale anotar o que errou nele.' : 'Procurando…') : 'Sem o caderno da matéria.'),
-        el('div', { class: 'rt-sec' }, `✍️ Refazer (${t.items.length})`, el('small', {}, due ? `${due} para hoje` : 'nenhuma vence hoje')),
+        el('div', { class: 'rt-sec' }, `✍️ Questões que você errou (${t.items.length})`, el('small', {}, 'refazer fica no tempo de erros')), /* v2.28.1 */
         el('div', { class: 'rv-ql' }, ...t.items.slice(0, 30).map(o.qRow)),
         el('div', { class: 'rt-sec' }, 'Assuntos do TEC neste tema', el('small', {}, 'toque num assunto para mudar de tema')),
         el('div', { class: 'rt-chips' }, ...chips),

@@ -348,7 +348,7 @@ const Tec = {
     const v = n >= 8 && ms > 0 ? clamp(ms / n, 90e3, 15 * 60e3) : 5 * 60e3; this._pace = { t: now, v }; return v;
   },
   errMin(t = Date.now()) { let min = 30; try { const it = typeof StudyPlan !== 'undefined' && StudyPlan.dayItems0(t); const r = it ? it.filter((x) => x.k === 'r') : []; if (r.length) min = r.reduce((s, x) => s + x.min, 0); } catch (_) {} return min; },
-  errQuota() { const now = Date.now(); let done = 0; try { done = StudyPlan.rDone(now); } catch (_) {} return Math.max(0, Math.ceil((this.errMin(now) * 60000 - done) / this.errPace())); },
+  errQuota() { const now = Date.now(); let done = 0; try { done = StudyPlan.rDone(now); } catch (_) {} return Math.max(0, Math.round((this.errMin(now) * 60000 - done) / this.errPace())); }, /* v2.28.1: arredonda (ceil dava "1 erro para hoje" com segundos sobrando de um tempo já cumprido) */
   /* cap para o build: a cota; cota já cumprida e ainda há pendentes → 5 a mais (Atualizar é um pedido explícito) */
   errCap() { const q = this.errQuota(); return { cap: q > 0 ? q : 5, extra: q <= 0 }; },
   errMsg(n, c) { return c.extra ? `📕 Tempo de erros de hoje já cumprido: vieram ${n} a mais` : `📕 ${n} ${n === 1 ? 'questão' : 'questões'} para hoje (~${Math.round((n * this.errPace()) / 60000)} min)`; },

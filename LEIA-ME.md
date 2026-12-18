@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.28.1
+- **"Revisão de ontem e hoje" sem lista de questões:** a tela que abre pela Revisão do plano agora mostra, para cada matéria, até 3 temas em que você mais errou, com as páginas do seu caderno para reler e o botão "✓ Reli" (que passa para o próximo tema). As questões erradas aparecem só como contagem: elas ficam no tempo de erros.
+- **"1 erro para hoje" com o tempo cumprido:** se o tempo de erros do dia já estava cumprido, sobravam alguns segundos e o painel ainda mostrava 1 erro. Corrigido.
+
 ## Novidades da v2.28.0
 - **Revisão e erros do tamanho do seu tempo:** o app não mostra mais centenas de itens para o dia. Ele mede quanto tempo você leva por flashcard e por questão refeita e mostra só o que cabe nos minutos de revisão e de erros do seu plano (por exemplo: "🔁 6 erros para hoje"). O que não coube fica para os próximos dias, começando pelo mais antigo ou mais esquecido.
 - **Revisão = flashcards + reler:** as questões saíram da revisão. No tempo de revisão ficam os flashcards (cerca de 2/3 do tempo) e o resto é para reler as notas dos temas em que você mais erra. Quando a cota de flashcards acaba, aparece "Cota de hoje feita", com o botão **Mais 10** se você quiser continuar.
