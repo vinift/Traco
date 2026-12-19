@@ -15,8 +15,14 @@ const LocalBak = {
   async put(blob, name) { const id = await Native.put(blob, name); const err = TracoNative.bakWrite(id, name); if (err) throw new Error(err); },
   /* v2.6.9: nome já ocupado por um arquivo que o app não "possui" (sobra de outra instalação: o Android não deixa ver nem apagar) →
      "Failed to build unique file" ao renomear, e a cópia parava ali para sempre. Tenta "<nome>~2.ext", "~3"… (a restauração tira o ~N). */
-  async putAs(blob, base, ext) {
-    for (let k = 1; k <= 5; k++) { const name = base + (k > 1 ? '~' + k : '') + ext; try { await this.put(blob, name); return name; } catch (e) { if (k === 5 || !/unique|exists|UNIQUE/i.test(e.message || '')) throw e; } }
+  /* v2.28.2 (Sentry TRACO-4, 18/12: estudo.json e estudo~2…~5.json todos ocupados por sobras de reinstalações → a cópia falhava a
+     cada rodada): depois do ~5 tenta 3 nomes com número único (~<tempo>); prefer = o nome que esta instalação já usa (nota). */
+  async putAs(blob, base, ext, prefer) {
+    const busy = (e) => /unique|exists|UNIQUE/i.test(e.message || ''), names = [];
+    if (prefer) names.push(prefer); for (let k = 1; k <= 5; k++) names.push(base + (k > 1 ? '~' + k : '') + ext);
+    const t = Date.now() % 1e9; for (let i = 0; i < 3; i++) names.push(base + '~' + (t + i) + ext);
+    let last = null; for (const name of [...new Set(names)]) { try { await this.put(blob, name); return name; } catch (e) { if (!busy(e)) throw e; last = e; } }
+    throw last;
   },
   sigOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + ':' + h; },
   /* v2.12.3: os .json também podem esbarrar num arquivo de mesmo nome que o app não possui (relato de 14/12: configuracoes.json e
@@ -53,7 +59,7 @@ const LocalBak = {
       for (const [id, h] of notes) {
         if (!manual && this.busy()) { this.again = true; break; }
         const note = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id ? Editor.note : await Store.getNote(id); done++; if (!note) continue;
-        try { const nb = await noteFileBlob(note), nm = await this.putAs(nb.blob, 'nota-' + id, '.traco'); if (nm !== 'nota-' + id + '.traco') st.nf[id] = nm; else delete st.nf[id]; st.n[id] = h.updated || 0; n++; await this.save(); } catch (e) { fail(e, 'nota ' + ((h && h.title) || id)); }
+        try { const nb = await noteFileBlob(note), nm = await this.putAs(nb.blob, 'nota-' + id, '.traco', st.nf[id]); if (nm !== 'nota-' + id + '.traco') st.nf[id] = nm; else delete st.nf[id]; st.n[id] = h.updated || 0; n++; await this.save(); } catch (e) { fail(e, 'nota ' + ((h && h.title) || id)); }
         onProg && onProg(done, total);
       }
       for (const id of Object.keys(st.n)) if (!Store.heads[id] && !(Store.trash && Store.trash.notes && Store.trash.notes[id])) { try { TracoNative.bakDelete(nName(id)); } catch (_) {} delete st.n[id]; delete st.nf[id]; } /* apagada de vez (fora da lixeira) */

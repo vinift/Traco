@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.28.2
+- **Cópia no tablet voltou a funcionar para o estudo:** o arquivo do relatório de estudo (estudo.json) não era mais copiado para a pasta Traço/Backup, porque todos os nomes que o app tentava já estavam ocupados por sobras de instalações antigas. Agora ele usa outro nome livre, e a restauração continua achando o mais novo.
+
 ## Novidades da v2.28.1
 - **Sessões do relatório mais limpas:** sessões seguidas do mesmo tipo e matéria viram um bloco só ("Caderno de erros · 4 partes"), e pedacinhos de menos de 2 min entram no bloco vizinho. Cada linha tem a matéria e a duração em cima e o horário e os detalhes embaixo. No topo de cada dia há uma linha do tempo colorida por matéria: tocar num pedaço abre a sessão.
 - **Ajustar sessão mais rápido:** matéria e tipo em botões, início e fim com −5 / +5 min, a duração na hora (com aviso se o fim ficar antes do início) e "Juntar com a anterior" (mesma matéria e tipo da sessão de antes).
