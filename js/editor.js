@@ -277,7 +277,9 @@ const Editor = {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (dom) {
       skipPages = new Set(); if (skip.size) for (const p of note.pages) if (p.elements.some((e) => skip.has(e.id))) skipPages.add(p.id);
+      const mh = this._mvHold; if (mh && (this.action || now - mh.t > 900)) this._mvHold = null; else if (mh) for (const id of mh.pids) skipPages.add(id); /* v2.28.3: seleção solta, Android ainda sem a página nova */
       allDone = this.drawDom(vis, st, skipPages);
+      if (mh && this._mvHold && allDone) { this._mvHold = null; this.requestRender(); } else if (this._mvHold) setTimeout(() => this.requestRender(), 30);
       const needOv = skipPages.size || this.sel || this.msel || this.flash || this.guides || pv || this._tg || (typeof Spell !== 'undefined' && Spell.need()); /* v2.15: ondinha do corretor / completar palavra */
       this._wantMain = !!(needOv || this.crop || this.textEl || this.action); if (this._wantMain) this.mainOn(); /* v0.58.3: a liberação é agendada no fim do draw */
       if (needOv || this._ovDirty) ctx.clearRect(0, 0, this.cMain.width, this.cMain.height);

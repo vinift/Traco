@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.28.3
+- **Sem rastro ao mover a seleção:** ao soltar uma seleção, a escrita aparecia por um instante no lugar antigo (um "fantasma") até o tablet redesenhar a página. Agora a tela espera o tablet terminar antes de trocar a imagem.
+
 ## Novidades da v2.28.2
 - **Cópia no tablet voltou a funcionar para o estudo:** o arquivo do relatório de estudo (estudo.json) não era mais copiado para a pasta Traço/Backup, porque todos os nomes que o app tentava já estavam ocupados por sobras de instalações antigas. Agora ele usa outro nome livre, e a restauração continua achando o mais novo.
 

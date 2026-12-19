@@ -374,6 +374,9 @@ Object.assign(Editor, {
     if (this.tPreview) return this.commitTablePreview();
     const t = this.selTf; this.selTf = null; if (!t) return this.requestRender();
     const page = this.pageById(this.sel.pageId), att = (a && a.attached) || new Set();
+    /* v2.28.3 (relato de 19/12: rastro/fantasma ao mover a seleção numa nota comum): na escrita nativa (NatInk) o Android recebe a página
+       nova depois; a camada de cima continua cobrindo a página (já com os itens no lugar novo) até ele confirmar (draw, _mvHold, máx. 0,9 s) */
+    if (this.natInkPage && this.natInkPage(page)) this._mvHold = { pids: new Set([page.id]), t: performance.now() };
     const apply = (e) => (t.node ? { ...t.node, id: e.id } : t.rot != null ? rotateEl(e, t.rot, t.cx, t.cy) : transformEl(e, t));
     /* v0.58: ao MOVER, se o centro do que foi movido cai em outra página, os itens passam para ela (coordenadas convertidas; um passo do desfazer) */
     const moved = [...this.selElements(), ...(!t.free ? page.elements.filter((x) => att.has(x.id)) : [])], plain = a && a.kind === 'move' && !t.node && t.rot == null && t.sx === 1 && t.sy === 1 && this.note.mode !== 'infinite';
@@ -382,7 +385,7 @@ Object.assign(Editor, {
     if (dest >= 0) {
       const tp = this.note.pages[dest], o1 = this.layout[si], o2 = this.layout[dest], ox = o1.x - o2.x, oy = o1.y - o2.y;
       for (const e of moved) { const n = transformEl(apply(e), { ox: 0, oy: 0, sx: 1, sy: 1, dx: ox, dy: oy }); this.recRemove(page, e); this.recAdd(tp, n); }
-      this.sel = { pageId: tp.id, ids: new Set(this.sel.ids) }; this.opCommit(); UI.buildSelBar && UI.buildSelBar();  return;
+      this.sel = { pageId: tp.id, ids: new Set(this.sel.ids) }; if (this._mvHold) this._mvHold.pids.add(tp.id); this.opCommit(); UI.buildSelBar && UI.buildSelBar();  return;
     }
     for (const e of this.selElements()) { let n = apply(e);
       if (e.type === 'table' && !n.rot) { /* v1.44.2: escrita que já estava onde a tabela foi solta não vira "da tabela" (noAtt); a lista guarda só o que ainda está por cima dela */
