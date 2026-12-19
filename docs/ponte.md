@@ -2,6 +2,8 @@
 
 (17/12/2026: o jeito recomendado agora é UMA sessão só, a do notebook, aberta com `claude remote-control` DENTRO de `~/traco-ponte/Traco` (o CLAUDE.md e as skills carregam sozinhos; os scripts da ponte ficam em `..`). Ela aparece no app do Claude em todos os aparelhos da conta. A sessão auxiliar abaixo é o jeito antigo. Flashcards/IA pelo tablet: skill `tablet`.)
 
+(19/12/2026: NOVO jeito, preferido pelo usuário — ele quer usar SEMPRE a mesma sessão da nuvem e só ligar o notebook na hora da depuração. O app do Claude no notebook serve a pasta `~/traco-ponte` pelo Remote Control; a sessão da nuvem a conecta com `list_computer_folders` + `request_computer_folder` (ele aprova no app; na 1ª vez pede `confirm_repository_trust`) e roda os comandos lá com `_host` (adb, python3, scripts da ponte). O código, os testes no navegador e a publicação continuam no container da nuvem; a cópia do repositório no notebook é OUTRA (não sincroniza: só pelo git). Se a pasta aparecer em `cannot_be_used`: atualizar e REINICIAR o app no notebook resolveu em 19/12. Sem o notebook ligado, a sessão segue sem a parte do tablet.)
+
 (Movido do CLAUDE.md em 17/12/2026, v2.24.0. Leia quando a tarefa mexer nesta parte; ao mudar regra/arquitetura daqui, atualize ESTE arquivo.)
 
 ## 2c. Ponte notebook ↔ tablet (adb) — testar no tablet de verdade (montada em 28/11/2026)
