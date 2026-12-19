@@ -506,7 +506,8 @@ const Cards = {
       card = el('div', { class: 'fc-sc cur' }, inner, stamp); card.style.setProperty('--sc', sbj.color); stack.append(card); drag(card);
     };
     const turn = () => { if (!card) return; flip = !flip; inner.classList.toggle('flip', flip); };
-    const fly = (dx, dy, done) => { if (!card) return done(); const c = card; card = null; const m = (c.style.transform.match(/rotate\((-?[\d.]+)deg\)/) || [])[1] || dx / 25; c.style.transition = 'transform .3s cubic-bezier(.4,0,1,1), opacity .3s'; c.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${m * 1.6}deg)`; c.style.opacity = '0'; setTimeout(done, 230); };
+    let flyTok = 0; /* v2.28.4: o ↶ cancela a saída que ainda está animando (antes ela avançava depois do voltar: o cartão não voltava e o voltar seguinte pulava um) */
+    const fly = (dx, dy, done0) => { const tk = ++flyTok, done = () => { if (tk === flyTok) done0(); }; if (!card) return done(); const c = card; card = null; const m = (c.style.transform.match(/rotate\((-?[\d.]+)deg\)/) || [])[1] || dx / 25; c.style.transition = 'transform .3s cubic-bezier(.4,0,1,1), opacity .3s'; c.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${m * 1.6}deg)`; c.style.opacity = '0'; setTimeout(done, 230); };
     let lastAt = 0; /* v2.28.0: ritmo (s por cartão) — média móvel dos intervalos entre respostas (6–90 s; pausas maiores não contam) */
     const out = (g) => { const c = q[i]; if (!c || !card) return; const W = window.innerWidth; { const nowA = Date.now(), gap = (nowA - lastAt) / 1000; if (lastAt && gap >= 2 && gap <= 120) { const S = Store.settings; S.fcPace = Math.round((this.pace() * 0.85 + clamp(gap, 6, 90) * 0.15) * 10) / 10; Store.saveSettings(); } lastAt = nowA; }
       hist.push({ c, s: { iv: c.iv, ef: c.ef, fs: c.fs, fd: c.fd, due: c.due, r: c.r, l: c.l, u: c.u }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), w: wait.map((x) => ({ ...x })), i, ok });
@@ -519,12 +520,12 @@ const Cards = {
       c.sk = this.d0(Date.now()) + this.SKIP_D * 864e5; if (c.r + c.l > 0 && c.due < c.sk) c.due = c.sk; this.save(); fly(0, -window.innerHeight, () => { q.splice(i, 1); paint(); }); };
     /* v2.13.0: apagar o cartão (🗑) com efeito de desintegrar; ↶ desfaz */
     const del = () => { const c = q[i]; if (!c || !card) return; const at = this.D.list.indexOf(c); hist.push({ del: c, at, q: q.slice(), w: wait.map((x) => ({ ...x })), d: new Set(done), i, ok });
-      const cd = card; card = null; this.dust(cd, () => { q.splice(i, 1); this.D.list = this.D.list.filter((x) => x !== c); this.save(); paint(); }); };
+      const cd = card, tk = ++flyTok; card = null; this.dust(cd, () => { if (tk !== flyTok) return; q.splice(i, 1); this.D.list = this.D.list.filter((x) => x !== c); this.save(); paint(); }); };
     /* v2.3.8: revisão geral — passar para a próxima matéria quando quiser (os cartões que faltavam desta ficam para depois) */
     const skipSubj = () => { const c = q[i]; if (!c) return; const k = c.sb || '~'; const h = { c: null, q: q.slice(), w: wait.map((x) => ({ ...x })), d: new Set(done), i, ok };
       const q2 = q.slice(0, i).concat(q.slice(i).filter((x) => (x.sb || '~') !== k)), w2 = wait.filter((x) => (x.c.sb || '~') !== k), q0 = q, w0 = wait; q = q2; wait = w2;
       if (q.length <= i && !nextSubj()) { q = q0; wait = w0; return toast('É a última matéria', 1500); } hist.push(h); paint(); };
-    const undo = () => { const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); if (h.del) { if (!this.D.list.includes(h.del)) this.D.list.splice(Math.max(0, Math.min(h.at, this.D.list.length)), 0, h.del); this.save(); } if (h.c) { Object.assign(h.c, h.s); if (h.c.sk == null) delete h.c.sk; this.D.day = h.day; this.save(); } q = h.q; if (h.w) wait = h.w; if (h.d) done = h.d; i = h.i; ok = h.ok; paint(); };
+    const undo = () => { const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); flyTok++; if (h.del) { if (!this.D.list.includes(h.del)) this.D.list.splice(Math.max(0, Math.min(h.at, this.D.list.length)), 0, h.del); this.save(); } if (h.c) { Object.assign(h.c, h.s); if (h.c.sk == null) delete h.c.sk; this.D.day = h.day; this.save(); } q = h.q; if (h.w) wait = h.w; if (h.d) done = h.d; i = h.i; ok = h.ok; paint(); };
     /* v2.0.4: o cartão segue o dedo 1:1 (pedido: "segurar e levar pro lado e ele acompanha"). Antes o texto do cartão tinha rolagem
        própria e o navegador tomava o gesto (pointercancel → o cartão voltava). Agora touch-action:none no cartão inteiro, posição
        aplicada a cada quadro (rAF), giro conforme o ponto pego, o cartão de trás cresce enquanto arrasta, e soltar rápido arremessa. */

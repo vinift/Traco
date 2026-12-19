@@ -153,6 +153,9 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.28.4
+- **Voltar nos flashcards:** tocar em ↶ logo depois de responder (enquanto o cartão ainda saía da tela) não trazia o cartão de volta, e o voltar seguinte pulava um, mostrando cartões já feitos. Agora o voltar sempre traz o cartão anterior, na ordem.
+
 ## Novidades da v2.28.3
 - **Sem rastro ao mover a seleção:** ao soltar uma seleção, a escrita aparecia por um instante no lugar antigo (um "fantasma") até o tablet redesenhar a página. Agora a tela espera o tablet terminar antes de trocar a imagem.
 
