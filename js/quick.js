@@ -1,0 +1,162 @@
+'use strict';
+/* ===== v2.36.0 — atalhos rápidos (protótipo Z) =====
+   QuickUI = a telinha aberta pelo botão da caneta (Editor.openQuick / closeQuick / placeQuick no crop.js, onde ficam os sinais e o
+   estilo). Em cima os sete sinais e a prévia, em que se arrasta (lados = tamanho, cima/baixo = altura; no Colchete: ponta e altura);
+   embaixo Tamanho, Estilo e Colchete (S.quickTab 'size' | 'look' | 'br'). O cabeçalho arrasta a telinha de um lado para o outro (S.quickSide).
+   As mesmas chaves de sempre (QK_KEYS, por grupo de caneta); "Voltar ao padrão" vale para a aba aberta e tem Desfazer. */
+const QuickUI = {
+  KINDS: [['hyphen', 'Hífen', '<path d="M11 20h18"/>'], ['bullet', 'Tópico', '<circle cx="20" cy="20" r="6"/>'],
+    ['roman', 'Romano', '<path d="M10 11h15M10 29h15M13 11v18M17.500 11v18M22 11v18"/><circle cx="29.500" cy="28" r="1" fill="currentColor"/>'], ['num', 'Número', '', '1.'], ['alpha', 'Letra', '', 'a)'],
+    ['arrow', 'Seta', '<path d="M10 20h20M24 14l6 6-6 6"/>'], ['box', 'Caixa', '<rect x="12.500" y="12.500" width="15" height="15" rx="1"/>']],
+  /* [chave do tamanho, mín, máx, padrão, chave da altura, P, M, G] */
+  SZ: { hyphen: ['hyphenLen', 5, 90, 25, 'hyphenDrop', 18, 25, 40], bullet: ['bulletSize', 5, 90, 30, 'bulletDrop', 20, 30, 45], arrow: ['arrowLen', 20, 160, 70, 'arrowDrop', 50, 70, 100],
+    box: ['boxSize', 15, 95, 55, 'boxDrop', 40, 55, 75], roman: ['romanSize', 15, 95, 50, 'romanDrop', 35, 50, 70], num: ['romanSize', 15, 95, 50, 'romanDrop', 35, 50, 70], alpha: ['romanSize', 15, 95, 50, 'romanDrop', 35, 50, 70] },
+  BRK: ['brCurve', 'brTop', 'brLines', 'bracketDrop', 'brTip'],
+  part: 'a',
+  S() { return Store.settings; },
+  k() { return Store.settings.quickKind || 'hyphen'; },
+  tab() { const t = Store.settings.quickTab; return t === 'br' ? 'br' : t === 'look' || t === 'sign' ? 'look' : 'size'; },
+  name(k = this.k()) { return this.KINDS.find((x) => x[0] === k)[1]; },
+  live() { return !!(this.box && this.box.isConnected && Editor._qk === this.box); },
+
+  open() {
+    const E = Editor; E.qkSync(); E.closeQuick(); this.part = 'a'; const grp = typeof UI !== 'undefined' && UI.group ? UI.group() : null;
+    this.title = el('h2', {}); this.pin = Pane.btn('pin', 'Manter aberta depois de colocar', () => { E._qkPin = !E._qkPin; this.pin.setAttribute('aria-pressed', String(E._qkPin)); if (E._qkPin) hint('qkpin', 'Cada toque da caneta coloca um; feche no × para voltar a escrever'); }); this.pin.setAttribute('aria-pressed', 'false');
+    const hd = el('header', { class: 'qu-hd' }, this.title, grp ? el('small', { title: 'Os ajustes são guardados por grupo de caneta' }, grp.name) : null, el('span', { class: 'td-sp' }), this.pin, Pane.btn('x', 'Fechar', () => E.closeQuick()));
+    this.kinds = el('div', { class: 'qu-ks', role: 'tablist', 'aria-label': 'Qual atalho' }, el('i', { 'aria-hidden': 'true' }), ...this.KINDS.map(([k, n, d, t]) => el('button', { class: 'td-p', role: 'tab', 'aria-label': n, title: n, onclick: () => this.pick(k) }, d ? el('span', { html: `<svg viewBox="0 0 40 40" aria-hidden="true">${d}</svg>` }) : el('b', {}, t))));
+    this.cv = el('canvas', {}); this.read = el('span', { class: 'qu-rd', 'aria-live': 'polite' }); this.tip = el('small', {});
+    this.pv = el('div', { class: 'qu-pv', role: 'img' }, this.cv, this.read, this.tip); this.dragPv();
+    this.next = el('div', { class: 'qu-nx' });
+    this.tabs = el('div', { class: 'qu-tabs', role: 'tablist', 'aria-label': 'O que ajustar' }, ...[['size', 'Tamanho'], ['look', 'Estilo'], ['br', 'Colchete']].map(([v, n]) => el('button', { class: 'td-p', role: 'tab', 'data-v': v, onclick: () => { this.S().quickTab = v; Store.saveSettings(); this.render(); } }, n)));
+    this.body = el('div', { class: 'qu-bd np-sc' });
+    const ft = el('footer', { class: 'np-links qu-ft' }, el('button', { class: 'td-p', title: 'Lê os atalhos deste tipo já colocados nesta nota e usa o padrão deles', onclick: () => E.qkLearnAsk(this.k(), () => this.render()) }, iconEl('fromNote'), 'Copiar desta nota'), el('span', { class: 'td-sp' }), el('button', { class: 'td-p qu-rs', onclick: () => this.reset() }, 'Voltar ao padrão'));
+    const box = el('section', { class: 'np qu in', 'aria-label': 'Atalhos rápidos' }, hd, this.kinds, this.pv, this.next, this.tabs, this.body, ft);
+    this.box = box; $('#editor').append(box); E._qk = box; E._qkDraw = () => this.placed(); E._hyArm = { t: performance.now(), panel: true }; this.dragHd(hd); this.side(); this.render();
+  },
+  close() { const b = this.box; if (!b) return; this.box = null; clearInterval(this._iv); clearTimeout(this._to); b.classList.add('out'); setTimeout(() => b.remove(), 200); },
+  /* depois de colocar um com a telinha fixada: só o "Próximo" e a prévia mudam */
+  placed() { if (!this.live()) return; this.nextRow(); this.draw(); },
+  pick(k) { if (k === this.k()) return; this.S().quickKind = k; Store.saveSettings(); if (!Editor.SEQ[k] && this.part === 's') this.part = 'a'; this.render(); },
+  save() { Store.saveSettings(); this.draw(); },
+
+  /* ----- lado da tela: arrastar o cabeçalho ----- */
+  side() { const l = this.S().quickSide === 'l', b = this.box, z = b.getBoundingClientRect().width / (b.offsetWidth || 1) || 1; b.classList.toggle('l', l); b.style.left = l ? Math.max(12, Editor.barMargins().mL + 6) / z + 'px' : 'auto'; b.style.right = l ? 'auto' : ''; },
+  dragHd(hd) {
+    let g = null; const b = this.box, k = () => b.getBoundingClientRect().width / (b.offsetWidth || 1) || 1;
+    hd.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; e.preventDefault(); g = { id: e.pointerId, x: e.clientX, k: k() }; try { hd.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ } });
+    hd.addEventListener('pointermove', (e) => { if (!g || g.id !== e.pointerId) return; const dx = e.clientX - g.x; if (!g.on && Math.abs(dx) < 8) return; g.on = true; b.classList.remove('in'); b.style.transform = `translateX(${dx / g.k}px)`; });
+    const up = (e) => { if (!g || g.id !== e.pointerId) return; const on = g.on; g = null; if (!on) return;
+      const r0 = b.getBoundingClientRect(), st = Editor.stage.getBoundingClientRect(); this.S().quickSide = r0.left + r0.width / 2 < st.left + st.width / 2 ? 'l' : 'r'; Store.saveSettings(); b.style.transform = ''; this.side();
+      const r1 = b.getBoundingClientRect(); if (b.animate && !Today.calm()) b.animate([{ transform: `translateX(${(r0.left - r1.left) / k()}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); };
+    hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+  },
+
+  /* ----- prévia ----- */
+  dragPv() {
+    let g = null; const p = this.pv, S = () => this.S();
+    p.addEventListener('pointerdown', (e) => { e.preventDefault(); const z = this.SZ[this.k()], B = Editor.brOpt(); g = { id: e.pointerId, x: e.clientX, y: e.clientY, z, size: S()[z[0]] ?? z[3], up: -(S()[z[4]] ?? S().hyphenDrop ?? 10), tip: Math.round(B.tip * 100), ln: B.lines }; try { p.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ } });
+    p.addEventListener('pointermove', (e) => {
+      if (!g || g.id !== e.pointerId) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.ax) { if (Math.hypot(dx, dy) < 7) return; g.ax = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; p.classList.add('on'); }
+      let t; if (this.tab() === 'br') { if (g.ax === 'y') { S().brLines = clamp(Math.round(g.ln + dy / 34), 1, 8); t = this.lin(S().brLines); } else { S().brTip = clamp(Math.round(g.tip + dx), 20, 400); t = 'Ponta ' + S().brTip + '%'; } }
+      else if (g.ax === 'x') { S()[g.z[0]] = clamp(Math.round(g.size + dx * 0.45), g.z[1], g.z[2]); t = 'Tamanho ' + S()[g.z[0]] + '%'; }
+      else { let u = clamp(Math.round(g.up - dy * 0.45), -40, 40); if (Math.abs(u) < 3) u = 0; if (u === 0 && g.last !== 0) { try { navigator.vibrate && navigator.vibrate(6); } catch (_) { /* sem vibração */ } } g.last = u; S()[g.z[4]] = -u || 0; t = u ? `${Math.abs(u)}% ${u > 0 ? 'acima' : 'abaixo'}` : 'No centro'; }
+      this.read.textContent = t; this.draw(); (this.rows || []).forEach((r) => r.sync());
+    });
+    const up = (e) => { if (!g || g.id !== e.pointerId) return; const on = g.ax; g = null; p.classList.remove('on'); if (on) { Store.saveSettings(); this.marks(); } }; p.addEventListener('pointerup', up); p.addEventListener('pointercancel', up);
+  },
+  lin(n) { return `${n} ${n === 1 ? 'linha' : 'linhas'}`; },
+  /* desenha na medida da pauta da nota (mesma proporção da folha) e amplia */
+  draw() {
+    if (!this.live()) return; const E = Editor, S = this.S(), W = this.pv.clientWidth, H = this.pv.clientHeight, z = (this.pv.getBoundingClientRect().width / (W || 1)) * Math.min(3, devicePixelRatio || 1), cv = this.cv; if (!W) return;
+    if (cv.width !== Math.round(W * z) || cv.height !== Math.round(H * z)) { cv.width = Math.round(W * z); cv.height = Math.round(H * z); }
+    const k = this.k(), br = this.tab() === 'br', pg = E.note && E.note.pages[E.currentPageIndex()], rg = pg && E.ruledFor(pg), s = rg && rg.s > 0 ? rg.s : 32, sq = br ? Math.min(56, (H - 24) / (E.brOpt().lines + 1)) : 56, x0 = k === 'arrow' ? 40 : 18, y0 = 14, m = sq / s, ctx = cv.getContext('2d');
+    ctx.setTransform(z, 0, 0, z, 0, 0); ctx.fillStyle = '#fdfdfb'; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = '#d3dee5'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = x0 % sq; x < W; x += sq) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } for (let y = y0 % sq; y < H; y += sq) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    ctx.translate(x0, y0); ctx.scale(m, m); const c = { s, cx: s / 2, cy: s / 2, left: 0, rows: true, cols: true }, els = E.quickEls(k, c, E.SEQ[k] ? E.seqNext(k) : 0), sty = E.qkStyle(k), pen = S.tools.pen || {}; let y1 = Infinity, y2 = -Infinity, x2 = 0;
+    for (const e of els) { const b = elBBox(e); y1 = Math.min(y1, b.y); y2 = Math.max(y2, b.y + b.h); x2 = Math.max(x2, b.x + b.w); }
+    if (br && els.length) { const h = (s * E.quickOpt().hL) / 2, g = E.bracketGeom(s / 2 - h, s / 2 + h, y1, y2, s, 0), e0 = els[0];
+      drawElement(ctx, { type: 'shape', kind: 'path', pts: g.pts, rr: g.rr, color: sty.b.c === 'atalho' ? e0.color : sty.b.c || pen.color || '#111827', width: sty.b.w === 'atalho' ? e0.width : sty.b.w || pen.width || 2, fill: null }); }
+    for (const e of els) drawElement(ctx, e);
+    /* a escrita depois do atalho, com a cor e a grossura que a caneta vai ter */
+    const col = (sty.follow && sty.d.c) || pen.color || '#111827', wd = (sty.follow && (sty.d.w || sty.a.w)) || pen.width || 2, h = s * 0.62, by = s * 0.19; let x = Math.max(s * 1.08, x2 + s * 0.16);
+    for (const ch of 'rede privada') { if (ch === ' ') { x += h * 0.42; continue; } const G = E.strokeGlyph(ch); for (const L of G.P) { const pts = []; for (const [a, b] of L) pts.push(x + a * h, by + b * h, 0.5); drawElement(ctx, { type: 'stroke', tool: 'pen', pen: 'ball', color: col, width: wd, pts }); } x += (G.w + 0.14) * h; }
+  },
+
+  /* ----- peças ----- */
+  /* linha com o nome, −, a faixa, + e o valor; get/set na unidade mostrada (a altura aparece ao contrário da chave: + = para cima) */
+  sl(name, o) {
+    const val = el('span', { class: 'qu-v' }), f = (v) => (v - o.lo) / (o.hi - o.lo), put = (v) => { v = clamp(Math.round(v), o.lo, o.hi); if (v === o.get()) return; o.set(v); sync(); this.draw(); this.marks(); };
+    const tr = Pane.track(name, 0, (x) => put(o.lo + x * (o.hi - o.lo)), () => Store.saveSettings()), sync = () => { const v = o.get(); tr.set(f(v)); val.textContent = o.f(v); tr.setAttribute('aria-valuetext', o.f(v)); };
+    const st = (d) => { const b = Pane.btn(d < 0 ? 'minus' : 'plus', (d < 0 ? 'Diminuir ' : 'Aumentar ') + name.toLowerCase(), () => {}, 'qu-st'), stop = () => { clearTimeout(this._to); clearInterval(this._iv); Store.saveSettings(); };
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); clearInterval(this._iv); put(o.get() + d); this._to = setTimeout(() => { this._iv = setInterval(() => put(o.get() + d), 60); }, 400); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop); return b; };
+    const r = el('div', { class: 'qu-sl' }, el('span', {}, name), st(-1), tr, st(1), val); r.sync = sync; sync(); this.rows.push(r); return r;
+  },
+  key(name, key, lo, hi, def, f = (v) => v + '%') { this.keys.push([key, def]); return this.sl(name, { lo, hi, f, get: () => this.S()[key] ?? def, set: (v) => { this.S()[key] = v; } }); },
+  up(name, key, def) { this.keys.push([key, def]); return this.sl(name, { lo: -40, hi: 40, f: (v) => (v ? (v > 0 ? '+' : '−') + Math.abs(v) + '%' : 'centro'), get: () => -(this.S()[key] ?? def) || 0, set: (v) => { this.S()[key] = -v || 0; } }); },
+  chip(n, on, fn, title) { return el('button', { class: 'td-p', 'aria-pressed': String(!!on), title, onclick: fn }, n); },
+  seg(label, kids, cls = '') { return el('div', { class: 'np-seg qu-sg np-sc ' + cls, role: 'group', 'aria-label': label }, ...kids); },
+  /* guarda tudo o que a telinha mexe; devolve a função que põe de volta */
+  snap() {
+    const S = this.S(), n = Editor.note, g = S.quickGroupCur, cp = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))), o = {}, q = n && cp(n.qkPen); for (const k of QK_KEYS) if (S[k] !== undefined) o[k] = cp(S[k]);
+    return () => { if (S.quickGroupCur !== g && g) { (S.quickByGroup = S.quickByGroup || {})[g] = o; } else for (const k of QK_KEYS) { if (o[k] === undefined) delete S[k]; else S[k] = o[k]; }
+      if (n && Editor.note === n) { if (q === undefined) delete n.qkPen; else n.qkPen = q; Editor.markChanged(); } Store.saveSettings(); if (this.live()) this.render(); };
+  },
+  /* tamanhos guardados: tocar usa; tocar no que está em uso abre Renomear, Mover e Apagar */
+  presets(id, seed, label) {
+    const S = this.S(), P = (S.quickPresets = S.quickPresets || {}), sd = (S.quickPresetsSeeded = S.quickPresetsSeeded || {}), keys = this.keys.slice(), defs = Object.fromEntries(keys); if (seed && !sd[id]) { P[id] = [...seed, ...(P[id] || [])]; sd[id] = true; Store.saveSettings(); }
+    const L = () => P[id] || [], put = (x) => { P[id] = x; Store.saveSettings(); this.render(); }, is = (p) => Object.entries(p.v).every(([k, v]) => (S[k] ?? defs[k]) === v), nm = (p) => ({ P: 'Pequeno', M: 'Médio', G: 'Grande' }[p.name] || p.name);
+    const edit = (a, p) => { const l = L(), i = l.indexOf(p), mv = (d) => { const x = l.slice(); [x[i], x[i + d]] = [x[i + d], x[i]]; put(x); };
+      menu(a, [{ label: 'Renomear', icon: 'rename', run: async () => { const t = await askText('Nome', nm(p)); if (t) put(l.map((x) => (x === p ? { ...p, name: t.slice(0, 18) } : x))); } }, i > 0 ? { label: 'Mover para a esquerda', icon: 'arrowLeft', run: () => mv(-1) } : null, i < l.length - 1 ? { label: 'Mover para a direita', icon: 'chevRight', run: () => mv(1) } : null,
+        { label: 'Apagar', icon: 'trash', danger: true, run: () => { const u = this.snap(); put(l.filter((x) => x !== p)); Today.snack(`"${nm(p)}" apagado`, u); } }].filter(Boolean)); };
+    const row = this.seg(label, [...L().map((p) => { const b = this.chip(nm(p), is(p), () => { if (is(p)) return edit(b, p); Object.assign(S, p.v); Store.saveSettings(); this.rows.forEach((r) => r.sync()); this.draw(); this.marks(); hint('qkpre', 'Toque de novo para renomear, mover ou apagar'); }); b._is = () => is(p); return b; }),
+      Pane.btn('plus', 'Guardar os ajustes de agora', async () => { const t = await askText('Nome', ''); if (!t) return; const v = {}; for (const [k, d] of keys) v[k] = S[k] ?? d; put([...L(), { name: t.slice(0, 18), v }].slice(-12)); }, 'qu-add'), L().length ? null : el('span', { class: 'qu-gd' }, id === 'br' ? 'Guardar esta forma' : 'Guardar este tamanho')].filter(Boolean), 'qu-pre'); const g = row.querySelector('.qu-gd'); if (g) g.onclick = () => row.querySelector('.qu-add').click(); return row;
+  },
+  marks() { if (this.body) this.body.querySelectorAll('.qu-pre button').forEach((b) => { if (b._is) b.setAttribute('aria-pressed', String(b._is())); }); },
+  /* cores e grossuras de uma parte (a = atalho, s = sinal, d = escrita depois, b = colchete); alt = opções além das fixas */
+  look(pk, cur, altC, altW) {
+    const E = Editor, k = this.k(), set = (p, v) => { E.setQkPart(k, pk, p, v); this.render(true); }, cols = (UI.groupColors ? UI.groupColors() : []).slice(), cc = cur.c && cur.c !== 'atalho' ? cur.c.toLowerCase() : null; if (cc && !cols.some((c) => c.toLowerCase() === cc)) cols.unshift(cur.c);
+    const out = [el('div', { class: 'qu-cl np-sc', role: 'group', 'aria-label': 'Cor' }, ...cols.map((c) => el('button', { class: 'td-p', 'aria-label': 'Cor ' + c, 'aria-pressed': String(c.toLowerCase() === cc), onclick: () => set('c', c) }, el('i', { style: { background: c } }))))];
+    if (altW) { const ws = [...new Set((UI.widthList ? UI.widthList('pen') : []).map(Number).filter((x) => x > 0))]; if (cur.w > 0 && !ws.some((w) => Math.abs(w - cur.w) < 0.01)) ws.push(+cur.w); ws.sort((a, b) => a - b);
+      out.push(el('div', { class: 'qu-ws np-sc', role: 'group', 'aria-label': 'Grossura' }, ...ws.map((w) => el('button', { class: 'td-p', 'aria-pressed': String(typeof cur.w === 'number' && Math.abs(cur.w - w) < 0.01), onclick: () => set('w', w) }, el('i', { style: { height: clamp(w * 1.6, 1, 10) + 'px' } }), el('small', {}, String(Math.round(w * 10) / 10).replace('.', ',')))))); }
+    const ec = altC.map(([v, n]) => this.chip(n, (cur.c || null) === v, () => set('c', v))), ew = (altW || []).map(([v, n]) => this.chip(n, (cur.w || null) === v, () => set('w', v))); if (altC.length > 1) out.push(this.seg('Cor igual a', ec), this.seg('Grossura igual a', ew)); else out.push(this.seg('Igual a', [...ec, ...ew])); return out;
+  },
+  scope() { const E = Editor, k = this.k(), st = E.qkStyle(k), go = (v) => { E.setQkScope(k, v); this.render(true); }; return this.seg('Vale para', [this.chip('Em todas as notas', st.scope !== 'note', () => go(false)), this.chip('Só nesta', st.scope === 'note', () => go(true))]); },
+
+  /* ----- abas ----- */
+  nextRow() {
+    const E = Editor, k = this.k(), seq = E.SEQ[k], on = !!seq && this.tab() === 'size'; this.next.innerHTML = ''; this.next.classList.toggle('hidden', !on); if (!on) return; const n = E.seqNext(k), go = (v) => { E.setSeqNext(k, v); this.placed(); };
+    this.next.append(el('span', {}, 'Próximo'), n > 1 ? el('button', { class: 'td-p', onclick: () => { go(1); Today.snack('Contagem recomeçada', () => { E.setSeqNext(k, n); this.placed(); }); } }, 'Recomeçar') : null || '', Pane.btn('minus', 'Anterior', () => go(n - 1)), el('b', {}, E.seqStr(k, n)), Pane.btn('plus', 'Seguinte', () => go(n + 1)));
+  },
+  render(keep) {
+    if (!this.live()) return; const E = Editor, S = this.S(), k = this.k(), tab = this.tab(), seq = !!E.SEQ[k], b = this.body, sc = b.scrollTop, sx = keep ? [...b.querySelectorAll('.qu-cl,.qu-ws,.qu-sg')].map((x) => x.scrollLeft) : null, kd = S.hyphenDrop ?? 10; this.rows = []; this.keys = [];
+    this.title.textContent = this.name(k); const i = this.KINDS.findIndex((x) => x[0] === k); this.kinds.firstChild.style.transform = `translateX(${i * 100}%)`; this.kinds.querySelectorAll('button').forEach((x, j) => x.setAttribute('aria-selected', String(i === j)));
+    this.tabs.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.v === tab))); this.tip.textContent = tab === 'br' ? 'Arraste para esticar o colchete' : 'Arraste para mudar o tamanho e a altura'; this.pv.classList.toggle('br', tab === 'br'); this.pv.setAttribute('aria-label', 'Prévia: ' + this.tip.textContent.toLowerCase()); this.nextRow(); b.innerHTML = '';
+    if (tab === 'size') {
+      const z = this.SZ[k]; b.append(this.key('Tamanho', z[0], z[1], z[2], z[3]), this.up('Altura', z[4], z[4] === 'hyphenDrop' ? 10 : kd)); if (k === 'roman') b.append(this.key('Espaço', 'romanGap', 5, 80, 30)); if (k === 'arrow') b.append(this.key('Ponta', 'arrowHead', 4, 80, 18)); if (seq) this.keys.push(['romanSufSize', 100]);
+      b.append(this.presets(k, [['P', 5], ['M', 6], ['G', 7]].map(([n, j]) => ({ name: n, v: { [z[0]]: z[j] } })), 'Tamanhos guardados'));
+      if (seq) b.append(this.seg('Posição no quadrado', [['center', 'Centralizado'], ['left', 'À esquerda']].map(([v, n]) => this.chip(n, (S.seqAlign || 'center') === v, () => { S.seqAlign = v; Store.saveSettings(); this.render(true); }))));
+    } else if (tab === 'look') {
+      const st = E.qkStyle(k), suf = seq ? E.seqSuffix(k) : '', P = [['a', 'Atalho'], ...(seq ? [['s', { '.': 'Ponto', '-': 'Hífen', ')': 'Parêntese' }[suf] || 'Sinal']] : []), ['d', 'Escrita depois']]; if (!P.some(([x]) => x === this.part)) this.part = 'a'; const pt = this.part;
+      b.append(this.seg('Parte', P.map(([x, n]) => this.chip(n, pt === x, () => { this.part = x; this.render(); }))));
+      if (pt === 'a') { b.append(...this.look('a', st.a, [[null, 'Cor da caneta']], [[null, 'Grossura da caneta']]));
+        if (k === 'roman') b.append(this.seg('Letra', [['hand', 'Serifa única'], ['serif', 'Serifado'], ['sans', 'Sem serifa']].map(([v, n]) => this.chip(n, (S.romanStyle === 'serif' || S.romanStyle === 'sans' ? S.romanStyle : 'hand') === v, () => { S.romanStyle = v; Store.saveSettings(); this.render(true); }))), el('div', { class: 'np-links qu-all' }, el('button', { class: 'td-p', onclick: () => E.restyleRomansAsk() }, 'Usar esta letra nos romanos da nota'))); }
+      if (pt === 's') { const ex = E.seqStr(k, 1); b.append(this.seg('Sinal', [['.', ex + '.'], [')', ex + ')'], ['-', ex + ' -'], ['', 'Nenhum']].map(([v, n]) => this.chip(n, suf === v, () => { S[E.SEQ[k][2]] = v; Store.saveSettings(); this.render(true); })))); if (suf) b.append(this.key('Tamanho', 'romanSufSize', 10, 250, 100), this.key('Distância', 'romanSufGap', 0, 400, 100), ...this.look('s', st.s, [[null, 'Cor do atalho']])); }
+      if (pt === 'd') b.append(...this.look('d', st.d, [[null, 'Cor que estava']], [[null, 'Grossura do atalho']]));
+      const sw = el('button', { class: 'cf-sw', role: 'switch', 'aria-label': 'A caneta acompanha o atalho', 'aria-checked': String(st.follow), onclick: () => { E.setQkFollow(k, !E.qkStyle(k).follow); sw.setAttribute('aria-checked', String(E.qkStyle(k).follow)); this.draw(); } }, el('i', {}, el('i')));
+      b.append(el('div', { class: 'qu-sw' }, el('span', {}, 'A caneta acompanha o atalho'), sw), this.scope());
+    } else {
+      const st = E.qkStyle(k); b.append(this.key('Altura', 'brLines', 1, 8, 2, (v) => v + ' lin.'), this.key('Ponta', 'brTip', 20, 400, 100), this.key('Curva', 'brCurve', 0, 60, BR_CURVE, (v) => (v ? v + '%' : 'reto'))); 
+      b.append(...this.look('b', st.b, [[null, 'Cor da caneta'], ['atalho', 'Cor do atalho']], [[null, 'Grossura da caneta'], ['atalho', 'Grossura do atalho']]), this.scope(), this.key('Começo', 'brTop', 0, 90, 22), this.up('Fim', 'bracketDrop', kd), this.presets('br', null, 'Formas guardadas'));
+    }
+    b.scrollTop = keep ? sc : 0; b.querySelectorAll('.qu-cl,.qu-ws,.qu-sg').forEach((x, j) => { if (sx && sx[j]) x.scrollLeft = sx[j]; else { const o = x.querySelector('[aria-pressed=true]'); if (o && o.offsetLeft + o.offsetWidth > x.clientWidth) x.scrollLeft = o.offsetLeft - x.clientWidth / 2; } });
+    this.draw();
+  },
+  /* volta ao padrão o que está na aba aberta */
+  reset() {
+    const E = Editor, S = this.S(), k = this.k(), tab = this.tab(), u = this.snap(), what = { size: 'Tamanho', look: 'Estilo', br: 'Colchete' }[tab];
+    if (tab === 'size') { for (const [x] of this.keys) delete S[x]; if (E.SEQ[k]) delete S.seqAlign; }
+    else if (tab === 'look') { const ps = E.SEQ[k] ? ['a', 's', 'd'] : ['a', 'd']; for (const p of ps) { E.setQkPart(k, p, 'c', null); if (p !== 's') E.setQkPart(k, p, 'w', null); } E.setQkFollow(k, false); if (E.SEQ[k]) for (const x of [E.SEQ[k][2], 'romanSufSize', 'romanSufGap']) delete S[x]; if (k === 'roman') delete S.romanStyle; }
+    else { for (const x of this.BRK) delete S[x]; E.setQkPart(k, 'b', 'c', null); E.setQkPart(k, 'b', 'w', null); }
+    Store.saveSettings(); this.render(true); Today.snack(`${what} no padrão`, u);
+  },
+};

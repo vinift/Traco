@@ -132,6 +132,7 @@ const Nav = {
     if (ed) {
       if (Editor.editingId) { Editor.commitText(); Editor.requestRender(); return true; }
       if (UI.panelOpen) { UI.closePanel(); return true; }
+      if (Editor._qk) { Editor.closeQuick(); return true; } /* v2.36: atalhos rápidos */
       if (Editor.sel) { Editor.sel = null; Editor.updateSelBar && Editor.updateSelBar(); Editor.requestRender(); return true; }
       App.closeNote(); return true;
     }

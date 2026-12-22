@@ -498,7 +498,7 @@ const Focus = {
   initTopTap() {
     if (this._topTap) return; this._topTap = true;
     this.ed().addEventListener('pointerdown', (e) => {
-      const ed = this.ed(); if (e.pointerType !== 'touch') return;
+      const ed = this.ed(); if (e.pointerType !== 'touch' || (e.target.closest && e.target.closest('.qu,#tqPin'))) return; /* v2.36: o que fica por cima das barras (atalhos, enunciado preso) recebe o próprio toque */
       const bar = document.querySelector('#editor .ch-topright') || document.querySelector('#editor .ch-topleft'), lim = bar ? bar.getBoundingClientRect().bottom + 14 : 90;
       if (e.clientY > lim) return;
       if (ed.classList.contains('immersive')) { /* v1.36.1: na tela cheia, um toque (sem arrastar) no topo também sai dela — menos no tempo/relógio e no botão do canto */

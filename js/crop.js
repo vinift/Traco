@@ -592,9 +592,9 @@ Object.assign(Editor, {
       list.append(el('label', { class: 'stamp-rec-row' }, rb, el('div', {}, cv, el('small', {}, `${p.n} nesta nota · ${info}`))));
     });
     const shared = kind === 'num' || kind === 'alpha' ? ' Tamanho, altura e distância do sinal são os mesmos do número, da letra e do romano.' : '';
-    const ok = await openModal({ title: `Recuperar padrão: ${nm}`, body: el('div', {}, el('p', { class: 'muted' }, `Padrões encontrados nesta nota (o mais usado primeiro). O escolhido vira o ajuste do atalho, com cor e espessura.${shared}`), list),
-      buttons: [{ label: 'Cancelar', value: false }, { label: 'Usar este padrão', cls: 'primary', value: true }] });
-    if (!ok || !cur) return; this.qkLearnApply(cur); toast('Padrão recuperado', 2200); if (after) after();
+    const ok = await openModal({ title: `Copiar desta nota: ${nm}`, body: el('div', {}, el('p', { class: 'muted' }, `Como ele já aparece nesta nota (o mais usado primeiro). O escolhido vira o ajuste do atalho, com cor e espessura.${shared}`), list),
+      buttons: [{ label: 'Cancelar', value: false }, { label: 'Usar este', cls: 'primary', value: true }] });
+    if (!ok || !cur) return; this.qkLearnApply(cur); toast('Ajustes copiados', 2200); if (after) after();
   },
   /* v0.41 hífen rápido / v0.44 tópico rápido (chamados também pelo toque duplo) */
   placeHyphen(p) { return this.quickPlace('hyphen', p); },
@@ -663,148 +663,11 @@ Object.assign(Editor, {
     if (ch === 'L') { L.push([-0.16, 0, -0.16, 1], [-0.16, 1, 0.16, 1], [0.16, 1, 0.16, 0.8]); serif(-0.16, 0); return { L, w: 0.32 }; }
     return { L, w: 0.4 };
   },
-  /* ===== v0.45/v0.46: telinha do atalho rápido (botão da caneta 'hyphen') — canto inferior direito =====
-     Escolhe hífen / tópico / romano (S.quickKind, salvo); prévia ao vivo num pedaço de grade com a caneta atual; ajustes do atalho
-     escolhido (os mesmos das Configurações) em "Ajustes" (S.quickAdj aberto/fechado). Enquanto aberta, o próximo toque da ponta
-     da caneta na folha coloca o atalho. */
-  openQuick() {
-    this.qkSync(); this.closeQuick(); const S = Store.settings, box = el('div', { class: 'qk-panel' });
-    const pv = el('canvas', { class: 'qk-prev' }), PW = 220, dpr = Math.min(3, devicePixelRatio || 1);
-    const preview = () => {
-      const br = S.quickTab === 'br', PH = br ? 64 + 44 * Math.min(4, this.brOpt().lines + 0.6) : 64; /* v0.56: com a seção do colchete aberta, mostra o colchete embaixo */
-      if (pv.height !== Math.round(PH * dpr)) { pv.width = PW * dpr; pv.height = Math.round(PH * dpr); pv.style.width = PW + 'px'; pv.style.height = PH + 'px'; }
-      const ctx = pv.getContext('2d'), k = S.quickKind || 'hyphen', sq = 44; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, PW, PH);
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PW, PH); ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1; const x0 = 18, y0 = 10;
-      for (let x = x0 - sq; x < PW; x += sq) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, PH); ctx.stroke(); }
-      for (let y = y0; y < PH; y += sq) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(PW, y + 0.5); ctx.stroke(); }
-      ctx.fillStyle = UI_ACCA(.08); ctx.fillRect(x0, y0, sq, sq);
-      const c = { s: sq, cx: x0 + sq / 2, cy: y0 + sq / 2, left: x0, rows: true, cols: true }, k2 = sq / 40;
-      const n = this.SEQ[k] ? this.seqNext(k) : 0, els = this.quickEls(k, c, n); let y1 = Infinity, y2 = -Infinity;
-      for (const e of els) { const bb = elBBox(e); y1 = Math.min(y1, bb.y); y2 = Math.max(y2, bb.y + bb.h); }
-      if (br && els.length) { const h = (sq * this.quickOpt().hL) / 2, gm = this.bracketGeom(c.cx - h, c.cx + h, y1, y2, sq, y0), bs = this.brStyle(k), pen = S.tools.pen || {}, e0 = els[0];
-        drawElement(ctx, { type: 'shape', kind: 'path', pts: gm.pts, rr: gm.rr, color: bs.c ? e0.color : pen.color || '#111827', width: Math.max(1, (bs.wn || (bs.w ? e0.width : pen.width || 2)) * k2), fill: null }); }
-      for (const e of els) { e.width = Math.max(1, e.width * k2); drawElement(ctx, e); }
-    };
-    const pct = (v) => (v === 0 ? 'no centro' : v < 0 ? Math.abs(v) + '% p/ cima' : v + '% p/ baixo');
-    /* v0.47.6: ajuste fino — linha com − / número (digitável) / + de 1 em 1 (segurar repete) e texto explicando; as chaves usadas
-       ficam em `qkKeys` para as predefinições */
-    let qkKeys = [];
-    const sl = (label, key, min, max, def, fmt) => {
-      qkKeys.push([key, def]);
-      const cur = () => S[key] ?? def, desc = el('small', { class: 'qk-desc' }, fmt(cur()));
-      const inp = el('input', { type: 'number', class: 'qk-val', min, max, step: 1, value: cur(), inputmode: 'numeric' });
-      const set = (v) => { v = clamp(Math.round(+v || 0), min, max); S[key] = v; Store.saveSettings(); inp.value = v; desc.textContent = fmt(v); preview(); };
-      inp.addEventListener('change', () => set(inp.value));
-      const stepBtn = (d, t) => { const b = el('button', { class: 'qk-step', title: d < 0 ? 'Diminuir' : 'Aumentar' }, t); let to = 0, iv = 0; const stop = () => { clearTimeout(to); clearInterval(iv); };
-        b.addEventListener('pointerdown', (e) => { e.preventDefault(); set(cur() + d); to = setTimeout(() => { iv = setInterval(() => set(cur() + d), 70); }, 420); });
-        for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop); return b; };
-      return el('div', { class: 'qk-field' }, el('span', { class: 'qk-flab' }, label), stepBtn(-1, '−'), inp, stepBtn(1, '+'), desc);
-    };
-    /* predefinições: Pequeno/Médio/Grande (só o tamanho principal), Padrão (apaga os ajustes do atalho) e as do usuário (S.quickPresets[tipo]) */
-    const QP = { hyphen: ['hyphenLen', 18, 25, 40], bullet: ['bulletSize', 20, 30, 45], arrow: ['arrowLen', 50, 70, 100], box: ['boxSize', 40, 55, 75], roman: ['romanSize', 35, 50, 70], num: ['romanSize', 35, 50, 70], alpha: ['romanSize', 35, 50, 70] };
-    /* v1.2.0: lista de predefinições editável — tocar aplica; ✎ liga a edição com ‹ › (mover) e ✕ (apagar). P/M/G viraram itens comuns
-       da lista (semeados uma vez em S.quickPresets[tipo]); o colchete usa S.quickPresets.br. "Padrão" e "+ Salvar" ficam fixos. */
-    const presetList = (id, list0, keys, redraw, label, fixed, seed) => {
-      const P = (S.quickPresets = S.quickPresets || {}), seeded = (S.quickPresetsSeeded = S.quickPresetsSeeded || {});
-      if (seed && !seeded[id]) { P[id] = [...seed, ...(P[id] || [])]; seeded[id] = true; Store.saveSettings(); }
-      const my = P[id] || [], ed = (this._qkEd = this._qkEd || {}), editing = !!ed[id];
-      const chip = (lb, on, fn, title) => el('button', { class: 'qk-chip qk-pre' + (on ? ' on' : ''), title, onclick: fn }, lb);
-      const cur = (kk, d) => S[kk] ?? d, defs = Object.fromEntries(keys);
-      const isOn = (v) => Object.entries(v).every(([kk, val]) => cur(kk, defs[kk]) === val);
-      const apply = (v) => { for (const [kk, val] of Object.entries(v)) S[kk] = val; Store.saveSettings(); redraw(); };
-      const save = (L) => { P[id] = L; Store.saveSettings(); redraw(); };
-      const out = [...fixed(chip)];
-      my.forEach((pr, i) => {
-        if (!editing) return out.push(chip(pr.name, isOn(pr.v), () => apply(pr.v), 'Aplicar'));
-        const mv = (d) => { const L = my.slice(), j = i + d; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; save(L); };
-        out.push(el('span', { class: 'qk-mine editing' }, el('button', { class: 'qk-mv', title: 'Mover para a esquerda', disabled: i === 0, onclick: () => mv(-1) }, '‹'), el('b', {}, pr.name),
-          el('button', { class: 'qk-mv', title: 'Mover para a direita', disabled: i === my.length - 1, onclick: () => mv(1) }, '›'),
-          el('button', { class: 'qk-del', title: 'Apagar predefinição', onclick: () => save(my.filter((x) => x !== pr)) }, '✕')));
-      });
-      if (!editing) out.push(chip('+ Salvar', false, async () => { const name = await askText('Nome da predefinição', ''); if (!name) return; const v = {}; for (const [kk, d] of keys) v[kk] = cur(kk, d); save([...my, { name: name.slice(0, 18), v }].slice(-12)); }, 'Guardar os ajustes atuais com um nome'));
-      if (my.length) out.push(chip(editing ? '✓ Pronto' : '✎', editing, () => { ed[id] = !editing; redraw(); }, editing ? 'Terminar de editar' : 'Mover ou apagar predefinições'));
-      return el('div', { class: 'qk-row qk-presets' }, el('span', {}, label), ...out);
-    };
-    const presetsRow = (k, redraw) => {
-      const q = QP[k], keys = qkKeys.slice();
-      return presetList(k, null, keys, redraw, 'Tamanhos', (chip) => [chip('Padrão', false, () => { for (const [kk] of keys) delete S[kk]; Store.saveSettings(); redraw(); }, 'Volta todos os ajustes deste atalho ao padrão')],
-        [{ name: 'P', v: { [q[0]]: q[1] } }, { name: 'M', v: { [q[0]]: q[2] } }, { name: 'G', v: { [q[0]]: q[3] } }]);
-    };
-    /* v1.4.0: telinha em abas (pedido: estava confusa). Em cima, sempre: tipo, prévia, próximo número e Fixar; embaixo, uma aba por vez
-       (S.quickTab): Tamanho (predefinições + medidas), Cor e traço, Número e sinal (só tipos com contagem) e Colchete. Nada saiu. */
-    const draw = () => {
-      const k = S.quickKind || 'hyphen', chip = (label, on, fn, title) => el('button', { class: 'qk-chip' + (on ? ' on' : ''), title, onclick: fn }, label);
-      const KINDS = [['hyphen', '— Hífen'], ['bullet', '○ Tópico'], ['roman', 'IV Romano'], ['num', '1. Número'], ['alpha', 'a) Letra'], ['arrow', '→ Seta'], ['box', '☐ Caixa']];
-      const kinds = el('div', { class: 'qk-kinds' }, ...KINDS.map(([v, lb]) => chip(lb, k === v, () => { S.quickKind = v; Store.saveSettings(); draw(); })));
-      const pin = !!this._qkPin, seq = !!this.SEQ[k];
-      const pinBtn = el('button', { class: 'qk-pin' + (pin ? ' on' : ''), title: 'Fixar: colocar vários seguidos sem fechar a telinha', onclick: () => { this._qkPin = !pin; draw(); } }, pin ? '📌 Fixada' : '📌 Fixar');
-      const grp = typeof UI !== 'undefined' && UI.group ? UI.group() : null;
-      const kids = [el('div', { class: 'qk-head' }, el('b', {}, 'Atalho rápido'), grp ? el('small', { class: 'qk-grp', title: 'Os ajustes dos atalhos são guardados por grupo de caneta' }, grp.name) : null, pinBtn, el('button', { class: 'qk-x', title: 'Fechar', onclick: () => this.closeQuick() }, '✕')), kinds, pv];
-      if (seq) { const n = this.seqNext(k), max = this.SEQ[k][1];
-        kids.push(el('div', { class: 'qk-row qk-num' }, el('span', {}, 'Próximo'), chip('−', false, () => { this.setSeqNext(k, n - 1); draw(); }), el('b', { class: 'qk-rn' }, this.seqStr(k, n) + this.seqSuffix(k)), chip('+', false, () => { this.setSeqNext(k, Math.min(max, n + 1)); draw(); }), chip('Recomeçar', false, () => { this.setSeqNext(k, 1); draw(); }, 'Volta para o primeiro'))); }
-      const TABS = [['size', 'Tamanho'], ['look', 'Estilo'], ...(seq ? [['sign', 'Sinal']] : []), ['br', 'Colchete']];
-      let tab = S.quickTab; if (!TABS.some(([v]) => v === tab)) tab = 'size';
-      const tabs = el('div', { class: 'qk-tabs' }, ...TABS.map(([v, lb]) => el('button', { class: 'qk-tab' + (tab === v ? ' on' : ''), onclick: () => { S.quickTab = v; Store.saveSettings(); draw(); } }, lb)));
-      const body = el('div', { class: 'qk-adj qk-tabbody' }), info = (t) => el('p', { class: 'qk-info' }, t); qkKeys = [];
-      const colorRow = (label, cur, setFn, noneLabel, noneTitle) => el('div', { class: 'qk-row qk-cols' }, el('span', {}, label), chip(noneLabel, !cur, () => { setFn(null); draw(); }, noneTitle),
-        ...(UI.groupColors ? UI.groupColors() : []).slice(0, 9).map((cc) => el('button', { class: 'qk-dot' + (cur && cur.toLowerCase() === cc.toLowerCase() ? ' on' : ''), title: cc, style: { background: cc }, onclick: () => { setFn(cc); draw(); } })));
-      if (tab === 'size') {
-        body.append(info(seq ? 'Altura das letras, posição no quadrado e espaço entre elas. As predefinições guardam também o tamanho do sinal.' : 'Tamanho do atalho e altura dentro do quadrado da pauta.'));
-        if (k === 'hyphen') body.append(sl('Comprimento', 'hyphenLen', 5, 90, 25, (v) => v + '%'), sl('Altura', 'hyphenDrop', -40, 40, 10, pct));
-        else if (k === 'bullet') body.append(sl('Tamanho', 'bulletSize', 5, 90, 30, (v) => v + '%'), sl('Altura', 'bulletDrop', -40, 40, S.hyphenDrop ?? 10, pct));
-        else if (k === 'arrow') body.append(sl('Comprimento', 'arrowLen', 20, 160, 70, (v) => v + '%'), sl('Ponta', 'arrowHead', 4, 80, 18, (v) => v + '% do quadrado'), sl('Altura', 'arrowDrop', -40, 40, S.hyphenDrop ?? 10, pct));
-        else if (k === 'box') body.append(sl('Tamanho', 'boxSize', 15, 95, 55, (v) => v + '%'), sl('Altura', 'boxDrop', -40, 40, S.hyphenDrop ?? 10, pct));
-        if (seq) { body.append(sl('Tamanho', 'romanSize', 15, 95, 50, (v) => v + '%'), sl('Altura', 'romanDrop', -40, 40, S.hyphenDrop ?? 10, pct)); if (k === 'roman') body.append(sl('Espaço entre letras', 'romanGap', 5, 80, 30, (v) => v + '%')); qkKeys.push(['romanSufSize', 100]); }
-        body.insertBefore(presetsRow(k, draw), body.children[1]);
-        body.append(el('div', { class: 'qk-row' }, el('span', {}, 'Nesta nota'), chip('Recuperar padrão', false, () => this.qkLearnAsk(k, draw), 'Lê os atalhos deste tipo já colocados nesta nota e volta os ajustes para o padrão que eles usam'))); /* v2.12 */
-      } else if (tab === 'look') {
-        /* v1.91: aba "Estilo" — atalho, escrita depois e colchete, cada um com cor e espessura, para todas as notas ou só nesta (pedido: o
-           painel repetia espessura em 3 lugares e o padrão da nota não tinha cor) */
-        const st = this.qkStyle(k), canNote = !!(this.QKP[k] && this.note), onNote = st.scope === 'note', nm = this.QKN[k] ? this.QKN[k][0] : 'Atalho';
-        const ws = [...new Set((UI.widthList ? UI.widthList('pen') : []).map(Number).filter((x) => x > 0))].sort((a, b) => a - b).slice(0, 12);
-        for (const x of [st.a.w, st.d.w, st.b.w]) if (x > 0 && !ws.some((y) => Math.abs(y - x) < 0.01)) ws.push(x); ws.sort((a, b) => a - b);
-        const cols = (UI.groupColors ? UI.groupColors() : []).slice(0, 9);
-        const part = (label, pk, cur, alt) => { /* alt = [valor, rótulo, dica] das opções "caneta"/"do atalho"/"manter" */
-          const crow = el('div', { class: 'qk-srow' }, el('small', {}, 'cor'), ...alt.c.map(([v, lb, t]) => chip(lb, (cur.c || null) === v, () => { this.setQkPart(k, pk, 'c', v); draw(); }, t)),
-            ...cols.map((cc) => el('button', { class: 'qk-dot' + (cur.c && cur.c !== 'atalho' && cur.c.toLowerCase() === cc.toLowerCase() ? ' on' : ''), title: cc, style: { background: cc }, onclick: () => { this.setQkPart(k, pk, 'c', cc); draw(); } })));
-          const wrow = !alt.w ? null : el('div', { class: 'qk-srow' }, el('small', {}, 'espessura'), ...alt.w.map(([v, lb, t]) => chip(lb, (cur.w || null) === v, () => { this.setQkPart(k, pk, 'w', v); draw(); }, t)),
-            ...ws.map((w) => { const bt = chip('', typeof cur.w === 'number' && Math.abs(cur.w - w) < 0.01, () => { this.setQkPart(k, pk, 'w', w); draw(); }, String(w).replace('.', ',') + ' px'); bt.classList.add('qk-w'); bt.append(el('i', { style: { height: Math.max(1, Math.min(8, w)) + 'px' } }), el('small', {}, String(Math.round(w * 10) / 10).replace('.', ','))); return bt; }));
-          return el('div', { class: 'qk-part' }, el('b', {}, label), crow, alt.w ? wrow : null);
-        };
-        body.append(
-          canNote ? el('div', { class: 'qk-row qk-scope' }, el('span', {}, 'Vale para'), chip('Todas as notas', !onNote, () => { this.setQkScope(k, false); draw(); }, 'Os ajustes valem em todas as notas (guardados por grupo de caneta)'), chip('📒 Só nesta nota', onNote, () => { this.setQkScope(k, true); draw(); }, 'Ajustes só desta nota — ex.: hífen grosso para títulos aqui')) : null,
-          info(onNote ? 'Só nesta nota. "caneta" = o que estiver na caneta na hora.' : 'Em todas as notas. "caneta" = o que estiver na caneta na hora.'),
-          part(nm, 'a', st.a, { c: [[null, 'caneta', 'Cor da caneta']], w: [[null, 'caneta', 'Espessura da caneta']] }),
-          seq ? part('Sinal (. ) -)', 's', st.s, { c: [[null, 'do atalho', 'Mesma cor do número/letra']] }) : null,
-          part('Escrita depois', 'd', st.d, { c: [[null, 'manter', 'A caneta continua com a cor que estava']], w: [[null, 'a do atalho', 'Mesma espessura do atalho']] }),
-          part('Colchete', 'b', st.b, { c: [[null, 'caneta', 'Cor da caneta'], ['atalho', 'do atalho', 'Mesma cor do atalho']], w: [[null, 'caneta', 'Espessura da caneta'], ['atalho', 'do atalho', 'Mesma espessura do atalho']] }),
-          el('label', { class: 'qk-note-sw' }, el('input', { type: 'checkbox', checked: st.follow, onchange: (ev) => { this.setQkFollow(k, ev.target.checked); draw(); } }), el('span', {}, `A caneta acompanha: depois ${this.QKN[k] ? this.QKN[k][1] : 'do atalho'} fica com a cor e a espessura da "Escrita depois"; depois do colchete, com as dele`)));
-      } else if (tab === 'sign') {
-        const suf = this.seqSuffix(k), ex = this.seqStr(k, 1);
-        body.append(info('O que vem depois do número ou da letra, e onde ele começa no quadrado.'),
-          el('div', { class: 'qk-row' }, el('span', {}, 'Depois'), ...[['', 'nada'], ['.', ex + '.'], ['-', ex + ' -'], [')', ex + ')']].map(([v, lb]) => chip(lb, suf === v, () => { S[this.SEQ[k][2]] = v; Store.saveSettings(); draw(); }))),
-          el('div', { class: 'qk-row' }, el('span', {}, 'Posição'), ...[['center', 'Centralizado', 'No meio do quadrado (largo demais → começa na borda e cresce p/ direita)'], ['left', 'À esquerda', 'Começa na borda esquerda do quadrado']].map(([v, lb, t]) => chip(lb, (S.seqAlign || 'center') === v, () => { S.seqAlign = v; Store.saveSettings(); draw(); }, t))));
-        if (k === 'roman') body.append(el('div', { class: 'qk-row' }, el('span', {}, 'Manuscrito'), ...[['hand', 'Serifa única', 'Uma barra em cima e outra embaixo do número inteiro'], ['serif', 'Serifado', 'Serifa em cada letra'], ['sans', 'Sem serifa', 'Só os traços']].map(([v, lb, t]) => chip(lb, (S.romanStyle === 'serif' || S.romanStyle === 'sans' ? S.romanStyle : 'hand') === v, () => { S.romanStyle = v; Store.saveSettings(); draw(); }, t))),
-          el('div', { class: 'qk-row' }, el('span', {}, 'Nesta nota'), chip('Aplicar a todos', false, () => this.restyleRomansAsk(), 'Troca o estilo (e o espaço entre letras e a distância do sinal) de todos os números romanos desta nota pelo escolhido acima'), chip('Recuperar padrão', false, () => this.romanLearnAsk(draw), 'Lê os números romanos desta nota e volta os ajustes do atalho para o padrão que eles usam')));
-        body.append(sl('Tamanho do sinal (ponto, hífen, parêntese)', 'romanSufSize', 10, 250, 100, (v) => v + '%'), sl('Distância do sinal até o número', 'romanSufGap', 0, 400, 100, (v) => v + '%'));
-      } else {
-        const BRK = ['brCurve', 'brTop', 'brLines', 'bracketDrop', 'brTip'], bs = this.brStyle(k);
-        body.append(info('Forma do colchete criado com toque duplo da caneta em cima do atalho. Cor e espessura dele ficam na aba Estilo.'),
-          presetList('br', null, [['brCurve', BR_CURVE], ['brTop', 22], ['brLines', 2], ['bracketDrop', S.hyphenDrop ?? 10], ['brTip', 100]], draw, 'Forma', (c) => [c('Padrão', BRK.every((x) => S[x] == null), () => { for (const x of BRK) delete S[x]; Store.saveSettings(); draw(); }, 'Volta ao colchete padrão')]),
-          sl('Curvatura', 'brCurve', 0, 60, BR_CURVE, (v) => (v === 0 ? 'canto reto' : v + '% do quadrado (até o tamanho da ponta)')),
-          sl('Início', 'brTop', 0, 90, 22, (v) => v + '% abaixo da linha'),
-          sl('Comprimento', 'brLines', 1, 8, 2, (v) => v + (v === 1 ? ' linha' : ' linhas') + ' para baixo'),
-          sl('Fim', 'bracketDrop', -40, 40, S.hyphenDrop ?? 10, pct),
-          sl('Ponta', 'brTip', 20, 400, 100, (v) => v + '% (100 = até o fim do hífen)'));
-      }
-      kids.push(tabs, body, el('small', { class: 'qk-hint' + (pin ? ' pin' : '') }, pin ? 'Fixada: cada toque da caneta coloca um. Toque em ✕ para voltar a escrever.' : 'Toque no quadrado com a caneta'));
-      box.innerHTML = ''; box.append(...kids.filter(Boolean)); preview();
-    };
-    this._qkDraw = draw;
-    draw(); $('#editor').append(box); this._qk = box; this._hyArm = { t: performance.now(), panel: true };
-  },
-  closeQuick() { if (this._qk) { this._qk.remove(); this._qk = null; } this._qkPin = false; if (this._hyArm && this._hyArm.panel) this._hyArm = null; },
-  /* v0.47: fixada (_qkPin, botão 📌 — vale só enquanto a telinha está aberta) → continua aberta e armada depois de colocar */
+  /* v2.36.0: a telinha do atalho rápido (botão da caneta 'hyphen') está em js/quick.js (QuickUI). Enquanto aberta, o próximo toque da
+     ponta da caneta na folha coloca o atalho escolhido (S.quickKind). */
+  openQuick() { QuickUI.open(); },
+  closeQuick() { if (this._qk) { this._qk = null; QuickUI.close(); } this._qkPin = false; this._qkDraw = null; if (this._hyArm && this._hyArm.panel) this._hyArm = null; },
+  /* v0.47: fixada (_qkPin, alfinete — vale só enquanto a telinha está aberta) → continua aberta e armada depois de colocar */
   placeQuick(p) { const k = Store.settings.quickKind || 'hyphen'; if (!this._qkPin) { this.closeQuick(); return this.quickPlace(k, p); } const ok = this.quickPlace(k, p); this._hyArm = { t: performance.now(), panel: true }; if (this._qkDraw) this._qkDraw(); return ok; },
   /* ===== v0.49: seleção rápida de palavras com o dedo (ferramenta caneta) =====
      Palavras = linhas de `OCR.groupLines` (só tinta da caneta, sem itens travados) quebradas onde o vão horizontal passa de

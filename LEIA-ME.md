@@ -153,6 +153,17 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.36.0
+
+- **Atalhos rápidos com o visual novo.** O botão da caneta abre a telinha com os sete sinais em cima (hífen, tópico, romano, número, letra, seta e caixa) e uma prévia grande com a cor e a grossura de verdade, também da escrita que vem depois.
+- **Ajuste direto na prévia.** Arraste para os lados para mudar o tamanho e para cima ou para baixo para mudar a altura. No Colchete, o mesmo gesto estica e muda a ponta.
+- **Três partes: Tamanho, Estilo e Colchete.** O sinal (ponto, parêntese, hífen) e a letra dos romanos agora ficam em Estilo.
+- **Tamanhos guardados.** Toque para usar; toque de novo no que está em uso para renomear, mover ou apagar.
+- **Arraste a telinha pelo título** para o outro lado da tela, se ela estiver cobrindo onde você quer escrever. Ela lembra o lado.
+- **"Voltar ao padrão"** vale para a parte aberta e tem "Desfazer". **"Copiar desta nota"** é o antigo "Recuperar padrão".
+- O "voltar" do tablet fecha a telinha sem sair da nota.
+- Correção: logo depois de escrever, o primeiro toque do dedo no cartão do enunciado preso não era aceito.
+
 ## Novidades da v2.35.0
 
 - **Caderno de questões novo.** Folha contínua, sem caixas nem emojis: assunto e prova no alto, Certo e Errado grandes, e à direita Termos (só o ícone), Dúvida e Rascunho. Depois de responder, o resultado aparece embaixo com o gabarito, quando a questão volta, o Comentário da aula e o Refazer (só o ícone, com "Desfazer").
