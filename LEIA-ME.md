@@ -153,6 +153,16 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.30.0
+- **Tela Pastas nova, a "estante":** as pastas principais (PF, Direito, Outros…) aparecem como nomes grandes em cima; é só tocar para trocar. Embaixo ficam as pastas grandes, "Abertas por último" e as notas soltas daquela pasta. A lista lateral saiu.
+- **Trocar de matéria com um toque:** dentro de uma matéria, as outras aparecem numa fileira logo abaixo dos nomes. Tocar no nome da pasta principal volta à estante.
+- **Segurar para selecionar:** segure uma nota, uma pasta ou um nome de cima e aparece uma barra embaixo com Mover, Renomear, Capa ou Cor, Ao lado, Mais e Excluir. Toque em outras para somar.
+- **Excluir com "Desfazer":** o aviso fica alguns segundos na tela (o que foi excluído continua 30 dias na Lixeira).
+- **Botões em cima:** Novo (nota, pasta, matéria, PDF…), Questões (dentro de uma matéria: do TEC ou das aulas) e ⋮ (ordenar, selecionar, com marcadores, lixeira).
+- **Volta onde você estava:** a aba reabre na última pasta usada e na mesma altura da rolagem.
+- **Ordem dos nomes:** as pastas que têm matérias vêm primeiro. Para mudar: segure o nome → Mais → "Colocar em primeiro".
+- Notas fora de qualquer pasta aparecem no nome "Sem pasta". As capas dos cadernos usam desenhos do app no lugar dos emojis (se você escolheu um emoji em "Capa", ele continua). Saiu só o botão de alternar grade/lista.
+
 ## Novidades da v2.29.0
 - **Tela inicial nova, a "Hoje":** uma linha por matéria com os botões Estudar, Questões e Revisar, quanto falta no título ("3 horas para hoje") e uma barra com a cor de cada matéria. A próxima tarefa fica destacada; o que terminou vira "Feito" ✓.
 - **Cronômetro grande:** com o cronômetro em uso, ele toma o lugar do título, com um botão grande de pausar. O botão da matéria em andamento abre a nota de novo. Nas outras telas (Pastas, Relatório, IA) o tempo e o pausar ficam no topo.

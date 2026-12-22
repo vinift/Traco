@@ -64,7 +64,7 @@ const PdfOpen = {
       if (mode === 'new') {
         const note = newNote({ title: (box._name ?? title0).trim() || title0, folderId: folder, mode: 'pages', template: { ...Store.settings.template, type: 'blank' } });
         note.pages = pages; await Store.putNote(note);
-        Library.folder = folder; Library.view = 'home'; await App.openNote(note.id);
+        Library.folder = folder; Library.atRoot = !folder; Library.view = 'home'; await App.openNote(note.id);
       } else {
         let first;
         if (Editor.note && Editor.note.id === target) { first = Editor.note.pages.length; Editor.recPages(() => Editor.note.pages.push(...pages)); Editor.afterPagesChanged(); }

@@ -1,9 +1,9 @@
 'use strict';
 /* ===== Biblioteca de notas e pastas ===== */
 const FOLDER_COLORS = ['#7c3aed', '#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#0891b2', '#db2777', '#92400e', '#65a30d', '#4b5563', '#0f766e', '#9333ea'];
-const folderSvg = (c) => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 20a8 8 0 0 1 8-8h22a6 6 0 0 1 4.6 2.2L46 20h40a8 8 0 0 1 8 8v56a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8Z" fill="${c}"/><path d="M6 32a6 6 0 0 1 6-6h76a6 6 0 0 1 6 6v52a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8Z" fill="${c}" style="filter:brightness(1.14)"/><path d="M58 30h30" stroke="rgba(0,0,0,.45)" stroke-width="3.5" stroke-linecap="round"/></svg>`;
+const folderSvg = (c) => `<svg viewBox="0 0 52 42" aria-hidden="true"><path d="M4 0h14a4 4 0 0 1 3 1.4L25 6h23a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" fill="${c}" style="filter:brightness(.8)"/><path d="M0 14a4 4 0 0 1 4-4h44a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4z" fill="${c}"/></svg>`;
 const Library = {
-  folder: null, query: '', view: 'home', today: true, selecting: false, selected: new Set(),
+  folder: null, atRoot: false, query: '', view: 'home', today: true, selecting: false, selected: new Set(),
   show() {
     $('#editor').classList.add('hidden'); $('#library').classList.remove('hidden'); if (typeof SplitView !== 'undefined') SplitView.visible(false); this.render(); Drive.refreshStatus();
   },
@@ -30,95 +30,9 @@ const Library = {
   },
   render() {
     try { localStorage.setItem('traco-lib-place', JSON.stringify({ folder: this.folder, view: this.view, today: this.today, t: Date.now() })); } catch (_) {} /* v0.29: lembra a pasta/visão sempre (o app volta para ela ao reabrir) */
-    const S = this.S, q = this.query.trim();
-    const on = this.today && this.view === 'home' && !this.folder && !q; HomeTop.render(on); /* v2.29: aba Hoje (Today) ou a biblioteca (Pastas) */
-    const ver = $('#libVersion'); if (ver) ver.textContent = 'Versão ' + App.version; const uv = $('#updVer'); if (uv && !$('#btnUpdate.has-upd')) uv.textContent = 'v' + App.version; ApkPill.paint(); App.peekUpdate(); /* v1.89 */
-    if (on) return; /* a lista de pastas e a grade só são montadas na aba Pastas */
-    $('#library').classList.toggle('side-closed', !!S.sideClosed);
-    $$('.side-item[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === this.view && !q && (this.view !== 'home' || !this.folder)));
-    // pastas na barra lateral
-    /* v0.33: árvore de pastas — a seta abre/fecha as subpastas (lembra em S.sideOpen; o caminho da pasta aberta já vem aberto) */
-    const sf = $('#sideFolders'); sf.innerHTML = '';
-    const chain = this.folder ? Store.folderChain(this.folder).map((x) => x.id).filter((x) => x !== this.folder) : [];
-    if (chain.some((x) => !(S.sideOpen || []).includes(x))) { S.sideOpen = [...new Set([...(S.sideOpen || []), ...chain])]; Store.saveSettings(); } /* abriu uma subpasta: as de cima ficam abertas */
-    const openSet = new Set(S.sideOpen || []);
-    const walk = (pid, depth) => {
-      for (const f of this.sortItems(this.children(pid), (x) => x.name, (x) => this.folderStats(x).latest)) {
-        const kids = this.children(f.id), open = openSet.has(f.id);
-        const arrow = kids.length ? el('span', { class: 'side-arrow' + (open ? ' open' : ''), title: open ? 'Fechar' : 'Mostrar subpastas', onclick: (e) => { e.stopPropagation(); const o = new Set(S.sideOpen || []); if (open) o.delete(f.id); else o.add(f.id); S.sideOpen = [...o]; Store.saveSettings(); this.render(); } }, iconEl('chevRight')) : el('span', { class: 'side-arrow none' });
-        sf.append(el('button', { class: 'side-item side-fold' + (this.folder === f.id ? ' on' : ''), style: { paddingLeft: 8 + depth * 18 + 'px' }, onclick: () => this.openFolder(f.id) }, arrow, el('span', { class: 'fdot' + (f.subject ? ' subj' : ''), title: f.subject ? 'Matéria' : '', style: { background: f.color || FOLDER_COLORS[0] } }), el('span', { class: 'side-fname' }, f.name)));
-        if (open && kids.length) walk(f.id, depth + 1);
-      }
-    };
-    walk(null, 0);
-    /* v0.33: notas recentes (as 4 últimas abertas) embaixo das pastas */
-    const sr = $('#sideRecent');
-    if (sr) {
-      sr.innerHTML = ''; const rec = (S.recent || []).filter((id) => Store.heads[id]).slice(0, 4);
-      if (rec.length) {
-        sr.append(el('div', { class: 'side-sec' }, 'Notas recentes'));
-        for (const id of rec) { const h = Store.heads[id]; sr.append(el('button', { class: 'side-item side-note', title: h.title, onclick: () => App.openNote(id) }, (() => { const c = this.coverEl(h, true); if (c) { c.classList.add('side-thumb'); return c; } return null; })() || (h.thumb ? el('img', { class: 'side-thumb', src: h.thumb, alt: '' }) : el('span', { class: 'side-thumb' })), el('span', { class: 'side-fname' }, h.title || 'Sem título'))); }
-      }
-    }
-    // caminho
-    const crumbs = $('#crumbs'); crumbs.innerHTML = '';
-    const home = el('button', { class: 'crumb', title: 'Todas as pastas', onclick: () => { this.view = 'home'; this.openFolder(null); } }); home.innerHTML = icon('folder') + (this.view === 'home' && !this.folder && !q ? '<span>Pastas</span>' : ''); home.classList.toggle('cur', this.view === 'home' && !this.folder && !q); crumbs.append(home);
-    if (q) crumbs.append(iconEl('chevRight'), el('span', { class: 'crumb cur' }, 'Busca: "' + q + '"'));
-    else if (this.view === 'recent') crumbs.append(iconEl('chevRight'), el('span', { class: 'crumb cur' }, 'Recentes'));
-    else if (this.view === 'marked') crumbs.append(iconEl('chevRight'), el('span', { class: 'crumb cur' }, 'Com marcadores'));
-    else if (this.view === 'trash') crumbs.append(iconEl('chevRight'), el('span', { class: 'crumb cur' }, 'Lixeira'));
-    else for (const f of Store.folderChain(this.folder)) { crumbs.append(iconEl('chevRight')); crumbs.append(el('button', { class: 'crumb' + (f.id === this.folder ? ' cur' : ''), onclick: () => this.openFolder(f.id) }, f.name)); }
-    const so = S.libSort || { by: 'name', dir: 1 };
-    { const cf = this.folder && !q && this.view === 'home' ? Store.folders.find((x) => x.id === this.folder) : null, ab = $('#btnAddQ'); /* v1.32: dentro da pasta-matéria */
-      if (ab) { ab.classList.toggle('hidden', !(cf && cf.subject)); $('#btnAddQTec').onclick = () => cf && Tec.addToSubject(cf); $('#btnAddQAula').onclick = async () => { if (!cf || typeof Estr === 'undefined') return; try { const id = await Tec.qbook(cf); Library.render(); const n = await Store.getNote(id); if (n) await Estr.pick(n, cf); } catch (e) { logError(e, 'questões das aulas'); } }; } } /* v1.81: botão dividido TEC | aula */
-    $('#btnSort').innerHTML = icon(so.dir > 0 ? 'sortUp' : 'sortDown') + `<span>${so.by === 'name' ? 'Nome' : 'Data'}</span>`;
-    $('#btnView').innerHTML = icon(S.libView === 'list' ? 'pages' : 'list');
-    $('#btnSelect').classList.toggle('on', this.selecting);
-    // itens
-    const grid = $('#itemGrid'); grid.innerHTML = ''; grid.className = 'item-grid ' + (S.libView === 'list' ? 'as-list' : 'as-grid');
-    const tb = $('#trashBadge'); if (tb) { const n = Store.trashCount(); tb.textContent = n || ''; }
-    $('#libEmpty p').textContent = 'Nada por aqui ainda.'; $('#btnNewNote2').classList.toggle('hidden', this.view === 'trash' && !q);
-    if (this.view === 'trash' && !q) { this.selecting = false; return this.renderTrash(grid); }
-    let folders = [], heads = Object.values(Store.heads); const hits = {};
-    if (q) {
-      const nq = norm(q);
-      folders = Store.folders.filter((f) => norm(f.name).includes(nq));
-      heads = heads.filter((h) => { if (norm(h.title).includes(nq)) return true; const t = (h.texts || []).find((x) => norm(x[2]).includes(nq)); if (t) { hits[h.id] = t; return true; } return false; });
-    } else if (this.view === 'recent') heads = heads.sort((a, b) => b.updated - a.updated).slice(0, 60);
-    else if (this.view === 'marked') heads = heads.filter((h) => h.bm);
-    else { folders = this.children(this.folder); heads = heads.filter((h) => (h.folderId || null) === (this.folder || null)); }
-    if (this.view === 'home' || q) { folders = this.sortItems(folders, (x) => x.name, (x) => this.folderStats(x).latest); heads = this.sortItems(heads, (x) => x.title, (x) => x.updated); }
-    for (const f of folders) grid.append(this.folderItem(f));
-    for (const h of heads) grid.append(this.noteItem(h, hits[h.id], q));
-    $('#libEmpty').classList.toggle('hidden', folders.length + heads.length > 0);
-    this.renderSelBar();
-  },
-  folderItem(f) {
-    const st = this.folderStats(f), sel = this.selected.has('f:' + f.id);
-    const mb = el('button', { class: 'icon-btn more', title: 'Opções', onclick: (e) => { e.stopPropagation(); this.folderMenu(mb, f); } }); mb.innerHTML = icon('more');
-    const ic = el('div', { class: 'ficon', html: folderSvg(f.color || FOLDER_COLORS[0]) });
-    return el('div', { class: 'item' + (sel ? ' sel' : ''), onclick: () => this.selecting ? this.toggleSel('f:' + f.id) : this.openFolder(f.id) }, ic,
-      el('div', { class: 'meta' }, el('div', { class: 'dt' }, st.latest ? fmtDate(st.latest) : ''), el('div', { class: 'nm' }, f.name), el('div', { class: 'cnt' }, f.subject ? el('span', { class: 'subj-chip' }, 'matéria') : null, st.n === 1 ? '1 item' : `${st.n} itens`), f.subject ? this.subjWeek(f.id) : null), this.selecting ? el('span', { class: 'chk-dot' }, sel ? '✓' : '') : mb);
-  },
-  /* v1.89: tempo de estudo da matéria nos últimos 7 dias, no cartão da pasta-matéria (mapa calculado uma vez por render) */
-  subjWeek(fid) {
-    try {
-      if (typeof StudyReport === 'undefined' || typeof StudyTimer === 'undefined' || !StudyTimer.st || !StudyTimer.log) return null;
-      if (!this._wk || Date.now() - this._wk.t > 5000) { const map = StudyReport.dayMap(), m = new Map(), x = new Date(); x.setHours(12, 0, 0, 0);
-        for (let i = 0; i < 7; i++) { for (const [nid, ms] of Object.entries(map[StudyTimer.dayKey(x.getTime())] || {})) { const k = subjectOfNote(nid).key; m.set(k, (m.get(k) || 0) + ms); } x.setDate(x.getDate() - 1); }
-        this._wk = { t: Date.now(), m }; }
-      const ms = this._wk.m.get(fid) || 0; return ms >= 60000 ? el('div', { class: 'cnt subj-wk' }, '⏱ ' + (StudyReport.shortDur(ms) || '') + ' em 7 dias') : null;
-    } catch (_) { return null; }
-  },
-  noteItem(h, hit, q) {
-    const sel = this.selected.has('n:' + h.id);
-    const mb = el('button', { class: 'icon-btn more', title: 'Opções', onclick: (e) => { e.stopPropagation(); this.noteMenu(mb, h); } }); mb.innerHTML = icon('more');
-    const cv = this.coverEl(h), th = el('div', { class: 'nthumb' + (cv ? ' has-cover' : '') }, cv || (h.thumb ? el('img', { src: h.thumb, alt: '' }) : null));
-    const info = h.mode === 'infinite' ? 'Tela infinita' : `${h.pages} pág.` + (h.hasPdf ? ' · PDF' : '') + (h.bm ? ` · ${h.bm} marcador${h.bm > 1 ? 'es' : ''}` : '');
-    const where = this.view !== 'home' || q ? (Store.folderChain(h.folderId).map((f) => f.name).join(' › ') || 'Início') : null;
-    return el('div', { class: 'item' + (sel ? ' sel' : ''), onclick: () => this.selecting ? this.toggleSel('n:' + h.id) : App.openNote(h.id, hit ? [hit[0], hit[1]] : null) }, th,
-      el('div', { class: 'meta' }, el('div', { class: 'dt' }, fmtDate(h.updated)), el('div', { class: 'nm' }, h.title), el('div', { class: 'cnt' }, where ? where + ' · ' + info : info),
-        hit ? el('div', { class: 'lib-hit', title: hit[2] }, el('b', {}, 'Pág. ' + (hit[0] + 1) + (hit[1] ? '' : ' ✍') + ': '), snippet(hit[2], q)) : null), this.selecting ? el('span', { class: 'chk-dot' }, sel ? '✓' : '') : mb);
+    const q = this.query.trim(), on = this.today && this.view === 'home' && !this.folder && !q;
+    const uv = $('#updVer'); if (uv && !$('#btnUpdate.has-upd')) uv.textContent = 'v' + App.version; ApkPill.paint(); App.peekUpdate(); /* v1.89 */
+    if (on) Shelf.leave(); Today.render(on); if (!on) Shelf.render(q); /* v2.29: aba Hoje (js/today.js); v2.30: aba Pastas (js/shelf.js) */
   },
   /* v1.34: capa dos cadernos — padrão nos cadernos de questões (cor da pasta-matéria) e no caderno de erros; qualquer nota pode
      ter capa (⋯ → Capa…): note.cover = {page: true} (volta à miniatura) | {color: null|hex, icon}. Dados no head (Store.putNote). */
@@ -128,12 +42,12 @@ const Library = {
     const def = h.qb && h.qb.bank ? '#f59e0b' : (sub && sub.color) || FOLDER_COLORS[0];
     const name = h.qb ? (h.qb.bank ? 'Caderno de erros' : h.title.replace(/^Questões — /, '')) : h.title;
     const sub2 = h.qb ? (h.qb.bank ? `${h.qb.n} para refazer` : h.qb.n ? `${h.qb.n} questões` : 'vazio') : '';
-    return { color: (C && C.color) || def, def, icon: (C && C.icon) || (h.qb ? (h.qb.bank ? '📕' : '✍️') : '📓'), name, sub: sub2 };
+    return { color: (C && C.color) || def, def, icon: (C && C.icon) || null, svg: h.qb ? (h.qb.bank ? 'redo' : 'pen') : 'book', name, sub: sub2 };
   },
   coverEl(h, small) {
     const I = this.coverInfo(h); if (!I) return null;
-    const d = el('div', { class: 'qcover' + (small ? ' sm' : '') }, el('span', { class: 'qc-spine' }), el('span', { class: 'qc-ico' }, I.icon), small ? null : el('span', { class: 'qc-name' }, I.name), small || !I.sub ? null : el('span', { class: 'qc-n' }, I.sub));
-    d.style.setProperty('--c', I.color); return d;
+    const d = el('div', { class: 'qcover' + (small ? ' sm' : '') }, el('span', { class: 'qc-spine' }), I.icon ? el('span', { class: 'qc-ico' }, I.icon) : el('span', { class: 'qc-ico', html: tdSvg(I.svg) }), small ? null : el('span', { class: 'qc-name' }, I.name), small || !I.sub ? null : el('span', { class: 'qc-n' }, I.sub));
+    d.style.setProperty('--c', I.color); const m = /^#(..)(..)(..)$/.exec(I.color); if (m && (parseInt(m[1], 16) * 299 + parseInt(m[2], 16) * 587 + parseInt(m[3], 16) * 114) / 1000 > 165) d.classList.add('lt'); /* cor clara: desenho escuro */ return d;
   },
   async coverDialog(h) {
     const note = await Store.getNote(h.id); if (!note) return; const base = this.coverInfo({ ...h, cover: null }) || this.coverInfo({ ...h, cover: {} });
@@ -143,28 +57,19 @@ const Library = {
     const paint = () => {
       prev.innerHTML = ''; const cv = this.coverEl({ ...h, cover: cur.page ? { page: true } : { color: cur.color || null, icon: cur.icon || null } }); prev.classList.toggle('has-cover', !!cv); prev.append(cv || (h.thumb ? el('img', { src: h.thumb, alt: '' }) : ''));
       kind.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === (cur.page ? 0 : 1))); opts.classList.toggle('hidden', !!cur.page);
-      cols.querySelectorAll('.cv-c').forEach((b) => b.classList.toggle('on', (b.dataset.c || null) === (cur.color || null))); icons.querySelectorAll('.cv-i').forEach((b) => b.classList.toggle('on', b.textContent === (cur.icon || (base && base.icon))));
+      cols.querySelectorAll('.cv-c').forEach((b) => b.classList.toggle('on', (b.dataset.c || null) === (cur.color || null))); icons.querySelectorAll('.cv-i').forEach((b) => b.classList.toggle('on', b.textContent === (cur.icon || '')));
     };
     const kind = el('div', { class: 'seg' }, el('button', { onclick: () => { cur = { page: true }; paint(); } }, 'Página'), el('button', { onclick: () => { if (cur.page) cur = {}; paint(); } }, 'Capa'));
     const cols = el('div', { class: 'cv-row' }, el('button', { class: 'cv-c def', title: 'Cor da pasta', style: { background: base ? base.def : FOLDER_COLORS[0] }, onclick: () => { cur.color = null; paint(); } }, 'pasta'),
       ...FOLDER_COLORS.map((c) => { const b = el('button', { class: 'cv-c', style: { background: c }, onclick: () => { cur.color = c; paint(); } }); b.dataset.c = c; return b; }));
-    const icons = el('div', { class: 'cv-row' }, ...ICONS.map((ic) => el('button', { class: 'cv-i', onclick: () => { cur.icon = ic; paint(); } }, ic)));
+    const icons = el('div', { class: 'cv-row' }, el('button', { class: 'cv-i', title: 'Ícone padrão', html: tdSvg(base ? base.svg : 'book'), onclick: () => { cur.icon = null; paint(); } }), ...ICONS.map((ic) => el('button', { class: 'cv-i', onclick: () => { cur.icon = ic; paint(); } }, ic)));
     const opts = el('div', { class: 'cv-opts' }, el('small', {}, 'Cor'), cols, el('small', {}, 'Ícone'), icons);
     body.append(el('div', { class: 'cv-top' }, prev, kind), opts); paint();
     const ok = await openModal({ title: 'Capa — ' + h.title, body, buttons: [{ label: 'Cancelar', value: false }, { label: 'Salvar', cls: 'primary', value: true }] });
     if (!ok) return; note.cover = cur.page && !h.qb ? null : cur.page ? { page: true } : { color: cur.color || null, icon: cur.icon || null }; await Store.putNote(note); this.render();
   },
-  openFolder(id) { this._ft = this.today && Today.on() ? id : null; this.today = false; /* v2.29: pasta aberta pelo Hoje → o voltar retorna ao Hoje */ this.folder = id; this.view = 'home'; this.query = ''; $('#libSearch').value = ''; this.selected.clear(); this.render(); $('.lib-scroll').scrollTop = 0; },
+  openFolder(id) { this._ft = this.today && Today.on() ? id : null; this.today = false; /* v2.29: pasta aberta pelo Hoje → o voltar retorna ao Hoje */ this.folder = id; this.atRoot = false; this.view = 'home'; this.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); this.selecting = false; this.selected.clear(); this.render(); },
   /* ---- seleção múltipla ---- */
-  toggleSel(k) { this.selected.has(k) ? this.selected.delete(k) : this.selected.add(k); this.render(); },
-  renderSelBar() {
-    const bar = $('#selActions'); bar.classList.toggle('hidden', !this.selecting); if (!this.selecting) return;
-    const n = this.selected.size; bar.innerHTML = '';
-    const B = (l, fn, cls = '') => el('button', { class: 'btn ' + cls, disabled: !n, onclick: fn }, l);
-    bar.append(el('b', {}, n ? `${n} selecionado(s)` : 'Toque nos itens para selecionar'), el('span', { class: 'sp' }),
-      B('Mover…', () => this.moveSelected()), B('Excluir', () => this.deleteSelected(), 'danger'),
-      el('button', { class: 'btn ghost', onclick: () => { this.selecting = false; this.selected.clear(); this.render(); } }, 'Cancelar'));
-  },
   async moveSelected() {
     const fIds = [...this.selected].filter((k) => k.startsWith('f:')).map((k) => k.slice(2));
     const exclude = new Set(fIds.flatMap((id) => [id, ...this.descendants(id).map((x) => x.id)]));
@@ -182,7 +87,10 @@ const Library = {
     const group = uid();
     for (const k of notes) await Store.trashNote(k.slice(2), group);
     for (const f of folders) { if (Store.folders.includes(f)) await (mode === 'all' ? this.removeFolderDeep(f, group) : this.removeFolder(f, group)); }
-    this.selecting = false; this.selected.clear(); this.render(); toast('Itens movidos para a Lixeira (30 dias para restaurar)', 2500);
+    const k1 = notes[0] && notes[0].slice(2), n = notes.length + folders.length, txt = n > 1 ? `${n} itens foram para a Lixeira` : `"${folders[0] ? folders[0].name : (Store.trash.notes[k1] || { head: {} }).head.title || 'Sem título'}" foi para a Lixeira`;
+    this.selecting = false; this.selected.clear(); this.render();
+    if (folders.length && mode !== 'all') toast(txt + ' (30 dias para restaurar)', 2600); /* "Só a pasta": o conteúdo já subiu; desfazer só a pasta confundiria */
+    else Today.snack(txt, async () => { await Store.restoreTrash(group); Drive.schedule(); this.render(); });
   },
   /* tudo o que está dentro de uma pasta (subpastas em qualquer nível e notas) */
   folderContents(f) {
@@ -211,36 +119,24 @@ const Library = {
     await Store.trashFolders(Store.folders.filter((x) => c.ids.has(x.id)), group); Drive.schedule();
     if (c.ids.has(this.folder)) this.folder = f.parentId || null;
   },
-  /* ---------- tela da Lixeira ---------- */
-  renderTrash(grid) {
-    const T = Store.trash, now = Date.now(), days = (at) => Math.max(0, Math.ceil((at + Store.TRASH_DAYS * 864e5 - now) / 864e5));
-    const groups = {};
-    for (const [id, x] of Object.entries(T.folders)) (groups[x.group] = groups[x.group] || { folders: [], notes: [], at: x.at }).folders.push({ id, ...x });
-    for (const [id, x] of Object.entries(T.notes)) (groups[x.group] = groups[x.group] || { folders: [], notes: [], at: x.at }).notes.push({ id, ...x });
-    const list = Object.entries(groups).sort((a, b) => b[1].at - a[1].at);
-    const bar = $('#selActions'); bar.classList.toggle('hidden', !list.length); bar.innerHTML = '';
-    if (list.length) bar.append(el('span', { class: 'lbl-sm' }, `Itens excluídos ficam aqui por ${Store.TRASH_DAYS} dias e depois são apagados de vez.`), el('span', { class: 'sp' }),
-      el('button', { class: 'btn danger', onclick: async () => { if (!(await confirmBox('Esvaziar lixeira', 'Apagar de vez tudo o que está na Lixeira? Não dá para desfazer (no Drive, os arquivos vão para a lixeira do Drive).', 'Esvaziar', true))) return; const n = await Store.purgeTrash(); toast(`${n} item(ns) apagados de vez`); this.render(); } }, 'Esvaziar lixeira'));
-    for (const [g, it] of list) {
-      const inF = new Set(it.folders.map((f) => f.id));
-      const tops = it.folders.filter((f) => !inF.has(f.folder.parentId));
-      const looseNotes = it.notes.filter((n) => !inF.has(n.head.folderId));
-      const mk = (iconHtml, name, sub, at) => {
-        const mb = el('button', { class: 'icon-btn more', title: 'Opções' }); mb.innerHTML = icon('more');
-        const open = (anchor) => menu(anchor, [
-          { label: 'Restaurar', icon: 'undo', run: async () => { const r = await Store.restoreTrash(g); toast(`Restaurado: ${r.notes} nota(s)` + (r.folders ? ` e ${r.folders} pasta(s)` : ''), 2000); this.render(); } },
-          { label: 'Excluir de vez', icon: 'trash', danger: true, run: async () => { if (!(await confirmBox('Excluir de vez', `Apagar de vez "${name}"? Não dá para desfazer.`, 'Excluir', true))) return; await Store.purgeTrash((x) => x.group === g); this.render(); } },
-        ]);
-        mb.onclick = (e) => { e.stopPropagation(); open(mb); };
-        return el('div', { class: 'item trash-item', onclick: (e) => open(e.currentTarget.querySelector('.more')) }, iconHtml,
-          el('div', { class: 'meta' }, el('div', { class: 'dt' }, `${days(at)} dia(s) para restaurar`), el('div', { class: 'nm' }, name), el('div', { class: 'cnt' }, sub)), mb);
-      };
-      for (const f of tops) { const nNotes = it.notes.length, nSub = it.folders.length - 1; grid.append(mk(el('div', { class: 'ficon', html: folderSvg(f.folder.color || FOLDER_COLORS[0]) }), f.folder.name, [nNotes ? `${nNotes} nota(s)` : 'pasta vazia', nSub > 0 ? `${nSub} subpasta(s)` : null].filter(Boolean).join(' · '), f.at)); }
-      for (const n of looseNotes) grid.append(mk(el('div', { class: 'nthumb' }, n.head.thumb ? el('img', { src: n.head.thumb, alt: '' }) : null), n.head.title, `${n.head.pages} pág.`, n.at));
+  /* ---------- Lixeira (a tela é a Shelf.trash): o que foi excluído junto volta junto ---------- */
+  trashGroups() {
+    const T = Store.trash, groups = {}, out = [], G = (x) => (groups[x.group] = groups[x.group] || { folders: [], notes: [], at: x.at });
+    for (const [id, x] of Object.entries(T.folders)) G(x).folders.push({ id, ...x }); for (const [id, x] of Object.entries(T.notes)) G(x).notes.push({ id, ...x });
+    for (const [g, it] of Object.entries(groups).sort((a, b) => b[1].at - a[1].at)) {
+      const inF = new Set(it.folders.map((f) => f.id)), nN = it.notes.length, nS = it.folders.length - 1;
+      for (const f of it.folders) if (!inF.has(f.folder.parentId)) out.push({ g, at: f.at, folder: f.folder, name: f.folder.name, sub: [nN ? `${nN} nota(s)` : 'pasta vazia', nS > 0 ? `${nS} subpasta(s)` : null].filter(Boolean).join(' · ') });
+      for (const n of it.notes) if (!inF.has(n.head.folderId)) out.push({ g, at: n.at, head: n.head, name: n.head.title, sub: n.head.pages === 1 ? '1 página' : `${n.head.pages} páginas` });
     }
-    $('#libEmpty').classList.toggle('hidden', list.length > 0);
-    $('#libEmpty p').textContent = list.length ? '' : 'A Lixeira está vazia.';
+    return out;
   },
+  trashMenu(anchor, x) {
+    menu(anchor, [
+      { label: 'Restaurar', icon: 'undo', run: async () => { const r = await Store.restoreTrash(x.g); const sn = $('#tdSnack'); if (sn) sn.classList.remove('on'); toast(`Restaurado: ${r.notes} nota(s)` + (r.folders ? ` e ${r.folders} pasta(s)` : ''), 2000); this.render(); } },
+      { label: 'Excluir de vez', icon: 'trash', danger: true, run: async () => { if (!(await confirmBox('Excluir de vez', `Apagar de vez "${x.name}"? Não dá para desfazer.`, 'Excluir', true))) return; await Store.purgeTrash((y) => y.group === x.g); this.render(); } },
+    ]);
+  },
+  async emptyTrash() { if (!(await confirmBox('Esvaziar lixeira', 'Apagar de vez tudo o que está na Lixeira? Não dá para desfazer (no Drive, os arquivos vão para a lixeira do Drive).', 'Esvaziar', true))) return; const n = await Store.purgeTrash(); toast(`${n} item(ns) apagados de vez`); this.render(); },
   /* ---- pastas ---- */
   async removeFolder(f, group = uid()) { // só a pasta: o conteúdo sobe um nível e a pasta (vazia) vai para a lixeira
     const up = f.parentId || null;
@@ -259,64 +155,59 @@ const Library = {
     const ok = await openModal({ title, body: el('div', { class: 'field' }, el('label', {}, 'Pasta de destino'), sel), buttons: [{ label: 'Cancelar', value: false }, { label: 'Mover', cls: 'primary', value: true }] });
     return ok ? sel.value || null : undefined;
   },
+  async renameFolder(f) { const n = await askText('Renomear pasta', f.name); if (n) { f.name = n; await Store.saveFolders(); Drive.schedule(); this.render(); } },
+  async renameNote(h) { const t = await askText('Renomear nota', h.title); if (t) { const n = await Store.getNote(h.id); n.title = t; n.updated = Date.now(); await Store.putNote(n); this.render(); } },
+  folderColor(anchor, f) { colorPop(anchor, f.color || FOLDER_COLORS[0], async (c) => { f.color = c; Shelf.done(); await Store.saveFolders(); this.render(); }, FOLDER_COLORS.concat(['#111827', '#a16207', '#be185d', '#1d4ed8', '#15803d', '#b91c1c'])); },
+  /* v2.30: "Mais" da barra de seleção (Renomear, Cor, Mover e Excluir ficam na própria barra) */
   folderMenu(anchor, f) {
     menu(anchor, [
-      { label: 'Renomear', icon: 'pen', run: async () => { const n = await askText('Renomear pasta', f.name); if (n) { f.name = n; await Store.saveFolders(); Drive.schedule(); this.render(); } } },
-      { label: 'Cor da pasta', icon: 'palette', run: () => colorPop(anchor, f.color || FOLDER_COLORS[0], async (c) => { f.color = c; await Store.saveFolders(); this.render(); }, FOLDER_COLORS.concat(['#111827', '#a16207', '#be185d', '#1d4ed8', '#15803d', '#b91c1c'])) },
+      { label: 'Colocar em primeiro', icon: 'front', run: async () => { f.ord = Math.min(0, ...this.children(f.parentId).map((x) => x.ord || 0)) - 1; await Store.saveFolders(); Drive.schedule(); this.render(); } },
       ...(f.subject && typeof Tec !== 'undefined' ? [{ label: 'Adicionar questões (PDF)', icon: 'plus', run: () => Tec.addToSubject(f) }] : []),
-      ...(f.subject && typeof Estr !== 'undefined' ? [{ label: 'Trazer questões das aulas…', icon: 'pages', run: async () => { try { const id = await Tec.qbook(f), n = await Store.getNote(id); if (n) await Estr.pick(n, f); } catch (e) { logError(e, 'aulas'); } } }] : []),
+      ...(f.subject && typeof Estr !== 'undefined' ? [{ label: 'Trazer questões das aulas…', icon: 'pages', run: () => this.questAula(f) }] : []),
       { label: 'Nova pasta dentro', icon: 'folder', run: () => this.newFolder(f.id) },
       { label: 'Nova matéria dentro', icon: 'timer', run: () => this.newFolder(f.id, true) },
       f.subject ? { label: 'Deixar de ser matéria', icon: 'timer', run: () => { this.setSubject([f], false);  } } : { label: 'Marcar como matéria', icon: 'timer', run: () => { this.setSubject([f], true); hint('subject', `"${f.name}" agora é uma matéria: o tempo de estudo das notas dela conta separado`, 2600); } },
       ...(this.children(f.id).length ? [{ label: 'Transformar as subpastas em matérias', icon: 'timer', run: async () => { const kids = this.children(f.id); if (!(await confirmBox('Subpastas viram matérias', `As ${kids.length} pastas dentro de "${f.name}" (${kids.slice(0, 5).map((k) => k.name).join(', ')}${kids.length > 5 ? '…' : ''}) passam a contar tempo de estudo separado.`, 'Transformar'))) return; this.setSubject(kids, true);  } }] : []),
-      { label: 'Mover para…', icon: 'move', run: async () => { const d = await this.folderPicker('Mover pasta', new Set([f.id, ...this.descendants(f.id).map((x) => x.id)]), f.parentId); if (d !== undefined) { f.parentId = d; await Store.saveFolders(); Drive.schedule(); this.render(); } } },
       { label: 'Grupo de predefinições…', icon: 'layers', run: async () => {
         const G = Store.settings.presetGroups; const sel = el('select', {}, el('option', { value: '' }, '(herdar da pasta de cima)'), ...G.map((g) => el('option', { value: g.id }, g.name))); sel.value = f.groupId || '';
         const ok = await openModal({ title: 'Grupo da pasta "' + f.name + '"', body: el('div', { class: 'field' }, el('label', {}, 'Cores e espessuras usadas nas notas desta pasta (e das pastas dentro dela)'), sel, el('p', { class: 'lbl-sm' }, 'Crie e edite grupos dentro de uma nota, no botão do grupo no topo da barra de predefinições.')), buttons: [{ label: 'Cancelar', value: false }, { label: 'Salvar', cls: 'primary', value: true }] });
         if (ok) { if (sel.value) f.groupId = sel.value; else delete f.groupId; await Store.saveFolders();  }
       } },
-      '-',
-      { label: 'Excluir pasta', icon: 'trash', danger: true, run: async () => {
-        const mode = await this.folderDeleteDialog([f]); if (!mode) return;
-        await (mode === 'all' ? this.removeFolderDeep(f) : this.removeFolder(f)); this.render(); toast(mode === 'all' ? 'Pasta e conteúdo excluídos' : 'Pasta excluída', 1500);
-      } },
-    ]);
+    ].map((x) => ({ ...x, run: () => { Shelf.done(); x.run(); } })));
   },
   noteMenu(anchor, h) {
     menu(anchor, [
-      { label: 'Renomear', icon: 'pen', run: async () => { const t = await askText('Renomear nota', h.title); if (t) { const n = await Store.getNote(h.id); n.title = t; n.updated = Date.now(); await Store.putNote(n); this.render(); } } },
-      { label: 'Abrir ao lado da última nota', icon: 'sidebar', run: () => SplitView.openFromLibrary(h.id) },
-      { label: 'Capa…', icon: 'palette', run: () => this.coverDialog(h) },
       { label: QuickSwitch.isPinned(h.id) ? 'Desafixar de Alternar rapidamente' : 'Fixar em Alternar rapidamente', icon: 'layers', run: () => QuickSwitch.pin(h.id) },
-      { label: 'Mover para…', icon: 'folder', run: () => this.moveDialog(h) },
       { label: 'Duplicar', icon: 'copy', run: async () => { const n = await Store.getNote(h.id); const c = clone(n); c.id = uid(); c.title = n.title + ' (cópia)'; c.created = c.updated = Date.now(); await Store.putNote(c); await Store.setThumb(c.id, h.thumb); this.render(); } },
       { label: 'Exportar…', icon: 'download', run: async () => ExportPanel.open(await Store.getNote(h.id)) },
       { label: 'Compartilhar PDF…', icon: 'external', run: async () => ExportPanel.open(await Store.getNote(h.id), { share: true }) },
       { label: 'Abrir no Google Drive', icon: 'external', run: () => Drive.openInDrive(h.id) },
-      '-',
-      { label: 'Excluir', icon: 'trash', danger: true, hold: true, run: async () => { await Store.trashNote(h.id); this.render(); toast(`"${h.title}" foi para a Lixeira (30 dias para restaurar)`, 2500); } },
-    ]);
-  },
-  async moveDialog(h) {
-    const d = await this.folderPicker('Mover nota', new Set(), h.folderId); if (d === undefined) return;
-    const n = await Store.getNote(h.id); n.folderId = d; await Store.putNote(n); this.render(); 
+    ].map((x) => ({ ...x, run: () => { Shelf.done(); x.run(); } })));
   },
   async newFolder(parentId = this.folder, subject = false) {
     const n = await askText(subject ? 'Nova matéria' : 'Nova pasta', '', subject ? 'Nome da matéria (ex.: Direito Penal I) — o tempo de estudo das notas dela soma separado' : 'Nome da pasta (ex.: Direito Penal I)'); if (!n) return;
     const color = FOLDER_COLORS[Store.folders.length % FOLDER_COLORS.length];
     const f = { id: uid(), name: n, parentId: parentId || null, color, created: Date.now(), ...(subject ? { subject: true } : {}) }; Store.folders.push(f); await Store.saveFolders(); Drive.schedule();
     if (subject && typeof Tec !== 'undefined') await Tec.qbook(f); /* v1.32: a matéria já nasce com o caderno de questões */
-    this.render();
+    if (!parentId) return this.openFolder(f.id); this.render(); /* pasta principal nova: abre nela (não há mais a tela com todas) */
   },
   /* v0.35: pasta-matéria (f.subject) — o tempo de estudo das notas dela e das subpastas soma para ela */
   async setSubject(list, on) { for (const f of list) { if (on) f.subject = true; else delete f.subject; } await Store.saveFolders(); Drive.schedule();
     if (on && typeof Tec !== 'undefined') for (const f of list) await Tec.qbook(f); /* v1.32: caderno "Questões — <matéria>" (não recria se já existe) */
     this.render(); },
+  /* v1.32/v1.81: questões da matéria aberta */
+  questMenu(anchor) {
+    const f = Store.folders.find((x) => x.id === this.folder); if (!f) return;
+    menu(anchor, [{ label: 'Do TEC (PDF)', icon: 'file', run: () => Tec.addToSubject(f) }, ...(typeof Estr !== 'undefined' ? [{ label: 'Das aulas (PDF)', icon: 'pages', run: () => this.questAula(f) }] : [])]);
+  },
+  async questAula(f) { try { const id = await Tec.qbook(f); this.render(); const n = await Store.getNote(id); if (n) await Estr.pick(n, f); } catch (e) { logError(e, 'questões das aulas'); } },
   fabMenu(anchor) {
+    const f = Store.folders.find((x) => x.id === this.folder), em = f ? ` em ${f.name}` : '';
     menu(anchor, [
       { label: 'Nova nota', icon: 'pen', run: async () => { const n = await newNoteDialog(this.folder); if (n) App.openNote(n.id); } },
-      { label: 'Nova pasta', icon: 'folder', run: () => this.newFolder() },
-      { label: 'Nova matéria', icon: 'timer', run: () => this.newFolder(this.folder, true) },
+      { label: 'Nova pasta' + em, icon: 'folder', run: () => this.newFolder() },
+      { label: 'Nova matéria' + em, icon: 'timer', run: () => this.newFolder(this.folder, true) },
+      ...(f ? [{ label: 'Nova pasta principal', icon: 'folder', run: () => this.newFolder(null) }] : []),
       '-',
       { label: 'Importar PDF', icon: 'file', run: () => this.importPdf() },
       { label: 'Caderno de erros (questões do TEC)', icon: 'layers', run: () => Tec.bankCreate() }, /* v1.26; v1.27: caderno de erros */
@@ -745,12 +636,6 @@ function subjectOfNote(id) {
 
 /* ===== Ações do plano na tela inicial (a tela em si é o Today, js/today.js) ===== */
 const HomeTop = {
-  /* v2.29.0: a tela inicial é o Today (js/today.js); aqui ficam as ações do plano (go/openFor) e o painel pequeno das pastas (mini) */
-  render(on) {
-    Today.render(on); const box = $('#homeCards'); if (!box) return; let mini = null;
-    if (!on) try { mini = Library.folder && Library.view === 'home' && !Library.query.trim() ? this.mini(Library.folder) : null; } catch (e) { logError(e, 'painel da meta'); } /* v1.84: a meta do dia (e o plano da matéria) dentro das pastas */
-    box.innerHTML = ''; if (mini) box.append(mini); box.classList.toggle('hidden', !mini);
-  },
   refreshPlan() { Today.refresh(); },
   go(o, btn, timerOnly) {
     const T = StudyTimer, cur = () => `${T.st.subj || ''}|${T.st.q}`, was = cur(); T.setSubj(o.f || T.st.subj); T.setQ(o.k === 'r' ? 'r' : o.k === 'v' ? 'v' : o.k === 'q');
@@ -784,18 +669,6 @@ const HomeTop = {
       list.length > 8 ? el('button', { class: 'hc-nopt more', onclick: () => { closePop(); Library.openFolder(o.f); } }, `Ver as ${list.length} notas da pasta`) : null,
       el('button', { class: 'hc-nopt skip', onclick: () => closePop() }, 'Só o cronômetro'));
     openPop(btn || $('#today .td-list'), box);
-  },
-  mini(fid) {
-    if (typeof StudyReport === 'undefined' || typeof StudyTimer === 'undefined' || !StudyTimer.st || !StudyTimer.log) return null;
-    const R = StudyReport, T = StudyTimer, now = Date.now(), map = R.dayMap(), goal = R.goalMs(), today = R.sum(map[T.dayKey(now)]), frac = goal ? Math.min(1, today / goal) : today > 0 ? 1 : 0, streak = R.streaks(map).cur;
-    const r = 15, C = 2 * Math.PI * r, ring = el('span', { class: 'hm-ring' }); ring.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="${r}" fill="none" stroke="var(--panel2)" stroke-width="5"/><circle cx="20" cy="20" r="${r}" fill="none" stroke="${frac >= 1 ? 'var(--ok, #16a34a)' : 'var(--accent)'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 20 20)"/></svg>`;
-    const sb = subjectOfNote('f:' + fid), chips = [];
-    if (sb && Store.folders.some((f) => f.id === sb.key) && typeof StudyPlan !== 'undefined') { const it = StudyPlan.dayItems(now) || [], sd = (v) => R.shortDur(v) || '0m';
-      for (const [k, ic] of [['e', '📖'], ['q', '✍️'], ['v', '🔄']]) { const L = it.filter((x) => x.f === sb.key && x.k === k); if (!L.length) continue; const g = L.reduce((a, x) => a + x.min, 0) * 60000, d = StudyPlan.qDone(now, sb.key, k), ok = reached(d, g) || L.some((x) => x.end);
-        chips.push(el('span', { class: 'hm-chip' + (ok ? ' ok' : '') }, `${ic} ${sd(d)} / ${sd(g)}${ok ? ' ✓' : ''}`)); } }
-    return el('button', { class: 'hc-card hm-mini', title: 'Abrir relatório de estudo', onclick: () => R.open() }, ring,
-      el('span', { class: 'hm-txt' }, el('small', {}, 'Hoje'), el('b', {}, goal ? `${T.fmtDur(today)} de ${T.fmtDur(goal)}` : `${T.fmtDur(today)} · descanso`), streak ? el('em', {}, `🔥 ${streak}`) : null),
-      chips.length ? el('span', { class: 'hm-plan' }, el('small', {}, sb.name), ...chips) : null);
   },
 };
 

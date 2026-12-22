@@ -8,7 +8,7 @@
 <title>Traço Notas</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=2.29.0">
+<link rel="stylesheet" href="css/app.css?v=2.30.0">
 <script>/* v1.88: tema certo desde o 1º quadro e o app aparece só quando a tela inicial está pronta */try{var t=localStorage.getItem('traco-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t;}catch(e){}document.documentElement.classList.add('booting');setTimeout(function(){document.documentElement.classList.remove('booting')},4000);</script>
 </head>
 <body>
@@ -16,7 +16,7 @@
 <div id="app">
   <!-- ===== Biblioteca ===== -->
   <section id="library" class="screen lib">
-    <!-- v2.29: topo fixo (abas só com ícones), a tela "Hoje" (js/today.js) e a biblioteca (aba Pastas) -->
+    <!-- v2.29: topo fixo (abas só com ícones), a tela "Hoje" (js/today.js) e a estante (aba Pastas, js/shelf.js) -->
     <header class="lib-top">
       <nav id="libNav" class="lt-nav" aria-label="Principal"><i class="lt-pill" aria-hidden="true"></i><button data-t="hoje" title="Hoje"><span class="lt-i"></span><span class="lt-n">Hoje</span></button><button data-t="pastas" title="Pastas"><span class="lt-i"></span><span class="lt-n">Pastas</span></button><button data-t="rel" title="Relatório de estudo"><span class="lt-i"></span><span class="lt-n">Relatório</span></button><button data-t="ia" title="IA e flashcards"><span class="lt-i"></span><span class="lt-n">IA e flashcards</span></button></nav>
       <span class="td-sp"></span>
@@ -30,38 +30,12 @@
       <button class="lt-b td-p" id="btnSettings" title="Configurações"><span data-icon="settings"></span></button>
     </header>
     <section id="today" class="today hidden" aria-label="Hoje"></section>
-    <div class="lib-row">
-    <aside class="lib-side" id="libSide">
-      <div class="side-top"><div class="side-sec">Pastas</div><button class="icon-btn" id="btnSide" title="Recolher a lista de pastas"><span data-icon="sidebar"></span></button></div>
-      <div id="sideFolders" class="side-folders"></div>
-      <div id="sideRecent" class="side-recent"></div>
-      <div class="side-bottom"><button class="side-item small" data-view="marked"><span data-icon="bookmark"></span>Com marcadores</button><button class="side-item small" data-view="trash"><span data-icon="trash"></span>Lixeira<span class="side-badge" id="trashBadge"></span></button><div class="lib-ver"><span id="libVersion"></span></div></div>
-    </aside>
-    <main class="lib-main">
-      <div class="lib-scroll">
-      <div id="homeCards" class="home-cards mini hidden"></div>
-      <div class="lib-bar">
-        <button class="icon-btn hero-side" id="btnSide2" title="Mostrar a lista de pastas"><span data-icon="sidebar"></span></button>
-        <nav id="crumbs" class="crumbs"></nav>
-        <div class="bar-tools">
-          <span class="add-q-split hidden" id="btnAddQ"><button class="bar-btn add-q" id="btnAddQTec" title="Adicionar questões do TEC (PDF) ao caderno desta matéria"><span data-icon="plus"></span><span>Questões TEC</span></button><button class="bar-btn add-q" id="btnAddQAula" title="Trazer as questões das aulas (PDF do Estratégia) desta matéria"><span data-icon="plus"></span><span>Questões da aula</span></button></span>
-          <button class="bar-btn" id="btnSort" title="Ordenar"></button>
-          <button class="icon-btn" id="btnView" title="Alternar grade e lista"></button>
-          <button class="icon-btn" id="btnSelect" title="Selecionar vários"><span data-icon="checkSq"></span></button>
-        </div>
-      </div>
-      <div id="selActions" class="sel-actions hidden"></div>
-      <div class="lib-body">
-        <div id="itemGrid" class="item-grid"></div>
-        <div id="libEmpty" class="empty hidden">
-          <p>Nada por aqui ainda.</p>
-          <button class="btn primary" id="btnNewNote2"><span data-icon="plus"></span>Criar uma nota</button>
-        </div>
-      </div>
-      </div>
-      <button class="fab" id="btnFab" title="Criar"><span data-icon="plus"></span></button>
-    </main>
-    </div>
+    <section class="lib-row shelf" id="shelf" aria-label="Pastas">
+      <header class="shf-head"><nav id="shfTabs" class="shf-tabs" aria-label="Pastas principais"></nav><div id="shfTitle" class="shf-title hidden"><button id="shfBack" class="td-more td-p" title="Voltar"></button><h1 id="shfH"></h1></div><div id="shfTools" class="shf-tools"></div></header>
+      <div class="td-fold out"><div><nav id="shfMats" class="shf-mats" aria-label="Pastas deste nível"></nav></div></div>
+      <div class="lib-scroll"><div id="shfBody" class="shf-body"></div></div>
+      <div id="shfSel" class="shf-sel" role="toolbar" aria-label="Seleção"></div>
+    </section>
   </section>
 
   <!-- ===== Editor ===== -->
@@ -111,54 +85,55 @@
 <div id="popRoot"></div>
 <div id="toast" class="toast hidden"></div>
 <input type="file" id="filePick" class="hidden">
-<script src="js/util.js?v=2.29.0"></script>
-<script src="js/native.js?v=2.29.0"></script>
-<script src="js/store.js?v=2.29.0"></script>
-<script src="js/geom.js?v=2.29.0"></script>
-<script src="js/render.js?v=2.29.0"></script>
-<script src="js/pdf.js?v=2.29.0"></script>
-<script src="js/tpl-import.js?v=2.29.0"></script>
-<script src="js/drive.js?v=2.29.0"></script>
-<script src="js/localbak.js?v=2.29.0"></script>
-<script src="js/editor.js?v=2.29.0"></script>
-<script src="js/toolbar.js?v=2.29.0"></script>
-<script src="js/tables.js?v=2.29.0"></script>
-<script src="js/align.js?v=2.29.0"></script>
-<script src="js/tiles.js?v=2.29.0"></script>
-<script src="js/natpage.js?v=2.29.0"></script>
-<script src="js/navigation.js?v=2.29.0"></script>
-<script src="js/richtext.js?v=2.29.0"></script>
-<script src="js/crop.js?v=2.29.0"></script>
-<script src="js/shapeedit.js?v=2.29.0"></script>
-<script src="js/bucket.js?v=2.29.0"></script>
-<script src="js/colorpicker.js?v=2.29.0"></script>
-<script src="js/fade.js?v=2.29.0"></script>
-<script src="js/ui.js?v=2.29.0"></script>
-<script src="js/ocr.js?v=2.29.0"></script>
-<script src="js/spell.js?v=2.29.0"></script>
-<script src="js/beautify.js?v=2.29.0"></script>
-<script src="js/library.js?v=2.29.0"></script>
-<script src="js/today.js?v=2.29.0"></script>
-<script src="js/plugins.js?v=2.29.0"></script>
-<script src="js/workspace.js?v=2.29.0"></script>
-<script src="js/autotoc.js?v=2.29.0"></script>
-<script src="js/split.js?v=2.29.0"></script>
-<script src="js/timer.js?v=2.29.0"></script>
-<script src="js/studyreport.js?v=2.29.0"></script>
-  <script src="js/studyplan.js?v=2.29.0"></script>
-  <script src="js/tec.js?v=2.29.0"></script>
-  <script src="js/estr.js?v=2.29.0"></script>
-  <script src="js/revplan.js?v=2.29.0"></script>
-  <script src="js/pfoco.js?v=2.29.0"></script>
-  <script src="js/ai.js?v=2.29.0"></script>
-  <script src="js/cards.js?v=2.29.0"></script>
-  <script src="js/coach.js?v=2.29.0"></script>
-  <script src="js/aitools.js?v=2.29.0"></script>
-<script src="js/pdfopen.js?v=2.29.0"></script>
-<script src="js/notemenu.js?v=2.29.0"></script>
-<script src="js/bugreport.js?v=2.29.0"></script>
-<script src="js/palmcal.js?v=2.29.0"></script>
-<script src="js/app.js?v=2.29.0"></script>
+<script src="js/util.js?v=2.30.0"></script>
+<script src="js/native.js?v=2.30.0"></script>
+<script src="js/store.js?v=2.30.0"></script>
+<script src="js/geom.js?v=2.30.0"></script>
+<script src="js/render.js?v=2.30.0"></script>
+<script src="js/pdf.js?v=2.30.0"></script>
+<script src="js/tpl-import.js?v=2.30.0"></script>
+<script src="js/drive.js?v=2.30.0"></script>
+<script src="js/localbak.js?v=2.30.0"></script>
+<script src="js/editor.js?v=2.30.0"></script>
+<script src="js/toolbar.js?v=2.30.0"></script>
+<script src="js/tables.js?v=2.30.0"></script>
+<script src="js/align.js?v=2.30.0"></script>
+<script src="js/tiles.js?v=2.30.0"></script>
+<script src="js/natpage.js?v=2.30.0"></script>
+<script src="js/navigation.js?v=2.30.0"></script>
+<script src="js/richtext.js?v=2.30.0"></script>
+<script src="js/crop.js?v=2.30.0"></script>
+<script src="js/shapeedit.js?v=2.30.0"></script>
+<script src="js/bucket.js?v=2.30.0"></script>
+<script src="js/colorpicker.js?v=2.30.0"></script>
+<script src="js/fade.js?v=2.30.0"></script>
+<script src="js/ui.js?v=2.30.0"></script>
+<script src="js/ocr.js?v=2.30.0"></script>
+<script src="js/spell.js?v=2.30.0"></script>
+<script src="js/beautify.js?v=2.30.0"></script>
+<script src="js/library.js?v=2.30.0"></script>
+<script src="js/today.js?v=2.30.0"></script>
+<script src="js/shelf.js?v=2.30.0"></script>
+<script src="js/plugins.js?v=2.30.0"></script>
+<script src="js/workspace.js?v=2.30.0"></script>
+<script src="js/autotoc.js?v=2.30.0"></script>
+<script src="js/split.js?v=2.30.0"></script>
+<script src="js/timer.js?v=2.30.0"></script>
+<script src="js/studyreport.js?v=2.30.0"></script>
+  <script src="js/studyplan.js?v=2.30.0"></script>
+  <script src="js/tec.js?v=2.30.0"></script>
+  <script src="js/estr.js?v=2.30.0"></script>
+  <script src="js/revplan.js?v=2.30.0"></script>
+  <script src="js/pfoco.js?v=2.30.0"></script>
+  <script src="js/ai.js?v=2.30.0"></script>
+  <script src="js/cards.js?v=2.30.0"></script>
+  <script src="js/coach.js?v=2.30.0"></script>
+  <script src="js/aitools.js?v=2.30.0"></script>
+<script src="js/pdfopen.js?v=2.30.0"></script>
+<script src="js/notemenu.js?v=2.30.0"></script>
+<script src="js/bugreport.js?v=2.30.0"></script>
+<script src="js/palmcal.js?v=2.30.0"></script>
+<script src="js/app.js?v=2.30.0"></script>
 <!--APP-END-->
 </body>
 </html>

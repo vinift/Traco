@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.29.0',
+  version: '2.30.0',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -141,28 +141,13 @@ const App = {
       Library.show(); if (typeof Tec !== 'undefined') Tec.bankBar(null); /* v1.26 */ this.unhold(); }
   },
   wire() {
-    on(['btnNewNote2'], async () => { const n = await newNoteDialog(Library.folder); if (n) this.openNote(n.id); });
     on(['btnSettings'], () => openSettings());
     on(['btnLibTimer'], (e) => StudyTimer.st && StudyTimer.open(e.currentTarget)); /* v2.29: cronômetro parado = só o relógio no topo; abas em Today.wire */
-    /* v0.38.1: botões "Recentes" e "Estudo" saíram da barra lateral (Notas recentes + cartão Estudo de hoje) */
     on(['btnEdSettings'], (e) => NoteMenu.open(e.currentTarget));
     on(['btnUpdate'], (e) => this.checkUpdate(e.currentTarget));
     $('#libSearch').addEventListener('input', (e) => { Library.query = e.target.value; Library.render(); });
     on(['libSync'], (e) => Drive.pillMenu(e.currentTarget, null));
     on(['edSync'], (e) => Drive.pillMenu(e.currentTarget, Editor.note && Editor.note.id));
-    on(['btnFab'], (e) => Library.fabMenu(e.currentTarget));
-    on(['btnSort'], (e) => {
-      const S = Store.settings, so = S.libSort || { by: 'name', dir: 1 };
-      const set = (by, dir) => { S.libSort = { by, dir }; Store.saveSettings(); Library.render(); };
-      menu(e.currentTarget, [
-        { label: (so.by === 'name' ? '✓ ' : '') + 'Nome', icon: 'text', run: () => set('name', so.by === 'name' ? -so.dir : 1) },
-        { label: (so.by === 'date' ? '✓ ' : '') + 'Data de modificação', icon: 'clock', run: () => set('date', so.by === 'date' ? -so.dir : 1) },
-      ]);
-    });
-    on(['btnView'], () => { const S = Store.settings; S.libView = S.libView === 'list' ? 'grid' : 'list'; Store.saveSettings(); Library.render(); });
-    on(['btnSelect'], () => { Library.selecting = !Library.selecting; Library.selected.clear(); Library.render(); });
-    on(['btnSide', 'btnSide2'], () => { const S = Store.settings; S.sideClosed = !S.sideClosed; Store.saveSettings(); Library.render(); });
-    $$('.side-item[data-view]').forEach((b) => (b.onclick = () => { Library.view = b.dataset.view; Library.folder = null; Library.query = ''; $('#libSearch').value = ''; Library.render(); if (innerWidth < 800) { Store.settings.sideClosed = true; Library.render(); } }));
     on(['btnBack'], () => this.closeNote());
     on(['btnPages'], () => pagesPanel());
     on(['btnAddPage'], () => { if (Editor.note.mode === 'infinite') return toast('Notas em tela infinita não têm páginas'); Editor.addPage(Editor.currentPageIndex()); toast('Página adicionada', 1200); });

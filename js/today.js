@@ -11,7 +11,7 @@ const TD_IC = {
   redo: '<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.400M19.5 3.500V8H15"/>',
   cards: '<path d="M6 7h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM8 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/>',
   hist: '<path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.400M4.5 3.500V8H9M12 8v4.500l3 1.7"/>',
-  chart: '<path d="M5 20V11M12 20V4M19 20v-6"/>', check: '<path class="td-ckp" d="M5 12.500l4.5 4.500L19 7.5"/>', later: '<path d="M5 12h13M13 6.500l5.5 5.5-5.5 5.5"/>',
+  chart: '<path d="M5 20V11M12 20V4M19 20v-6"/>', check: '<path class="td-ckp" d="M5 12.500l4.5 4.500L19 7.5"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', bin: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', later: '<path d="M5 12h13M13 6.500l5.5 5.5-5.5 5.5"/>',
   dots: '<path d="M12 6h.01M12 12h.01M12 18h.01" stroke-width="2.8"/>', plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const tdSvg = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${TD_IC[n]}</svg>`;
@@ -33,7 +33,7 @@ const Today = {
   go(n) {
     if (n === 'rel') { if (typeof StudyReport !== 'undefined') StudyReport.open(); return; }
     if (n === 'ia') { if (typeof AIHub !== 'undefined') AIHub.open(); else if (typeof Cards !== 'undefined') Cards.open(); return; }
-    const L = Library; L.selecting = false; L.selected.clear(); L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); L.view = 'home'; L.folder = null; L.today = n === 'hoje'; L.render(); const s = $('.lib-scroll'); if (s) s.scrollTop = 0;
+    const L = Library, top = !this.on() && L.folder ? (Store.folderChain(L.folder)[0] || {}).id || null : null; /* v2.30: já em Pastas → a pasta principal; vindo do Hoje → a última aberta (Shelf.place) */ L.selecting = false; L.selected.clear(); if (this.on()) L.atRoot = false; L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); L.view = 'home'; L.folder = n === 'pastas' ? top : null; L.today = n === 'hoje'; L.render();
   },
   nav(i) {
     const nav = $('#libNav'); if (!nav) return; const B = [...nav.querySelectorAll('button')];
