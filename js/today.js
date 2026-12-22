@@ -31,7 +31,7 @@ const Today = {
     if (sb) { sb.onclick = () => { box.classList.add('open'); inp.focus(); }; inp.addEventListener('blur', () => { if (!inp.value) box.classList.remove('open'); }); }
   },
   go(n) {
-    if (n === 'rel') { if (typeof StudyReport !== 'undefined') StudyReport.open(); return; }
+    if (n === 'rel') return Report.open();
     if (n === 'ia') { if (typeof AIHub !== 'undefined') AIHub.open(); else if (typeof Cards !== 'undefined') Cards.open(); return; }
     const L = Library, top = !this.on() && L.folder ? (Store.folderChain(L.folder)[0] || {}).id || null : null; /* v2.30: já em Pastas → a pasta principal; vindo do Hoje → a última aberta (Shelf.place) */ L.selecting = false; L.selected.clear(); if (this.on()) L.atRoot = false; L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); L.view = 'home'; L.folder = n === 'pastas' ? top : null; L.today = n === 'hoje'; L.render();
   },
@@ -42,10 +42,10 @@ const Today = {
   },
 
   /* ---------- montagem ---------- */
-  render(on) {
-    this.wire(); const L = $('#library'), box = $('#today'); if (!box) return; const was = L.classList.contains('tdy'), seen = this._seen; this._seen = 1;
-    L.classList.toggle('tdy', on); box.classList.toggle('hidden', !on); this.nav(on ? 0 : 1); clearInterval(this._t);
-    if (seen && was !== on && !this.calm()) { const n = on ? box : $('.lib-row'); n.classList.remove('td-in', 'td-inr'); void n.offsetWidth; n.classList.add(on ? 'td-in' : 'td-inr'); setTimeout(() => n.classList.remove('td-in', 'td-inr'), 320); }
+  render(on, rel) {
+    this.wire(); const L = $('#library'), box = $('#today'); if (!box) return; const was = L.classList.contains('tdy') ? 0 : L.classList.contains('rep') ? 2 : 1, now = on ? 0 : rel ? 2 : 1, seen = this._seen; this._seen = 1;
+    L.classList.toggle('tdy', on); L.classList.toggle('rep', !!rel); box.classList.toggle('hidden', !on); $('#report').classList.toggle('hidden', !rel); this.nav(now); clearInterval(this._t);
+    if (seen && was !== now && !this.calm()) { const n = [box, $('.lib-row'), $('#report')][now]; n.classList.remove('td-in', 'td-inr'); void n.offsetWidth; n.classList.add(now < was ? 'td-in' : 'td-inr'); setTimeout(() => n.classList.remove('td-in', 'td-inr'), 320); }
     if (!on) return;
     this.build(); this.refresh(); this.bottom();
     this._t = setInterval(() => { if (this.on() && document.visibilityState === 'visible') { this.refresh(); App.peekUpdate(); } }, 30000);

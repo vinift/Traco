@@ -153,6 +153,16 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.31.0
+- **Relatório novo, em três partes:** **Ritmo**, **Acertos** e **Dias**, com os nomes grandes em cima, como nas Pastas. Saíram as oito abas.
+- **Ritmo:** quanto você estudou de quanto o plano pede, se está acima ou abaixo (o dia de hoje só conta contra quando acaba) e quanto falta por dia para fechar a semana. Arraste o dedo pelas barras para ler cada dia; toque numa matéria para destacá-la nelas.
+- **Merece atenção:** até três avisos com o botão que resolve: refazer os erros do assunto que mais tira ponto, estudar a matéria que ficou para trás, reler a nota do assunto que você acerta na dúvida. "Depois" guarda o aviso até amanhã.
+- **Refazer só um assunto:** o caderno de erros abre com as questões erradas ou com dúvida daquele assunto. "Atualizar" traz de volta as do dia.
+- **Acertos:** as últimas 8 semanas e todos os assuntos por matéria; em laranja, os que mais tiram ponto na prova. Toque num assunto para refazer, ver as questões ou ler a nota na página certa.
+- **Dias:** o mês num calendário, o dia escolhido ao lado e o horário em que você acerta mais. Toque numa sessão e puxe as pontas dela para corrigir o horário (de 5 em 5 minutos), ou use a barra de baixo para trocar a matéria ou excluir, com "Desfazer".
+- **Gestos:** arraste a tela de lado para trocar a semana ou o mês; toque no período para ver mês, ano ou outro mês.
+- **No ⋮:** plano ou metas, orientação da IA, revisão e erros, notas mais estudadas, questões por período, horários, lista de sessões (selecionar várias, juntar pausas) e dia de pausa.
+
 ## Novidades da v2.30.0
 - **Tela Pastas nova, a "estante":** as pastas principais (PF, Direito, Outros…) aparecem como nomes grandes em cima; é só tocar para trocar. Embaixo ficam as pastas grandes, "Abertas por último" e as notas soltas daquela pasta. A lista lateral saiu.
 - **Trocar de matéria com um toque:** dentro de uma matéria, as outras aparecem numa fileira logo abaixo dos nomes. Tocar no nome da pasta principal volta à estante.

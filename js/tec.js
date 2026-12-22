@@ -720,19 +720,25 @@ const Tec = {
     for (const k of Object.keys(Store.heads)) { let n; try { n = await DB.get('notes', k); } catch (_) { n = null; } if (n && n.bank) { S.tecErrNote = k; Store.saveSettings(); return k; } }
     return null;
   },
-  async bankCreate() {
+  /* v2.31.0: "Refazer erros" de um assunto (Relatório): o mesmo caderno de erros, montado só com aquelas questões (pick = {name, ids: Set}), sem a cota
+     do dia (foi um pedido direto). "Atualizar" ou o 1º acesso do dia seguinte voltam ao normal. */
+  async bankTopic(name, ids) {
+    const pick = { name, ids: new Set(ids) }, have = await this.bankFind(); if (!have) return this.bankCreate(pick);
+    await App.openNote(have); const n = Editor.note; if (n && n.id === have && n.bank) return this.bankMount(n, null, 'redo', pick);
+  },
+  async bankCreate(pick) {
     const have = await this.bankFind(); if (have) { App.openNote(have); return; }
     const folder = typeof Library !== 'undefined' ? await Library.folderPicker('Onde fica o caderno de erros?', new Set(), Library.folder) : null; if (folder === undefined) return;
     let H = null; try {
       H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); /* v2.7.0 */ const srcs = await this.bankSources(); if (!srcs.length) { H.close(); toast('Nenhum caderno do TEC ainda — importe ou abra um PDF do TEC primeiro', 4000); return; }
-      const EC = this.errCap(), R = await this.build(srcs, { filter: 'redo', cap: EC.cap, skip: srcs.drop, notes: this.noteMap(), order: this.bankOrd() }, this.prog(H).step); if (R.empty) { H.close(); toast('Nenhum erro para refazer nos cadernos do TEC 🎉', 3500); return; }
+      const EC = this.errCap(), R = await this.build(srcs, { filter: pick ? 'all' : 'redo', only: pick ? pick.ids : null, cap: pick ? null : EC.cap, skip: srcs.drop, notes: this.noteMap(), order: this.bankOrd() }, this.prog(H).step); if (R.empty) { H.close(); toast('Nenhum erro para refazer nos cadernos do TEC 🎉', 3500); return; }
       const note = await this.makeNote(R, 'Caderno de erros', folder); this.noteEls(note.tec, note.pages);
-      note.bank = { mats: null, st: 'redo', all: R.matCount, ink: {}, day: StudyTimer.dayKey(Date.now()) }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); H.ok(this.errMsg(R.n, EC));
+      note.bank = { mats: null, st: 'redo', all: pick ? {} : R.matCount, ink: {}, day: StudyTimer.dayKey(Date.now()), ...(pick ? { ass: pick.name } : {}) }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); H.ok(pick ? `📕 ${pick.name}: ${R.n} para refazer` : this.errMsg(R.n, EC));
       if (typeof Library !== 'undefined') Library.render(); App.openNote(note.id);
     } catch (e) { logError(e, 'caderno de respostas'); if (H) H.fail('Não deu para montar: ' + e.message); else toast('Não deu para montar: ' + e.message, 6000); }
   },
   /* remonta com o filtro: guarda a escrita por questão, gera o PDF novo, põe a escrita de volta e reabre a nota */
-  async bankMount(note, mats, st) {
+  async bankMount(note, mats, st, pick) {
     if (this._mounting) return; this._mounting = true; let H = null; if (note.bank && st === 'redo') note.bank.day = StudyTimer.dayKey(Date.now()); /* v2.28.0: virada do dia */
     try {
       this.reconcile(note); const T = note.tec, B = note.bank, ink = {};
@@ -741,17 +747,17 @@ const Tec = {
       const answered = new Set(Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean)), pk = this.inkPack(note), loose = pk.loose;
       for (const [id, els] of Object.entries(pk.byId)) if (!answered.has(id)) ink[id] = els;
       H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); const srcs = await this.bankSources(); /* v2.7.0 */
-      const EC = st === 'redo' ? this.errCap() : { cap: null }, HP = this.prog(H), R = await this.build(srcs, { filter: st, cap: EC.cap, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap(), order: this.bankOrd() }, HP.step);
-      if (R.empty) { B.all = R.matCount; await Store.putNote(note); H.close(); toast('Nenhuma questão nesse filtro 🎉', 3500); return; }
+      const EC = st === 'redo' ? this.errCap() : { cap: null }, HP = this.prog(H), R = await this.build(srcs, { filter: pick ? 'all' : st, only: pick ? pick.ids : null, cap: pick ? null : EC.cap, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap(), order: this.bankOrd() }, HP.step);
+      if (R.empty) { if (!pick) B.all = R.matCount; await Store.putNote(note); H.close(); toast('Nenhuma questão nesse filtro 🎉', 3500); return; }
       const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file, HP.pdf), R.tec);
       const T2 = { ...R.tec, blob: pages[0].pdf.blobId };
       try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
       this.inkPlace(pages, T2, ink); this.rollPost(T2, pages); this.keepScratch(note.pages, pages); this.fitScratch(pages); this.noteEls(T2, pages);
       if (loose.length && pages[0]) pages[0].elements.push(...loose);
       if (typeof NatPdf !== 'undefined' && NatPdf.on() && pages[0] && pages[0].pdf) { H.set({ phase: 'Preparando o PDF nativo' }); await NatPdf.push(pages[0].pdf.blobId); } /* v2.19 */ await Editor.close();
-      note.pages = pages; note.tec = T2; note.bank = { mats: mats && mats.length ? mats : null, st, all: R.matCount, ink: {}, day: StudyTimer.dayKey(Date.now()) }; this.reg(note);
+      note.pages = pages; note.tec = T2; note.bank = { mats: mats && mats.length ? mats : null, st, all: pick ? B.all || {} : R.matCount, ink: {}, day: StudyTimer.dayKey(Date.now()), ...(pick ? { ass: pick.name } : {}) }; this.reg(note);
       await Store.putNote(note); try { await DB.del('blobs', oldBlob); } catch (_) {} if (typeof NatPdf !== 'undefined') NatPdf.drop(oldBlob);
-      App._busy = false; await App.openNote(note.id); H.ok(st === 'redo' ? this.errMsg(R.n, EC) : `📕 ${R.n} questões no caderno de erros`);
+      App._busy = false; await App.openNote(note.id); H.ok(pick ? `📕 ${pick.name}: ${R.n} para refazer` : st === 'redo' ? this.errMsg(R.n, EC) : `📕 ${R.n} questões no caderno de erros`);
     } catch (e) { logError(e, 'remontar caderno de respostas'); if (H) H.fail('Não deu para remontar: ' + e.message); else toast('Não deu para remontar: ' + e.message, 6000); }
     finally { this._mounting = false; }
   },
@@ -763,7 +769,7 @@ const Tec = {
     rf.onclick = () => this.bankMount(note, note.bank.mats, note.bank.st === 'everwrong' ? 'everwrong' : 'redo'); /* v1.28 */
     const B = note.bank, ST = { all: 'todas', new: 'não feitas', newwrong: 'não feitas + erradas', redo: 'para refazer', everwrong: 'todas que já errei' }, n = Object.keys(note.tec.q).length;
     if (!bar) { bar = el('button', { id: 'tecBank', class: 'tec-bank' }); $('#editor').append(bar); }
-    bar.textContent = `📕 ${B.mats ? B.mats.join(' + ') : 'Todas as matérias'} · ${ST[B.st] || 'todas'} · ${n} ▾`;
+    bar.textContent = `📕 ${B.ass ? B.ass : B.mats ? B.mats.join(' + ') : 'Todas as matérias'} · ${ST[B.st] || 'todas'} · ${n} ▾`;
     bar.onclick = () => this.bankPop(note, bar);
   },
   bankPop(note, anchor) {

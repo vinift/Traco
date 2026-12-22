@@ -32,7 +32,7 @@ const Library = {
     try { localStorage.setItem('traco-lib-place', JSON.stringify({ folder: this.folder, view: this.view, today: this.today, t: Date.now() })); } catch (_) {} /* v0.29: lembra a pasta/visão sempre (o app volta para ela ao reabrir) */
     const q = this.query.trim(), on = this.today && this.view === 'home' && !this.folder && !q;
     const uv = $('#updVer'); if (uv && !$('#btnUpdate.has-upd')) uv.textContent = 'v' + App.version; ApkPill.paint(); App.peekUpdate(); /* v1.89 */
-    if (on) Shelf.leave(); Today.render(on); if (!on) Shelf.render(q); /* v2.29: aba Hoje (js/today.js); v2.30: aba Pastas (js/shelf.js) */
+    const rel = this.view === 'rel' && !q; if (on || rel) Shelf.leave(); Today.render(on, rel); if (rel) Report.render(); else if (!on) Shelf.render(q); /* v2.31: aba Relatório (js/report.js) */ /* v2.29: aba Hoje (js/today.js); v2.30: aba Pastas (js/shelf.js) */
   },
   /* v1.34: capa dos cadernos — padrão nos cadernos de questões (cor da pasta-matéria) e no caderno de erros; qualquer nota pode
      ter capa (⋯ → Capa…): note.cover = {page: true} (volta à miniatura) | {color: null|hex, icon}. Dados no head (Store.putNote). */
@@ -655,7 +655,7 @@ const HomeTop = {
     return out.sort((a, b) => (b._same - a._same) || (b.updated || 0) - (a.updated || 0));
   },
   openFor(o, btn) {
-    const S = Store.settings, open = (id) => { this._fromPlan = true; return App.openNote(id); }; /* v1.84: ao fechar, a biblioteca volta na pasta da matéria (App.closeNote) */
+    const S = Store.settings, open = (id) => { this._fromPlan = !o.stay; /* v2.31: aberto pelo Relatório, volta para ele */ return App.openNote(id); }; /* v1.84: ao fechar, a biblioteca volta na pasta da matéria (App.closeNote) */
     if (o.k === 'r') { const eid = typeof Tec !== 'undefined' ? Tec.errBookId() : S.tecErrNote && Store.heads[S.tecErrNote] ? S.tecErrNote : null; if (eid) open(eid); else StudyPlan.redoPop(); return; } /* v1.92: acha o caderno mesmo sem a configuração */
     if (!o.f) return; /* revisão geral: qualquer nota */
     const F = Store.folders.find((x) => x.id === o.f);
