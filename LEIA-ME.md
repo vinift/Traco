@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.32.1
+
+- **"Arrumar o Drive" não para mais no meio.** Quando o Google não deixa o app mexer numa pasta antiga, ele pula essa pasta, termina o resto e mostra no fim quais só você pode apagar, com o botão "Abrir no Drive". A pasta antiga ganha "(antiga, pode apagar)" no nome, para não ser confundida com a que está em uso.
+
 ## Novidades da v2.32.0
 - **Conferir repetidas (Pastas → Sem pasta):** compara cada nota fora das pastas com a de mesmo nome que está nas suas pastas e mostra a lista antes de mexer. O que não tem nada a mais vai para a Lixeira (30 dias, com "Desfazer"); o que não existe em nenhuma pasta é guardado na matéria certa.
 - **Escrita que só existe na cópia:** essas notas ficam onde estão até você decidir. "Ver o que é" mostra a página com o trecho marcado, e o botão ao lado troca o destino: Lixeira, uma pasta ou deixar aqui.

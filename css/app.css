@@ -2683,6 +2683,7 @@ section>.rl-h2:first-child{margin-top:0}
 .ty-tx small.mine{color:var(--text)}
 .ty-act{flex:none;max-width:300px;height:48px;padding:0 16px;border:0;border-radius:18px;background:var(--td-b);color:var(--text);font-size:16px;font-weight:600;display:flex;align-items:center;gap:9px;cursor:pointer}
 .ty-act span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ty-ln.ty-op{flex-direction:row;align-items:center;gap:18px}.ty-op>span{flex:1}
 .ty-act.move{background:var(--accent-soft);color:var(--td-on)}
 .ty-act.stay{color:var(--muted)}
 .ty-see,.ty-more{height:48px;margin-left:-12px;padding:0 12px;border:0;border-radius:16px;background:transparent;color:var(--accent);font-size:16px;font-weight:600;cursor:pointer}

@@ -167,7 +167,7 @@ const Drive = {
       if (this.native() && tok) { try { await Native.ask('driveForget', tok); } catch (_) {} } /* v1.3.1: senão o Android devolve a mesma chave vencida */
       this.token = null; this.exp = 0; this.persistTok(); return this.api(method, url, { body, headers, raw, signal }, false);
     }
-    if (!res.ok) { const t = await res.text(); const e = new Error(`Drive ${res.status}: ${t.slice(0, 200)}`); e.status = res.status; throw e; }
+    if (!res.ok) { const t = await res.text(); const e = new Error(`Drive ${res.status}: ${t.slice(0, 200)}`); e.status = res.status; e.why = (t.match(/"reason":\s*"(\w+)"/) || [])[1]; throw e; }
     return raw ? res : res.status === 204 ? null : res.json();
   },
   async ensureFolder() { // pasta raiz "Traço Notas"

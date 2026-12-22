@@ -193,7 +193,7 @@ const DriveTidy = {
   },
   async plan() {
     const T = this.identify(await this.read()), { R, nodes, K, canon: G } = T, F = new Map(Store.folders.map((f) => [f.id, f])), H = Store.heads, isK = (n) => K.has(n.id);
-    const pl = { mk: [], adopt: [...T.mine], put: [], trash: [], left: [], kept: [], lost: [], up: [], n: nodes.length, T };
+    const pl = { mk: [], adopt: [...T.mine], put: [], trash: [], left: [], kept: [], lost: [], up: [], stay: [], n: nodes.length, T }, SK = Drive.cfg.tidyStay || {};
     const keep = (n) => (n.who && G.get(n.who) !== n ? G.get(n.who) : n); /* pasta repetida → a que vale */
     /* lugar das pastas do app (cria a que faltar, só se alguma nota precisar dela) */
     const dir = (fid, g = 0) => { const f = fid && F.get(fid); if (!f || g > 40) return R; const k = 'f:' + fid; let n = G.get(k); if (!n) { n = { id: null, name: safeName(f.name), folder: true, kids: [], ap: {}, who: k, p1: dir(f.parentId, g + 1) }; G.set(k, n); pl.mk.push(n); } return n; };
@@ -208,7 +208,7 @@ const DriveTidy = {
     /* nunca pôr uma pasta dentro dela mesma */
     for (const n of nodes) if (n.folder && !n.gone) { let x = n.p1, g = 0; while (x && x !== R && x !== n && g++ < 60) x = x.p1; if (x === n) n.p1 = R; }
     const now = new Map(), add = (n) => { const L = now.get(n.p1) || now.set(n.p1, []).get(n.p1); L.push(n); }; for (const n of nodes) if (!n.gone) add(n); for (const n of pl.mk) add(n);
-    const drop = (n, why) => { n.out = true; pl.trash.push({ n, why, path: this.path(n) }); };
+    const drop = (n, why) => { if (SK[n.id]) { pl.stay.push(n); return; } n.out = true; pl.trash.push({ n, why, path: this.path(n) }); };
     /* arquivos repetidos na mesma pasta: fica o que o app usa; cópia mais nova do que ele não sai */
     for (const L of now.values()) { const by = new Map(); for (const n of L) if (!n.folder) (by.get(n.name) || by.set(n.name, []).get(n.name)).push(n);
       for (const g of by.values()) if (g.length > 1) { const ks = g.filter(isK), best = ks[0] || g.slice().sort((a, b) => b.mod - a.mod)[0];
@@ -220,7 +220,7 @@ const DriveTidy = {
     const live = (n) => (now.get(n) || []).filter((c) => !c.out), sweep = (n) => { for (const c of live(n)) if (c.folder) sweep(c); if (n !== R && n.id && !n.who && !isK(n) && !live(n).length) drop(n, 'Pasta vazia'); }; sweep(R);
     const all = (n) => live(n).reduce((a, c) => a.concat(c.folder ? all(c) : [c]), []), any = (n) => isK(n) || live(n).some(any);
     const top = (n) => { for (const c of live(n)) if (c.folder) { if (!c.who && !any(c)) pl.left.push({ n: c, path: this.path(c), files: all(c).length }); else top(c); } }; top(R);
-    for (const n of nodes) if (!n.gone && !n.out && (n.p1 !== n.p0 || n.to)) pl.put.push(n);
+    for (const n of nodes) if (!n.gone && !n.out && (n.p1 !== n.p0 || n.to)) (SK[n.id] ? pl.stay : pl.put).push(n);
     /* o que o app guarda como enviado, mas não está mais no Drive (apagado por lá): confere um a um e envia de novo */
     for (const [id, k] of K) if (!T.by.has(id) && /^[npb]:|^(lib|study|cfg|ink)$/.test(k)) { try { const f = await Drive.api('GET', `https://www.googleapis.com/drive/v3/files/${id}?fields=id,trashed`); if (!f.trashed) continue; } catch (e) { if (e.status !== 404) throw e; } pl.lost.push(k); }
     const lost = new Set(pl.lost), ad = new Map(pl.adopt); for (const h of Object.values(H)) { const k = 'n:' + h.id, a = ad.get(k); if (a ? a.mod < (h.updated || 0) : !Drive.entry(k) || lost.has(k)) pl.up.push(h); }
@@ -240,6 +240,8 @@ const DriveTidy = {
     const J = { 'Content-Type': 'application/json' }, ex = new Set(extra || []), req = async (m, u, o) => { for (let k = 0; ; k++) try { return await Drive.api(m, u, o); } catch (e) { if (e.status === 404 && /"?trashed/.test((o && o.body) || '')) return null; if (k > 2 || !(e.status === 429 || e.status >= 500 || (e.status === 403 && /rate/i.test(e.message)))) throw e; await sleep(1500 * (k + 1)); } }, U = 'https://www.googleapis.com/drive/v3/files/';
     const job = async () => {
       const M = Store.driveMap, K = pl.T.K, tr = pl.trash.map((x) => x.n).concat(extra || []), all = pl.mk.length + pl.put.length + tr.length; let i = 0; const tick = () => onProg && onProg(++i, all);
+      /* v2.32.1: o Google recusa (403) mexer numa pasta que tem, mesmo na lixeira, algo que não foi criado por este app: ela fica, o resto segue */
+      const SK = Drive.cfg.tidyStay || (Drive.cfg.tidyStay = {}), mark = async (n) => { if (!this.old(n) || n.name.endsWith(this.OLD)) return; try { await req('PATCH', `${U}${n.id}?fields=id`, { body: JSON.stringify({ name: n.name + this.OLD }), headers: J }); n.name += this.OLD; } catch (_) {} } /* nome diferente do da pasta em uso: ele não apaga a errada */, stay = (n) => { SK[n.id] = 1; if (!pl.stay.includes(n)) pl.stay.push(n); pl.skip = (pl.skip || 0) + 1; }, soft = async (n, fn) => { try { return await fn(); } catch (e) { if (e.status !== 403 || !(e.why === 'appNotAuthorizedToChild' || /all of the children/.test(e.message))) throw e; stay(n); await mark(n); return false; } };
       const deep = (n) => { let d = 0; for (let x = n.p1; x && !x.root && d < 60; x = x.p1) d++; return d; };
       const pool = async (L, fn) => { let k = 0, err = null; await Promise.all([0, 1, 2].map(async () => { while (!err && k < L.length) { const x = L[k++]; try { await fn(x); tick(); } catch (e) { err = e; } } })); if (err) throw err; };
       try {
@@ -248,17 +250,17 @@ const DriveTidy = {
         const own = new Map(Object.entries(M).map(([k, v]) => [v && v.id, k])), lv = new Map(); for (const n of pl.put) { const d = deep(n); (lv.get(d) || lv.set(d, []).get(d)).push(n); }
         /* de cima para baixo: a pasta de destino já está no lugar quando o conteúdo chega */
         for (const d of [...lv.keys()].sort((a, b) => a - b)) await pool(lv.get(d), async (n) => {
-          const mv = n.p1 !== n.p0 ? `addParents=${n.p1.id}&removeParents=${n.p0.id}&` : ''; await req('PATCH', `${U}${n.id}?${mv}fields=id`, { body: JSON.stringify(n.to ? { name: n.to } : {}), headers: J });
+          const mv = n.p1 !== n.p0 ? `addParents=${n.p1.id}&removeParents=${n.p0.id}&` : ''; if ((await soft(n, () => req('PATCH', `${U}${n.id}?${mv}fields=id`, { body: JSON.stringify(n.to ? { name: n.to } : {}), headers: J }))) === false) return;
           const k = own.get(n.id), e = k && M[k]; if (e && typeof e === 'object') { e.parent = n.p1.id; if (n.to) e.name = n.to; delete e.checked; } });
         const tb = { body: JSON.stringify({ trashed: true }), headers: J }, isF = tr.filter((n) => !n.folder), dirs = tr.filter((n) => n.folder); await pool(isF, (n) => req('PATCH', `${U}${n.id}?fields=id`, tb));
         for (const n of dirs.sort((a, b) => this.path(b).split(' › ').length - this.path(a).split(' › ').length)) {
           /* última conferência: se algo entrou nesta pasta depois da análise, ela não sai */
           const r = await req('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(`'${n.id}' in parents and trashed=false`)}&fields=files(id)&pageSize=1000`), own2 = new Set(ex.has(n) ? n.kids.map((c) => c.id) : []);
-          if ((r.files || []).every((f) => own2.has(f.id))) await req('PATCH', `${U}${n.id}?fields=id`, tb); tick(); }
+          const in1 = (r.files || []).filter((f) => !own2.has(f.id)); if (!in1.length) await soft(n, () => req('PATCH', `${U}${n.id}?fields=id`, tb)); else if (in1.every((f) => SK[f.id])) { stay(n); await mark(n); } tick(); }
         const t = Date.now(), D = Store.dirty; for (const k of pl.lost) { delete M[k]; if (k[0] === 'b' && k[1] === ':') D.blobs[k.slice(2)] = 1; else if (k.startsWith('p:')) { if (Store.heads[k.slice(2)]) D.pdfs[k.slice(2)] = t; } else if (k === 'lib') D.lib = t; else if (k === 'study' || k === 'cfg' || k === 'ink') Drive.cfg[k + 'Sig'] = null; }
         for (const h of pl.up) if (Store.heads[h.id]) D.notes[h.id] = t; await Store.saveDirty(); Store.saveSettings();
       } finally { await Store.saveDriveMap(); }
-      return i;
+      return i - (pl.skip || 0);
     };
     return navigator.locks ? navigator.locks.request('traco-drive', job) : job(); /* não roda junto com o backup */
   },
@@ -270,21 +272,27 @@ const DriveTidy = {
   },
   page(pl) {
     const P = tyPage('Arrumar o Drive'), line = (a, b) => el('div', { class: 'ty-ln' }, el('span', {}, a), b ? el('small', {}, b) : null), n = this.count(pl), plural = (k, a, b) => `${k} ${k === 1 ? a : b}`;
-    if (!n && !pl.left.length && !pl.up.length) { P.lead('O Drive já está arrumado.', `Olhei ${plural(pl.n, 'item', 'itens')} e não há nada repetido nem fora do lugar.`); if (pl.adopt.length) this.run(pl).catch((e) => logError(e, 'arrumar o Drive')); return P; }
+    if (!n && !pl.left.length && !pl.up.length) { P.lead('O Drive já está arrumado.', pl.stay.length ? '' : `Olhei ${plural(pl.n, 'item', 'itens')} e não há nada repetido nem fora do lugar.`); this.stayed(P, pl); if (pl.adopt.length) this.run(pl).catch((e) => logError(e, 'arrumar o Drive')); return P; }
     const dup = pl.trash.filter((x) => x.why === 'Pasta repetida'), emp = pl.trash.filter((x) => x.why === 'Pasta vazia'), old = pl.trash.filter((x) => x.why === 'Cópia mais antiga'), mv = pl.put.filter((x) => x.p1 !== x.p0 && this.path(x) !== this.path(x, 1)), nm = pl.put.filter((x) => x.p1 === x.p0);
     P.lead(n ? 'As pastas do Drive vão ficar iguais às do app.' : 'As pastas já estão no lugar.', `Olhei ${plural(pl.n, 'item', 'itens')}. Nada muda antes de você tocar em Arrumar. O que sai vai para a lixeira do Drive e pode ser recuperado por 30 dias.`);
     const lo = Tidy.loose().length; if (lo) P.body.append(el('div', { class: 'ty-hint' }, el('p', { class: 'ty-sub' }, `Antes, confira as notas sem pasta: ${lo === 1 ? 'há 1 repetida' : `há ${lo} repetidas`} que também iria${lo === 1 ? '' : 'm'} para o Drive.`), el('button', { class: 'ty-act td-p', onclick: () => { P.close(); Tidy.open(); } }, 'Conferir repetidas')));
     P.sec('Pastas repetidas, juntadas numa só', dup.map((x) => line(x.path)), 'O que está dentro delas vai para a pasta que o app usa.'); P.sec('Pastas vazias, para a lixeira', emp.map((x) => line(x.path)));
     P.sec('Cópias antigas, para a lixeira', old.map((x) => line(x.path)), 'O app usa outra, mais nova, com o mesmo nome.'); P.sec('Mudam de lugar', mv.map((x) => line(this.path(x), 'Vai para ' + (x.p1.root ? Drive.FOLDER : this.path(x.p1, 1))))); P.sec('Mudam de nome', nm.map((x) => line(this.path(x), 'Passa a ser ' + x.to)));
     P.sec('Pastas novas', pl.mk.map((x) => line(this.path(x, 1)))); P.sec('Notas para enviar de novo', pl.up.map((h) => line(h.title || 'Sem título', Store.folderChain(h.folderId).map((f) => f.name).join(' › ') || 'Sem pasta')), 'O Drive não tem o backup atual delas. O envio começa depois de arrumar.');
+    this.stayed(P, pl);
     P.sec('Cópias mais novas do que a do app, ficam como estão', pl.kept.map((x) => line(x)));
     const sel = new Set(), sum = el('p', {}), go = P.btn('Arrumar', () => this.go(pl, [...sel], P)); const paint = () => { const t = emp.length + old.length + sel.size; sum.textContent = [dup.length && plural(dup.length, 'pasta juntada', 'pastas juntadas'), mv.length && plural(mv.length, 'item muda de lugar', 'itens mudam de lugar'), t && `${t} para a lixeira`, pl.up.length && plural(pl.up.length, 'nota para enviar', 'notas para enviar')].filter(Boolean).join(', '); go.disabled = !(n + sel.size + pl.up.length); go.textContent = n + sel.size ? 'Arrumar' : 'Enviar'; };
     P.sec('Sem nota no app', pl.left.map((x) => { const b = el('button', { class: 'ty-ln ty-ck td-p', 'aria-pressed': 'false', onclick: () => { if (!sel.delete(x.n)) sel.add(x.n); b.setAttribute('aria-pressed', sel.has(x.n)); paint(); } }, el('i', { html: tdSvg('check') }), el('span', {}, x.path), el('small', {}, plural(x.files, 'arquivo', 'arquivos'))); return b; }), 'Sobraram de notas que você já apagou ou de versões antigas do app. Ficam como estão, a não ser que você marque.');
     P.foot(sum, go); paint(); return P;
   },
+  OLD: ' (antiga, pode apagar)', old(n) { return n.folder && (n.gone || !n.who); },
+  /* pastas que o Google não deixa o app mexer: só ele pode, no próprio Drive */
+  stayed(P, pl) {
+    P.sec('Só você pode apagar', pl.stay.filter((n) => this.old(n)).map((n) => el('div', { class: 'ty-ln ty-op' }, el('span', {}, this.path(n)), el('button', { class: 'ty-act td-p', onclick: () => Drive.openUrl(n.id) }, 'Abrir no Drive'))), 'O Google não deixa o app mexer nestas pastas antigas, porque algo dentro delas veio de outro programa. O app não usa mais nenhuma. Abra, confira se está vazia e apague pelo menu da própria pasta.');
+  },
   async go(pl, extra, P) {
     P.close(); const H = Progress.open('Arrumando o Drive', { unit: 'mudanças', phase: 'Juntando pastas e movendo itens', delay: 0 });
-    try { const n = await this.run(pl, extra, (i, t) => H.set({ done: i, total: t })); H.ok(`Drive arrumado: ${n} ${n === 1 ? 'mudança' : 'mudanças'}`); if (pl.up.length || pl.lost.length) Drive.schedule(); }
+    try { const n = await this.run(pl, extra, (i, t) => H.set({ done: i, total: t })), so = pl.stay.filter((x) => this.old(x)).length; H.ok(`Drive arrumado: ${n} ${n === 1 ? 'mudança' : 'mudanças'}` + (so ? `. ${so === 1 ? '1 pasta antiga só você pode apagar' : so + ' pastas antigas só você pode apagar'}` : '')); if (pl.skip && so) { const Q = tyPage('Arrumar o Drive'); Q.lead('Pronto. Falta só uma parte com você.'); this.stayed(Q, pl); } if (pl.up.length || pl.lost.length) Drive.schedule(); }
     catch (e) { logError(e, 'arrumar o Drive'); H.fail('Parou no meio: ' + e.message + '. Toque em "Arrumar o Drive" de novo para continuar'); }
   },
 };
