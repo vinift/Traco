@@ -494,9 +494,9 @@ const Cards = {
     const rows = [...by.values()].map((o) => { const t = this.todo(o.k); o.hoje = t.rev.length + t.nw.length; o.s = o.k === '~' ? { name: 'Sem matéria', color: 'var(--muted)' } : subjectOfNote('f:' + o.k); return o; })
       .sort((a, b) => (a.k === '~') - (b.k === '~') || b.hoje - a.hoje || b.tot - a.tot);
     const go = (k) => { closeModalTop(); if (k === '*') this.study(null, { ...opt, picked: 1, mix: 1 }); else this.study(k, { ...opt, picked: 1 }); }; /* v2.6.4: 'Todas' = matérias misturadas; uma matéria = só ela */
-    openModal({ title: '🃏 Flashcards de revisão', body: el('div', { class: 'fc-pickS' }, el('p', { class: 'muted' }, 'Escolha uma matéria para revisar só ela, ou "Todas misturadas" para intercalar as matérias.'),
-      ...rows.map((o) => el('button', { class: 'fc-srow', onclick: () => go(o.k) }, el('i', { class: 'sr-dot', style: { background: o.s.color } }), el('span', {}, o.s.name), el('small', {}, `${o.tot} ${o.tot === 1 ? 'cartão' : 'cartões'}`), el('b', {}, o.hoje ? o.hoje + ' hoje ▶' : '▶'))),
-      el('button', { class: 'fc-srow fc-all1', onclick: () => go('*') }, el('i', {}), el('span', {}, 'Todas misturadas'), el('small', {}, ''), el('b', {}, '▶'))),
+    openModal({ title: 'O que revisar agora', body: el('div', { class: 'fc-pickS' }, el('p', { class: 'muted' }, 'Escolha uma matéria para revisar só ela, ou "Todas misturadas" para intercalar as matérias.'),
+      ...rows.map((o) => el('button', { class: 'fc-srow', onclick: () => go(o.k) }, el('i', { class: 'sr-dot', style: { background: o.s.color } }), el('span', {}, o.s.name), el('small', {}, `${o.tot} ${o.tot === 1 ? 'cartão' : 'cartões'}`), el('b', {}, o.hoje ? o.hoje + ' hoje' : ''))),
+      el('button', { class: 'fc-srow fc-all1', onclick: () => go('*') }, el('i', {}), el('span', {}, 'Todas misturadas'), el('small', {}, ''), el('b', {}, ''))),
       buttons: [{ label: 'Cancelar' }] });
   },
 

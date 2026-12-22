@@ -621,7 +621,7 @@ const UI = {
     p.append(el('p', { style: { color: 'var(--chmuted)', fontSize: '13px', margin: '0 0 10px' } }, 'Toque num item para colar no meio da tela. Segure para fixar no topo ou remover.'));
     const grid = el('div', { class: 'clip-grid' });
     for (const c of list) {
-      const card = el('button', { class: 'clip' + (c.pin ? ' pin' : ''), title: c.label }, el('img', { src: c.thumb || '', alt: '' }), c.pin ? el('span', { class: 'clip-pin' }, '★') : null);
+      const card = el('button', { class: 'clip' + (c.pin ? ' pin' : ''), title: c.label }, el('img', { src: c.thumb || '', alt: '' }), c.pin ? el('span', { class: 'clip-pin' }, iconEl('bookmark')) : null);
       onPress(card, () => { Editor.pasteElements(c.els);  }, () => menu(card, [
         { label: c.pin ? 'Desafixar' : 'Fixar no topo', icon: 'star', run: async () => { await Clips.update(c.id, { pin: !c.pin }); this.buildPanel(); } },
         { label: 'Remover da biblioteca', icon: 'trash', danger: true, run: async () => { await Clips.remove(c.id); this.buildPanel(); } },
@@ -662,7 +662,7 @@ const UI = {
         if (this._tmEdit) b.append(el('span', { class: 'tp-mx', title: 'Apagar modelo', onclick: async (ev) => { ev.stopPropagation(); if (!(await confirmBox('Apagar o modelo "' + m.name + '"?', 'Apagar'))) return; st.models = L.filter((x) => x !== m); if (st.model === m.id) st.model = null; this.save(); this.buildPanel(); } }, '✕'));
         mrow.append(b);
       }
-      if (L.length) mrow.append(el('button', { class: 'qk-chip', title: 'Apagar modelos', onclick: () => { this._tmEdit = !this._tmEdit; this.buildPanel(); } }, this._tmEdit ? '✓ Pronto' : '✎'));
+      if (L.length) mrow.append(el('button', { class: 'qk-chip', title: 'Apagar modelos', onclick: () => { this._tmEdit = !this._tmEdit; this.buildPanel(); } }, this._tmEdit ? 'Pronto' : iconEl('trash')));
       p.append(el('div', { class: 'tp-sub' }, 'Modelos'), mrow);
       if (!L.length) p.append(el('p', { class: 'tp-hint' }, 'Monte uma tabela (mesclando células, cores…), selecione-a e toque em "Salvar como modelo" para inseri-la igual depois.'));
       if (mdl) { p.append(el('p', { class: 'tp-hint' }, 'Inserindo o modelo "' + mdl.name + '". Toque em "Montar" para escolher as peças.')); if (isTool) p.append(el('p', { style: { color: 'var(--chmuted)', fontSize: '13px' } }, 'Arraste na página para desenhar a tabela no tamanho que quiser, ou toque para usar o tamanho do modelo.')); return; }

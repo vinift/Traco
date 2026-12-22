@@ -116,13 +116,13 @@ const GoPage = {
     const back = () => { typed = typed.slice(0, -1); show(); };
     const ok = () => { const k = +typed; if (k >= 1 && k <= N) go(k); else if (!typed) close(); };
     const key = (lb, fn, cls = '') => el('button', { class: 'gp-key ' + cls, onclick: fn }, lb);
-    const pad = el('div', { class: 'gp-pad' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => key(String(d), () => digit(String(d)))), key('⌫', back, 'gp-fn'), key('0', () => digit('0')), key('Ir', ok, 'gp-ok'));
+    const pad = el('div', { class: 'gp-pad' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => key(String(d), () => digit(String(d)))), key(iconEl('bksp'), back, 'gp-fn'), key('0', () => digit('0')), key('Ir', ok, 'gp-ok'));
     const nav = el('div', { class: 'gp-nav' }, key('⇤', () => go(1), 'gp-fn'), key('‹', () => go(cur - 1), 'gp-fn'), key('›', () => go(cur + 1), 'gp-fn'), key('⇥', () => go(N), 'gp-fn'));
     nav.children[0].title = 'Primeira'; nav.children[1].title = 'Anterior'; nav.children[2].title = 'Próxima'; nav.children[3].title = 'Última';
     const marks = note.pages.map((p, i) => (p.bookmark ? i + 1 : 0)).filter(Boolean);
-    box.append(el('div', { class: 'gp-head' }, el('b', {}, 'Ir para a página'), el('span', {}, 'atual: ' + cur + ' de ' + N)), disp, hint, pad, nav,
+    box.append(...[el('div', { class: 'gp-head' }, el('b', {}, 'Ir para a página'), el('span', {}, 'atual: ' + cur + ' de ' + N)), disp, hint, pad, nav,
       marks.length ? el('div', { class: 'gp-marks' }, el('small', {}, 'Marcadas'), ...marks.slice(0, 24).map((k) => el('button', { class: 'gp-mark' + (k === cur ? ' on' : ''), onclick: () => go(k) }, String(k)))) : null,
-      el('button', { class: 'btn ghost gp-all', onclick: () => { close(); pagesPanel(); } }, 'Todas as páginas…'));
+      el('button', { class: 'btn ghost gp-all', onclick: () => { close(); pagesPanel(); } }, 'Todas as páginas…')].filter(Boolean));
     const onKey = (e) => { if (!box.isConnected) return removeEventListener('keydown', onKey, true); if (/^[0-9]$/.test(e.key)) digit(e.key); else if (e.key === 'Backspace') back(); else if (e.key === 'Enter') ok(); else if (e.key === 'Escape') close(); else return; e.preventDefault(); e.stopPropagation(); };
     addEventListener('keydown', onKey, true);
     let a = anchor || $('#hudPage'); const r = a && a.getBoundingClientRect(); if (!r || !r.width) a = { getBoundingClientRect: () => ({ left: innerWidth / 2 - 1, right: innerWidth / 2 + 1, top: 60, bottom: 62, width: 2, height: 2 }) }; /* escondido (escrevendo/tela cheia): abre no alto, no meio */

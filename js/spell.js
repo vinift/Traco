@@ -518,14 +518,14 @@ const Spell = {
     openPop(anchor, el('div', { class: 'spl-menu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Corretor da escrita'), el('small', {}, OCR.localOn() ? (OCR.local.st === 1 ? 'lê a escrita no próprio tablet (sem internet)' : 'baixando a leitura no aparelho (Wi-Fi); até lá lê pelo Google') : 'precisa de internet (lê a escrita pelo Google)'))),
       row('Corretor', 'spell', 'ondinha vermelha na palavra errada; toque com o dedo para as sugestões'), row('Sugestões ao escrever', 'wordComplete', 'faixa fixa com até 3 palavras (completa, corrige ou sugere a próxima); toque para escrever na sua letra, arraste a faixa para mudar o lugar'),
       typeof Native !== 'undefined' && Native.on && Native.info && Native.info.rec ? row('Ler a escrita no aparelho', 'recLocal', 'modelo de português do Google no tablet (~20 MB, baixado uma vez no Wi-Fi): funciona sem internet e lê melhor a palavra nova') : null, /* v2.21 */
-      el('button', { class: 'btn', style: { width: '100%', marginTop: '6px' }, onclick: () => { closePop(); this.handPage(); } }, `✍️ Minha letra (${n} ${n === 1 ? 'letra aprendida' : 'letras aprendidas'})`),
+      el('button', { class: 'btn', style: { width: '100%', marginTop: '6px' }, onclick: () => { closePop(); this.handPage(); } }, `Minha letra (${n} ${n === 1 ? 'letra aprendida' : 'letras aprendidas'})`),
       this.diagEl()));
   },
   /* v2.15.1: o que o corretor leu por último (para entender quando não marca) */
   diagEl() {
     const st = !navigator.onLine && OCR.local.st !== 1 ? 'sem internet — o corretor fica parado' : this.words ? `dicionário: ${Math.round(this.words.length / 1000)} mil palavras` : this._p ? 'baixando o dicionário…' : 'dicionário ainda não carregado (escreva algo)';
     const hm = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    return el('div', { class: 'spl-diag' }, el('small', {}, st), ...(this.diag.length ? this.diag.slice(0, 5).map((d) => el('small', {}, `${hm(d.at)} · ` + (d.err ? '⚠ ' + d.err : d.sug ? `sugestões para “${d.t}”: ${d.sug.join(', ')}` : `leu “${d.t}” (${d.n} ${d.n === 1 ? 'palavra' : 'palavras'})` + (d.bad.length ? ' → marcou: ' + d.bad.join(', ') : ' → nada errado')))) : [el('small', {}, 'nenhuma leitura ainda nesta sessão')]));
+    return el('div', { class: 'spl-diag' }, el('small', {}, st), ...(this.diag.length ? this.diag.slice(0, 5).map((d) => el('small', {}, `${hm(d.at)} · ` + (d.err ? 'erro: ' + d.err : d.sug ? `sugestões para “${d.t}”: ${d.sug.join(', ')}` : `leu “${d.t}” (${d.n} ${d.n === 1 ? 'palavra' : 'palavras'})` + (d.bad.length ? ' → marcou: ' + d.bad.join(', ') : ' → nada errado')))) : [el('small', {}, 'nenhuma leitura ainda nesta sessão')]));
   },
   syncBtn() { const b = $('#btnSpell'); if (b) b.classList.toggle('soft-on', this.spellOn() || this.compOn()); }, /* v2.22.6: aceso = corretor ou sugestões ligados */
   async handPage() {

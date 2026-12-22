@@ -77,17 +77,6 @@ const RevPlan = {
     return StudyTimer.ansSubj(L[L.length - 1]);
   },
   setMatSubj(mat, fid) { const S = Store.settings, M = S.revSubj || (S.revSubj = {}); if (fid) M[this.nm(mat)] = fid; else delete M[this.nm(mat)]; Store.saveSettings(); if (typeof Tec !== 'undefined') Tec._rev = null; },
-  /* card "Sem matéria": matérias do TEC dessas questões, cada uma com "Atribuir à matéria…" */
-  assignBox(act, rerender) {
-    const by = new Map(); for (const x of act) { const q = this.qi(x.id), k = (q && q.mat) || ''; (by.get(k) || by.set(k, []).get(k)).push(x); }
-    const F = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt'));
-    const pop = (anchor, mat) => openPop(anchor, el('div', { class: 'nmenu rt-move' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, `"${mat}" é de qual matéria?`), el('small', {}, 'vale para todas as questões dessa matéria do TEC'))),
-      el('div', { class: 'nm-list' }, ...F.map((f) => el('button', { class: 'nm-item', onclick: () => { closePop(); this.setMatSubj(mat, f.id); rerender(); } }, el('span', {}, el('i', { class: 'sr-dot', style: { background: f.color || FOLDER_COLORS[0] } }), ' ', f.name))),
-        F.length ? null : el('p', { class: 'tm-hint' }, 'Nenhuma pasta marcada como matéria.'))));
-    const rows = [...by.entries()].sort((a, b) => b[1].length - a[1].length).map(([mat, L]) => el('div', { class: 'rt-asg' }, el('span', {}, el('b', {}, mat || 'Matéria não informada'), el('small', {}, ` ${L.length} ${L.length === 1 ? 'questão' : 'questões'}`)),
-      mat ? el('button', { class: 'btn', onclick: (e) => pop(e.currentTarget, mat) }, 'Atribuir à matéria…') : el('small', {}, 'abra o caderno e mova a nota para a pasta da matéria')));
-    return el('div', { class: 'rt-asgbox' }, el('p', { class: 'tm-hint' }, this.qiReady() ? 'Estas questões estão em cadernos fora das pastas de matéria. Diga de qual matéria é cada matéria do TEC (uma vez só):' : 'Procurando a matéria dessas questões…'), ...rows);
-  },
   /* motivo da dúvida (caderno de erros antigo guarda o "porquê") */
   whyOf(id) { const E = (StudyTimer.log && StudyTimer.log.errs) || []; for (let i = E.length - 1; i >= 0; i--) { const y = E[i]; if (y.tec && y.tec.id === id && y.why) return y.why; } return ''; },
   /* recorte da questão no caderno (só o PDF) */
@@ -263,21 +252,12 @@ const RevPlan = {
   toggleRead(p) { const S = Store.settings, R = S.revRead || (S.revRead = {}), k = this.readKey(p); if (R[k]) delete R[k]; else R[k] = Date.now(); const ks = Object.keys(R); if (ks.length > 600) ks.sort((a, b) => R[a] - R[b]).slice(0, ks.length - 600).forEach((x) => delete R[x]); Store.saveSettings(); },
   /* mover um assunto (ou todos de um tema) para outro tema */
   moveAss(sk, ass, th) { const S = Store.settings, M = S.revMap || (S.revMap = {}), m = M[sk] || (M[sk] = {}); for (const a of ass) { if (th) m[a] = { k: th.k, n: th.n, note: th.note || null, nt: th.nt || '' }; else delete m[a]; } Store.saveSettings(); },
-  movePop(anchor, sk, ass, cur, list, rerender) {
-    const pick = (th) => { closePop(); this.moveAss(sk, ass, th); rerender(); };
-    const box = el('div', { class: 'nmenu rt-move' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, ass.length > 1 ? `Juntar o tema "${cur.n}" com…` : `Mover "${ass[0]}" para…`), el('small', {}, 'o tema fica assim até você mudar de novo'))),
-      el('div', { class: 'nm-list' }, ...list.filter((t) => t.k !== cur.k).slice(0, 30).map((t) => el('button', { class: 'nm-item', onclick: () => pick(t) }, el('span', {}, t.n, el('small', {}, t.nt || (t.solo ? 'assunto' : ''))))),
-        el('button', { class: 'nm-item', onclick: async () => { closePop(); const n = await askText('Nome do tema', '', 'Ex.: Lógica proposicional'); if (n && n.trim()) { this.moveAss(sk, ass, { k: 'u|' + this.key(n), n: n.trim() }); rerender(); } } }, el('span', {}, '＋ Tema novo…')),
-        ass.some((a) => ((Store.settings.revMap || {})[sk] || {})[a]) ? el('button', { class: 'nm-item', onclick: () => pick(null) }, el('span', {}, '↺ Voltar ao automático', el('small', {}, 'pelo material'))) : null));
-    openPop(anchor, box);
-  },
   /* abre a página do material com os trechos marcados */
-  async goPage(I, p, leave) {
-    const h = this.hits(I, p); if (!Store.heads[p.note]) return toast('Essa nota não existe mais', 2000); leave && leave();
+  async goPage(I, p) {
+    const h = this.hits(I, p); if (!Store.heads[p.note]) return toast('Essa nota não existe mais', 2000);
     try { if (!Editor.note || Editor.note.id !== p.note) await App.openNote(p.note); const i = Editor.note.pages.findIndex((x) => x.id === p.pid); if (i < 0) return;
-      setTimeout(() => { if (h.rects.length) Editor.flashRects(i, h.rects, true, 'keep'); else Editor.goToPage(i); }, 80); this.backPill(); } catch (e) { logError(e, 'plano de revisão'); }
+      setTimeout(() => { if (h.rects.length) Editor.flashRects(i, h.rects, true, 'keep'); else Editor.goToPage(i); }, 80); } catch (e) { logError(e, 'plano de revisão'); }
   },
-  /* pílula "‹ Plano de revisão" na nota aberta pelo plano */
   /* v2.0.5: "revisar as matérias que vi ontem e hoje": matérias com tempo de estudo (sessões) ou questões respondidas desde ontem 0h.
      Junta, por matéria, as questões erradas/com dúvida (Tec.rev, vencidas primeiro) e os flashcards; "Começar" = flashcards dessas matérias
      (revisão, até 30 cartões: vencidos + os próximos) e depois as questões pela lista. */
@@ -288,142 +268,13 @@ const RevPlan = {
     try { for (const r of Tec.rev().values()) if (r.t >= a) { add(r.subj, 0); m.get(r.subj && r.subj.key) && m.get(r.subj.key).q++; } } catch (_) {}
     return [...m.values()].sort((x, y) => y.ms - x.ms);
   },
-  async recent() {
-    if (typeof Tec === 'undefined') return; if (typeof Cards !== 'undefined') await Cards.load();
-    if (!this.qiReady()) { try { await this.loadQ(); } catch (_) {} }
-    let page = null; const close = () => { if (page) page.remove(); page = null; }, body = el('div', { class: 'rp-body rt-page rcv' });
-    const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
-    const S = this.recentSubjs(), keys = S.map((o) => o.sb.key), now = Date.now(), R = [...Tec.rev().values()].filter((x) => !x.out && x.subj && keys.includes(x.subj.key));
-    const cardsOf = (k) => (typeof Cards !== 'undefined' && Cards.D ? Cards.D.list.filter((c) => !c.sus && c.sb === k) : []);
-        /* v2.28.1 (pedido de 18/12: "por que ainda tem um monte de questões para refazer na revisão?"): revisão = flashcards + reler
-       (v2.28.0). Esta tela não lista mais as questões: por matéria, até 3 temas em que mais errou (RevPlan.themes) com as 2 melhores
-       páginas do caderno para reler e "✓ Reli"; as questões erradas ficam no tempo de erros (só a contagem aparece). */
-    const render = () => {
-      body.innerHTML = '';
-      if (!S.length) return body.append(el('p', { class: 'tm-hint rp-empty' }, 'Nenhuma matéria estudada ontem nem hoje (com tempo no cronômetro ou questões respondidas).'));
-      body.append(el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `${S.length} ${S.length === 1 ? 'matéria' : 'matérias'} de ontem e hoje`), el('small', {}, 'Releia os temas em que você mais errou. Os flashcards ficam em Cartões, na tela Hoje; as questões erradas, no tempo de erros (📕 caderno de erros).'))));
-      for (const o of S) {
-        const sk = o.sb.key, act = R.filter((x) => x.subj.key === sk), has = this.real(o.sb) && this.materialIds(sk).length > 0, rd = has && this.ready(sk), I = rd ? this._idx.get(sk) : null;
-        if (has && !rd && !this._bld.has(sk)) this.build(sk).then(() => page && render()).catch((e) => logError(e, 'material da revisão'));
-        const th = act.length && this.real(o.sb) ? this.themes(sk, act).filter((t) => !t.done).slice(0, 3) : [];
-        const tRow = (t) => { const nE = t.items.filter((x) => x.st === 'err').length, nD = t.items.length - nE, p = t.rate == null || t.nq < this.FEW ? null : Math.round(t.rate * 100);
-          const pgs = (t.pages || []).slice(0, 2).map((pg) => el('button', { class: 'rt-pg' + (this.isRead(pg) ? ' read' : ''), onclick: () => this.goPage(I, pg, () => {}) }, el('span', { class: 'rt-pt' }, el('b', {}, `${pg.nt} · pág. ${pg.pi + 1}`), pg.sub ? el('small', {}, this.pretty(pg.sub)) : null), el('span', { class: 'rt-go' }, 'reler ›')));
-          return el('div', { class: 'rv-ass rt rt-tile open rcv-t' }, el('div', { class: 'rt-h2' }, el('span', { class: 'rt-n2' }, el('b', {}, t.n), el('small', {}, [nE ? `${nE} ${nE === 1 ? 'errada' : 'erradas'}` : null, nD ? `${nD} ${nD === 1 ? 'dúvida' : 'dúvidas'}` : null, p != null ? `acerto ${p}%` : null].filter(Boolean).join(' · '))),
-              el('button', { class: 'btn ghost', onclick: () => { this.setDone(sk, t.k, true); render(); } }, '✓ Reli')),
-            pgs.length ? el('div', { class: 'rt-pgs' }, ...pgs) : el('p', { class: 'tm-hint' }, !has ? 'Sem o caderno da matéria para achar o que reler.' : rd ? 'Não achei este tema no seu caderno.' : 'Procurando no seu caderno…')); };
-        body.append(el('div', { class: 'rp-card rcv-s' }, el('div', { class: 'rcv-h' }, el('i', { class: 'sr-dot', style: { background: o.sb.color } }), el('b', {}, o.sb.name), el('small', {}, o.ms ? StudyReport.shortDur(o.ms) + ' estudados' : 'questões respondidas'),
-            el('button', { class: 'btn ghost', onclick: () => { this.open(sk); } }, '🧭 O que revisar')),
-          th.length ? el('div', { class: 'rt-grid' }, ...th.map(tRow)) : el('p', { class: 'tm-hint' }, act.length ? 'Temas desta matéria já relidos ✓' : 'Nenhum erro nesta matéria: só os flashcards.'),
-          act.length ? el('small', { class: 'tm-hint' }, `${act.length} ${act.length === 1 ? 'questão errada fica' : 'questões erradas ficam'} no tempo de erros.`) : null));
-      }
-    };
-    render();
-    page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Revisão de ontem e hoje'), typeof Coach !== 'undefined' ? el('span', { style: { marginLeft: 'auto' } }, Coach.button()) : null), body);
-    document.body.append(page);
-  },
-  backPill() {
-    const ctx = this._ctx; if (!ctx || (typeof App !== 'undefined' && App._held && App._held.length)) return; let b = $('#rtBack'); /* v2.5.2: com a tela guardada, o voltar já leva de volta */ if (b) b.remove();
-    b = el('div', { id: 'rtBack', class: 'rt-back' }, el('button', { class: 'rt-bk', onclick: () => { b.remove(); ctx.reopen(); } }, '‹ Plano de revisão'), el('button', { class: 'rt-bx', title: 'Fechar', onclick: () => b.remove() }, '×'));
-    $('#editor').append(b);
-  },
-
-  /* ---------- tela ---------- */
-  /* card de uma matéria: sb = {key, name, color}; act = itens em revisão; o = {qRow, leave, render, open: Set, first} */
-  card(sb, act, o) {
-    const sk = sb.key, has = sk[0] !== '_' && sk !== '~' && sk !== '?' && this.materialIds(sk).length, rd = this.ready(sk), I = rd ? this._idx.get(sk) : null;
-    if (has && !rd && !this._bld.has(sk)) this.build(sk).then(() => o.render()).catch((e) => logError(e, 'material da revisão'));
-    if (!this.qiReady()) this.loadQ().then((ch) => ch && o.render()).catch((e) => logError(e, 'revisão: questões'));
-    else if (rd && act.some((x) => !this._qt.has(x.id)) && !this._ldT) { this._ldT = 1; this.loadToks(act).then((n) => { this._ldT = 0; if (n) o.render(); }).catch(() => { this._ldT = 0; }); }
-    if (!this.real(sb) && sk !== '_r' && sk !== '_v') return el('div', { class: 'rp-card rt-card' }, el('div', { class: 'rp-h' }, el('span', {}, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name), el('span', { class: 'rp-hs' }, `${act.length} em revisão`)), this.assignBox(act, o.render), el('div', { class: 'rv-ql' }, ...act.slice(0, 30).map(o.qRow)));
-    const th = this.themes(sk, act), now = Date.now(), pr = this.prog[sk];
-    const head = el('div', { class: 'rp-h' }, el('span', {}, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name), el('span', { class: 'rp-hs' }, (() => { const d = act.filter((x) => x.due <= now).length; return `${d ? d + ' para hoje · ' : ''}${act.length} em revisão · ${th.length} ${th.length === 1 ? 'tema' : 'temas'}`; })()), o.plan && Store.folders.some((f) => f.id === sk) ? el('button', { class: 'btn ghost rt-plan', onclick: () => this.open(sk) }, 'Plano ›') : null);
-    const cad = has ? this.materialIds(sk).map((id) => Store.heads[id].title).join(', ') : '';
-    const info = has && !rd ? el('p', { class: 'tm-hint rt-load' }, pr && pr[1] ? `Lendo o seu caderno (${cad})… ${pr[0]} de ${pr[1]} páginas (só demora na 1ª vez)` : 'Lendo o seu caderno…')
-      : !has && Store.folders.some((f) => f.id === sk) ? el('p', { class: 'tm-hint' }, `Não achei o seu caderno de ${sb.name}: crie (ou renomeie) na pasta da matéria uma nota chamada "${sb.name}". O app procura nela (escrita lida pelo OCR, caixas de texto e PDF) onde está explicado o que você errou.`)
-      : has && rd ? el('p', { class: 'tm-hint rt-cad' }, `📖 Páginas para reler procuradas em: ${cad}${o.first && !(I && I.notes.some((n) => n.chs.length)) ? ' · dica: com o "Meu sumário" preenchido, os assuntos se juntam pelos seus títulos' : ''}`) : null;
-    const LIM = 6, allK = sk + '|*', cut = !o.first && th.length > LIM + 1 && !o.open.has(allK) && !th.slice(LIM).some((t) => o.open.has(sk + '|' + t.k)); /* v1.89.3: no relatório, 6 temas por matéria e "ver mais" */
-    const rows = (cut ? th.slice(0, LIM) : th).map((t, i) => {
-      const k = sk + '|' + t.k, open = o.open.has(k) || (o.first && i === 0 && !o.open.size), due = t.due, p = t.rate == null ? null : Math.round(t.rate * 100);
-      /* v1.89.2: tema em cartão — nome em até 2 linhas, números com legenda ao lado do nome e barra de acerto (antes: números soltos na ponta direita) */
-      const nE = t.items.filter((x) => x.st === 'err').length, nD = t.items.length - nE, sub = [t.done ? `✓ revisado em ${new Date(t.done).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : null, t.nt && t.nt !== t.n && t.nt !== sb.name ? t.nt : null, t.aulas ? [...t.ass.keys()].slice(0, 3).join(' · ') + (t.ass.size > 3 ? ` +${t.ass.size - 3}` : '') : t.ass.size > 1 || !t.solo ? `${t.ass.size} ${t.ass.size === 1 ? 'assunto' : 'assuntos'}` : null].filter(Boolean).join(' · ');
-      const few = p != null && t.nq < this.FEW, lvl = p == null || few ? ' few' : p < 60 ? ' bad' : p >= 80 ? ' good' : ' mid';
-      const hdr = el('button', { class: 'rt-h2' + (due && !t.done ? ' due' : ''), onclick: () => { open ? o.open.delete(k) : o.open.add(k); if (o.first && i === 0 && !o.open.has(k)) o.open.add('_none'); o.render(); } },
-        el('span', { class: 'rt-n2' }, el('b', {}, t.n), sub ? el('small', {}, sub) : null),
-        el('span', { class: 'rt-st2' },
-          due && !t.done ? el('span', { class: 'rt-chip2 now' }, `${due} para hoje`) : el('span', { class: 'rt-chip2 ok' }, t.done ? 'revisado' : 'em dia'),
-          el('span', { class: 'rt-chip2' }, [nE ? `${nE} ${nE === 1 ? 'errada' : 'erradas'}` : null, nD ? `${nD} ${nD === 1 ? 'dúvida' : 'dúvidas'}` : null].filter(Boolean).join(' · ') || `${t.items.length} questões`),
-          p != null ? el('span', { class: 'rt-acc' + lvl, title: few ? `só ${t.nq} ${t.nq === 1 ? 'questão feita' : 'questões feitas'} neste tema: ainda pouco para dizer se vai bem ou mal` : `acertou ${t.ok} de ${t.nq} questões deste tema` }, el('small', {}, 'acerto'), el('i', {}, el('em', { style: { width: Math.max(4, p) + '%' } })), el('b', {}, few ? `${t.ok} de ${t.nq}` : p + '%'), el('small', { class: 'rt-accn' }, few ? 'poucas questões' : `${t.ok}/${t.nq}`)) : null),
-        el('span', { class: 'rv-ch' }, open ? '▴' : '▾'));
-      if (!open) return el('div', { class: 'rv-ass rt rt-tile' + (t.done ? ' done' : '') }, hdr);
-      const pages = t.pages.map((pg) => { const h = this.hits(I, pg), rd2 = this.isRead(pg);
-        const ck = el('span', { class: 'rt-ck' + (rd2 ? ' on' : ''), title: 'Marcar como relida', onclick: (e) => { e.stopPropagation(); this.toggleRead(pg); o.render(); } }, rd2 ? '✓' : '');
-        return el('button', { class: 'rt-pg' + (rd2 ? ' read' : ''), onclick: () => this.goPage(I, pg, o.leave) }, ck, el('span', { class: 'rt-pt' }, el('b', {}, `${pg.nt} · pág. ${pg.pi + 1}`), pg.sub ? el('small', {}, this.pretty(pg.sub)) : null, h.snip ? el('i', {}, '“' + h.snip + '…”') : null), el('span', { class: 'rt-go' }, 'abrir ›')); });
-      const chips = [...t.ass.entries()].sort((a, b) => b[1].length - a[1].length).map(([a, L]) => el('button', { class: 'rt-chip', title: 'Mover para outro tema', onclick: (e) => this.movePop(e.currentTarget, sk, [a], t, th, o.render) }, a, el('b', {}, String(L.length))));
-      const body = el('div', { class: 'rt-body' },
-        el('div', { class: 'rt-sec' }, '📖 No seu caderno', el('small', {}, pages.length ? 'onde o assunto e o texto das questões aparecem · toque para abrir com os trechos marcados · ✓ = já reli' : '')),
-        pages.length ? el('div', { class: 'rt-pgs' }, ...pages) : el('p', { class: 'tm-hint' }, has ? (rd ? 'Não achei este assunto no seu caderno (a escrita precisa ter sido lida pelo OCR). Vale anotar o que errou nele.' : 'Procurando…') : 'Sem o caderno da matéria.'),
-        el('div', { class: 'rt-sec' }, `✍️ Questões que você errou (${t.items.length})`, el('small', {}, 'refazer fica no tempo de erros')), /* v2.28.1 */
-        el('div', { class: 'rv-ql' }, ...t.items.slice(0, 30).map(o.qRow)),
-        el('div', { class: 'rt-sec' }, 'Assuntos do TEC neste tema', el('small', {}, 'toque num assunto para mudar de tema')),
-        el('div', { class: 'rt-chips' }, ...chips),
-        el('div', { class: 'rt-acts' }, el('button', { class: 'btn' + (t.done ? '' : ' primary'), onclick: () => { this.setDone(sk, t.k, !t.done); o.render(); } }, t.done ? 'Desmarcar revisado' : '✓ Revisei este tema'),
-          th.length > 1 ? el('button', { class: 'btn ghost', onclick: (e) => this.movePop(e.currentTarget, sk, [...t.ass.keys()], t, th, o.render) }, 'Juntar com outro tema…') : null));
-      return el('div', { class: 'rv-ass rt rt-tile open' + (t.done ? ' done' : '') }, hdr, body);
-    });
-    const more = cut ? el('button', { class: 'rt-more', onclick: () => { o.open.add(allK); o.render(); } }, `Ver mais ${th.length - LIM} temas`, el('small', {}, ` · ${th.slice(LIM).reduce((a, t) => a + t.due, 0)} para hoje`)) : null;
-    return el('div', { class: 'rp-card rt-card', 'data-sk': sk }, head, info, el('div', { class: 'rt-grid' }, ...rows), more);
-  },
-  /* ---------- v1.86: filtro e dúvidas com a questão à vista ---------- */
-  filtSeg(cur, act, on) { const nE = act.filter((x) => x.st === 'err').length, nD = act.length - nE; return el('div', { class: 'rt-filt' }, UI.seg([['all', `Todas · ${act.length}`], ['err', `✗ Erradas · ${nE}`], ['duv', `? Dúvidas · ${nD}`]], cur, on)); },
-  /* cartão de uma questão: assunto, caderno, motivo, recorte da questão (carregado quando aparece) e abrir */
-  qCard(x, o) {
-    const q = this.qi(x.id), why = this.whyOf(x.id), now = Date.now(), img = el('div', { class: 'rt-qimg' }, el('small', {}, this.qiReady() ? (q && q.ref ? 'carregando a questão…' : 'questão não encontrada no caderno') : 'procurando…'));
-    const load = () => { this.qImg(x.id, 1100).then((cv) => { img.innerHTML = ''; if (cv) img.append(cv); else img.append(el('small', {}, 'sem imagem desta questão')); }).catch(() => { img.innerHTML = ''; img.append(el('small', {}, 'não consegui mostrar a questão')); }); };
-    if (q && q.ref) { if (typeof IntersectionObserver !== 'undefined') { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '300px' }); requestAnimationFrame(() => io.observe(img)); } else load(); }
-    const fd = x.out ? 'resolvida ✓' : x.due <= now ? 'para hoje' : 'volta ' + new Date(x.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    return el('div', { class: 'rt-qc ' + x.st },
-      el('div', { class: 'rt-qh' }, el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `${x.ass || (q && q.ass) || 'Questão'}`), el('small', {}, [`questão ${x.num || ''}`, (Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada', x.nD ? `dúvida ${x.nD}×` : null, x.nE ? `errou ${x.nE}×` : null].filter(Boolean).join(' · '))), el('span', { class: 'rv-due' + (x.due <= now && !x.out ? ' now' : '') }, fd)),
-      why ? el('div', { class: 'rt-why' }, '💭 ', why) : null, img,
-      el('div', { class: 'rt-acts' }, el('button', { class: 'btn primary', onclick: () => { o.leave(); Tec.openQ(x.note, x.id).then(() => this.backPill()); } }, 'Abrir no caderno ›')));
-  },
-  doubts(items, o) {
-    if (!this.qiReady()) this.loadQ().then((ch) => ch && o.render()).catch(() => {});
-    const L = [...items].sort((a, b) => b.t - a.t), by = new Map(); for (const x of L) { const k = x.subj.key; (by.get(k) || by.set(k, { sb: x.subj, L: [] }).get(k)).L.push(x); }
-    if (!L.length) return [el('div', { class: 'rp-card' }, el('p', { class: 'tm-hint' }, 'Nenhuma questão aqui agora.'))];
-    return [...by.values()].map((g) => el('div', { class: 'rp-card rt-card' }, el('div', { class: 'rp-h' }, el('span', {}, el('i', { class: 'sr-dot', style: { background: g.sb.color } }), ' ', g.sb.name), el('span', { class: 'rp-hs' }, `${g.L.length}`)),
-      !this.real(g.sb) ? this.assignBox(g.L, o.render) : null, ...g.L.slice(0, 40).map((x) => this.qCard(x, o))));
-  },
   /* sugestão para o tempo de revisão: temas em ordem até encher os minutos (páginas não relidas ~3 min, questão para hoje ~2 min) */
   suggest(th, min) {
     const out = []; let acc = 0;
     for (const t of th) { if (t.done) continue; const m = Math.max(5, Math.round(t.pages.filter((p) => !this.isRead(p)).length * 3 + Math.max(t.due, Math.min(3, t.items.length)) * 2)); out.push([t, m]); acc += m; if (min && acc >= min) break; if (!min && out.length >= 3) break; }
     return out;
   },
-  /* página "Plano de revisão" de uma matéria (do plano de hoje, do cronômetro ou da aba Revisão) */
-  open(sk, opt = {}) {
-    if (typeof Tec === 'undefined') return; const F = Store.folders.find((x) => x.id === sk); if (!F) return toast('Escolha uma matéria', 1800);
-    const sb = subjectOfNote('f:' + sk), openS = new Set(); let page = null;
-    const close = () => { if (page) page.remove(); page = null; }, leave = () => {}; /* v2.5.2: a tela fica guardada enquanto a nota está aberta (App.openNote) e volta ao fechar a nota */
-    const body = el('div', { class: 'rp-body rt-page' }), back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: () => { this._ctx = null; close(); } }); back.innerHTML = icon('arrowLeft');
-    const qRow = (x) => el('button', { class: 'rv-q', onclick: () => { leave(); Tec.openQ(x.note, x.id).then(() => this.backPill()); } },
-      el('span', { class: 'rv-st ' + x.st }, x.st === 'err' ? '✗' : '?'), el('span', { class: 'rv-qt' }, el('b', {}, `Questão ${x.num || ''}`), el('small', {}, `${x.ass || ''} · ${(Store.heads[x.note] && Store.heads[x.note].title) || 'nota apagada'}`)),
-      el('span', { class: 'rv-due' + (x.due <= Date.now() ? ' now' : '') }, x.due <= Date.now() ? 'hoje' : new Date(x.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })));
-    const render = () => {
-      if (!page || !page.isConnected) return; body.innerHTML = '';
-      const all = [...Tec.rev().values()].filter((x) => !x.out && x.subj.key === sk), f = this._pf || 'all', act = f === 'all' ? all : all.filter((x) => x.st === f);
-      if (!this.qiReady()) this.loadQ().then((ch) => ch && render()).catch(() => {});
-      if (all.length) body.append(this.filtSeg(f, all, (v) => { this._pf = v; render(); }));
-      if (f === 'duv') { body.append(...this.doubts(act, { leave, render })); return; }
-      if (!act.length) { body.append(el('div', { class: 'rp-card' }, el('p', { class: 'tm-hint' }, `Nenhuma questão de ${sb.name} está em revisão agora. As que você errar ou marcar dúvida nos cadernos aparecem aqui, juntadas por tema, com as páginas do material para reler.`))); return; }
-      const th = this.themes(sk, act), sg = this.suggest(th, opt.min || 0);
-      if (sg.length) body.append(el('div', { class: 'rp-card rt-sug' }, el('div', { class: 'rp-h' }, opt.min ? `Sugestão para hoje · ${opt.min} min` : 'Por onde começar', el('span', { class: 'rp-hs' }, 'temas onde mais erra, em ordem')),
-        el('ol', { class: 'rt-ol' }, ...sg.map(([t, m]) => el('li', {}, el('button', { class: 'rt-sl', onclick: () => { openS.clear(); openS.add(sk + '|' + t.k); render(); requestAnimationFrame(() => { const x = body.querySelector('.rt.open'); if (x) x.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); } }, el('b', {}, t.n), el('small', {}, `~${m} min · ${t.pages.filter((p) => !this.isRead(p)).length} pág. para reler · ${t.due || 0} questões para hoje`)))))));
-      body.append(this.card(sb, act, { qRow, leave, render, open: openS, first: true }));
-    };
-    page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Plano de revisão'), el('span', { class: 'rt-sub' }, el('i', { class: 'sr-dot', style: { background: sb.color } }), ' ', sb.name)), body); /* v2.17: botão de flashcards saiu (fica no painel inicial) */
-    document.body.append(page); render();
-  },
+  /* v2.37.0: a tela é o RevUI (js/revui.js): sk = matéria, opt.min = minutos do plano de hoje; recent = as de ontem e hoje */
+  open(sk, opt = {}) { return RevUI.open({ sk, min: opt.min || 0 }); },
+  recent() { return RevUI.open({ mode: 'rec' }); },
 };
-
-/* a pílula "‹ Plano de revisão" some ao fechar a nota */
-(() => { if (typeof Editor === 'undefined' || !Editor.close) return; const c0 = Editor.close; Editor.close = function (...a) { const b = $('#rtBack'); if (b) b.remove(); return c0.apply(this, a); }; })();

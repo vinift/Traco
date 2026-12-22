@@ -46,7 +46,7 @@ async function open(o = {}) {
     /* dedo (raio 5 px, senão o gesto não anda) */
     async tap(x, y, ms = 60) { const tp = [{ x, y, radiusX: 5, radiusY: 5 }]; await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp }); await wait(ms); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(300); },
     async drag(x0, y0, x1, y1, op = {}) { const n = op.steps || 25, tp = (x, y) => [{ x, y, radiusX: 5, radiusY: 5 }];
-      await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(x0, y0) });
+      await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(x0, y0) }); if (op.pre) await wait(op.pre); /* pre = segura antes de arrastar */
       for (let i = 1; i <= n; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) }); await wait(16); }
       if (op.hold) await wait(op.hold); if (op.beforeUp) await op.beforeUp(); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(op.after ?? 500); },
     async pinch(cx, cy, d0, d1, steps = 20) { const tp = (d) => [{ x: cx - d / 2, y: cy, radiusX: 5, radiusY: 5, id: 1 }, { x: cx + d / 2, y: cy, radiusX: 5, radiusY: 5, id: 2 }];

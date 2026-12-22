@@ -386,7 +386,7 @@ const RestorePanel = {
     if (this.min) { E.innerHTML = ''; E.append(el('button', { class: 'rst-pill', onclick: () => { this.min = false; this.paint(); } }, el('i', { style: { width: pct.toFixed(1) + '%' } }), el('span', {}, run ? `Restaurando ${Math.floor(pct)}%` + (sp > 0 ? ` · ${fmtBytes(sp)}/s` : '') + (r.waiting ? ' · sem internet' : '') : title))); return; }
     const kv = (k, v, cls = '') => el('div', { class: 'rst-kv ' + cls }, el('small', {}, k), el('b', {}, v));
     const cur = [...(r.cur ? r.cur.values() : [])].slice(0, 4);
-    const status = r.waiting ? el('p', { class: 'rst-warn' }, '📶 Sem internet — esperando a conexão voltar. Nada se perde.') : r.retry ? el('p', { class: 'rst-warn' }, `Conexão instável — tentando de novo (${r.retry}/3)…`) : null;
+    const status = r.waiting ? el('p', { class: 'rst-warn' }, 'Sem internet: esperando a conexão voltar. Nada se perde.') : r.retry ? el('p', { class: 'rst-warn' }, `Conexão instável: tentando de novo (${r.retry}/3)…`) : null;
     E.innerHTML = ''; const nApp = Object.keys(Store.heads).length;
     E.append(...[
       el('div', { class: 'rst-h' }, el('b', {}, title), el('span', { class: 'sp' }), el('button', { class: 'rst-x', title: 'Minimizar', onclick: () => { this.min = true; this.paint(); } }, '–'), !run ? el('button', { class: 'rst-x', title: 'Fechar', onclick: () => this.close() }, '×') : null),
@@ -400,7 +400,7 @@ const RestorePanel = {
         r.free >= 0 ? kv('Livre no tablet', fmtBytes(r.free)) : null),
       cur.length ? el('div', { class: 'rst-cur' }, el('small', {}, 'Baixando agora'), ...cur.map((f) => el('div', {}, el('span', {}, f.name), el('em', {}, f.size ? fmtBytes(+f.size) : '')))) : null,
       status,
-      r.err ? el('p', { class: 'rst-err' }, '⚠️ ' + r.err) : null,
+      r.err ? el('p', { class: 'rst-err' }, r.err) : null,
       !run && r.phase === 'Concluída' ? el('p', { class: 'rst-ok' }, `${nApp} ${nApp === 1 ? 'nota' : 'notas'} no app` + (r.notes ? ` (${r.notes} trazida(s) agora)` : '') + `, ${r.blobs} PDF(s)/imagem(ns) baixados agora` + (r.study ? `, ${r.study} sessão(ões) de estudo` : '') + (r.settings ? ', configurações de volta (o app recarrega ao fechar)' : '') + (r.moved ? `, ${r.moved} nota(s) de volta à pasta certa` : '') + (r.trashed ? `, ${r.trashed} nota(s) que estavam apagadas foram para a Lixeira` : '') + (r.fail ? `. ${r.fail} arquivo(s) falharam — toque em "Tentar de novo os que falharam".` : '. Tudo certo.')) : null,
       el('div', { class: 'rst-acts' },
         run ? el('button', { class: 'btn ghost danger', onclick: async () => { if (await confirmBox('Parar a restauração?', 'O que já veio fica salvo. Tocar em "Restaurar do Drive" de novo continua de onde parou.', 'Parar')) Drive.stopRestore(); } }, 'Parar')

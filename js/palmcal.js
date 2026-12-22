@@ -37,11 +37,11 @@ const PalmCal = {
     const palms = [], fingers = [], live = new Map(), strokes = [];
     let cur = null;
     const cv = el('canvas', { class: 'pc-cv' }), ctx = cv.getContext('2d'), paper = el('div', { class: 'pc-paper' }, cv);
-    const title = el('h2', {}), info = el('p', { class: 'pc-info' }), count = el('div', { class: 'pc-count' }), result = el('div', { class: 'pc-result' });
-    const next = el('button', { class: 'btn primary' }), redo = el('button', { class: 'btn ghost', onclick: () => { palms.length = fingers.length = strokes.length = 0; live.clear(); step = 1; paint(); ui(); } }, 'Recomeçar');
-    const side = el('div', { class: 'pc-side' }, title, info, count, el('div', { class: 'pc-btns' }, redo, next), result);
+    const steps = el('div', { class: 'pc-st', role: 'img' }, el('i', {}, el('b')), el('i', {}, el('b')), el('i', {}, el('b'))), title = el('h2', { class: 'cf-t' }), info = el('p', { class: 'np-p' }), count = el('div', { class: 'pc-count' }), result = el('div', { class: 'pc-result' });
+    const next = el('button', { class: 'np-go td-p' }), redo = el('button', { class: 'np-lk td-p', onclick: () => { palms.length = fingers.length = strokes.length = 0; live.clear(); step = 1; paint(); ui(); } }, 'Recomeçar');
+    const side = el('div', { class: 'pc-side np-sc' }, steps, title, info, count, result, el('div', { class: 'pc-btns' }, next, redo));
     const dpr = () => devicePixelRatio || 1;
-    const fit = () => { const r = paper.getBoundingClientRect(); cv.width = Math.max(1, Math.round(r.width * dpr())); cv.height = Math.max(1, Math.round(r.height * dpr())); cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px'; paint(); };
+    const fit = () => { const r = paper.getBoundingClientRect(); cv.width = Math.max(1, Math.round(r.width * dpr())); cv.height = Math.max(1, Math.round(r.height * dpr())); paint(); };
     const box = () => cv.getBoundingClientRect();
     let sim = null; /* depois do resultado: cor de cada toque conforme os ajustes propostos */
     function paint() {
@@ -57,41 +57,30 @@ const PalmCal = {
       }
       for (const t of live.values()) { ctx.fillStyle = step === 1 ? 'rgba(220,38,38,.3)' : 'rgba(37,99,235,.3)'; ctx.beginPath(); ctx.arc(t.cx - r0.left, t.cy - r0.top, Math.max(6, t.max / 2), 0, Math.PI * 2); ctx.fill(); }
     }
+    const NEED = 3; /* mínimo de traços (parte 1) e de toques do dedo (parte 2) */
     function ui() {
-      sim = null; result.innerHTML = '';
+      sim = null; result.innerHTML = ''; const n = step === 1 ? strokes.length : fingers.length; [...steps.children].forEach((b, i) => { b.firstChild.style.width = i + 1 < step ? '100%' : i + 1 > step ? '0' : step === 3 ? '100%' : Math.min(1, n / NEED) * 100 + '%'; }); steps.setAttribute('aria-label', `Parte ${step} de 3`);
+      count.innerHTML = ''; next.disabled = step < 3 && n < NEED; redo.style.visibility = strokes.length || palms.length ? '' : 'hidden'; const row = (a, b) => count.append(el('div', {}, el('span', {}, a), el('b', {}, b)));
       if (step === 1) {
-        title.textContent = '1 de 2 · Escreva';
-        info.textContent = 'Escreva normalmente com a caneta, apoiando a mão como você faz no dia a dia, umas 3 ou 4 linhas. Não use o dedo agora: tudo o que encostar aqui além da caneta conta como palma.';
-        next.textContent = 'Próximo'; next.disabled = strokes.length < 3; next.onclick = () => { step = 2; ui(); paint(); };
+        title.textContent = 'Escreva'; info.textContent = 'Com a caneta, do jeito de sempre e apoiando a mão, umas 3 ou 4 linhas. Não use o dedo: tudo o que encostar além da caneta conta como palma.';
+        row('Traços', `${strokes.length}`); row('Toques da palma', `${palms.length}`); next.textContent = 'Continuar'; next.onclick = () => { step = 2; ui(); paint(); };
       } else if (step === 2) {
-        title.textContent = '2 de 2 · Só o dedo';
-        info.textContent = 'Agora sem escrever: role e dê zoom com o dedo do jeito que você faz (um dedo arrastando, dois dedos na pinça), umas 5 ou 6 vezes.';
-        next.textContent = 'Ver resultado'; next.disabled = fingers.length < 3; next.onclick = () => { step = 3; ui(); };
+        title.textContent = 'Agora só o dedo'; info.textContent = 'Sem escrever: arraste com um dedo e faça a pinça com dois, umas 5 ou 6 vezes.';
+        row('Toques do dedo', `${fingers.length}`); next.textContent = 'Ver o resultado'; next.onclick = () => { step = 3; ui(); };
       } else showResult();
-      count.textContent = `Palma: ${palms.length} toque${palms.length === 1 ? '' : 's'} · Dedo: ${fingers.length} · Traços: ${strokes.length}`;
     }
     function showResult() {
-      title.textContent = 'Resultado'; info.textContent = ''; next.textContent = 'Aplicar';
-      const prop = PalmCal.propose(palms, fingers, hand); let size = prop.size; const zone = { ...prop.zone };
-      const body = el('div', {});
+      title.textContent = 'Resultado'; info.textContent = 'No papel, verde é o que acertou e laranja o que errou. Mude o tamanho e veja na hora.'; next.textContent = 'Usar estes ajustes';
+      const prop = PalmCal.propose(palms, fingers, hand); let size = prop.size; const zone = { ...prop.zone }, out = el('div', { class: 'pc-count' }), why = el('p', { class: 'np-p' }), val = el('b', {}), LO = 20, HI = 90;
       const render = () => {
-        sim = (t) => PalmCal.judge(t, size, zone.on ? zone : null, hand); paint();
-        const pc = palms.filter((t) => sim(t)).length, fc = fingers.filter((t) => sim(t)).length;
-        const by = {}; for (const t of palms) { const r = sim(t); if (r) by[r] = (by[r] || 0) + 1; }
-        body.innerHTML = '';
-        body.append(
-          el('div', { class: 'pc-score' }, el('b', {}, `${pc} de ${palms.length}`), ' toques da palma seriam ignorados', el('br'), el('b', {}, `${fingers.length - fc} de ${fingers.length}`), ' toques do dedo continuariam funcionando'),
-          el('p', { class: 'pc-why' }, Object.entries(by).map(([k, v]) => `${v} ${{ 'tamanho': 'pelo tamanho', 'caneta encostada': 'pela caneta encostada', 'zona da mão': 'pela zona da mão' }[k]}`).join(' · ') || '—'),
-          el('p', { class: 'pc-why' }, `Tamanho medido: palma ${PalmCal.pct(palms.map((t) => t.max), 0.5) ?? '—'} px (mediana), dedo até ${fingers.length ? Math.max(...fingers.map((t) => t.max)) : '—'} px.` + (hover ? '' : ' Sua caneta não avisou quando estava perto da tela: a zona da mão vale só logo depois de encostar.')),
-          UI.slider('Palma a partir de', 20, 90, 1, size, (v) => { size = v; render(); }, (v) => v + ' px'),
-          UI.check(`Zona da mão: toque logo depois da caneta (até ${(zone.ms / 1000).toFixed(1).replace('.', ',')} s) e do lado da mão que escreve`, zone.on, (v) => { zone.on = v; render(); }),
-          el('p', { class: 'pc-why' }, 'No desenho: verde = acertou (palma ignorada / dedo funciona); laranja = errou.'));
+        sim = (t) => PalmCal.judge(t, size, zone.on ? zone : null, hand); paint(); const pc = palms.filter((t) => sim(t)).length, fc = fingers.filter((t) => sim(t)).length, by = {}; for (const t of palms) { const r = sim(t); if (r) by[r] = (by[r] || 0) + 1; }
+        val.textContent = size + ' px'; tr.set((size - LO) / (HI - LO)); out.innerHTML = ''; for (const [a, k, n] of [['Palma ignorada', pc, palms.length], ['Dedo funciona', fingers.length - fc, fingers.length]]) out.append(el('div', {}, el('span', {}, a), el('b', { class: k === n ? 'good' : 'bad' }, `${k} de ${n}`)));
+        why.textContent = [Object.entries(by).map(([k, v]) => `${v} ${{ 'tamanho': 'pelo tamanho', 'caneta encostada': 'pela caneta encostada', 'zona da mão': 'pela zona da mão' }[k]}`).join(', '), `palma de ${PalmCal.pct(palms.map((t) => t.max), 0.5) ?? '?'} px, dedo de até ${fingers.length ? Math.max(...fingers.map((t) => t.max)) : '?'} px`].filter(Boolean).join('; ') + '.' + (hover ? '' : ' Sua caneta não avisa quando está perto da tela: a zona da mão só vale logo depois de encostar.');
       };
-      render(); result.append(body);
-      next.disabled = false;
+      const tr = Pane.track('Palma a partir de', (size - LO) / (HI - LO), (f) => { const v = Math.round(LO + f * (HI - LO)); if (v !== size) { size = v; render(); } });
+      result.append(out, el('div', { class: 'pc-sz' }, el('span', {}, 'É palma a partir de'), val), tr, el('div', { class: 'cf-row' }, el('span', { class: 'cf-tx' }, el('span', { class: 'cf-n' }, 'Zona da mão'), el('small', {}, `Ignora toques do lado da mão que escreve até ${(zone.ms / 1000).toFixed(1).replace('.', ',')} s depois da caneta`)), Conf.sw('Zona da mão', () => zone.on, (v) => { zone.on = v; render(); })), why); render();
       next.onclick = () => {
-        S.palmGuard = true; S.palmSize = size; S.palmZone = { on: !!zone.on, ms: zone.ms, dx: zone.dx, dy: zone.dy }; Store.saveSettings();
-         close();
+        S.palmGuard = true; S.palmSize = size; S.palmZone = { on: !!zone.on, ms: zone.ms, dx: zone.dx, dy: zone.dy }; Store.saveSettings(); close(); if (Conf.page) Conf.paint();
       };
     }
     /* entrada (na captura da página; o Palm fica pausado enquanto ela está aberta) */
@@ -128,8 +117,8 @@ const PalmCal = {
     addEventListener('pointermove', onMove, true); addEventListener('pointerup', onUp, true); addEventListener('pointercancel', onUp, true);
     paper.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     paper.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
-    const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: () => close() }); back.innerHTML = icon('arrowLeft');
-    const page = el('div', { class: 'settings-page pc-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, 'Calibrar a palma')), el('div', { class: 'pc-body' }, side, paper));
+    const back = Pane.btn('back', 'Voltar', () => close(), 'cf-back');
+    const page = el('div', { class: 'settings-page cf-page pc-page' }, el('header', { class: 'cf-hd' }, back, el('h1', {}, 'Calibrar a palma')), el('div', { class: 'pc-body' }, side, paper));
     Palm.paused = true;
     let closed = false;
     function close() {

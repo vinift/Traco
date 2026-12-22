@@ -135,7 +135,7 @@ const Report = {
   menu(b) {
     const R = StudyReport, dias = this.view === 'dias', t = (dias ? this.day : this.today()) + 432e5, on = R.isPause(t), hoje = t - 432e5 === this.today(), nm = hoje ? 'hoje' : 'o dia ' + new Date(t).getDate(), at = dias ? { unit: 'month', anchor: this.month } : { unit: this.unit, anchor: this.anchor }, pl = StudyPlan.active() || this.planOn();
     menu(b, [{ label: pl ? 'Editar o plano' : 'Montar um plano de estudos', icon: 'checklist', run: () => StudyPlan.open(() => this.refresh()) }, ...(pl ? [] : [{ label: 'Metas de estudo', icon: 'timer', run: () => R.goalsDialog(() => this.refresh()) }]),
-      ...(typeof Coach !== 'undefined' ? [{ label: 'Orientação da IA', icon: 'sparkle', run: () => AIHub.open('ori') }] : []), { label: 'Revisão e erros', icon: 'redo', run: () => R.open({ tab: 'rev' }) }, '-',
+      ...(typeof Coach !== 'undefined' ? [{ label: 'Orientação da IA', icon: 'sparkle', run: () => AIHub.open('ori') }] : []), { label: 'Temas para reler', icon: 'redo', run: () => RevUI.open() }, '-',
       { label: 'Notas mais estudadas', icon: 'file', run: () => R.open({ tab: 'notes', ...at }) }, { label: 'Questões por período', icon: 'pen', run: () => R.open({ tab: 'quest', ...at }) }, { label: 'Horários da semana', icon: 'clock', run: () => R.open({ tab: 'hours', ...at }) }, '-',
       { label: 'Lista de sessões', icon: 'list', run: () => R.open({ tab: 'sess', ...at }) }, { label: 'Selecionar sessões', icon: 'checkSq', run: () => R.open({ tab: 'sess', select: true, ...at }) },
       { label: on ? `Tirar a pausa: ${nm} volta a contar` : `Marcar ${nm} como dia de pausa`, icon: 'calDate', run: () => { R.togglePause(t); this.refresh(); Today.snack(on ? 'Pausa removida' : 'Dia de pausa: não quebra a sequência', () => { R.togglePause(t); this.refresh(); }); } }]);
@@ -218,13 +218,12 @@ const Report = {
     const open = () => { const h = HomeTop.notesOf(t.key)[0]; if (h) return App.openNote(h.id); toast('Nenhuma nota nesta matéria', 2200); }; if (typeof RevPlan === 'undefined' || !RevPlan.materialIds(t.key).length) return open();
     let H = null; try {
       if (!RevPlan.ready(t.key)) H = Progress.open('Procurando no seu caderno', { unit: 'páginas', phase: t.name }); const I = await RevPlan.build(t.key, (d, n) => H && H.set({ done: d, total: n })); if (H) H.close();
-      const p = RevPlan.rank(I, [t.name], [])[0]; if (p) return RevPlan.goPage(I, p, () => {}); toast(`Não achei "${t.name}" no caderno: abri a nota da matéria`, 3000); return open();
+      const p = RevPlan.rank(I, [t.name], [])[0]; if (p) return RevPlan.goPage(I, p); toast(`Não achei "${t.name}" no caderno: abri a nota da matéria`, 3000); return open();
     } catch (e) { if (H) H.close(); logError(e, 'reler assunto'); return open(); }
   },
   /* as questões erradas ou com dúvida do assunto, com o recorte de cada uma */
   questions(t) {
-    const L = this.pend(t), body = el('div', { class: 'rp-body rt-page' }), render = () => { body.innerHTML = ''; body.append(...RevPlan.doubts(L, { leave: () => {}, render })); };
-    const page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, el('button', { class: 'cbtn round', title: 'Voltar', html: icon('arrowLeft'), onclick: () => page.remove() }), el('h1', {}, t.name)), body); render(); document.body.append(page);
+    RevUI.questions(t.name, this.pend(t));
   },
 
   /* ---------- Acertos ---------- */

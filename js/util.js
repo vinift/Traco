@@ -58,6 +58,7 @@ const ICONS = {
   plus: '<path d="M5 12h14M12 5v14"/>',
   settings: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
+  bksp: '<path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7Z"/><path d="m12.5 9.5 5 5M17.5 9.5l-5 5"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   sideBlock: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/><path d="M12 9l5-5M12 14l9-9M12 19l9-9M16 20l5-5"/>',
@@ -274,13 +275,18 @@ function toast(msg, ms = 1600) {
 }
 
 /* ===== Modais ===== */
+/* v2.37.0: saída curta (0,14 s): a janela sai do #modalRoot/#popRoot na hora (quem pergunta "tem janela aberta?" não a vê mais) e some no body */
+function bye(n, cls) {
+  if (!n.isConnected || typeof Today === 'undefined' || Today.calm()) return n.remove();
+  const mb = n.querySelector('.mb') || n, y = mb.scrollTop; n.className = cls; document.body.append(n); mb.scrollTop = y; setTimeout(() => n.remove(), 140);
+}
 function openModal({ title, body, buttons = [], wide = false, onClose, focus = false }) {
   return new Promise((resolve) => {
     const back = el('div', { class: 'modal-back' });
     const m = el('div', { class: 'modal' + (wide ? ' wide' : '') });
     const mb = el('div', { class: 'mb' }); if (body) mb.append(body);
     const mf = el('div', { class: 'mf' });
-    const close = (v) => { back.remove(); onClose && onClose(v); resolve(v); };
+    const close = (v) => { bye(back, 'modal-out'); onClose && onClose(v); resolve(v); };
     for (const b of buttons) {
       mf.append(el('button', { class: 'btn ' + (b.cls || ''), onclick: async () => {
         if (b.action) { const r = await b.action(); if (r === false) return; close(r === undefined ? b.value : r); }
@@ -320,7 +326,7 @@ function openPop(anchor, content, { onClose } = {}) {
   openPop._close = onClose;
   return pop;
 }
-function closePop() { const root = $('#popRoot'); if (root.firstChild) { root.innerHTML = ''; const c = openPop._close; openPop._close = null; c && c(); } }
+function closePop() { const root = $('#popRoot'); if (root.firstChild) { const m = root.querySelector('.pop>.menu'); if (m) bye(m.parentNode, 'pop pop-out'); root.innerHTML = ''; const c = openPop._close; openPop._close = null; c && c(); } }
 function menu(anchor, items) {
   const m = el('div', { class: 'menu' });
   for (const it of items) {
@@ -415,12 +421,12 @@ const Progress = {
       E.append(...[
         el('div', { class: 'rst-h' }, el('b', {}, title), el('span', { class: 'sp' }), el('button', { class: 'rst-x', title: 'Minimizar', onclick: () => { h.min = true; h.paint(); } }, '–'), !run || h.o.closable ? el('button', { class: 'rst-x', title: 'Fechar', onclick: () => h.close() }, '×') : null),
         d.phase ? el('div', { class: 'rst-ph' }, d.phase) : null,
-        h.steps ? el('div', { class: 'prg-steps' }, ...[...h.steps.values()].map((r) => el('div', { class: 'prg-step ' + r.s }, el('span', {}, r.s === 'ok' ? '✓' : r.s === 'run' ? '◐' : r.s === 'bad' ? '✕' : '○'), el('div', {}, el('b', {}, r.t), r.sub ? el('small', {}, r.sub) : null)))) : null,
+        h.steps ? el('div', { class: 'prg-steps' }, ...[...h.steps.values()].map((r) => el('div', { class: 'prg-step ' + r.s }, el('span', {}, r.s === 'ok' ? iconEl('check') : r.s === 'bad' ? iconEl('x') : el('i', {})), el('div', {}, el('b', {}, r.t), r.sub ? el('small', {}, r.sub) : null)))) : null,
         el('div', { class: 'rst-bar' + (f == null && run ? ' ind' : '') }, el('i', { style: { width: ((f ?? (run ? 0.3 : 1)) * 100).toFixed(1) + '%' } })),
         el('div', { class: 'rst-pct' }, el('b', {}, pctTxt || (run ? '…' : '')), el('span', {}, d.totalBytes ? `${fmtBytes(Math.min(d.bytes || 0, d.totalBytes))} de ${fmtBytes(d.totalBytes)}` : '')),
         grid.length ? el('div', { class: 'rst-grid' }, ...grid) : null,
         d.cur ? el('div', { class: 'rst-cur' }, el('small', {}, 'Agora'), el('div', {}, el('span', {}, d.cur))) : null,
-        h.st === 'bad' && h.msg ? el('p', { class: 'rst-err' }, '⚠️ ' + h.msg) : null,
+        h.st === 'bad' && h.msg ? el('p', { class: 'rst-err' }, h.msg) : null,
         h.st === 'ok' && h.msg ? el('p', { class: 'rst-ok' }, h.msg) : null,
         h.acts ? el('div', { class: 'rst-acts' }, ...h.acts.map(([v, t, pr]) => el('button', { class: 'btn' + (pr ? ' primary' : ' ghost'), onclick: () => { const r = h.waitRes; h.waitRes = null; r && r(v); } }, t))) : null,
         run && h.o.stop && !h.stopped && !h.acts ? el('div', { class: 'rst-acts' }, el('button', { class: 'btn ghost danger', onclick: () => { h.stopped = true; try { h.o.stop(); } catch (_) {} h.paint(); } }, h.o.stopLabel || 'Parar')) : null,

@@ -153,6 +153,18 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.37.0
+
+- **Plano de estudos com segurar e arrastar.** Os sete dias ficam lado a lado. Segure uma matéria e arraste para mudar a ordem ou o dia. Durante o arrasto aparecem embaixo "Repetir em todos os dias" e "Apagar": solte em cima.
+- **Toque numa matéria do plano** para mudar o tipo, a matéria e o tempo num cartão só. Toda mudança tem "Desfazer".
+- **Ciclo numa parte separada** (nome em cima): a ordem das semanas também se arrasta, e as próximas 8 semanas e os períodos ficam à vista.
+- **Uma tela de revisão no lugar de três.** "Plano de revisão", "Revisão de ontem e hoje" e "Revisão e erros" viraram uma só: matérias em cima, temas à esquerda e, à direita, as páginas para reler e o que você errou.
+- **Arraste um tema para a direita** para marcar "Já reli". **Toque numa questão** para ver o recorte dela ali mesmo, sem abrir o caderno.
+- **Calibrar a palma** com o visual novo, o andamento de cada parte e o resultado mudando na hora no papel. Correção: com a interface em outro tamanho, o risco saía fora do lugar da caneta nessa tela.
+- **Janelas, menus e avisos** com letra maior, menos bordas e uma saída suave. As listas do ⋮ do Relatório, a edição de sessão, "Refazer erros", "Anotar o erro" e o simulado também mudaram.
+- **Os emojis da interface viraram ícones**, os mesmos em todo o app. Os que você escolhe para pastas e capas continuam.
+- Saíram: a página "Revisão e erros" do ⋮ do Relatório (agora é "Temas para reler") e a pílula "‹ Plano de revisão" dentro da nota. Voltar da nota já leva à revisão.
+
 ## Novidades da v2.36.0
 
 - **Atalhos rápidos com o visual novo.** O botão da caneta abre a telinha com os sete sinais em cima (hífen, tópico, romano, número, letra, seta e caixa) e uma prévia grande com a cor e a grossura de verdade, também da escrita que vem depois.

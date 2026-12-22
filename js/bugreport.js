@@ -126,7 +126,7 @@ const BugRec = {
           el('div', { class: 'br-btns' },
             el('button', { class: 'btn', onclick: () => this.share(r) }, 'Compartilhar'),
             el('button', { class: 'btn', onclick: () => this.copy(r) }, 'Copiar'),
-            el('button', { class: 'btn', title: 'Enviar ao Google Drive', onclick: async () => { if (!Drive.configured() || !Drive.hasAuth()) { toast('Conecte o backup no Drive primeiro', 2500); return; } toast('Enviando…', 1200); if (await this.toDrive(r)) render(); } }, r.drive === 'ok' ? '☁ No Drive' : 'Drive'),
+            el('button', { class: 'btn', title: 'Enviar ao Google Drive', onclick: async () => { if (!Drive.configured() || !Drive.hasAuth()) { toast('Conecte o backup no Drive primeiro', 2500); return; } toast('Enviando…', 1200); if (await this.toDrive(r)) render(); } }, r.drive === 'ok' ? 'No Drive' : 'Drive'),
             el('button', { class: 'btn ghost danger', onclick: async () => { const l = ((await DB.get('meta', 'bugReports')) || []).filter((x) => x.id !== r.id); await DB.put('meta', l, 'bugReports'); render(); } }, 'Excluir'))));
       }
     };

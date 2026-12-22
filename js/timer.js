@@ -267,7 +267,7 @@ const StudyTimer = {
     if (s.mode === 'countdown') btns.push(el('button', { class: 'btn tma-more', onclick: () => { stop(); s.acc = 0; s.target = 5 * 60000; s.segStart = 0; s.running = true; s.runStart = Date.now(); this.boundary(s.runStart); this.save(); this.paint(); this.renderPanel(); } }, '+5 min'));
     else if (s.mode === 'pomodoro' && !s.running) btns.push(el('button', { class: 'btn tma-more', onclick: () => { stop(); this.start(); } }, 'Iniciar foco'));
     const ov = el('div', { class: 'tm-alarm' + (late ? ' late' : '') },
-      el('div', { class: 'tma-box' }, el('div', { class: 'tma-ic' }, '⏰'), el('b', { class: 'tma-h' }, head), el('div', { class: 'tma-msg' }, (late ? `Terminou às ${this.hhmm(endT)} · ` : '') + msg), el('div', { class: 'tma-btns' }, ...btns)));
+      el('div', { class: 'tma-box' }, el('div', { class: 'tma-ic', html: icon('timer') }), el('b', { class: 'tma-h' }, head), el('div', { class: 'tma-msg' }, (late ? `Terminou às ${this.hhmm(endT)} · ` : '') + msg), el('div', { class: 'tma-btns' }, ...btns)));
     ov.addEventListener('pointerdown', (e) => { if (e.target === ov) stop(); });
     document.body.append(ov); this._alarm = ov;
     if (late) return;
@@ -374,7 +374,7 @@ const StudyTimer = {
         : s.mode === 'countdown' ? (s.running ? 'termina às ' + left : idle ? 'arraste o tempo para ajustar' : 'pausado')
         : brk ? (s.running ? 'pausa até ' + left : 'pausa parada') : `foco ${cyc + 1} de ${P.every}, ` + (s.running ? 'pausa às ' + left : `depois ${cyc + 1 === P.every ? P.long : P.short} min de pausa`);
       K.push(el('div', { class: 'tmc-st' }, s.mode === 'pomodoro' ? el('span', { class: 'tmc-dots' }, ...Array.from({ length: P.every }, (_, i) => el('i', { class: i < cyc ? 'ok' : i === cyc && !brk ? 'now' : '' }))) : null, el('span', {}, when), s.mode === 'pomodoro' && !idle ? lk(brk ? 'Pular a pausa' : 'Pular', () => this.skip()) : null));
-      K.push(el('div', { class: 'tmc-kd', role: 'group', 'aria-label': 'O que estou fazendo' }, ...this.KIND.map(([k, n, i]) => el('button', { class: 'td-p', 'aria-pressed': String((s.q || false) === k), onclick: () => { this.setQ(k); if (k === true) hint('tmQ', 'Com o cronômetro rodando, os botões ✓ e ✗ ficam na tela: toque a cada questão', 3500); } }, el('span', { html: tdSvg(i) }), n))));
+      K.push(el('div', { class: 'tmc-kd', role: 'group', 'aria-label': 'O que estou fazendo' }, ...this.KIND.map(([k, n, i]) => el('button', { class: 'td-p', 'aria-pressed': String((s.q || false) === k), onclick: () => { this.setQ(k); if (k === true) hint('tmQ', 'Com o cronômetro rodando, os botões de acerto e erro ficam na tela: toque a cada questão', 3500); } }, el('span', { html: tdSvg(i) }), n))));
       if (s.q === 'r' && typeof StudyPlan !== 'undefined') { const n = StudyPlan.pending().length; K.push(el('div', { class: 'tmc-lks' }, lk(n ? `Ver os ${n} erros` : 'Ver os erros', go(() => StudyPlan.redoPop())))); }
       else if (s.q === 'v' && typeof RevPlan !== 'undefined') K.push(el('div', { class: 'tmc-lks' }, s.subj && Store.folders.some((f) => f.id === s.subj) ? lk('O que revisar', go(() => RevPlan.open(s.subj))) : null, lk('Ontem e hoje', go(() => RevPlan.recent())), typeof Coach !== 'undefined' ? lk('Orientação', go(() => Coach.view())) : null));
       if (s.q !== 'r' && s.q !== 'v' && '_~?'.includes(cs.key)) K.push(el('button', { class: 'tmc-no td-p', onclick: () => { this._subjOpen = true; this.renderPanel(); } }, 'Sem matéria, este tempo não entra no relatório. Escolher'));
@@ -473,8 +473,8 @@ const QuizPad = {
   el: null, _k: '',
   build() {
     const B = (cls, html, title) => { const b = el('button', { class: 'qz-b ' + cls, title }); b.innerHTML = html; return b; };
-    this.ok = B('ok', '<span>✓</span><b>0</b>', 'Acertei'); this.no = B('no', '<span>✗</span><b>0</b>', 'Errei'); this.undo = B('undo', '↶', 'Desfazer a última');
-    this.rv = B('rv', '<span>🔁</span><b>0</b>', 'Refazer erros'); /* v1.15 */
+    this.ok = B('ok', icon('check') + '<b>0</b>', 'Acertei'); this.no = B('no', icon('x') + '<b>0</b>', 'Errei'); this.undo = B('undo', icon('undo'), 'Desfazer a última');
+    this.rv = B('rv', tdSvg('redo') + '<b>0</b>', 'Refazer erros'); /* v1.15 */
     this.info = el('div', { class: 'qz-info' });
     const box = el('div', { class: 'qz-pad' }, this.info, el('div', { class: 'qz-row' }, this.ok, this.no, this.undo, this.rv));
     let st = null;
@@ -508,7 +508,7 @@ const QuizPad = {
     const A = T.log.qa || [], cs = T.curSubj(), rv = T.st.q === 'r', P = rv ? StudyPlan.pending() : null, key = A.length + '|' + cs.key + '|' + T.dayKey(Date.now()) + '|' + (rv ? P.length : '');
     if (!force && key === this._k) return; this._k = key;
     this.el.classList.toggle('rvmode', rv);
-    if (rv) { this.rv.querySelector('b').textContent = P.length; this.info.textContent = P.length ? 'Caderno de erros' : 'Caderno de erros · tudo refeito ✓'; return; }
+    if (rv) { this.rv.querySelector('b').textContent = P.length; this.info.textContent = P.length ? 'Caderno de erros' : 'Caderno de erros · tudo refeito'; return; }
     const d = new Date(); d.setHours(0, 0, 0, 0); const a = d.getTime(); let ok = 0, no = 0;
     for (let i = A.length - 1; i >= 0 && A[i][0] >= a; i--) if (T.ansSubj(A[i]).key === cs.key) { if (A[i][1]) ok++; else no++; }
     this.ok.querySelector('b').textContent = ok; this.no.querySelector('b').textContent = no;
