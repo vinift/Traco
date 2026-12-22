@@ -446,51 +446,11 @@ const PageManager = {
     catch (e) { toast('Erro ao abrir PDF: ' + e.message, 5000); }
   },
 };
-async function pagesPanel() { PageManager.open(); }
 
 /* ===== Busca ===== */
 const norm = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function snippet(text, q) { const t = text.replace(/\s+/g, ' '), i = norm(t).indexOf(norm(q)); const a = Math.max(0, i - 30); return (a ? '…' : '') + t.slice(a, i + q.length + 50) + (i + q.length + 50 < t.length ? '…' : ''); }
-function noteSearchPop(anchor) {
-  const n = Editor.note; const inp = el('input', { class: 'tp-input', placeholder: 'Buscar nesta nota (textos, escrita à mão e PDF)', style: { marginBottom: '8px' } });
-  const list = el('div', { style: { maxHeight: '50vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' } });
-  const pg = (i) => (n.mode === 'infinite' ? 'Nota' : `Pág. ${i + 1}`);
-  // posição aproximada da palavra dentro da linha escrita (proporcional às letras)
-  const lineRects = (L, q) => { const t = norm(L.t), qq = norm(q), out = []; let k = t.indexOf(qq); while (k >= 0 && out.length < 6) { const a = k / Math.max(1, t.length), b = (k + qq.length) / Math.max(1, t.length); out.push({ x: L.x + L.w * a - 4, y: L.y - 3, w: Math.max(14, L.w * (b - a) + 8), h: L.h + 6 }); k = t.indexOf(qq, k + 1); } return out; };
-  const run = () => {
-    list.innerHTML = ''; const q = inp.value.trim(); if (!q) { Editor.flashRects(null); return; }
-    let k = 0; const all = [];
-    n.pages.forEach((p, i) => p.elements.forEach((e) => {
-      if (e.type !== 'text' || !norm(e.text).includes(norm(q)) || k > 80) return; k++;
-      const r = elBBox(e), rect = { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 }; all.push([i, rect]);
-      list.append(el('button', { class: 'pm-res', onclick: () => { closePop(); Editor.flashRects(i, [rect], true); } }, el('b', {}, pg(i)), ' ', snippet(e.text, q)));
-    }));
-    n.pages.forEach((p, i) => {
-      const altTxt = (p.ocr && p.ocr.lines || []).map((L) => (L.a || []).join('\n')).join('\n'); /* v0.32.2: as outras leituras também valem */
-      if (!p.ocr || !p.ocr.text || !(norm(p.ocr.text).includes(norm(q)) || norm(altTxt).includes(norm(q))) || k > 80) return;
-      const lines = (p.ocr.lines || []).filter((L) => norm(L.t).includes(norm(q)) || (L.a || []).some((x) => norm(x).includes(norm(q))));
-      if (!lines.length) { k++; list.append(el('button', { class: 'pm-res', onclick: () => { closePop(); Editor.goToPage(i); } }, el('b', {}, pg(i) + ' ✍'), ' ', snippet(p.ocr.text, q))); return; } // lida antes da v0.11: sem posição
-      for (const L of lines) { if (k++ > 80) break; const mt = norm(L.t).includes(norm(q)) ? L.t : (L.a || []).find((x) => norm(x).includes(norm(q))) || L.t; const rs = lineRects({ ...L, t: mt }, q); rs.forEach((r) => all.push([i, r])); list.append(el('button', { class: 'pm-res', onclick: () => { closePop(); Editor.flashRects(i, rs, true); } }, el('b', {}, pg(i) + ' ✍'), ' ', snippet(mt, q))); }
-    });
-    if (all.length) Editor.flashRects(all, null, false, true); // destaca todos na tela enquanto você digita (sem pular)
-    if (!k) list.append(el('p', { style: { color: 'var(--chmuted)', margin: '6px 2px' } }, OCR.enabled() ? 'Nada encontrado. A escrita à mão é lida em segundo plano alguns segundos depois de você parar de escrever (precisa de internet).' : 'Nada encontrado (a leitura da escrita à mão está desligada nas configurações).'));
-    else list.prepend(el('p', { style: { color: 'var(--chmuted)', margin: '0 2px 4px', fontSize: '12.5px' } }, `${k} resultado(s) — toque para ir até lá`));
-  };
-  /* v0.28: busca dentro do PDF da nota (lê o texto do PDF na 1ª vez e guarda) */
-  const pdfBox = el('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } }), hasPdf = n.pages.some((p) => p.pdf); let tok = null, pdfT = null;
-  const runPdf = () => {
-    if (tok) tok.stop = true; pdfBox.innerHTML = ''; const q = inp.value.trim(); if (!hasPdf || q.length < 2) return;
-    const t = tok = { stop: false }, head = el('p', { style: { color: 'var(--chmuted)', margin: '6px 2px 2px', fontSize: '12.5px' } }, 'No PDF: procurando…'); pdfBox.append(head); let found = 0;
-    PdfFind.search(n, q, (i, hits) => {
-      if (t.stop) return; const all = hits.map((h) => h.rect);
-      for (const h of hits) { if (found++ >= 200) return; pdfBox.append(el('button', { class: 'pm-res', onclick: () => { closePop(); Editor.flashRects(i, [h.rect, ...all.filter((r) => r !== h.rect)], true, 'keep'); } }, el('b', {}, `Pág. ${i + 1} 📄`), ' ', snippet(h.line, q))); }
-    }, (d, tot) => { if (!t.stop) head.textContent = d < tot ? `No PDF: lendo ${d} de ${tot} páginas… (só demora na 1ª busca)` : `No PDF: ${found} resultado(s)`; }, t).catch((e) => { logError(e, 'busca no PDF'); head.textContent = 'Não consegui ler o texto do PDF.'; });
-  };
-  inp.addEventListener('input', run); inp.addEventListener('input', () => { clearTimeout(pdfT); pdfT = setTimeout(runPdf, 300); });
-  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = list.querySelector('.pm-res') || pdfBox.querySelector('.pm-res'); if (b) b.click(); } });
-  const pop = openPop(anchor, el('div', { style: { width: 'min(380px, 86vw)', maxHeight: '70vh', overflowY: 'auto' } }, inp, list, pdfBox), { onClose: () => { if (tok) tok.stop = true; } });
-  pop.style.background = 'var(--ch)'; pop.style.color = 'var(--chfg)'; setTimeout(() => inp.focus(), 50);
-}
+/* a busca dentro da nota fica na folha da esquerda (NavPane, pane.js) */
 
 /* ===== Exportação ===== */
 /* v0.24.7: o Android só abre o menu de compartilhar logo depois de um toque; gerar o PDF demora e esse "toque" expirava (compartilhar falhava).

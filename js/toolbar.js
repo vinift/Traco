@@ -106,8 +106,22 @@ const UI = {
   save() { Store.saveSettings(); },
 
   /* ---------- trilho principal ---------- */
+  /* v2.34.0: o realce desliza do botão de antes para o novo (só transform, por cima das barras de sempre). from = this.hiRect(...) lido antes de refazer a barra */
+  hiRect(host, sel) { const b = host && host.querySelector(sel); return b && b.offsetWidth ? b.getBoundingClientRect() : null; },
+  glide(host, sel, from) {
+    const b = host.querySelector(sel); if (!b || !from || Today.calm() || !b.animate) return; const to = b.getBoundingClientRect(), h = host.getBoundingClientRect(), dx = from.left - to.left, dy = from.top - to.top; if (!to.width || (Math.abs(dx) < 2 && Math.abs(dy) < 2)) return;
+    const cs = getComputedStyle(b), g = el('i', { class: 'hi-glide', style: { left: to.left - h.left - host.clientLeft + host.scrollLeft + 'px', top: to.top - h.top - host.clientTop + host.scrollTop + 'px', width: to.width + 'px', height: to.height + 'px', background: cs.backgroundColor, borderRadius: cs.borderRadius } });
+    host.prepend(g); b.classList.add('gliding'); const end = () => { g.remove(); b.classList.remove('gliding'); }; g.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,1.15,.4,1)' }).onfinish = end; setTimeout(end, 320);
+  },
+  /* trocou a grossura ou a cor: mostra por 1,1 s como o traço fica, no tamanho que ele tem na tela agora */
+  strokePrev(t) {
+    if (!['pen', 'highlighter', 'shape'].includes(t) || !Editor.note) return; const st = Store.settings.tools[t], hb = $('#hbar'), c = hb.querySelector('.wchip.sel') || hb, r = c.getBoundingClientRect(), H = hb.getBoundingClientRect(); if (!H.width) return;
+    let b = $('#penPrev'); if (!b) { b = el('div', { id: 'penPrev', 'aria-hidden': 'true', html: '<svg viewBox="0 0 212 50"><path d="M8 34C30 4 44 6 50 24s18 20 32 0 26-18 32 0 18 18 32 0 26-18 56 0"/></svg>' }); $('#editor').append(b); }
+    const p = b.querySelector('path'), W = 252, up = H.top > 110; p.style.stroke = st.color; p.style.strokeWidth = clamp((st.width || 2) * Editor.cam.z, 0.8, 34); p.style.opacity = t === 'highlighter' ? 0.5 : 1;
+    b.style.left = clamp(r.left + r.width / 2 - W / 2, 8, innerWidth - W - 8) + 'px'; b.style.top = (up ? H.top - 90 : H.bottom + 12) + 'px'; b.classList.add('on'); clearTimeout(this._pvT); this._pvT = setTimeout(() => b.classList.remove('on'), 1100);
+  },
   buildToolbar() {
-    const r = $('#rail'); r.innerHTML = '';
+    const r = $('#rail'), was = this._hiTool !== Editor.tool ? this.hiRect(r, '.cbtn.on') : null; this._hiTool = Editor.tool; r.innerHTML = '';
     const S = Store.settings;
     if (!S.tools.fill) S.tools.fill = { color: '#93c5fd', opacity: 0.45 }; /* v2.18: lata de tinta */
     if (Array.isArray(S.railOrder) && S.railOrder.length && !S.railOrder.includes('fill')) { const k = S.railOrder.indexOf('highlighter'); S.railOrder.splice(k < 0 ? S.railOrder.length : k + 1, 0, 'fill'); }
@@ -150,7 +164,7 @@ const UI = {
     r.append(el('div', { class: 'grow' }));
     const col = $('#editor').classList.contains('collapsed');
     B(col ? 'chevRight' : 'chevLeft', col ? 'Mostrar ferramentas' : 'Esconder ferramentas', () => { $('#editor').classList.toggle('collapsed'); this.buildToolbar(); }, 'keep');
-    if (Editor.note) Editor.updateUndoBtns();
+    if (Editor.note) Editor.updateUndoBtns(); if (was) this.glide(r, '.cbtn.on', was);
   },
 
   /* ---------- grupos de predefinições ---------- */
@@ -284,7 +298,7 @@ const UI = {
   /* ---------- sub-trilho: predefinições de espessura e cor ---------- */
   renderOptions() {
     const sr = $('#subrail'); sr.innerHTML = '';
-    const hb = $('#hbar'); hb.innerHTML = ''; // barra horizontal: espessuras, tipo de caneta e tipo de linha
+    const hb = $('#hbar'), wasW = this._hiW === Editor.tool ? this.hiRect(hb, '.wchip.sel') : null; this._hiW = Editor.tool; hb.innerHTML = ''; // barra horizontal: espessuras, tipo de caneta e tipo de linha
     const t = Editor.tool, S = Store.settings, st = S.tools[t];
     const hsep = () => hb.append(el('div', { class: 'sep' }));
     this.placeSubrail();
@@ -332,6 +346,7 @@ const UI = {
     }
     this.addGrip(); this.addHGrip();
     if (t === 'pen' && typeof Spell !== 'undefined') { const sg = Spell.barEl(); if (sg) { hb.prepend(sg, el('div', { class: 'sep' })); this.placeHbar(); } } /* v2.22.4: sugestões ao escrever à esquerda da alça */
+    if (wasW) this.glide(hb, '.wchip.sel', wasW);
   },
   /* v1.92: botões T1 (título) e T2 (subtítulo) — cor + espessura guardadas em S.titleStyles. Tocar: a caneta passa a escrever com o
      estilo (tocar de novo volta ao de antes); segurar: escolher o estilo. O que for escrito assim entra no Meu sumário (Outline.syncTitles). */
@@ -421,7 +436,7 @@ const UI = {
       box.append(ch);
     });
     makeSortable(box, '.wchip', list, () => { this.save(); this.renderOptions(); }, {
-      tap: (i) => { if (this.editMode) return; st[key] = list[i]; this.save(); if (t === 'text') this.applyTextStyle({ size: list[i] }); this.refresh(); },
+      tap: (i) => { if (this.editMode) return; st[key] = list[i]; this.save(); if (t === 'text') this.applyTextStyle({ size: list[i] }); this.refresh(); this.strokePrev(t); },
       long: () => { this.editMode = !this.editMode; this.renderOptions(); if (this.editMode) hint('editx', 'Toque no × para remover', 1500); },
     });
     const [mn, mx, stp] = WIDTH_RANGE[t] || [0.5, 40, 0.1], isTxt = t === 'text' || t === 'sticky';
@@ -481,7 +496,7 @@ const UI = {
       tap: (i) => { if (this.editMode) return;
         if (Fades.isKey(list[i])) { const id = Fades.idOf(list[i]); if (!Fades.get(id)) { this.lostFade(list, i); return; } if (Fades.active(st) && st.fade === id) { Fades.edit(id, () => this.renderOptions()).then((r) => { if (r === 'del') { const k = list.indexOf('fade:' + id); if (k >= 0) list.splice(k, 1); Fades.purge(id); st.fade = null; } this.save(); this.renderOptions(); }); return; } Fades.select(st, id); this.save(); this.refresh(); return; }
         st.color = list[i]; st.fade = null; /* v0.38.2: cor normal desliga o degradê (mesmo sendo igual à 1ª cor dele) */ this.save(); if (t === 'text') this.applyTextStyle({ color: list[i] });
-        /* v0.52.1: só troca a marcação (antes refazia rail, subrail e hbar inteiros a cada toque → piscava no tablet) */ box.querySelectorAll('.cdot').forEach((x) => x.classList.toggle('sel', +x.dataset.i === i)); if (this.panelOpen) this.buildPanel(); },
+        /* v0.52.1: só troca a marcação (antes refazia rail, subrail e hbar inteiros a cada toque → piscava no tablet) */ box.querySelectorAll('.cdot').forEach((x) => x.classList.toggle('sel', +x.dataset.i === i)); if (this.panelOpen) this.buildPanel(); this.strokePrev(t); },
       long: () => { this.editMode = !this.editMode; this.renderOptions(); if (this.editMode) hint('editx', 'Toque no × para remover', 1500); },
     });
     const add = el('button', { class: 'cbtn addb', title: 'Adicionar cor' }); add.innerHTML = icon('plus');
@@ -781,7 +796,7 @@ const UI = {
       box.append(d);
     });
     makeSortable(box, '.cdot', list, () => { this.save(); this.renderOptions(); }, {
-      tap: (i) => { if (this.editMode) return; st.bg = list[i]; this.save(); this.applyStickyBg(list[i]); box.querySelectorAll('.cdot').forEach((x) => x.classList.toggle('sel', +x.dataset.i === i)); if (this.panelOpen) this.buildPanel(); },
+      tap: (i) => { if (this.editMode) return; st.bg = list[i]; this.save(); this.applyStickyBg(list[i]); box.querySelectorAll('.cdot').forEach((x) => x.classList.toggle('sel', +x.dataset.i === i)); if (this.panelOpen) this.buildPanel(); this.strokePrev(t); },
       long: () => { this.editMode = !this.editMode; this.renderOptions(); if (this.editMode) hint('editx', 'Toque no × para remover', 1500); },
     });
     const add = el('button', { class: 'cbtn addb', title: 'Adicionar cor de post-it' }); add.innerHTML = icon('plus');
@@ -1050,6 +1065,10 @@ const Clips = {
 /* tamanho das barras: escala contínua (55%–130% do "Normal"); Normal/Compacta/Bem compacta são só atalhos */
 const BAR_PRESETS = { normal: 1, compact: 0.86, mini: 0.73 };
 function barScale() { const S = Store.settings; return clamp(+S.barScale || BAR_PRESETS[S.barSize || 'compact'] || 0.86, 0.55, 1.3); }
+/* v2.34.0: escala da interface fora das barras da nota (telas iniciais, Configurações, folhas, janelas e menus): --ui no CSS (zoom).
+   As posições lidas com getBoundingClientRect/clientX já vêm na escala da tela; ao gravar px dentro de algo com zoom, divida por uiScale(). */
+function uiScale() { return clamp(+Store.settings.uiScale || 0.9, 0.7, 1.2); }
+function applyUiScale() { const d = document.documentElement, k = uiScale(); d.style.setProperty('--ui', k); d.classList.toggle('ui-comp', innerWidth / k < 1100); }
 function applyBarSize() {
   const k = barScale(), e = $('#editor'); if (!e) return; if (typeof Editor !== 'undefined' && Editor.resetMargins) Editor.resetMargins();
   e.classList.toggle('bar-compact', k < 0.93 && k >= 0.8); e.classList.toggle('bar-mini', k < 0.8);

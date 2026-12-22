@@ -62,7 +62,7 @@ const Today = {
       el('div', { class: 'td-fold td-tit' }, el('div', {}, el('div', { class: 'td-line' }, E.h1, el('span', { class: 'td-sp' }), E.date, E.plan))),
       el('div', { class: 'td-fold td-hero' }, el('div', {}, el('div', { class: 'td-line' }, E.time, el('span', { class: 'td-who' }, E.who, E.kind), el('span', { class: 'td-sp' }), E.left, E.pp)))),
     E.bar, E.list, E.foot, el('span', { class: 'td-sp' }), E.bot);
-    window.addEventListener('resize', () => { if (this.on()) { this.fit(); this.nav(0); } });
+    window.addEventListener('resize', () => { applyUiScale(); if (this.on()) { this.fit(); this.nav(0); } });
   },
   plan() { if (typeof StudyPlan !== 'undefined') StudyPlan.open(() => this.refresh()); },
 

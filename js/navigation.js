@@ -117,6 +117,7 @@ const Nav = {
   },
   closeTop() {
     const pop = $('#popRoot'); if (pop && pop.firstChild) { closePop(); return true; }
+    if (typeof StudyTimer !== 'undefined' && StudyTimer.pop) return StudyTimer.close(); /* v2.34: cartão do cronômetro */
     const mr = $('#modalRoot'), top = mr && mr.lastElementChild;
     if (top) {
       if (top.classList.contains('pm-back')) PageManager.close();
@@ -124,7 +125,8 @@ const Nav = {
       else top.remove();
       return true;
     }
-    const sp = $$('.settings-page').pop(); if (sp) { const b = sp.querySelector('.sp-head .cbtn'); b ? b.click() : sp.remove(); return true; }
+    if (typeof Pane !== 'undefined' && Pane.cur) return Pane.back(); /* v2.34: folha da nota */
+    const sp = $$('.settings-page').pop(); if (sp) { const b = sp.querySelector('.sp-head .cbtn,.cf-back'); b ? b.click() : sp.remove(); return true; }
     if (typeof PenCapture !== 'undefined' && PenCapture.active && PenCapture.stop) { PenCapture.stop(); return true; }
     const ed = !$('#editor').classList.contains('hidden') && Editor.note;
     if (ed) {

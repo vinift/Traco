@@ -8,3 +8,5 @@
 - `fcPace` (v2.28.0): ritmo medido dos flashcards em segundos por cartão (média móvel dos intervalos entre respostas na sessão, 6–90 s; sem valor = 20). Dá a cota diária com os minutos de revisão do plano (`Cards.quotaLeft`).
 
 Sem uso desde a v2.30 (a estante não tem lista nem barra lateral): `libView`, `sideClosed`. `libSort` {by, dir} continua (⋮ da aba Pastas).
+
+`uiScale` (v2.34, 0,7–1,2, padrão 0,9): escala das telas iniciais, Configurações, folhas, janelas e menus (`uiScale()`/`applyUiScale()` no toolbar.js, `--ui` + `zoom` no CSS). Dentro desses elementos, posição lida com `getBoundingClientRect`/`clientX` está na escala da tela: divida por `uiScale()` antes de gravar em px. As barras da nota usam `barScale`. A tela das Configurações é descrita em `Conf.parts()` (js/conf.js).

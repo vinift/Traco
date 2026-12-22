@@ -200,7 +200,9 @@ const Editor = {
     const vw = this.W / c.z, L = -this.maxW / 2, R = this.maxW / 2, m = this.barMargins(), pw = this.maxW * c.z;
     /* v0.25.1: folha mais larga que a área entre as margens → rola para os lados até a borda encostar na margem (sem folga).
        Mais estreita → rolagem lateral travada: a folha encosta nas barras e, tirando mais zoom, vai para o meio da tela aos poucos */
-    if (pw > this.W - m.mL - m.mR) c.x = clamp(c.x, L - m.mL / c.z, R + m.mR / c.z - vw);
+    /* v2.34: com a folha da esquerda por cima (NavPane.goRect), a página pode chegar para o lado para o trecho aparecer */
+    if (this.paneL) c.x = clamp(c.x, L - (this.paneL + 16) / c.z, pw > this.W - m.mL - m.mR ? R + m.mR / c.z - vw : L - Math.max(m.mL, (this.W - pw) / 2) / c.z);
+    else if (pw > this.W - m.mL - m.mR) c.x = clamp(c.x, L - m.mL / c.z, R + m.mR / c.z - vw);
     else { const left = Math.max(m.mL, (this.W - pw) / 2); c.x = L - left / c.z; }
     c.y = clamp(c.y, this.camMinY(), this.camMaxY());
   },

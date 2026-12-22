@@ -103,7 +103,7 @@ const StudyTimer = {
   answer(ok) {
     if (!this.qOn() || this.st.q === 'r') return; const n = this.curNote(), A = this.log.qa || (this.log.qa = []);
     A.push([Date.now(), ok ? 1 : 0, n ? n.id : null, this.st.subj || null]); if (A.length > 30000) A.splice(0, A.length - 30000);
-    this.saveLog(); QuizPad.sync(true); if (this.pop && this.pop.isConnected) this._statT = 0;
+    this.saveLog(); QuizPad.sync(true); this._statT = 0;
     if (!ok && typeof StudyPlan !== 'undefined') StudyPlan.askErr(A[A.length - 1]); /* v1.14: caderno de erros */
   },
   undoAnswer() {
@@ -333,109 +333,74 @@ const StudyTimer = {
     const lib = document.getElementById('library'); if (lib) lib.classList.toggle('tm-live', show); if (typeof Today !== 'undefined') Today.tick(); /* v2.29 */
     const ct = document.querySelector('.ch-title'); if (ct) ct.classList.toggle('has-timer', show);
     if (typeof QuizPad !== 'undefined') QuizPad.sync();
-    if (this.pop && this.pop.isConnected) { const b = this.pop.querySelector('.tm-big'); if (b) b.textContent = txt; this.paintRing(); const st = this.pop.querySelector('.tm-stats'); if (st && (!this._statT || Date.now() - this._statT > 15000)) { this._statT = Date.now(); st.replaceWith(this.statsEl()); } }
+    if (this._in) { const b = this._in.querySelector('.tmc-big'); if (b && b.textContent !== txt) { b.textContent = txt; b.classList.toggle('h', txt.length > 5); } if (Date.now() - (this._statT || 0) > 15000) this.paintDay(); }
   },
 
-  /* ---------- painel ---------- */
-  open(anchor) { this._statSel = null; this._dayOpen = false; /* v1.42.9: abre sempre no dia de hoje */ const box = el('div', { class: 'tm-pop' }); this.pop = box; this.renderPanel(true); openPop(anchor, box, { onClose: () => { if (this.pop === box) this.pop = null; } }); this.pop = box; this.fitPop(); },
-  /* mantém o painel dentro da tela (largura e altura) */
-  fitPop() {
-    const box = this.pop, pop = box && box.closest('.pop'); if (!pop) return;
-    const H = innerHeight, W = innerWidth; let r = pop.getBoundingClientRect();
-    if (r.bottom > H - 8) { pop.style.top = Math.max(8, H - 8 - r.height) + 'px'; r = pop.getBoundingClientRect(); }
-    box.style.maxHeight = Math.max(200, H - r.top - 36) + 'px'; /* 36 = padding do .pop + folga */
-    if (r.right > W - 8 || r.left < 8) pop.style.left = clamp(r.left, 8, Math.max(8, W - r.width - 8)) + 'px';
+  /* ---------- painel (v2.34.0: cresce da pílula tocada e encolhe de volta; protótipo S) ----------
+     this.pop = o cartão; this._in = o conteúdo (largura fixa, então a animação do cartão não mexe nas linhas dele) */
+  KIND: [[false, 'Estudo', 'book'], [true, 'Questões', 'pen'], ['r', 'Erros', 'redo'], ['v', 'Revisão', 'hist']],
+  PP: { p: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l10.6-6.8a1 1 0 0 0 0-1.72L9.5 4.34A1 1 0 0 0 8 5.2Z"/></svg>', r: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.6" y="4.6" width="4.8" height="14.8" rx="1.5"/><rect x="13.6" y="4.6" width="4.8" height="14.8" rx="1.5"/></svg>' },
+  open(anchor) {
+    if (!this.st) return; if (this.pop) return this.close(); closePop(); if (typeof Pane !== 'undefined') Pane.close();
+    this._subjOpen = this._pomoOpen = false; const a = anchor && anchor.isConnected ? anchor.closest('.ch-title') || anchor : null;
+    const box = el('section', { class: 'tmc', 'aria-label': 'Cronômetro' }), inn = el('div', { class: 'tmc-in' }), root = el('div', { class: 'tmc-root' }, el('div', { class: 'np-veil', onpointerdown: (e) => { e.preventDefault(); this.close(); } }), box);
+    box.append(inn); document.body.append(root); Object.assign(this, { pop: box, _in: inn, _root: root, _from: a }); this.renderPanel();
+    const r = a && a.getBoundingClientRect(), f = this.place(r); if (r && r.width && !Today.calm() && box.animate) {
+      a.style.visibility = 'hidden'; box.animate([{ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: r.height / 2 + 'px' }, f], { duration: 340, easing: 'cubic-bezier(.3,1.15,.4,1)' });
+      inn.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 0, offset: 0.25 }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' }); }
   },
-  /* v0.43: painel com anel grande, matéria da sessão e meta do dia */
-  renderPanel(force) {
-    const box = this.pop; if (!box || (!force && !box.isConnected)) return;
-    const s = this.st, P = s.pomo, idle = !s.running && s.acc === 0, brk = s.mode === 'pomodoro' && s.phase !== 'focus';
-    const tab = (m, label) => el('button', { class: 'tm-tab' + (s.mode === m ? ' on' : ''), onclick: () => this.setMode(m) }, label);
-    const btn = (label, fn, cls = '') => el('button', { class: 'btn ' + cls, onclick: fn }, label);
-    const sub = s.mode === 'pomodoro' ? `${this.phaseName()} · ${s.cycle % P.every}/${P.every} focos` : s.mode === 'stopwatch' ? 'anel = meta do dia' : this.phaseName();
-    const R = 92, C = 2 * Math.PI * R, ring = el('div', { class: 'tm-ring' + (brk ? ' brk' : '') + (s.running ? ' run' : '') });
-    ring.innerHTML = `<svg viewBox="0 0 220 220"><circle cx="110" cy="110" r="${R}" class="tm-rbg"/><circle cx="110" cy="110" r="${R}" class="tm-prog" stroke-dasharray="0 ${C.toFixed(1)}" transform="rotate(-90 110 110)"/></svg>`;
-    ring.append(el('div', { class: 'tm-rin' }, el('div', { class: 'tm-big' }, this.display()), el('div', { class: 'tm-sub' }, sub + (!s.running && s.acc > 0 ? ' · pausado' : '')),
-      s.mode === 'pomodoro' ? el('div', { class: 'tm-dots' }, ...Array.from({ length: P.every }, (_, i) => el('i', { class: i < s.cycle % P.every ? 'on' : '' }))) : null));
-    /* matéria */
-    const cs = this.curSubj(), subjBtn = el('button', { class: 'tm-subjbtn' + (this._subjOpen ? ' open' : ''), onclick: () => { this._subjOpen = !this._subjOpen; this.renderPanel(); } },
-      el('i', { class: 'sr-dot', style: { background: cs.color } }), el('span', {}, cs.name), el('small', {}, s.subj ? 'escolhida' : 'pela nota aberta'), el('b', {}, '▾'));
-    let subjList = null;
+  /* lugar final: centrado na pílula, dentro da tela */
+  place(r) {
+    const W = this._in.offsetWidth * uiScale(), H = Math.min(this._in.offsetHeight * uiScale(), innerHeight - 24), x = r ? r.left + r.width / 2 : innerWidth / 2;
+    const f = { left: clamp(x - W / 2, 12, Math.max(12, innerWidth - W - 12)) + 'px', top: clamp(r ? r.top : 12, 12, Math.max(12, innerHeight - H - 12)) + 'px', width: W + 'px', height: H + 'px', borderRadius: '28px' }; Object.assign(this.pop.style, f); return f;
+  },
+  close(now) {
+    const box = this.pop, root = this._root, a = this._from; if (!box) return false; this.pop = this._in = this._root = this._from = null;
+    const end = () => { if (a) a.style.visibility = ''; root.remove(); }, r = a && a.isConnected && a.getBoundingClientRect(); if (now || !r || !r.width || Today.calm() || !box.animate) { end(); return true; }
+    root.classList.add('out'); box.animate([{}, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: r.height / 2 + 'px' }], { duration: 240, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }); setTimeout(end, 230); return true;
+  },
+  renderPanel() {
+    const box = this._in; if (!box || this._drag) return; const s = this.st, P = s.pomo, idle = this.idle(), brk = s.mode === 'pomodoro' && s.phase !== 'focus', cs = this.curSubj(), dot = (c) => el('i', { class: 'tmc-dot', style: { background: c } }), go = (fn) => () => { this.close(true); fn(); };
+    const ic = (i, title, fn) => el('button', { class: 'np-ib td-p', title, 'aria-label': title, onclick: fn }, iconEl(i)), lk = (t, fn) => el('button', { class: 'tmc-lk td-p', onclick: fn }, t), K = [];
+    K.push(el('div', { class: 'tmc-top' }, el('button', { class: 'tmc-sj td-p', 'aria-expanded': String(!!this._subjOpen), onclick: () => { this._subjOpen = !this._subjOpen; this.renderPanel(); } }, dot(cs.color), el('span', {}, cs.name), iconEl('chevDown')), el('span', { class: 'td-sp' }), idle ? null : ic('toZero', 'Zerar', () => this.zero())));
     if (this._subjOpen) {
-      const pick = (v) => { this._subjOpen = false; this.setSubj(v); };
-      const subs = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), auto = this.autoSubj();
-      subjList = el('div', { class: 'tm-subjlist' },
-        el('button', { class: 'tm-chip' + (!s.subj ? ' on' : ''), onclick: () => pick(null) }, `Pela nota (${auto.name})`),
-        ...subs.map((f) => el('button', { class: 'tm-chip' + (s.subj === f.id ? ' on' : ''), onclick: () => pick(f.id) }, el('i', { class: 'sr-dot', style: { background: f.color || FOLDER_COLORS[0] } }), f.name)),
-        el('button', { class: 'tm-chip' + (s.subj === '~' ? ' on' : ''), onclick: () => pick('~') }, 'Sem matéria'),
-        subs.length ? null : el('p', { class: 'tm-hint' }, 'Marque pastas como matéria (menu ⋯ da pasta) para escolher aqui.'));
+      const row = (c, n, on, v, t) => el('button', { class: 'tmc-sr td-p' + (on ? ' on' : ''), onclick: () => { this._subjOpen = false; this.setSubj(v); } }, dot(c), el('span', {}, n), t ? el('small', {}, t) : null), auto = this.autoSubj(), subs = Store.folders.filter((f) => f.subject).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
+      K.push(el('div', { class: 'tmc-sl np-sc' }, row(auto.color, auto.name, !s.subj, null, 'pela nota aberta'), ...subs.map((f) => row(f.color || FOLDER_COLORS[0], f.name, s.subj === f.id, f.id)), row('var(--muted)', 'Sem matéria', s.subj === '~', '~'), subs.length ? null : el('p', { class: 'np-p' }, 'Marque pastas como matéria (⋯ da pasta) para escolher aqui.')));
+    } else {
+      const set0 = s.mode === 'countdown' && idle, txt = this.display(), big = el('div', { class: 'tmc-big' + (s.running || idle ? '' : ' off') + (txt.length > 5 ? ' h' : '') + (set0 ? ' set' : '') }, txt); if (set0) this.dragTime(big);
+      const more = (d) => { if (set0) this.setCountdown(Math.max(5, Math.round((s.cdMin + d) / 5) * 5)); else { s.target += d * 60000; this.save(); this.paint(); this.renderPanel(); } };
+      K.push(el('div', { class: 'tmc-row' }, big, set0 ? ic('minus', 'Menos 5 minutos', () => more(-5)) : null, s.mode === 'countdown' ? ic('plus', 'Mais 5 minutos', () => more(5)) : null, el('button', { class: 'tmc-pp td-p' + (!s.running && !idle ? ' pz' : ''), title: s.running ? 'Pausar' : idle ? 'Iniciar' : 'Continuar', 'aria-label': s.running ? 'Pausar' : 'Iniciar', html: this.PP[s.running ? 'r' : 'p'], onclick: () => (s.running ? this.pause() : this.start()) })));
+      const cyc = s.cycle % P.every, left = this.hhmm(Date.now() + this.remaining()), when = s.mode === 'stopwatch' ? (s.running ? 'contando desde ' + this.hhmm(s.runStart) : idle ? 'pronto para começar' : s.segStart ? 'pausado às ' + this.hhmm(s.segStart) : 'pausado')
+        : s.mode === 'countdown' ? (s.running ? 'termina às ' + left : idle ? 'arraste o tempo para ajustar' : 'pausado')
+        : brk ? (s.running ? 'pausa até ' + left : 'pausa parada') : `foco ${cyc + 1} de ${P.every}, ` + (s.running ? 'pausa às ' + left : `depois ${cyc + 1 === P.every ? P.long : P.short} min de pausa`);
+      K.push(el('div', { class: 'tmc-st' }, s.mode === 'pomodoro' ? el('span', { class: 'tmc-dots' }, ...Array.from({ length: P.every }, (_, i) => el('i', { class: i < cyc ? 'ok' : i === cyc && !brk ? 'now' : '' }))) : null, el('span', {}, when), s.mode === 'pomodoro' && !idle ? lk(brk ? 'Pular a pausa' : 'Pular', () => this.skip()) : null));
+      K.push(el('div', { class: 'tmc-kd', role: 'group', 'aria-label': 'O que estou fazendo' }, ...this.KIND.map(([k, n, i]) => el('button', { class: 'td-p', 'aria-pressed': String((s.q || false) === k), onclick: () => { this.setQ(k); if (k === true) hint('tmQ', 'Com o cronômetro rodando, os botões ✓ e ✗ ficam na tela: toque a cada questão', 3500); } }, el('span', { html: tdSvg(i) }), n))));
+      if (s.q === 'r' && typeof StudyPlan !== 'undefined') { const n = StudyPlan.pending().length; K.push(el('div', { class: 'tmc-lks' }, lk(n ? `Ver os ${n} erros` : 'Ver os erros', go(() => StudyPlan.redoPop())))); }
+      else if (s.q === 'v' && typeof RevPlan !== 'undefined') K.push(el('div', { class: 'tmc-lks' }, s.subj && Store.folders.some((f) => f.id === s.subj) ? lk('O que revisar', go(() => RevPlan.open(s.subj))) : null, lk('Ontem e hoje', go(() => RevPlan.recent())), typeof Coach !== 'undefined' ? lk('Orientação', go(() => Coach.view())) : null));
+      if (s.q !== 'r' && s.q !== 'v' && '_~?'.includes(cs.key)) K.push(el('button', { class: 'tmc-no td-p', onclick: () => { this._subjOpen = true; this.renderPanel(); } }, 'Sem matéria, este tempo não entra no relatório. Escolher'));
+      K.push(el('button', { class: 'tmc-day td-p', title: 'Abrir o relatório', onclick: go(() => StudyReport.open()) }, el('span', {}, el('b', {}), el('span', { class: 'g' }), el('small', {})), el('i', {}, el('i', {}))));
+      K.push(el('div', { class: 'tmc-md', role: 'group', 'aria-label': 'Modo' }, ...[['stopwatch', 'Cronômetro'], ['countdown', 'Temporizador'], ['pomodoro', 'Pomodoro']].map(([m, n]) => el('button', { 'aria-pressed': String(s.mode === m), onclick: () => this.setMode(m) }, n))));
+      if (s.mode === 'pomodoro' && idle) { K.push(el('button', { class: 'tmc-lk td-p tmc-pt' + (this._pomoOpen ? ' open' : ''), onclick: () => { this._pomoOpen = !this._pomoOpen; this.renderPanel(); } }, `Tempos: ${P.focus} de foco, ${P.short} de pausa`, iconEl('chevRight'))); if (this._pomoOpen) K.push(this.pomoRows()); }
     }
-    const ck = cs.key, noSubj = s.q !== 'r' && s.q !== 'v' && (ck === '_' || ck === '~' || ck === '?'); /* v1.15: caderno de erros conta mesmo sem matéria */
-    const kids = [
-      el('div', { class: 'tm-tabs' }, tab('stopwatch', 'Cronômetro'), tab('countdown', 'Temporizador'), tab('pomodoro', 'Pomodoro')),
-      el('div', { class: 'tm-kind' }, el('button', { class: 'tm-kbtn' + (!s.q ? ' on' : ''), onclick: () => this.setQ(false) }, '📖 Estudo'), el('button', { class: 'tm-kbtn q' + (s.q === true ? ' on' : ''), onclick: () => this.setQ(true) }, '✍️ Questões'), el('button', { class: 'tm-kbtn r' + (s.q === 'r' ? ' on' : ''), onclick: () => this.setQ('r') }, '🔁 Erros'), el('button', { class: 'tm-kbtn v' + (s.q === 'v' ? ' on' : ''), onclick: () => this.setQ('v') }, '🔄 Revisão')),
-      s.q === 'v' ? el('div', { class: 'tm-hint tm-rvhint' }, el('span', {}, 'Tempo de revisão. Com uma matéria escolhida, conta para a revisão dela no plano; sem matéria (ou o que sobrar), conta para a revisão geral.'), typeof RevPlan !== 'undefined' && s.subj && Store.folders.some((f) => f.id === s.subj) ? el('button', { class: 'btn', onclick: () => { closePop(); RevPlan.open(s.subj); } }, '🧭 O que revisar') : null, typeof RevPlan !== 'undefined' ? el('button', { class: 'btn', onclick: () => { closePop(); RevPlan.recent(); } }, '📅 Ontem e hoje') : null, typeof Coach !== 'undefined' ? el('button', { class: 'btn', onclick: () => { closePop(); Coach.view(); } }, '🤖 Orientação') : null) : null, /* v1.85; v2.0.4: flashcards */
-      s.q === 'r' ? el('div', { class: 'tm-hint tm-rvhint' }, el('span', {}, `Refazendo o caderno de erros (${StudyPlan.pending().length} pendentes). Com o cronômetro rodando, o botão 🔁 fica na tela.`), el('button', { class: 'btn', onclick: () => StudyPlan.redoPop() }, 'Abrir a lista')) : s.q ? el('p', { class: 'tm-hint' }, 'Tempo de questões. Enquanto o cronômetro roda, os botões ✓ e ✗ ficam na tela (até em tela cheia): toque a cada questão. Segure e arraste para mudar o lugar.') : null,
-      ring, subjBtn, subjList, noSubj ? el('p', { class: 'tm-hint tm-away' }, 'Sem matéria: este tempo não entra no relatório. Escolha uma matéria acima.') : null,
-      el('div', { class: 'tm-ctrl' },
-        s.running ? btn('Pausar', () => this.pause()) : btn(s.acc > 0 ? 'Continuar' : 'Iniciar', () => this.start(), 'primary'),
-        s.mode === 'countdown' && !this.idle() ? btn('+5 min', () => { s.target += 300000; this.save(); this.paint(); this.renderPanel(); }) : null, /* v2.29 */
-        !this.idle() ? btn(s.mode === 'pomodoro' ? 'Parar' : 'Zerar', () => this.reset()) : null,
-        s.mode === 'pomodoro' && !this.idle() ? btn(s.phase === 'focus' ? 'Pular para a pausa' : 'Pular pausa', () => this.skip()) : null),
-    ];
-    if (s.mode === 'countdown' && idle) {
-      const inp = el('input', { type: 'number', min: 1, max: 600, value: s.cdMin, class: 'tm-num', onchange: () => this.setCountdown(+inp.value || s.cdMin) });
-      kids.push(el('div', { class: 'tm-chips' }, ...[5, 10, 15, 25, 30, 45, 60, 90].map((m) => el('button', { class: 'tm-chip' + (s.cdMin === m ? ' on' : ''), onclick: () => this.setCountdown(m) }, m + ' min')), el('label', { class: 'tm-own' }, inp, 'min')));
-    }
-    if (s.mode === 'pomodoro' && this.idle()) {
-      const f = (label, k, unit) => { const i = el('input', { type: 'number', min: 1, value: P[k], class: 'tm-num', onchange: () => { this.setPomo(k, +i.value); this.renderPanel(); } }); return el('label', { class: 'tm-field' }, el('span', {}, label), i, unit); };
-      kids.push(el('div', { class: 'tm-pomo' }, f('Foco', 'focus', 'min'), f('Pausa', 'short', 'min'), f('Pausa longa', 'long', 'min'), f('Longa a cada', 'every', 'focos')));
-      kids.push(el('p', { class: 'tm-hint' }, 'A pausa começa sozinha quando o foco acaba; o próximo foco espera você tocar em Iniciar. As pausas não entram no tempo de estudo.'));
-    }
-    const colA = kids.splice(0), colB = [this.statsEl()]; this._statT = Date.now();
-    { /* v0.24: avisos pelo sistema */
-      const perm = 'Notification' in window ? Notification.permission : 'denied', on = Store.settings.timerNotify !== false;
-      const cb = el('input', { type: 'checkbox', checked: on && perm === 'granted', onchange: () => { Store.settings.timerNotify = cb.checked; Store.saveSettings(); if (cb.checked) { if (perm === 'default') this.askNotify(); else if (perm === 'denied') toast('As notificações estão bloqueadas para o Traço nas configurações do Android (Apps → Traço → Notificações)', 4200); } this._sysKey = null; this.sysSync(); this.renderPanel(); } });
-      colB.push(el('label', { class: 'tm-sys' }, cb, el('span', {}, 'Avisar pelas notificações do tablet', el('small', {}, perm === 'denied' ? 'bloqueadas no Android — libere em Apps → Traço → Notificações' : 'tempo na tela de bloqueio e alarme ao terminar'))));
-    }
-    /* v0.43.1: duas colunas (controles | números) e altura limitada à tela — antes a parte de baixo saía da tela */
-    /* v2.29: abre só com os controles; meta do dia, plano, gráfico e avisos ficam atrás de "Dia e metas" */
-    colA.push(el('button', { class: 'tm-dayb' + (this._dayOpen ? ' open' : ''), onclick: () => { this._dayOpen = !this._dayOpen; this.renderPanel(); } }, 'Dia e metas', iconEl('chevRight')));
-    box.classList.toggle('one', !this._dayOpen); box.innerHTML = ''; box.append(el('div', { class: 'tm-colA' }, ...colA.filter(Boolean)), this._dayOpen ? el('div', { class: 'tm-colB' }, ...colB.filter(Boolean)) : ''); this.paintRing(); this.fitPop();
+    box.innerHTML = ''; box.append(...K); this.paintDay(); const h = box.offsetHeight * uiScale(); if (this.pop.style.height) { this.pop.style.height = Math.min(h, innerHeight - 24) + 'px'; const t = parseFloat(this.pop.style.top); if (t + h > innerHeight - 12) this.pop.style.top = Math.max(12, innerHeight - 12 - h) + 'px'; }
+  },
+  /* tempos do Pomodoro (também nas Configurações) */
+  pomoRows() { const P = this.st.pomo; return el('div', { class: 'tmc-pm' }, ...[['focus', 'Foco', 5, ' min'], ['short', 'Pausa', 1, ' min'], ['long', 'Pausa longa', 5, ' min'], ['every', 'Longa a cada', 1, ' focos']].map(([k, n, d, u]) => { const v = el('b', {}, P[k] + u), st = (x) => () => { const y = P[k] + x; this.setPomo(k, d === 5 && P[k] % 5 ? (x > 0 ? Math.ceil(P[k] / 5) : Math.floor(P[k] / 5)) * 5 || 1 : y); v.textContent = P[k] + u; }; return el('div', {}, el('span', {}, n), Pane.btn('minus', 'Menos', st(-d)), v, Pane.btn('plus', 'Mais', st(d))); })); },
+  /* zerar com "Desfazer": volta o mostrador, a matéria e o ponto do Pomodoro (o tempo estudado já está no histórico) */
+  zero() { const s = this.st, run = s.running, o = { acc: this.elapsed(), cycle: s.cycle, phase: s.phase, subj: s.subj, segSubj: s.segSubj, target: s.target, mode: s.mode }; this.reset(); Today.snack('Cronômetro zerado', () => { this.pause(); Object.assign(s, o); this.save(); if (run) this.start(); else { this.paint(); this.renderPanel(); } }); },
+  /* temporizador parado: arrastar o tempo para os lados ajusta de 5 em 5 minutos */
+  dragTime(b) {
+    let d = null; const s = this.st;
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); d = { id: e.pointerId, x: e.clientX, m: s.cdMin }; this._drag = true; try { b.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ } });
+    b.addEventListener('pointermove', (e) => { if (!d || e.pointerId !== d.id) return; const m = clamp(Math.round(d.m / 5 + (e.clientX - d.x) / 14) * 5, 5, 600); if (m !== s.cdMin) { this.setCountdown(m); if (navigator.vibrate) navigator.vibrate(4); } });
+    for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, (e) => { if (!d || e.pointerId !== d.id) return; d = null; this._drag = false; this.renderPanel(); });
+  },
+  paintDay() {
+    const b = this._in && this._in.querySelector('.tmc-day'); if (!b) return; this._statT = Date.now(); const v = this.dayMs(), g = StudyReport.goalMs(), hit = g && reached(v, g);
+    b.querySelector('b').textContent = this.fmtDur(v); b.querySelector('.g').textContent = g ? ` de ${this.fmtDur(g)} hoje` : ' hoje'; b.querySelector('small').textContent = !g ? 'dia de descanso' : hit ? 'Meta de hoje feita' : `Faltam ${this.fmtDur(g - v)}`; b.querySelector('i i').style.width = (g ? Math.min(100, (v / g) * 100) : 0) + '%'; b.classList.toggle('ok', !!hit);
   },
   /* tempo registrado num dia (sessões + trecho em andamento) */
   dayMs(t = Date.now()) { const d = new Date(t); d.setHours(0, 0, 0, 0); const a = d.getTime(), b = a + 86400000; let v = 0; for (const x of this.allSess()) if (StudyReport.countable(x)) v += Math.max(0, Math.min(b, x.e) - Math.max(a, x.s)); return v; },
-  ringFrac(t = Date.now()) { const s = this.st; if (this.hasTarget()) return s.target > 0 ? clamp(1 - this.remaining(t) / s.target, 0, 1) : 0; const g = StudyReport.goalMs(t); return g ? clamp(this.dayMs(t) / g, 0, 1) : this.dayMs(t) > 0 ? 1 : 0; },
-  paintRing() {
-    const b = this.pop, p = b && b.querySelector('.tm-prog'); if (!p) return;
-    const C = 2 * Math.PI * 92, f = this.ringFrac(); p.setAttribute('stroke-dasharray', `${(C * f).toFixed(1)} ${C.toFixed(1)}`);
-    const g = b.querySelector('.tm-goalbar i'), gt = b.querySelector('.tm-goaltxt'); if (g) { const v = this.dayMs(), goal = StudyReport.goalMs(); g.style.width = (goal ? Math.min(100, (v / goal) * 100) : v > 0 ? 100 : 0) + '%'; if (gt) gt.textContent = goal ? `${this.fmtDur(v)} de ${this.fmtDur(goal)}` : `${this.fmtDur(v)} · descanso`; b.querySelector('.tm-goal').classList.toggle('hit', goal ? reached(v, goal) : v > 0); }
-  },
-  /* hoje (barra da meta), 7 dias e matérias da semana */
-  statsEl() {
-    const t = Date.now(), map = StudyReport.dayMap(), goal = StudyReport.goalMs(), today = this.dayMs(t), aw = ((this.log.away || {})[this.dayKey(t)]) || 0;
-    const days = []; for (let i = 6; i >= 0; i--) { const d = new Date(t); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); days.push({ k: this.dayKey(d.getTime()), d }); }
-    const R = StudyReport, gl = R.goalCur(Date.parse('2024-01-03T12:00')), vals = days.map((x) => R.sum(map[x.k])), max = Math.max(...vals, gl, 1), week = vals.reduce((a, b) => a + b, 0);
-    /* v1.42.9: as matérias são só do dia escolhido nas barras (padrão: hoje) */
-    const selK = days.some((x) => x.k === this._statSel) ? this._statSel : days[6].k, selI = days.findIndex((x) => x.k === selK);
-    const subj = new Map(); for (const [id, v] of Object.entries(map[selK] || {})) { const sb = subjectOfNote(id), c = subj.get(sb.key) || { ...sb, v: 0 }; c.v += v; subj.set(sb.key, c); }
-    const top = [...subj.values()].sort((a, b) => b.v - a.v);
-    const selLab = selI === 6 ? 'Hoje' : selI === 5 ? 'Ontem' : days[selI].d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }).replace(/^./, (c) => c.toUpperCase());
-    const pick = (k) => { this._statSel = k; const st = this.pop && this.pop.querySelector('.tm-stats'); if (st) { this._statT = Date.now(); st.replaceWith(this.statsEl()); } };
-    const WD = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-    const rep = el('button', { class: 'btn primary sr-open', onclick: () => { closePop(); StudyReport.open(); } }, 'Abrir relatório');
-    return el('div', { class: 'tm-stats' },
-      el('div', { class: 'tm-goal' + ((goal ? reached(today, goal) : today > 0) ? ' hit' : '') }, el('div', { class: 'tm-tot' }, el('span', {}, 'Hoje'), el('b', { class: 'tm-goaltxt' }, goal ? `${this.fmtDur(today)} de ${this.fmtDur(goal)}` : `${this.fmtDur(today)} · descanso`)), el('div', { class: 'tm-goalbar' }, el('i', { style: { width: (goal ? Math.min(100, (today / goal) * 100) : today > 0 ? 100 : 0) + '%' } })),
-        /* v0.50: dia de pausa (feriado etc.) — não quebra a sequência */
-        el('button', { class: 'tm-pausebtn' + (R.isPause(t) ? ' on' : ''), onclick: () => { const on = R.togglePause(t); toast(on ? 'Hoje é dia de pausa: não quebra a sequência' : 'Dia de pausa removido', 1800); this.renderPanel(); } }, R.isPause(t) ? '⏸ Hoje é dia de pausa · tirar' : '⏸ Marcar hoje como dia de pausa'),
-        aw >= 60000 ? el('small', { class: 'tm-away' }, `${this.fmtDur(aw)} hoje com o app fora da tela não contaram`) : null),
-      (typeof StudyPlan !== 'undefined' && StudyPlan.dayItems(t) ? StudyPlan.todayEl() : StudyReport.qTodayEl()),
-      el('div', { class: 'tm-tot' }, el('span', {}, 'Últimos 7 dias'), el('b', {}, this.fmtDur(week))),
-      el('div', { class: 'tm-bars' }, el('div', { class: 'tm-gl', style: { bottom: `calc(14px + (100% - 14px) * ${gl / max})` } }), ...days.map((x, i) => el('button', { class: 'tm-bar' + (i === 6 ? ' today' : '') + (x.k === selK ? ' sel' : '') + (R.dayHit(x.k, vals[i]) === 1 ? ' hit' : ''), title: `${x.d.toLocaleDateString('pt-BR')}: ${this.fmtDur(vals[i])}`, onclick: () => pick(x.k) }, el('i', { style: { height: Math.round((vals[i] / max) * 100) + '%' } }), el('small', {}, WD[x.d.getDay()])))),
-      el('div', { class: 'tm-tot tm-daysel' }, el('span', {}, selLab), el('b', {}, this.fmtDur(vals[selI]))),
-      top.length ? el('div', { class: 'tm-notes' }, ...top.map((x) => el('div', { class: 'tm-row' }, el('span', { class: 'tm-subj' }, el('i', { class: 'sr-dot', style: { background: x.color } }), x.name), el('b', {}, this.fmtDur(x.v))))) : el('p', { class: 'tm-hint' }, selI === 6 ? 'Nada estudado hoje ainda. Toque numa barra para ver outro dia.' : 'Nada estudado neste dia.'),
-      rep);
-  },
 };
 
 /* ===== v0.24 — cronômetro integrado às notificações do sistema (Android) =====

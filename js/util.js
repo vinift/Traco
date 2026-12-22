@@ -136,6 +136,11 @@ const ICONS = {
   pages: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   addPage: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>',
   chevLeft: '<path d="m15 18-6-6 6-6"/>',
+  chevDown: '<path d="m6 9 6 6 6-6"/>', /* v2.34.0 */
+  pageFit: '<rect x="7" y="5" width="10" height="14" rx="1.5"/><path d="M3 7V4a1 1 0 0 1 1-1M20 3a1 1 0 0 1 1 1v3M21 17v3a1 1 0 0 1-1 1M4 21a1 1 0 0 1-1-1v-3"/>',
+  pageTpl: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.500 8.500h7M8.500 12h7M8.500 15.500h7"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.800h.01"/>',
+  toZero: '<path d="M6 5v14M19 5.500 9.500 12l9.500 6.500z"/>',
   chevRight: '<path d="m9 18 6-6-6-6"/>',
   tune: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   minus: '<path d="M5 12h14"/>',

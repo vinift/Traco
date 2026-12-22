@@ -86,24 +86,6 @@ const AutoToc = {
     for (const l of ls) { const ix = Math.max(0, Math.min(r.x + r.w, l.x + l.w) - Math.max(r.x, l.x)), iy = Math.max(0, Math.min(r.y + r.h, l.y + l.h) - Math.max(r.y, l.y)); if (ix * iy > 0.35 * Math.min(r.w * r.h, l.w * l.h)) out.push(l.t); }
     return out.join(' ').trim();
   },
-  /* seção "Tópicos" do Sumário */
-  section(note, go) {
-    const box = el('div', {}, el('div', { class: 'qs-sec' }, 'Tópicos (automático)'));
-    const wait = el('p', { class: 'qs-empty' }, 'Procurando títulos…'); box.append(wait);
-    setTimeout(() => this.fill(note, box, wait, go), 30); /* o Sumário abre na hora; os tópicos entram logo depois */
-    return box;
-  },
-  fill(note, box, wait, go) {
-    let res; try { res = this.compute(note); } catch (e) { logError(e, 'tópicos'); res = { items: [], why: 'Não consegui montar os tópicos.' }; }
-    wait.remove(); if (!box.isConnected && !box.parentNode) return;
-    if (!res.items.length) { box.append(el('p', { class: 'qs-empty' }, res.why)); return; }
-    for (const it of res.items.slice(0, 300)) {
-      const name = el('span', { class: 'ol-t' });
-      if (it.text) name.textContent = it.text;
-      else { const img = el('img', { class: 'ol-crop', alt: '' }); name.append(img); this.crop(note, it).then((u) => u && (img.src = u)); }
-      box.append(el('div', { class: 'ol-item ol-topic lv' + it.level, style: { paddingLeft: 10 + it.level * 16 + 'px' }, onclick: () => go(it) }, name, el('span', { class: 'ol-pg' }, String(it.pi + 1))));
-    }
-  },
   async crop(note, it) {
     try {
       const pg0 = note.pages[it.pi], rc = { ...it.rect }; /* v1.87: sem a pauta/grade do modelo e só até onde vai a escrita da linha */

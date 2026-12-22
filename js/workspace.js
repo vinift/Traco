@@ -75,49 +75,15 @@ const QuickSwitch = {
 
 /* ---------- Sumário: marcadores com nome + índice dos PDFs ---------- */
 const Outline = {
-  async open(anchor) {
-    const n = Editor.note; if (!n) return;
-    if (n.mode === 'infinite') return toast('Notas em tela infinita não têm páginas');
-    const box = el('div', { class: 'ol-box' }), list = el('div', { class: 'ol-list' });
-    const go = (i) => { closePop(); Editor.goToPage(i); };
-    const renderMarks = () => {
-      list.innerHTML = '';
-      list.append(el('div', { class: 'qs-sec' }, 'Marcadores'));
-      const marks = n.pages.map((p, i) => [p, i]).filter(([p]) => p.bookmark);
-      if (!marks.length) list.append(el('p', { class: 'qs-empty' }, 'Marque páginas com o botão 🔖 (ou "Marcar página" abaixo) e dê um nome para achar rápido.'));
-      for (const [p, i] of marks) {
-        const ren = el('button', { class: 'cbtn', title: 'Renomear' }); ren.innerHTML = icon('pen');
-        const del = el('button', { class: 'cbtn', title: 'Remover marcador' }); del.innerHTML = icon('x');
-        ren.onclick = async (e) => { e.stopPropagation(); closePop(); const t = await askText('Nome do marcador', p.bmName || '', `Página ${i + 1}`); if (t !== undefined && t !== false) { p.bmName = t; Editor.markChanged(); } Outline.open(anchor); };
-        del.onclick = (e) => { e.stopPropagation(); p.bookmark = false; delete p.bmName; Editor.markChanged(); Editor.updateHud(); renderMarks(); appendPdf(); };
-        list.append(el('div', { class: 'ol-item mark', onclick: () => go(i) }, el('span', { class: 'ol-pg' }, String(i + 1)), el('span', { class: 'ol-t' }, p.bmName || `Página ${i + 1}`), ren, del));
-      }
-      const cp = Editor.currentPageIndex(), curP = n.pages[cp];
-      if (curP && !curP.bookmark) list.append(el('button', { class: 'btn ol-add', onclick: async () => { const t = await askText('Marcar a página ' + (cp + 1), `Página ${cp + 1}`, 'Nome do marcador (ex.: Art. 5º)'); if (t === undefined) return; curP.bookmark = true; curP.bmName = t || ''; Editor.markChanged(); Editor.updateHud(); Outline.open(anchor); } }, '🔖 Marcar a página atual (' + (cp + 1) + ')'));
-    };
-    let pdfBox = null;
-    /* v0.32: tópicos automáticos (autotoc.js); tocar vai até o ponto e destaca o título */
-    const topicBox = typeof AutoToc !== 'undefined' ? AutoToc.section(n, (it) => { closePop(); Editor.flashRects(it.pi, [it.rect], true); }) : null;
-    const appendPdf = () => { if (topicBox) list.append(topicBox); if (pdfBox) list.append(pdfBox); };
-    renderMarks(); if (topicBox) list.append(topicBox);
-    { const my = this.mySection(n, () => closePop()); if (my) list.prepend(my); } /* v1.84: sumário manual */
-    box.append(el('div', { class: 'qs-head' }, el('h3', {}, 'Sumário')), list);
-    openPop(anchor, box);
-    // índice (outline) dos PDFs desta nota
-    const blobs = [...new Set(n.pages.filter((p) => p.pdf).map((p) => p.pdf.blobId))];
-    if (!blobs.length) return;
-    pdfBox = el('div', {}, el('div', { class: 'qs-sec' }, 'Índice do PDF'), el('p', { class: 'qs-empty' }, 'Lendo o índice…')); list.append(pdfBox);
-    try {
-      const rows = [];
-      for (const b of blobs) {
-        const doc = await PdfCache.doc(b), ol = await doc.getOutline(); if (!ol) continue;
-        const walk = async (items, lv) => { for (const it of items) { if (rows.length > 400) return; let pi = -1; try { let d = it.dest; if (typeof d === 'string') d = await doc.getDestination(d); if (Array.isArray(d)) { const ref = d[0]; const idx = typeof ref === 'number' ? ref : await doc.getPageIndex(ref); pi = n.pages.findIndex((p) => p.pdf && p.pdf.blobId === b && p.pdf.index === idx); } } catch (_) {} rows.push([it.title, lv, pi]); if (it.items && it.items.length) await walk(it.items, lv + 1); } };
-        await walk(ol, 0);
-      }
-      pdfBox.lastChild.remove();
-      if (!rows.length) pdfBox.append(el('p', { class: 'qs-empty' }, 'Este PDF não tem índice.'));
-      for (const [t, lv, pi] of rows) pdfBox.append(el('div', { class: 'ol-item' + (pi < 0 ? ' off' : ''), style: { paddingLeft: 10 + lv * 16 + 'px' }, onclick: () => pi >= 0 && go(pi) }, el('span', { class: 'ol-t' }, t), el('span', { class: 'ol-pg' }, pi >= 0 ? String(pi + 1) : '—')));
-    } catch (e) { pdfBox.lastChild.textContent = 'Não consegui ler o índice do PDF.'; logError(e, 'sumário'); }
+  /* índice (outline) dos PDFs da nota: [título, nível, página] (a tela do Sumário é a NavPane, pane.js) */
+  async pdfRows(n) {
+    const rows = [];
+    for (const b of new Set(n.pages.filter((p) => p.pdf).map((p) => p.pdf.blobId))) {
+      const doc = await PdfCache.doc(b), ol = await doc.getOutline(); if (!ol) continue;
+      const walk = async (items, lv) => { for (const it of items) { if (rows.length > 400) return; let pi = -1; try { let d = it.dest; if (typeof d === 'string') d = await doc.getDestination(d); if (Array.isArray(d)) { const ref = d[0]; const idx = typeof ref === 'number' ? ref : await doc.getPageIndex(ref); pi = n.pages.findIndex((p) => p.pdf && p.pdf.blobId === b && p.pdf.index === idx); } } catch (_) { /* item sem destino */ } rows.push([it.title, lv, pi]); if (it.items && it.items.length) await walk(it.items, lv + 1); } };
+      await walk(ol, 0);
+    }
+    return rows;
   },
   /* ===== v1.84: sumário manual — note.toc = [{id, pg (id da página), r: [x, y, w, h], t (texto; vazio = mostra o recorte da escrita), lv}];
      note.tocFold = ids recolhidos. Adicionar: barra da seleção → "Sumário" (addPop).
@@ -216,27 +182,6 @@ const Outline = {
         ...Array.from({ length: N }, (_, i) => i + 1).map((v) => el('button', { class: 'tm-chip' + (M[k] === v ? ' on' : ''), onclick: () => set(k, v) }, this.lvName(v))))))); };
     const set = (k, v) => { if (v) M[k] = v; else delete M[k]; Store.saveSettings(); this.syncQk(n); draw(); after && after(); };
     draw(); openPop(anchor, box);
-  },
-  mySection(n, done) {
-    this.syncQk(n); /* v1.87 */ try { this.syncTitles(n); } catch (e) { console.warn('títulos', e); } /* v1.92 */
-    const qkb = (after) => el('button', { class: 'toc-reset', title: 'Ligar um tipo de atalho rápido a um nível do sumário', onclick: (e) => { e.stopPropagation(); this.qkPop(e.currentTarget, n, after); } }, '⚡ Atalhos');
-    const L = this.items(n); if (!L.length) { const w = el('div', {}); const fill = () => { const L2 = this.items(n); if (L2.length) { w.replaceWith(this.mySection(n, done)); return; } }; w.append(el('div', { class: 'qs-sec toc-head' }, el('span', {}, 'Meu sumário'), qkb(fill)), el('p', { class: 'qs-empty' }, 'Selecione palavras (laço ou segurar o dedo) e toque em "Sumário" na barra da seleção para montar o seu, com títulos e subtítulos. Ou ligue um atalho rápido (ex.: romano) a um nível em ⚡ Atalhos.')); return w; }
-    const fold = new Set(n.tocFold || []), box = el('div', { class: 'toc-my' }), render = () => {
-      box.innerHTML = ''; const N = this.lvN(n);
-      const lvc = el('span', { class: 'toc-lvc' }, el('small', {}, 'Níveis'), el('button', { class: 'toc-lb', title: 'Tirar o nível mais baixo', disabled: N <= 1, onclick: (e) => { e.stopPropagation(); this.setLvN(n, N - 1, render0); } }, '−'), el('b', {}, String(N)), el('button', { class: 'toc-lb', title: 'Acrescentar um nível', disabled: N >= 6, onclick: (e) => { e.stopPropagation(); n.tocLvN = N + 1; Editor.markChanged(); render0(); } }, '+'));
-      box.append(el('div', { class: 'qs-sec toc-head' }, el('span', {}, 'Meu sumário'), el('button', { class: 'toc-reset', title: 'Abrir o sumário numa janela grande, com mais funções', onclick: (e) => { e.stopPropagation(); done && done(); setTimeout(() => this.manage(n), 0); } }, '⤢ Gerenciar'), qkb(() => render0()), n.tocMan ? el('button', { class: 'toc-reset', title: 'Voltar à ordem das páginas', onclick: async (e) => { e.stopPropagation(); if (!(await confirmBox('Voltar à ordem das páginas?', 'O sumário volta a seguir a ordem das páginas da nota. Os níveis ficam como estão.', 'Voltar'))) return; delete n.tocMan; Editor.markChanged(); render0(); } }, '↺ ordem da nota') : null, lvc));
-      let hide = 99;
-      L.forEach((x, i) => {
-        if (x.lv > hide) return; hide = 99; const kids = L[i + 1] && L[i + 1].lv > x.lv, shut = kids && fold.has(x.id); if (shut) hide = x.lv;
-        const tw = el('button', { class: 'toc-tw' + (kids ? '' : ' none'), onclick: (e) => { e.stopPropagation(); if (!kids) return; shut ? fold.delete(x.id) : fold.add(x.id); n.tocFold = [...fold]; Editor.markChanged(); render(); } }, kids ? (shut ? '▸' : '▾') : '');
-        const name = el('span', { class: 'ol-t' }); if (x.t) name.textContent = x.t; else { const img = el('img', { class: 'ol-crop', alt: '' }); name.append(img); AutoToc.crop(n, { pi: x.pi, rect: { x: x.r[0], y: x.r[1], w: x.r[2], h: x.r[3] } }).then((u) => u && (img.src = u)); }
-        const more = el('button', { class: 'cbtn', title: 'Editar' }); more.innerHTML = icon('pen'); more.onclick = (e) => { e.stopPropagation(); this.editPop(n, x.id, more, render0); };
-        const hd = el('span', { class: 'toc-hd', title: 'Arraste para mudar o lugar ou pôr dentro de outro item' }, '⠿'); hd.addEventListener('pointerdown', (e) => this.drag(e, n, L, x.id, box, render0)); hd.addEventListener('click', (e) => e.stopPropagation());
-        box.append(el('div', { class: `ol-item toc-it lv${Math.min(x.lv, 3)}`, 'data-id': x.id, 'data-lv': x.lv, style: { paddingLeft: 2 + (x.lv - 1) * 20 + 'px' }, onclick: () => { done && done(); Editor.flashRects(x.pi, [{ x: x.r[0] - 4, y: x.r[1] - 4, w: x.r[2] + 8, h: x.r[3] + 8 }], true); } }, hd, tw, name, el('span', { class: 'ol-pg' }, String(x.pi + 1)), more));
-      });
-      box.append(el('small', { class: 'toc-tip' }, 'Arraste pela alça ⠿: entre dois itens (mais à direita = nível abaixo) ou no meio de um item para pôr dentro dele.'));
-    }, render0 = () => { const N = this.items(n); L.length = 0; L.push(...N); render(); };
-    render(); return box;
   },
   /* arrastar um item (com os filhos) — alvo: entre linhas (nível pela posição x) ou "dentro" (meio da linha) */
   drag(e, n, L, id, box, after, hov) {

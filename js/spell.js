@@ -528,13 +528,6 @@ const Spell = {
     return el('div', { class: 'spl-diag' }, el('small', {}, st), ...(this.diag.length ? this.diag.slice(0, 5).map((d) => el('small', {}, `${hm(d.at)} · ` + (d.err ? '⚠ ' + d.err : d.sug ? `sugestões para “${d.t}”: ${d.sug.join(', ')}` : `leu “${d.t}” (${d.n} ${d.n === 1 ? 'palavra' : 'palavras'})` + (d.bad.length ? ' → marcou: ' + d.bad.join(', ') : ' → nada errado')))) : [el('small', {}, 'nenhuma leitura ainda nesta sessão')]));
   },
   syncBtn() { const b = $('#btnSpell'); if (b) b.classList.toggle('soft-on', this.spellOn() || this.compOn()); }, /* v2.22.6: aceso = corretor ou sugestões ligados */
-  section() {
-    const S = this.S, chk = (t, k) => UI.check(t, S[k] !== false, (v) => { S[k] = v; Store.saveSettings(); if (!v) this.clearMarks(); else if (k === 'wordComplete' && Editor.note) UI.renderOptions(); this.syncBtn(); });
-    return el('div', {}, chk('Corretor da escrita (ondinha vermelha na palavra manuscrita errada; botão na barra da esquerda, entre o bloqueio e a mãozinha)', 'spell'),
-      chk('Sugestões ao escrever (faixa fixa com até 3 palavras, como no teclado: completa, corrige ou sugere a próxima; toque para escrever na sua letra, arraste a faixa para mudar o lugar)', 'wordComplete'),
-      UI.slider('As sugestões aparecem depois de parar a caneta por', 0.1, 3, 0.05, S.completeWait ?? 1, (v) => { S.completeWait = v; Store.saveSettings(); }, (v) => String(Math.round(v * 100) / 100).replace('.', ',') + ' s') /* v2.21.1: a partir de 0,1 s (antes 0,5) */,
-      el('button', { class: 'btn', onclick: () => this.handPage() }, '✍️ Minha letra — conferir as letras aprendidas'));
-  },
   async handPage() {
     await this.loadHand(); const H = this.hand, del = new Set(), body = el('div', { class: 'spl-hand' });
     const order = 'abcdefghijklmnopqrstuvwxyzáàâãéêíóôõúüçABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚÂÊÔÃÕÇ0123456789';

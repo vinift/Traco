@@ -153,6 +153,16 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.34.0
+
+- **Cronômetro que cresce da pílula.** Toque no tempo (na nota ou no Hoje) e o cartão abre dali mesmo: matéria em cima, tempo grande, iniciar e pausar, o que você está fazendo (Estudo, Questões, Erros, Revisão), quanto falta para a meta do dia e os três modos. No temporizador, arraste o próprio tempo para os lados. "Zerar" tem "Desfazer". Toque fora e ele volta para a pílula.
+- **Páginas, Sumário e Busca numa folha só**, na lateral esquerda, com a nota aparecendo ao lado. Segure uma página para escolher várias e mover, duplicar, exportar ou apagar, sempre com "Desfazer". Na busca, o trecho achado não fica escondido embaixo da folha.
+- **Menu da nota novo**, com o zoom em cima (arraste a barra) e as opções raras embaixo. Excluir agora é segurando.
+- **Exportar** na mesma folha, sem o "null" que aparecia embaixo da qualidade.
+- **Configurações em duas colunas**: as partes à esquerda com um resumo de como estão, as opções à direita, prévia do traço, busca que leva à opção e "voltar ao padrão" só no que você mudou.
+- **Tamanho da interface** (Configurações, Tela e zoom): aumenta ou diminui ícones, letras e espaços das telas iniciais, das janelas e dos menus, de 70% a 120%. Vem em 90%, um pouco menor do que era. As barras da nota continuam com o tamanho delas.
+- **Barras da nota**: o realce desliza de uma ferramenta para a outra, e ao trocar a grossura ou a cor aparece por um instante como o traço vai ficar.
+
 ## Novidades da v2.33.0
 - **A aba "IA e flashcards" foi refeita**, com três partes e os nomes grandes em cima: **Orientação**, **Cartões** e **Pedidos**.
 - **Orientação:** as prioridades viram passos de marcar. Tocar no passo abre a nota na página certa, as questões ou os cartões da matéria; tocar no círculo marca como feito. Ao lado ficam os próximos dias e o que você estudou desde a resposta.

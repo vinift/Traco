@@ -171,13 +171,6 @@ const StudyPlan = {
   },
   /* "Semana 2/4 · Foco" */
   label(w) { if (w && w.per) return `${w.name} · até ${this.dateOf(w.per.to).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`; return w ? (w.pos != null && !w.custom && !(this.data().weeks[w.mon] || {}).plan ? `Semana ${w.pos + 1}/${w.n} · ${w.name}` : w.name + (w.custom ? ' (só esta semana)' : '')) : ''; },
-  /* painel do cronômetro: hoje no plano */
-  todayEl() {
-    const d = new Date(); d.setHours(0, 0, 0, 0); const a = d.getTime(), list = this.stats(a, a + 864e5); if (!list) return null;
-    const rows = list.filter((c) => this.has(c)), w = this.week(Date.now());
-    return el('div', { class: 'tm-qday' }, el('div', { class: 'tm-tot' }, el('span', {}, '📅 Hoje no plano'), el('b', {}, this.label(w))),
-      rows.length ? this.rows(rows) /* v1.77.3: sem os botões Encerrar/Adiar/Acabaram (ficam só no cartão da tela inicial) */ : el('p', { class: 'tm-hint' }, 'Nada planejado para hoje.'));
-  },
 
   /* ---------- editor (página inteira) ---------- */
   open(onClose) {

@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.33.0',
+  version: '2.34.0',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -12,7 +12,7 @@ const App = {
     if (Store.settings.ai) { delete Store.settings.ai; Store.saveSettings(); } /* v1.6.1: a IA (v1.6.0) saiu — apaga a chave de API guardada */
     { const M = Store.settings.penMap || {}; let ch = false; for (const k in M) if (M[k] === 'bullet') { M[k] = 'hyphenDirect'; ch = true; } if (ch) Store.saveSettings(); } /* v0.47.1: o botão "só tópico" virou hífen direto */
     Store.purgeOldTrash().catch((e) => console.warn('lixeira', e)); // apaga de vez o que está na lixeira há mais de 30 dias
-    this.applyTheme();
+    this.applyTheme(); applyUiScale();
     StableVH.init(); SafeArea.init(); SystemBar.init(); Editor.init(); Editor.initScroll(); Nav.init(); Palm.init(); ZoomGuard.init(); NoteClock.start(); const tmr = StudyTimer._initP = StudyTimer.init().catch((e) => console.warn('cronômetro', e));
     Plugins.init();
     setTimeout(() => Fonts.prewarm(), 4000); // baixa as fontes para funcionarem sem internet
@@ -143,7 +143,7 @@ const App = {
   wire() {
     on(['btnSettings'], () => openSettings());
     on(['btnLibTimer'], (e) => StudyTimer.st && StudyTimer.open(e.currentTarget)); /* v2.29: cronômetro parado = só o relógio no topo; abas em Today.wire */
-    on(['btnEdSettings'], (e) => NoteMenu.open(e.currentTarget));
+    on(['btnEdSettings'], () => NoteMenu.open());
     on(['btnUpdate'], (e) => this.checkUpdate(e.currentTarget));
     $('#libSearch').addEventListener('input', (e) => { Library.query = e.target.value; Library.render(); });
     on(['libSync'], (e) => Drive.pillMenu(e.currentTarget, null));
@@ -152,20 +152,15 @@ const App = {
     on(['btnPages'], () => pagesPanel());
     on(['btnAddPage'], () => { if (Editor.note.mode === 'infinite') return toast('Notas em tela infinita não têm páginas'); Editor.addPage(Editor.currentPageIndex()); toast('Página adicionada', 1200); });
     on(['btnExport'], () => ExportPanel.open(Editor.note));
-    on(['btnSearch'], (e) => noteSearchPop(e.currentTarget));
+    on(['btnSearch'], () => NavPane.open('b'));
         on(['btnBookmark'], () => Editor.toggleBookmark());
-    on(['btnOutline'], (e) => Outline.open(e.currentTarget));
+    on(['btnOutline'], () => NavPane.open('s'));
     on(['btnQuick'], (e) => QuickSwitch.open(e.currentTarget));
     on(['btnSplit'], (e) => (SplitView.note ? SplitView.close() : QuickSwitch.open(e.currentTarget, 'split')));
     on(['btnRead'], () => Editor.setReadOnly(!Editor.readOnly));
     $('#noteTitle').addEventListener('change', () => Editor.markChanged());
-    on(['hudZoom'], (e) => menu(e.currentTarget, [
-      { label: 'Ajustar à largura', icon: 'fit', run: () => Editor.fitWidth() },
-      { label: 'Página inteira', icon: 'pages', run: () => Editor.fitPage() },
-      '-',
-      ...ZOOM_STEPS.filter((z) => { const [a, b] = Editor.zoomLimits(); return z >= a - 1e-6 && z <= b + 1e-6; }).map((z) => ({ label: (Math.abs(Editor.cam.z - z) < 0.005 ? '✓ ' : '') + Math.round(z * 100) + '%', icon: 'search', run: () => Editor.zoomTo(z) })),
-    ]));
-    on(['hudPage'], (e) => GoPage.open(e.currentTarget)); /* v0.48: ir para página rápido (o painel de páginas fica em "Todas as páginas…") */
+    on(['hudZoom'], () => NoteMenu.open());
+    on(['hudPage'], () => pagesPanel()); /* v2.34: folha de Páginas (o teclado de números abre por "Ir para a página" ou pelo botão da caneta) */
     window.addEventListener('pagehide', () => { if (Editor.note) Editor.saveNow(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && Editor.note) Editor.saveNow(); });
   },
