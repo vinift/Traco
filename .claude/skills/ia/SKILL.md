@@ -28,6 +28,6 @@ O app grava SEMPRE no mesmo arquivo: Google Drive → "Traço Notas" → "IA" �
    PY
    ```
    Nenhum código pode ser inválido.
-4. **Responder:** o bloco ```json completo (o usuário cola no app: aba IA → "📋 Colar resposta da IA"). Se passar de ~15 mil letras, entregue também como arquivo `.json` (SendUserFile) — o app aceita "Escolher arquivo…". Depois, no máximo 3 linhas de resumo.
+4. **Responder:** o bloco ```json completo (o usuário cola no app: IA e flashcards → Pedidos → "Colar resposta"). Se passar de ~15 mil letras, entregue também como arquivo `.json` (SendUserFile) — o app aceita "Escolher arquivo…". Depois, no máximo 3 linhas de resumo.
 
 Não grave o pedido nem a resposta no repositório (é PÚBLICO e tem as notas do usuário). Não use a API do Claude nem peça chave.

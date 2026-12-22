@@ -319,7 +319,7 @@ function menu(anchor, items) {
   const m = el('div', { class: 'menu' });
   for (const it of items) {
     if (it === '-') { m.append(el('hr')); continue; }
-    const b = el('button', { class: it.danger ? 'danger' : '', onclick: () => { closePop(); it.run(); } }, it.icon ? iconEl(it.icon) : null, it.label);
+    const b = el('button', { class: it.danger ? 'danger' : '', onclick: () => { closePop(); it.run(); } }, it.svg ? el('span', { class: 'mn-sv', html: it.svg }) : it.icon ? iconEl(it.icon) : null, it.label);
     if (it.hold) holdAct(b, () => { closePop(); it.run(); });
     m.append(b);
   }

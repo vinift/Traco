@@ -33,7 +33,7 @@ const Today = {
   },
   go(n) {
     if (n === 'rel') return Report.open();
-    if (n === 'ia') { if (typeof AIHub !== 'undefined') AIHub.open(); else if (typeof Cards !== 'undefined') Cards.open(); return; }
+    if (n === 'ia') return AIHub.open();
     const L = Library, top = !this.on() && L.folder ? (Store.folderChain(L.folder)[0] || {}).id || null : null; /* v2.30: já em Pastas → a pasta principal; vindo do Hoje → a última aberta (Shelf.place) */ L.selecting = false; L.selected.clear(); if (this.on()) L.atRoot = false; L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); L.view = 'home'; L.folder = n === 'pastas' ? top : null; L.today = n === 'hoje'; L.render();
   },
   nav(i) {
@@ -43,10 +43,10 @@ const Today = {
   },
 
   /* ---------- montagem ---------- */
-  render(on, rel) {
-    this.wire(); const L = $('#library'), box = $('#today'); if (!box) return; const was = L.classList.contains('tdy') ? 0 : L.classList.contains('rep') ? 2 : 1, now = on ? 0 : rel ? 2 : 1, seen = this._seen; this._seen = 1;
-    L.classList.toggle('tdy', on); L.classList.toggle('rep', !!rel); box.classList.toggle('hidden', !on); $('#report').classList.toggle('hidden', !rel); this.nav(now); clearInterval(this._t);
-    if (seen && was !== now && !this.calm()) { const n = [box, $('.lib-row'), $('#report')][now]; n.classList.remove('td-in', 'td-inr'); void n.offsetWidth; n.classList.add(now < was ? 'td-in' : 'td-inr'); setTimeout(() => n.classList.remove('td-in', 'td-inr'), 320); }
+  render(on, rel, ia) {
+    this.wire(); const L = $('#library'), box = $('#today'); if (!box) return; const was = L.classList.contains('tdy') ? 0 : L.classList.contains('rep') ? 2 : L.classList.contains('ai') ? 3 : 1, now = on ? 0 : rel ? 2 : ia ? 3 : 1, seen = this._seen; this._seen = 1;
+    L.classList.toggle('tdy', on); L.classList.toggle('rep', !!rel); box.classList.toggle('hidden', !on); $('#report').classList.toggle('hidden', !rel); L.classList.toggle('ai', !!ia); $('#ai').classList.toggle('hidden', !ia); this.nav(now); clearInterval(this._t);
+    if (seen && was !== now && !this.calm()) { const n = [box, $('.lib-row'), $('#report'), $('#ai')][now]; n.classList.remove('td-in', 'td-inr'); void n.offsetWidth; n.classList.add(now < was ? 'td-in' : 'td-inr'); setTimeout(() => n.classList.remove('td-in', 'td-inr'), 320); }
     if (!on) return;
     this.build(); this.refresh(); this.bottom();
     this._t = setInterval(() => { if (this.on() && document.visibilityState === 'visible') { this.refresh(); App.peekUpdate(); } }, 30000);
@@ -108,7 +108,7 @@ const Today = {
         aria: `${lb}, ${o.sb.name}, ${this.dur(o.done)} de ${this.dur(o.goal)}`, run: (b) => HomeTop.go(o, b) });
     }
     for (const x of r.extra || []) out.push(x === 'err' ? { key: 'err', st: '', dim: run, ic: 'redo', lb: 'Erros', val: String(M.pend), warm: true, fill: 0, aria: `${M.pend} erros para hoje`, run: () => StudyPlan.redoPop() }
-      : { key: 'fc', st: '', dim: run && T.st.q !== 'v', ic: 'cards', lb: 'Cartões', val: M.fc ? String(M.fc) : '', cool: true, fill: 0, aria: `${M.fc} flashcards para hoje`, run: () => (r.its.some((o) => o.gv) ? Cards.study(null, { rev: true }) : Cards.open()) }); /* com revisão no plano, os cartões ligam o cronômetro em revisão */
+      : { key: 'fc', st: '', dim: run && T.st.q !== 'v', ic: 'cards', lb: 'Cartões', val: M.fc ? String(M.fc) : '', cool: true, fill: 0, aria: `${M.fc} flashcards para hoje`, run: () => (r.its.some((o) => o.gv) ? Cards.study(null, { rev: true }) : Cards.study(null)) }); /* com revisão no plano, os cartões ligam o cronômetro em revisão */
     return out;
   },
   /* reaproveita os elementos por chave (x.key); os que saem recolhem (cls 'out') quando anim */

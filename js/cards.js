@@ -79,6 +79,8 @@ const Cards = {
     const min = mine.length ? sum(mine) : it.length ? sum(it) : 15, done = this.D ? this.D.list.filter((c) => (c.u || 0) >= t0 && (!mine.length || (c.sb || '~') === one)).length : 0;
     return Math.max(0, Math.floor((min * 60 * this.FC_SHARE) / this.pace()) - done);
   },
+  /* v2.33.0: quantos cartões cabem no tempo de revisão daquele dia (gráfico da aba Cartões) */
+  capOn(t) { let m = 0; try { m = ((typeof StudyPlan !== 'undefined' && StudyPlan.dayItems0(t)) || []).filter((x) => x.k === 'v').reduce((n, x) => n + (+x.min || 0), 0); } catch (_) {} return Math.floor(((m || 15) * 60 * this.FC_SHARE) / this.pace()); },
   /* v2.28.0: espalha a volta — o intervalo vira uma faixa (×0,88 a ×1,25) e o cartão cai no dia com menos cartões marcados nela
      (empate: sorteio). Cartões feitos juntos não voltam todos no mesmo dia. */
   spread(iv) { if (!(iv >= 3) || !this.D) return iv; const lo = Math.max(2, Math.round(iv * 0.88)), hi = Math.max(lo, Math.round(iv * 1.25)), t0 = this.d0(Date.now()), cnt = new Map();
@@ -106,8 +108,9 @@ const Cards = {
     let iv = FSRS.ivl(st.s, 0.85); if (!seen) iv = Math.max(iv, g === 1 ? 1 : g === 2 ? 7 : 10); /* v2.28.0: lembrança-alvo 85% (era 90%) e novo acertado ≥ 7 dias (era 3) */ else if (!c.iv && g >= 2) iv = Math.max(iv, 2);
     return { iv, ef: c.ef, s: st.s, d: st.d };
   },
-  grade(c, g) {
+  grade(c, g, free) {
     const was = c.r + c.l === 0, n = this.next(c, g), now = Date.now();
+    if (!was && !free && (c.u || 0) < this.d0(now)) { const L = this.D.log || (this.D.log = {}), k = this.dk(now), x = L[k] || (L[k] = [0, 0]); x[0]++; if (g) x[1]++; } /* v2.33.0: lembrados por dia (1ª resposta do dia em cartão já visto) → "% lembrados nos últimos 30 dias" */
     c.iv = n.iv; c.ef = n.ef; c.fs = n.s; c.fd = n.d; c.u = now; if (g === 0) { c.l = (c.l || 0) + 1; c.due = now + this.againMin() * 60000; } else { c.r = (c.r || 0) + 1; c.iv = n.iv = this.spread(n.iv); c.due = this.d0(now) + n.iv * 864e5; }
     if (was) { const k = this.dk(now), D = this.D; if (!D.day || D.day.d !== k) D.day = { d: k, n: 0 }; D.day.n++; }
     this.save();
@@ -181,25 +184,20 @@ const Cards = {
   },
 
   /* ---------- gerar: escolher → prévia do custo → agora ou em lote ---------- */
-  async genPanel(pre) {
-    await this.load(); await AI.init();
-    const subs = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-    const notesOf = (fid) => Object.keys(Store.heads).filter((id) => subjectOfNote(id).key === fid && !Store.heads[id].tec && !Store.heads[id].hasPdf); /* v2.0.2: notas com PDF (aulas) não entram */
-    const pick = new Set(pre && pre.note ? ['note'] : []), /* v2.6.5: notas marcadas por padrão; questões desmarcadas */ box = el('div', { class: 'fc-pick' });
-    const opt = (k, label, sub) => { const b = el('button', { class: 'fc-opt' + (pick.has(k) ? ' on' : ''), onclick: () => { pick.has(k) ? pick.delete(k) : pick.add(k); b.classList.toggle('on', pick.has(k)); } }, el('b', {}, label), sub ? el('small', {}, sub) : null); return b; };
-    if (pre && pre.note) box.append(opt('note', 'Esta nota', (Store.heads[pre.note] || {}).title || ''));
-    box.append(opt('q', 'Questões que errei ou marquei dúvida', 'Só as conceituais viram cartão (cálculo, interpretação e resolução escrita ficam de fora)'));
-    for (const f of subs) { const n = notesOf(f.id).length; if (n && !(pre && pre.note)) pick.add('f:' + f.id); if (n) box.append(opt('f:' + f.id, 'Notas de ' + f.name, `${n} ${n === 1 ? 'nota' : 'notas'} (só as suas notas escritas; aulas em PDF ficam de fora)`)); }
-    const ok = await openModal({ title: 'Gerar flashcards', body: el('div', {}, el('p', { class: 'muted' }, 'Escolha de onde tirar os cartões. O que já virou cartão antes não é enviado de novo (não paga duas vezes). ' + (AI.hasKey() ? 'Antes de enviar, o app mostra o custo, e também dá para fazer pelo chat do Claude, sem gastar créditos.' : 'Sem a chave da API, os cartões são feitos pelo chat do Claude (sem gastar créditos).')), box), buttons: [{ label: 'Cancelar', value: false }, { label: 'Calcular custo', cls: 'primary', value: true }] });
-    if (!ok || !pick.size) return;
-    const H = Progress.open('Preparando os flashcards', { phase: 'Juntando o material' }), say = H.say; /* v2.7.0: janela de progresso padrão */
-    let reqs = [], skipped = 0;
+  /* v2.33.0: o caminho comum é o pedido "Flashcards" da aba IA (js/aihub.js): sel = {q: questões?, notes: [ids]} */
+  async collect(sel, say) {
+    await this.load(); let reqs = [], skipped = 0; if (sel.q) { const r = await this.qItems(say); reqs.push(...r.reqs); skipped += r.skipped; } if (sel.notes && sel.notes.length) { const r = await this.notesItems(sel.notes, say); reqs.push(...r.reqs); skipped += r.skipped; }
+    if (!reqs.length) throw new Error(skipped ? 'Nada novo: tudo isso já virou cartão.' : 'Não achei texto para virar cartão (a escrita já foi lida pelo OCR?).'); return { reqs, skipped };
+  },
+  async chatText(sel, say) {
+    const { reqs } = await this.collect(sel, say), S = (this.D.sent = this.D.sent || {}); for (const r of reqs) for (const x of r.items) if (x.full != null) S[x.key] = [x.full, x.sig]; await this.save(); /* v2.5: linhas enviadas, marcadas como feitas quando os cartões voltam */
+    return this.CHAT_HEAD + '\n' + reqs.flatMap((r) => r.items).map((x) => this.itemBlock(x)).join('\n\n');
+  },
+  /* pela API (com custo): prévia → agora ou em lote */
+  async apiPanel(sel) {
+    await this.load(); await AI.init(); const H = Progress.open('Preparando os flashcards', { phase: 'Juntando o material' }), say = H.say; /* v2.7.0: janela de progresso padrão */
     try {
-      if (pick.has('q')) { const r = await this.qItems(say); reqs.push(...r.reqs); skipped += r.skipped; }
-      const ids = new Set(); if (pick.has('note')) ids.add(pre.note); for (const k of pick) if (k.startsWith('f:')) for (const id of notesOf(k.slice(2))) ids.add(id);
-      if (ids.size) { const r = await this.notesItems([...ids], say); reqs.push(...r.reqs); skipped += r.skipped; }
-      if (!reqs.length) { H.close(); toast(skipped ? 'Nada novo: tudo isso já virou cartão.' : 'Não achei texto para virar cartão (a escrita já foi lida pelo OCR?).', 3500); return; }
-      if (!AI.hasKey()) { H.close(); return this.chatExport(reqs); }
+      const { reqs, skipped } = await this.collect(sel, say);
       let tin = 0, k = 0; for (const r of reqs) { say(`Contando tokens (grátis)… ${++k}/${reqs.length}`); r.tin = await AI.count(r.p); tin += r.tin; }
       H.close();
       const nPg = reqs.filter((r) => r.kind === 'n').reduce((a, r) => a + r.items.length, 0), nQ = reqs.filter((r) => r.kind === 'q').reduce((a, r) => a + r.items.length, 0);
@@ -213,10 +211,9 @@ const Cards = {
         el('div', { class: 'fc-crow big' }, el('span', {}, 'Custo em lote (pronto em minutos, até algumas horas)'), el('b', {}, '~' + AI.usd(cB))),
         bal != null ? el('div', { class: 'fc-crow' }, el('span', {}, 'Saldo estimado'), el('b', { class: bal - cB < 0.05 ? 'fc-warn' : '' }, `${AI.usd(bal)} → ${AI.usd(bal - cB)} (lote) · ${AI.usd(bal - cNow)} (agora)`)) : el('p', { class: 'muted' }, 'Dica: informe o saldo da conta em Configurações → Inteligência artificial para acompanhar quanto resta.'),
         el('p', { class: 'muted' }, 'A saída é uma estimativa: o custo real (tokens que a API devolve) é descontado do saldo depois.'));
-      body.append(el('p', { class: 'muted' }, 'Sem gastar créditos: "Pelo chat" monta um texto para você colar no app do Claude (sua assinatura) e depois colar a resposta aqui.'));
-      const how = await openModal({ title: 'Prévia do custo', body, buttons: [{ label: 'Cancelar', value: null }, { label: 'Pelo chat (sem créditos)', value: 'c' }, ...(this.D.batch ? [] : [{ label: 'Em lote (metade do preço)', value: 'b' }]), { label: 'Gerar agora', cls: 'primary', value: 'n' }] });
-      if (how === 'n') await this.runNow(reqs); else if (how === 'b') await this.runBatch(reqs); else if (how === 'c') await this.chatExport(reqs);
-    } catch (e) { console.warn('cards', e); if (H.st === 'run') H.fail('Não deu para gerar: ' + AI.why(e)); else toast('Não deu para gerar: ' + AI.why(e), 6000); }
+      const how = await openModal({ title: 'Prévia do custo', body, buttons: [{ label: 'Cancelar', value: null }, ...(this.D.batch ? [] : [{ label: 'Em lote (metade do preço)', value: 'b' }]), { label: 'Gerar agora', cls: 'primary', value: 'n' }] });
+      if (how === 'n') await this.runNow(reqs); else if (how === 'b') await this.runBatch(reqs);
+    } catch (e) { console.warn('cards', e); if (H.st === 'run') H.fail(AI.why(e)); else toast('Não deu para gerar: ' + AI.why(e), 6000); }
   },
   async runNow(reqs) {
     const stop = { v: false }, H = Progress.open('Gerando flashcards', { unit: 'pedidos', phase: 'Enviando para a IA', delay: 0, stop: () => { stop.v = true; } }); H.set({ done: 0, total: reqs.length }); /* v2.7.0 */
@@ -234,8 +231,8 @@ const Cards = {
     toast('Enviado em lote. Os cartões aparecem sozinhos quando ficarem prontos (o app confere a cada 2 minutos).', 5000); this.refresh(); this.pollSoon(60000);
   },
   /* ---------- sem créditos: pelo chat do Claude (assinatura) ----------
-     O app monta um texto com as instruções + o material (cada item com um código k = chave da origem). Você cola no chat do Claude,
-     ele responde com um JSON {"traco_cards":1,"cards":[{k,f,b}]} e você cola aqui ("Colar cartões") ou importa o arquivo.
+     O app monta um texto com as instruções + o material (cada item com um código k = chave da origem). O Claude responde com um JSON
+     {"traco_cards":1,"cards":[{k,f,b}]}, que volta pelo "Colar resposta" da aba IA.
      A chave k já diz a origem (q:<questão> ou p:<nota>:<página>): não precisa guardar nada do envio. */
   CHAT_HEAD: 'Crie flashcards de estudo a partir do material abaixo, que vem do meu app de notas (Traço).\n' +
     'Sou estudante de concursos públicos (ex.: Polícia Federal, PRF). Há dois tipos de item:\n' +
@@ -251,56 +248,14 @@ const Cards = {
     if (x.src.k === 'q') return `<questao k="${x.key}">\nMatéria: ${x.mat || '—'}${x.ass ? ' · Assunto: ' + x.ass : ''}\nGabarito oficial: ${this.gabTxt(x.g, x.md)}\nSituação: ${x.st === 'duv' ? 'acertei com dúvida' : 'errei' + (x.nE > 1 ? ` (${x.nE} vezes)` : '')}\nEnunciado:\n${x.text}\n</questao>`;
     return `<pagina k="${x.key}" nota="${(x.nt || '').replace(/"/g, "'")}"${x.sn ? ` materia="${x.sn}"` : ''}${x.part ? ' trecho="novo"' : ''}>\n${x.text}${this.haveTxt(x)}\n</pagina>`;
   },
-  chatParts(reqs, max = 60000) {
-    const items = reqs.flatMap((r) => r.items), parts = []; let cur = [];
-    const len = (L) => L.reduce((a, b) => a + b.length + 2, 0);
-    for (const it of items) { const b = this.itemBlock(it); if (cur.length && len(cur) + b.length > max) { parts.push(cur); cur = []; } cur.push(b); }
-    if (cur.length) parts.push(cur);
-    return parts.map((L, i) => this.CHAT_HEAD + (parts.length > 1 ? `\n(Parte ${i + 1} de ${parts.length}: responda só sobre os itens desta parte.)\n` : '') + '\n' + L.join('\n\n'));
-  },
-  async chatExport(reqs) {
-    { const D = await this.load(), S = (D.sent = D.sent || {}); for (const r of reqs) for (const x of r.items) if (x.full != null) S[x.key] = [x.full, x.sig]; await this.save(); } /* v2.5: linhas enviadas, marcadas como feitas quando os cartões voltam */
-    const parts = this.chatParts(reqs), n = reqs.reduce((a, r) => a + r.items.length, 0), stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-');
-    const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copiado. Cole no chat do Claude.', 2200); } catch (_) { toast('Não deu para copiar; use Compartilhar', 2500); } };
-    const share = async (t, i) => { const f = new File([t], `traco-flashcards-${stamp}${parts.length > 1 ? '-parte' + (i + 1) : ''}.txt`, { type: 'text/plain' }); try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Material para flashcards' }); else downloadBlob(f, f.name); } catch (_) {} };
-    const rows = parts.map((t, i) => el('div', { class: 'fc-part' }, el('b', {}, parts.length > 1 ? `Parte ${i + 1} de ${parts.length}` : 'Material'), el('small', {}, `${Math.round(t.length / 1000)} mil letras`), el('button', { class: 'btn', onclick: () => copy(t) }, 'Copiar'), el('button', { class: 'btn ghost', onclick: () => share(t, i) }, 'Compartilhar')));
-    const drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth() ? el('button', { class: 'btn ghost', onclick: async (e) => { const b = e.currentTarget, lb = b.textContent; b.disabled = true; b.classList.remove('aip-done'); /* v2.3.3: progresso no próprio botão */
-      try { await this.toDrive(parts.join('\n\n=====\n\n'), (f, v) => { b.textContent = f === 'wait' ? 'Esperando o backup…' : f === 'dir' || f === 'check' ? 'Abrindo a pasta…' : f === 'up' ? `Enviando… ${Math.round(v * 100)}%` : f === 'done' ? `✓ Enviado (${AIFiles.kb(v.bytes)})` : b.textContent; }); b.classList.add('aip-done'); toast('Enviado ao Drive (Traço Notas › IA › traco-flashcards.txt)', 3000); AIHub.refresh(); }
-      catch (er) { b.textContent = lb; toast('Não deu para enviar ao Drive: ' + AIFiles.why(er), 5000); } b.disabled = false; } }, 'Enviar ao Drive') : null;
-    await openModal({ title: 'Flashcards pelo chat do Claude', wide: true, body: el('div', { class: 'fc-chat' },
-      el('p', {}, `${n} itens prontos. Sem gastar créditos da API:`),
-      el('ol', {}, el('li', {}, 'Toque em "Copiar" (ou "Compartilhar" para mandar o arquivo) e cole numa conversa nova no app do Claude.'), el('li', {}, 'O Claude responde com um bloco de código JSON. Copie a resposta inteira.'), el('li', {}, 'Volte aqui: Flashcards → "Colar cartões". Os cartões entram com a matéria e a origem certas.')),
-      ...rows, drv ? el('p', { class: 'muted' }, 'Ou envie ao Drive e use o comando /flashcards numa sessão do Claude Code com o projeto Traço.') : null, drv,
-      el('button', { class: 'btn ghost fc-helpb', onclick: () => this.help() }, '❓ Passo a passo dos dois jeitos')),
-      buttons: [{ label: 'Fechar' }, { label: 'Colar a resposta', cls: 'primary', action: () => { setTimeout(() => this.importPanel(), 50); } }] });
-  },
-  async toDrive(text, prog) { return AIFiles.put('traco-flashcards.txt', text, prog); }, /* v2.1: arquivo fixo na pasta IA, reescrito (não acumula) */
-
-  /* v2.0.1: passo a passo dos dois jeitos sem créditos (pedido: "coloque essas instruções no app") */
   help() {
-    const st = (n, t, ...d) => el('div', { class: 'fc-step' }, el('b', { class: 'fc-n' }, n), el('div', {}, el('b', {}, t), ...d.map((x) => el('p', {}, x))));
-    openModal({ title: 'Flashcards sem gastar créditos', wide: true, body: el('div', { class: 'fc-help' },
-      el('p', {}, 'Os dois jeitos usam a sua assinatura do Claude (não os créditos da API). Nos dois, primeiro o app monta o material: Flashcards → ✨ Gerar cartões → escolha o que quer → "Pelo chat (sem créditos)".'),
-      el('h3', {}, 'Jeito 1 — chat comum do Claude (o mais simples)'),
-      el('p', { class: 'muted' }, 'Funciona em qualquer conversa do app do Claude (celular, tablet ou computador). Não precisa de comando: o próprio texto copiado já explica ao Claude o que fazer.'),
-      st('1', 'Copiar', 'Na janela do material, toque em "Copiar" (se tiver várias partes, uma de cada vez).'),
-      st('2', 'Colar no Claude', 'Abra uma conversa NOVA no app do Claude, cole e envie.'),
-      st('3', 'Copiar a resposta', 'O Claude responde com um bloco de código (começa com {"traco_cards"…). Toque no botão de copiar do bloco ou selecione a resposta inteira.'),
-      st('4', 'Colar aqui', 'Volte ao Traço: Flashcards → "📋 Colar cartões" → cole → Importar.'),
-      el('h3', {}, 'Jeito 2 — comando /flashcards (Claude Code)'),
-      el('p', { class: 'muted' }, 'Bom para material grande. O comando /flashcards SÓ existe nas sessões do Claude Code abertas no projeto Traço (repositório vinift/Traco), como as sessões em que o app é programado. Num chat comum ele não existe: lá use o jeito 1. A sessão também precisa do conector do Google Drive ligado.'),
-      st('1', 'Enviar ao Drive', 'Na janela do material, toque em "Enviar ao Drive". Ele vai para Traço Notas › IA › traco-flashcards.txt (sempre o mesmo arquivo, reescrito).'),
-      st('2', 'Abrir uma sessão', 'No app do Claude → Code → sessão nova com o repositório vinift/Traco.'),
-      st('3', 'Digitar o comando', 'Escreva /flashcards e envie. A sessão lê o arquivo mais recente do Drive, faz os cartões, confere e te entrega um arquivo .json.'),
-      st('4', 'Importar', 'Baixe o .json. No Traço: Flashcards → "📋 Colar cartões" → "Escolher arquivo…" → Importar.'),
-      el('p', { class: 'muted' }, 'Nos dois jeitos: cartão repetido ou item que já virou cartão é ignorado sozinho, e cada cartão entra com a matéria e o link para a nota ou a questão de origem.')),
-      buttons: [{ label: 'Entendi', cls: 'primary' }] });
-  },
-  importPanel() {
-    const ta = el('textarea', { class: 'rp-in fc-ta', rows: 10, placeholder: 'Cole aqui a resposta do Claude (o bloco JSON)…' });
-    const file = el('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', style: { display: 'none' }, onchange: async () => { const f = file.files[0]; if (f) ta.value = await f.text(); } });
-    openModal({ title: 'Colar cartões', body: el('div', { class: 'fc-edit' }, el('p', { class: 'muted' }, 'Cole a resposta do chat do Claude ou escolha o arquivo .json que ele gerou. Pode colar várias respostas juntas.'), el('button', { class: 'btn ghost', onclick: () => this.help() }, '❓ Como conseguir a resposta'), ta, file, el('button', { class: 'btn ghost', onclick: () => file.click() }, 'Escolher arquivo…')),
-      buttons: [{ label: 'Cancelar' }, { label: 'Importar', cls: 'primary', action: async () => { try { const r = await this.importText(ta.value); toast(`${r.n} cartões importados` + (r.skip ? ` · ${r.skip} ignorados (repetidos ou sem origem)` : ''), 3500); this.refresh(); } catch (e) { toast(e.message, 4000); return false; } } }] });
+    const st = (n, t, d) => el('div', { class: 'fc-step' }, el('b', { class: 'fc-n' }, n), el('div', {}, el('b', {}, t), el('p', {}, d)));
+    openModal({ title: 'Como funciona', wide: true, body: el('div', { class: 'fc-help' }, el('p', {}, 'Os pedidos usam a sua assinatura do Claude, sem gastar créditos.'),
+      st('1', 'Enviar o pedido', 'Em Pedidos, escolha o que quer e toque em "Enviar e abrir o Claude". O app junta o material, manda ao seu Drive (Traço Notas › IA) e copia um comando curto. Sem o Drive, copia o material inteiro.'),
+      st('2', 'Colar no Claude', 'Cole numa conversa nova e mande. O Claude precisa estar com o Google Drive ligado para ler o arquivo.'),
+      st('3', 'Trazer a resposta', 'Copie a resposta inteira, volte aqui e toque em "Colar resposta". O app reconhece o tipo sozinho.'),
+      el('p', { class: 'muted' }, 'Numa sessão do Claude Code com o projeto Traço também dá para digitar /revisao, /flashcards ou /ia, depois de enviar o pedido.'),
+      el('p', { class: 'muted' }, 'Nos cartões, o que já virou cartão não vai de novo, e repetidos são ignorados.')), buttons: [{ label: 'Entendi', cls: 'primary' }] });
   },
   parseCards(t) {
     const out = [], tryJ = (s) => { try { const j = JSON.parse(s); if (j && Array.isArray(j.cards)) out.push(...j.cards); else if (Array.isArray(j)) out.push(...j); return true; } catch (_) { return false; } };
@@ -342,67 +297,18 @@ const Cards = {
   async boot() { await this.load(); if (this.D.batch) this.pollSoon(8000); },
 
   /* ---------- tela ---------- */
-  toSettings() { AIHub.settings(); }, /* v2.3: ajustes na aba IA (⚙️) */
-  refresh() { if (this._render && this._page && this._page.isConnected) this._render(); try { if (typeof AIHub !== 'undefined') AIHub.refresh(); } catch (_) {} try { if (typeof HomeTop !== 'undefined' && HomeTop.refreshPlan) HomeTop.refreshPlan(); } catch (_) {} },
-  async open() {
-    await this.load(); await AI.init(); if (this._page && this._page.isConnected) this._page.remove();
-    const body = el('div', { class: 'fc-body' }), close = () => { page.remove(); this._page = null; this.refresh(); };
-    const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: close }); back.innerHTML = icon('arrowLeft');
-    const page = el('div', { class: 'settings-page fc-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, 'Flashcards'), typeof StudyTimer !== 'undefined' ? StudyTimer.widget() : null, el('button', { class: 'btn ghost fc-imp', title: 'Como fazer sem créditos', onclick: () => this.help() }, '❓'), el('button', { class: 'btn fc-imp', onclick: () => this.importPanel() }, '📋 Colar cartões'), el('button', { class: 'btn primary fc-gen', onclick: () => this.genPanel() }, '✨ Gerar cartões')), body);
-    this.tab = this.tab || 'hoje';
-    const render = () => { body.innerHTML = ''; try { body.append(this.tab === 'todos' ? this.viewAll(render) : this.viewToday(render, close)); } catch (e) { console.error(e); body.append(el('p', { class: 'muted' }, 'Erro: ' + e.message)); } };
-    this._render = render; this._page = page; render(); document.body.append(page);
-  },
-  tabs(render) { return el('div', { class: 'xp-tabs fc-tabs' }, ...[['hoje', 'Para estudar'], ['todos', 'Todos os cartões']].map(([k, n]) => el('button', { class: 'xp-tab' + (this.tab === k ? ' on' : ''), onclick: () => { this.tab = k; render(); } }, n))); },
-  viewToday(render, close) {
-    const D = this.D, t = this.todo(), out = el('div', { class: 'fc-today' }, this.tabs(render));
-    if (!D.list.length) out.append(el('div', { class: 'fc-empty' }, el('b', {}, 'Nenhum cartão ainda'), el('p', {}, 'Toque em "Gerar cartões" e escolha as questões que você errou e/ou as notas de uma matéria. Com a chave da API, o app mostra o custo antes de enviar; sem ela (ou sem créditos), o material vai pelo chat do Claude e você cola a resposta em "Colar cartões".')));
-    if (D.batch) out.append(el('div', { class: 'fc-batch' }, el('span', {}, `⏳ Gerando em lote desde ${new Date(D.batch.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ${D.batch.cnt ? (D.batch.cnt.succeeded || 0) + ' de ' + D.batch.n + ' prontos' : D.batch.n + ' pedidos'}`), el('button', { class: 'btn', onclick: () => this.poll(true) }, 'Conferir agora')));
-    if (D.list.length) {
-      const n = t.rev.length + t.nw.length;
-      out.append(el('div', { class: 'fc-hero' }, el('div', {}, el('b', {}, n ? `${n} ${n === 1 ? 'cartão' : 'cartões'} para hoje` : 'Tudo em dia ✓'), el('small', {}, `${t.rev.length} revisões · ${t.nw.length} novos (até ${this.newLimit()} novos por dia)`)),
-        el('div', { class: 'fc-hbtns' }, el('button', { class: 'btn' + (n ? '' : ' primary'), title: 'Todos os cartões, quando quiser, sem o limite do dia', onclick: () => this.study(null, { free: 1 }) }, '🃏 Estudo livre'), n ? el('button', { class: 'btn primary', onclick: () => this.study(null) }, 'Estudar') : null)));
-      const by = new Map(); for (const c of D.list) { if (c.sus) continue; const s = this.subj(c), o = by.get(s.key) || { s, tot: 0 }; o.tot++; by.set(s.key, o); }
-      const rows = [...by.values()].map((o) => { const x = this.todo(o.s.key), k = x.rev.length + x.nw.length; return el('button', { class: 'fc-srow', onclick: () => this.study(o.s.key, k ? {} : { free: 1 }) }, el('i', { class: 'sr-dot', style: { background: o.s.color } }), el('span', {}, o.s.name), el('small', {}, `${o.tot} ${o.tot === 1 ? 'cartão' : 'cartões'}`), el('b', {}, k ? k + ' hoje ▶' : '✓ livre ▶')); }); /* v2.5.1: em dia → estudo livre da matéria */
-      out.append(el('div', { class: 'fc-subjs' }, el('h3', {}, 'Por matéria'), ...rows));
-    }
-    const bal = AI.balance();
-    out.append(el('p', { class: 'muted fc-bal' }, `${AI.MODEL_NAME} · gasto até agora ${AI.usd(AI.spentAll())}` + (bal != null ? ` · saldo estimado ${AI.usd(bal)}` : ''), ' · ', el('a', { href: '#', onclick: (e) => { e.preventDefault(); Cards.toSettings(); } }, 'ajustes')));
-    return out;
-  },
+  refresh() { try { if (typeof AIHub !== 'undefined') AIHub.refresh(); } catch (_) {} try { if (typeof HomeTop !== 'undefined' && HomeTop.refreshPlan) HomeTop.refreshPlan(); } catch (_) {} },
+  open() { AIHub.open('car'); }, /* v2.33.0: a lista e as matérias são a parte "Cartões" da aba IA */
   /* v2.3.9: cartão que parece depender do texto da prova ("no texto", "o trecho", "linha 5"…) — para achar e suspender os antigos */
   CTX_RE: /\b(n[oa]|d[oa]|a[o]?|pel[oa]|nest[ea]|dest[ea]|ness[ea]|dess[ea]|segundo o|conforme o|de acordo com o)\s+(texto|trecho|excerto|fragmento|par[aá]grafo|per[ií]odo|primeiro per[ií]odo|verso|estrofe|poema|charge|tirinha|quadrinho|enunciado)\b|\blinhas?\s*\d|\bl\.\s*\d|\b\d+[ºo°]?\s*(par[aá]grafo|per[ií]odo)|\bo autor\b|\ba autora\b|\bno contexto\b|\b(refere-se|retoma|faz refer[eê]ncia)\b/i,
   ctxDep(c) { return this.CTX_RE.test(c.f || ''); },
-  viewAll(render) {
-    const D = this.D, out = el('div', { class: 'fc-all' }, this.tabs(render)), fn0 = this._fold != null && (D.list.map((c) => this.subj(c)).find((x) => x.key === this._fold) || {}).name, q = el('input', { class: 'rp-in fc-q', type: 'search', placeholder: fn0 ? 'Buscar em ' + fn0 + '…' : 'Buscar nos cartões…', value: this._q || '' }), list = el('div', { class: 'fc-list' });
-    const paint = () => { this._q = q.value; const s = q.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); list.innerHTML = '';
-      const cx = D.list.filter((c) => this.ctxDep(c)), cxOn = cx.filter((c) => !c.sus);
-      if (this._ctx) list.append(el('div', { class: 'fc-ctx' }, el('span', {}, `${cx.length} ${cx.length === 1 ? 'cartão parece' : 'cartões parecem'} depender do texto da prova (${cxOn.length} ativos). Toque num cartão para editar ou suspender.`),
-        cxOn.length ? el('button', { class: 'btn', onclick: async () => { if (!(await confirmBox('Suspender estes cartões', `${cxOn.length} cartões param de aparecer no estudo. Dá para reativar um por um tocando nele (desmarcar "Suspender").`, 'Suspender'))) return; for (const c of cxOn) c.sus = true; await this.save(); this.refresh(); paint(); } }, `Suspender ${cxOn.length}`) : null,
-        el('button', { class: 'btn ghost', onclick: () => { this._ctx = false; paint(); } }, 'Mostrar todos')));
-      else if (cxOn.length) list.append(el('button', { class: 'fc-ctx fc-ctxb', onclick: () => { this._ctx = true; paint(); } }, `🔎 ${cxOn.length} ${cxOn.length === 1 ? 'cartão parece' : 'cartões parecem'} depender do texto da prova (ex.: "no texto", "o trecho") — ver`));
-      const fk = this._ctx ? null : this._fold; /* v2.5: pastas por matéria (busca sem pasta aberta = em todas) */
-      if (fk == null && !s && !this._ctx) { const by = new Map(); for (const c of D.list) { const sb = this.subj(c), o = by.get(sb.key) || { sb, n: 0, nw: 0, sus: 0 }; o.n++; if (c.sus) o.sus++; else if (c.r + c.l === 0) o.nw++; by.set(sb.key, o); }
-        const F = [...by.values()].sort((x, y) => (x.sb.key === '~') - (y.sb.key === '~') || x.sb.name.localeCompare(y.sb.name, 'pt-BR'));
-        for (const o of F) list.append(el('button', { class: 'fc-srow fc-fold', onclick: () => { this._fold = o.sb.key; q.placeholder = 'Buscar em ' + o.sb.name + '…'; paint(); } }, el('i', { class: 'sr-dot', style: { background: o.sb.color } }), el('span', {}, '📁 ' + o.sb.name), el('small', {}, `${o.n} ${o.n === 1 ? 'cartão' : 'cartões'}` + (o.nw ? ` · ${o.nw} ${o.nw === 1 ? 'novo' : 'novos'}` : '') + (o.sus ? ` · ${o.sus} ${o.sus === 1 ? 'suspenso' : 'suspensos'}` : '')), el('b', {}, '›')));
-        if (F.length) list.prepend(el('button', { class: 'btn primary fc-freeall', onclick: () => this.study(null, { free: 1 }) }, '🃏 Estudar todos os cartões'));
-        if (!F.length) list.append(el('p', { class: 'muted' }, 'Nenhum cartão.')); return; }
-      if (fk != null) { const sb0 = D.list.map((c) => this.subj(c)).find((x) => x.key === fk) || { name: 'Sem matéria', color: 'var(--muted)' };
-        list.append(el('div', { class: 'fc-fhead' }, el('button', { class: 'btn ghost', onclick: () => { this._fold = null; q.placeholder = 'Buscar nos cartões…'; paint(); } }, '‹ Matérias'), el('i', { class: 'sr-dot', style: { background: sb0.color } }), el('b', {}, sb0.name), el('button', { class: 'btn primary fc-free', onclick: () => this.study(fk, { free: 1 }) }, '🃏 Estudar esta matéria'))); }
-      const L = D.list.filter((c) => (fk == null || this.subj(c).key === fk) && (!this._ctx || this.ctxDep(c)) && (!s || (c.f + ' ' + c.b).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(s))).sort((a, b) => b.t - a.t);
-      for (const c of L.slice(0, 300)) { const sb = this.subj(c); list.append(el('button', { class: 'fc-row' + (c.sus ? ' sus' : ''), onclick: () => this.edit(c, paint) }, el('i', { class: 'sr-dot', style: { background: sb.color } }), el('span', { class: 'fc-rf' }, c.f), el('span', { class: 'fc-rb' }, c.b), el('small', {}, c.sus ? 'suspenso' : c.r + c.l === 0 ? 'novo' : 'volta ' + new Date(c.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })))); }
-      if (L.length > 300) list.append(el('p', { class: 'muted' }, `Mostrando 300 de ${L.length}. Use a busca.`)); if (!L.length) list.append(el('p', { class: 'muted' }, 'Nenhum cartão.')); };
-    q.oninput = debounce(paint, 200); paint(); out.append(q, list);
-    { const ft = el('div', { class: 'fc-reset' }, el('button', { class: 'btn ghost danger', onclick: () => this.resetAll() }, '♻️ Recomeçar do zero')); DB.get('meta', 'cardsBak').then((B) => { if (B && B.d) ft.append(el('button', { class: 'btn ghost', onclick: () => this.restoreBak() }, `Restaurar cópia de ${new Date(B.at).toLocaleDateString('pt-BR')} (${B.d.list.length})`)); }).catch(() => {}); out.append(ft); } /* v2.6.5 */
-    return out;
-  },
   /* v2.6.5: recomeçar do zero (pedido: muitos cartões sem sentido ou que pediam escrita) — apaga a lista e o que já foi enviado (as
      notas voltam a ser enviadas inteiras); guarda uma cópia em meta 'cardsBak' para restaurar. */
   async resetAll() {
     await this.load(); const n = this.D.list.length; if (!n) return toast('Não há cartões', 1500);
-    if (!(await confirmBox('Recomeçar do zero', `Os ${n} cartões saem da lista e o progresso deles some. As notas e questões voltam a poder virar cartão (envio completo). O app guarda uma cópia: dá para restaurar depois em Todos os cartões.`, 'Apagar e recomeçar', true))) return;
+    if (!(await confirmBox('Recomeçar do zero', `Os ${n} cartões saem da lista e o progresso deles some. As notas e questões voltam a poder virar cartão (envio completo). O app guarda uma cópia: dá para restaurar depois neste mesmo menu.`, 'Apagar e recomeçar', true))) return;
     await DB.put('meta', { at: Date.now(), d: clone(this.D) }, 'cardsBak');
-    Object.assign(this.D, { list: [], src: {}, tx: {}, sent: {}, day: null }); await this.save(); this.refresh(); toast('Cartões apagados. Agora: ✨ Gerar cartões', 3000);
+    Object.assign(this.D, { list: [], src: {}, tx: {}, sent: {}, day: null }); await this.save(); this.refresh(); toast('Cartões apagados. Agora é gerar novos', 3000);
   },
   async restoreBak() {
     const B = await DB.get('meta', 'cardsBak'); if (!B || !B.d) return toast('Não há cópia', 1500);
@@ -463,90 +369,107 @@ const Cards = {
     let curK = chain ? null : sb; /* matéria em estudo (revisão) */
     /* v2.3.11: na revisão, ao acabar o lote, continua na MESMA matéria com os próximos 20 cartões dela (antes parava em 20 ou pulava
        de matéria); só passa para a próxima quando a matéria não tem mais cartão (ou pelo botão "Próxima matéria ⏭"). */
-    const moreSame = (nMax) => { if (!opt.rev || (curK == null && !opt.mix)) return false; const inS = new Set([...q.map((c) => c.id), ...wait.map((x) => x.c.id)]), now = Date.now();
-      const L = this.ahead((c) => !inS.has(c.id) && (chain ? (c.sb || '~') === curK : opt.mix ? true : this.inSb(c, curK)) && !(c.l > 0 && c.due > now), nMax || 20);
+    const moreSame = (nMax) => { if (!opt.rev || (curK == null && !opt.mix)) return false; const inS = new Set([...q.map((c) => c.id), ...wait.map((x) => x.c.id)]);
+      const L = this.ahead((c) => !inS.has(c.id) && (chain ? (c.sb || '~') === curK : opt.mix ? true : this.inSb(c, curK)), nMax || 20); /* v2.33.0: sem o filtro de "já errado" (tirava do extra todo cartão errado alguma vez); o errado há pouco já fica fora pelo ahead */
       if (!L.length) return false; q.push(...this.shuf(L)); toast(`Mais ${L.length} ${L.length === 1 ? 'cartão' : 'cartões'} desta matéria`, 1600); return true; };
     const nextSubj = (quiet) => { const inS = new Set([...q.map((c) => c.id)]); for (const k of order) { if (done.has(k)) continue; done.add(k);
         let L = (pend.get(k) || []).filter((c) => !inS.has(c.id)); if (!L.length) { const t2 = this.todo(k); L = [...t2.rev, ...t2.nw].filter((c) => !inS.has(c.id)); }
-        if (!L.length) L = this.ahead((c) => (c.sb || '~') === k && !inS.has(c.id) && !(c.l > 0 && c.due > Date.now()));
+        if (!L.length) L = this.ahead((c) => (c.sb || '~') === k && !inS.has(c.id));
         { const now = Date.now(); L = L.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { if (!wait.some((x) => x.c === c)) wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco esperam o tempo */
         if (L.length) { q.push(...this.shuf(L)); curK = k; if (quiet) return true; toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
     if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && !Array.isArray(sb) && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
     let i = 0, flip = false, ok = 0, wait = [], wt = 0; const tot = q.length, hist = [], seen = new Set(); /* wait = [{c, at}]: cartões de "Não lembrei" esperando o tempo */
     if (chain) { q = []; if (!nextSubj(true) && !wait.length) return toast('Nenhum flashcard ainda', 2000); } else { const now = Date.now(); q = q.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco (sessão anterior) esperam o resto do tempo */
-    const stack = el('div', { class: 'fc-stack' }), top = el('div', { class: 'fc-top' }), bar = el('i', {});
-    const close = () => { clearTimeout(wt); held = 0; try { mo.disconnect(); } catch (_) {} if (this._study && this._study.close === close) this._study = null; document.removeEventListener('keydown', key); wrap.remove(); this.refresh(); };
+    /* v2.33.0 (protótipo R): a pergunta sobe e continua à vista com a resposta; faixa, verso e próximos cartões na cor da matéria (não tirar) */
+    let res = new Map(), spent = 0, markT = Date.now(); /* id → 1ª resposta: 1 lembrou, 0 não, 2 pulou (barra e tela do fim) */
+    const stack = el('div', { class: 'fc-stack' }), stage = el('div', { class: 'fc-stage' }, stack);
+    const close = () => { clearTimeout(wt); clearTimeout(st); held = 0; try { mo.disconnect(); } catch (_) {} if (this._study && this._study.close === close) this._study = null; document.removeEventListener('keydown', key); wrap.remove(); this.refresh(); };
     const pull = (all) => { const now = Date.now(); wait.sort((a, b) => a.at - b.at); const back = []; while (wait.length && (all || wait[0].at <= now)) { back.push(wait.shift().c); if (all === 1) break; } if (back.length) q.splice(i, 0, ...back); };
     const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? Math.ceil(s / 60) + ' min' : s + ' s'; };
-    const backB = el('button', { class: 'cbtn round', title: 'Sair', onclick: close }); backB.innerHTML = icon('arrowLeft');
-    const B = (cls, lab, tip, fn) => el('button', { class: 'fc-cb ' + cls, title: tip, onclick: fn }, lab);
-    const ctr = el('div', { class: 'fc-ctrl' }, B('sm', '↶', 'Voltar ao anterior (arraste para baixo)', () => undo()), B('no', '✗', 'Não lembrei (arraste para a esquerda)', () => out(0)), B('sm fl', '⟲', 'Virar', () => turn()), B('yes', '✓', 'Lembrei (arraste para a direita)', () => out(2)), B('sm', '⤼', 'Pular: ainda não vi essa matéria (volta em ' + this.SKIP_D + ' dias; arraste para cima)', () => skip()), B('sm del', '🗑', 'Apagar este cartão (↶ desfaz)', () => del()));
-    const hint = el('div', { class: 'fc-hint' }, 'Toque para virar · ← não lembrei · lembrei → · ↑ pular (' + this.SKIP_D + ' dias) · ↓ anterior · 🗑 apagar');
-    const wrap = el('div', { class: 'settings-page fc-study' }, el('header', { class: 'sp-head' }, backB, top, typeof StudyTimer !== 'undefined' ? StudyTimer.widget() : null), el('div', { class: 'fc-pbar' }, bar), el('div', { class: 'fc-stage' }, stack), ctr, hint);
-    const face = (c, back) => { const sbj = this.subj(c); return el('div', { class: 'fc-face' + (back ? ' back' : '') }, el('div', { class: 'fc-fh' }, el('span', {}, back ? 'Resposta' : 'Pergunta'), el('span', { class: 'fc-fs' }, el('i', { class: 'sr-dot', style: { background: sbj.color } }), sbj.name)),
-      el('div', { class: (back ? 'fc-b' : 'fc-f') + ((back ? c.b : c.f).length > 260 ? ' xlong' : (back ? c.b : c.f).length > 130 ? ' long' : '') }, back ? c.b : c.f), back ? null : el('div', { class: 'fc-tap' }, 'toque para virar'),
-      el('div', { class: 'fc-tools' }, el('button', { class: 'fc-tb', onclick: (e) => { e.stopPropagation(); this.goSrc(c); } }, c.src && c.src.k === 'q' ? '📄 questão' : '📄 nota'), el('button', { class: 'fc-tb', onclick: (e) => { e.stopPropagation(); this.edit(c, paint); } }, '✏️ editar'))); };
-    let card = null, inner = null, stamp = null;
+    const IB = (svg, tip, fn, cls = '') => el('button', { class: 'td-more td-p ' + cls, title: tip, 'aria-label': tip, html: svg, onclick: (e) => fn(e.currentTarget) });
+    const who = el('span', { class: 'fc-who' }), undoB = IB(iaSvg('undo'), 'Voltar ao cartão anterior', () => undo()), moreB = IB(tdSvg('dots'), 'Mais opções', (b) => more(b));
+    const pos = el('b', {}), segs = el('div', { class: 'fc-segs' }), left = el('span', {}), prog = el('div', { class: 'fc-prg' }, pos, segs, left), ctr = el('div', { class: 'fc-ctrl' });
+    const snack = el('div', { class: 'fc-snack', role: 'status' }); let st = 0;
+    const say = (m) => { clearTimeout(st); snack.innerHTML = ''; snack.append(el('span', {}, m), el('button', { class: 'td-p', onclick: () => { hush(); undo(); } }, 'Desfazer')); snack.classList.add('on'); st = setTimeout(hush, 5000); }, hush = () => { clearTimeout(st); snack.classList.remove('on'); };
+    const wrap = el('div', { class: 'settings-page fc-study' }, el('header', { class: 'fc-hd' }, IB(tdSvg('x'), 'Sair', () => close()), who, el('span', { class: 'td-sp' }), typeof StudyTimer !== 'undefined' ? StudyTimer.widget() : null, undoB, moreB), prog, stage, ctr, snack);
+    const more = (b) => { const c = q[i]; if (!c || !card) return; menu(b, [{ label: `Pular por ${this.SKIP_D} dias`, svg: iaSvg('skip'), run: () => skip() }, ...(chain ? [{ label: 'Próxima matéria', svg: iaSvg('next'), run: skipSubj }] : []), { label: 'Editar', svg: tdSvg('pen'), run: () => this.edit(c, after) }, { label: c.src && c.src.k === 'q' ? 'Ver a questão' : 'Ver na nota', svg: rlSvg('note'), run: () => this.goSrc(c) }, { label: 'Suspender', svg: iaSvg('pause'), run: () => susp() }, { label: 'Apagar', svg: tdSvg('bin'), run: () => del() }]); };
+    const after = () => { const c = q[i]; if (c && (c.sus || !this.D.list.includes(c))) q.splice(i, 1); paint(); }; /* editado; excluído ou suspenso na edição sai da fila */
+    const days = (n) => (n <= 1 ? 'volta amanhã' : n === 2 ? 'volta em 2 dias' : n < 60 ? `volta em uns ${n} dias` : `volta em uns ${Math.round(n / 30)} meses`);
+    const still = (c) => opt.free && c.r + c.l > 0 && c.due >= this.d0(Date.now()) + 864e5; /* estudo livre: "Lembrei" antes da hora não mexe na data */
+    let card = null, face = null, qe = null, ae = null, stamp = null;
+    /* a letra diminui até caber (cartões antigos podem ser longos) */
+    const fit = () => { const F = flip ? [[20, 30], [20, 26], [19, 23], [18, 20], [16, 18], [15, 16], [14, 14], [12.5, 12.5]] : [[32, 0], [28, 0], [24, 0], [21, 0], [18, 0], [16, 0], [14, 0], [12.5, 0]]; for (const [a, b] of F) { qe.style.fontSize = a + 'px'; if (b) ae.style.fontSize = b + 'px'; if (face.scrollHeight <= face.clientHeight + 1) break; } };
+    const keys = () => { ctr.innerHTML = ''; const c = q[i]; if (!c) return; const B = (cls, t, sm, fn) => el('button', { class: 'fc-kb td-p ' + cls, onclick: fn }, el('span', {}, t), sm ? el('small', {}, sm) : null);
+      ctr.append(...(flip ? [B('no', 'Não lembrei', `volta em ${this.againMin()} min`, () => out(0)), B('yes', 'Lembrei', still(c) ? 'a data dele não muda' : days(this.next(c, 2).iv), () => out(2))] : [B('', 'Mostrar resposta', '', () => turn())])); };
+    const head = () => { const c = q[i], rest = c ? q.slice(i).filter((x) => !res.has(x.id)).length : 0, R = [...res], n = R.length + rest, at = c ? (res.has(c.id) ? R.findIndex((x) => x[0] === c.id) : R.length) : -1, K = ['no', 'ok', 'sk'];
+      Today.set(pos, `${at + 1} de ${n}`); Today.set(left, `uns ${Math.max(1, Math.round(((q.length - i + wait.length) * this.pace()) / 60))} min`); segs.innerHTML = ''; segs.setAttribute('role', 'img'); segs.setAttribute('aria-label', `${R.length} de ${n} respondidos, ${ok} lembrados`);
+      if (n <= 60) for (let k = 0; k < n; k++) segs.append(el('i', { class: k === at ? 'at' : k < R.length ? K[R[k][1]] : '' })); /* muitos cartões (estudo livre): três faixas em vez de uma marca por cartão */
+      else for (const [k, v] of [['ok', R.filter((x) => x[1] === 1).length], ['no', R.filter((x) => x[1] === 0).length], ['sk', R.filter((x) => x[1] === 2).length], ['', rest]]) if (v) segs.append(el('i', { class: k, style: { flexGrow: v } })); };
     const paint = () => {
-      clearTimeout(wt); pull(); stack.innerHTML = ''; const all = q.length + wait.length; bar.style.width = (Math.min(i, all) / Math.max(1, all)) * 100 + '%';
-      const c = q[i]; top.innerHTML = '';
+      clearTimeout(wt); pull(); stack.innerHTML = ''; stage.querySelectorAll('.fc-end').forEach((x) => x.remove()); card = null; const c = q[i]; markT = Date.now(); undoB.classList.toggle('off', !hist.length);
       const capped = () => !!opt.rev && !opt.free && this.quotaLeft(chain ? null : sb) <= 0; /* v2.28.0: cota feita → não puxa mais sozinho */
       if (!c && !capped() && (moreSame() || (chain && nextSubj()))) return paint(); /* a matéria acabou (os errados esperam o tempo e voltam no meio da próxima) */
-      if (!c && wait.length) { /* só sobraram os que esperam o tempo: mostra quanto falta e volta sozinho */
-        ctr.style.visibility = hint.style.visibility = 'hidden'; const left = wait[0].at - Date.now(), tx = el('p', {}, '');
-        const upd = () => { const ms = Math.max(0, wait[0] ? wait[0].at - Date.now() : 0); tx.textContent = `${wait.length} ${wait.length === 1 ? 'cartão volta' : 'cartões voltam'} em ${mmss(ms)} (os que você não lembrou).`; if (ms <= 0) return paint(); wt = setTimeout(upd, ms > 60000 ? 15000 : 1000); };
-        stack.append(el('div', { class: 'fc-done' }, el('b', {}, 'Pausa curta ⏳'), tx, el('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' } }, hist.length ? el('button', { class: 'btn', onclick: () => undo() }, '↶ Desfazer o último') : null, el('button', { class: 'btn', onclick: close }, 'Sair (voltam mais tarde)'), el('button', { class: 'btn primary', onclick: () => { pull(1); paint(); } }, 'Revisar agora'))));
-        upd(); return; }
-      if (!c) { ctr.style.visibility = hint.style.visibility = 'hidden'; stack.append(el('div', { class: 'fc-done' }, el('b', {}, opt.free ? 'Acabaram os cartões 🎉' : capped() ? 'Cota de hoje feita 🎉' : 'Fim por hoje 🎉'), el('p', {}, `${ok} de ${tot} lembrados de primeira.`), el('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center' } }, hist.length ? el('button', { class: 'btn', onclick: () => undo() }, '↶ Desfazer o último') : null, el('button', { class: 'btn' + (opt.after ? '' : ' primary'), onclick: close }, 'Fechar'), capped() ? el('button', { class: 'btn', onclick: () => { const n0 = q.length; if (!moreSame(10) && chain) nextSubj(true); if (q.length > n0) paint(); else toast('Não há mais cartões agora', 1800); } }, 'Mais 10') : null, opt.after ? el('button', { class: 'btn primary', onclick: () => { close(); opt.after(); } }, opt.afterLabel || 'Continuar') : null))); return; }
-      ctr.style.visibility = hint.style.visibility = '';
-      top.append(...[el('span', { class: 'fc-prog' }, `${i + 1} / ${q.length + wait.length}`), c.r + c.l === 0 ? el('em', { class: 'fc-new' }, 'novo') : null, opt.rev ? el('span', { class: 'fc-revt' }, '🔄 revisão') : opt.free ? el('span', { class: 'fc-revt' }, '🃏 estudo livre') : null, chain ? el('button', { class: 'btn ghost fc-nsub', title: 'Deixar o resto desta matéria para depois e ir para a próxima', onclick: skipSubj }, 'Próxima matéria ⏭') : null].filter(Boolean));
-      for (let k = Math.min(q.length - 1, i + 2); k > i; k--) { const sbj = this.subj(q[k]), b = el('div', { class: 'fc-sc behind' }); b.style.setProperty('--d', k - i); b.style.setProperty('--sc', sbj.color); stack.append(b); }
-      const sbj = this.subj(c); flip = false;
-      inner = el('div', { class: 'fc-inner' }, face(c, false), face(c, true)); stamp = el('div', { class: 'fc-stamp' });
-      card = el('div', { class: 'fc-sc cur' }, inner, stamp); card.style.setProperty('--sc', sbj.color); stack.append(card); drag(card);
+      wrap.classList.toggle('end', !c); who.innerHTML = ''; ctr.innerHTML = ''; if (!c) return fim(capped()); head();
+      const sbj = this.subj(c), tag = res.has(c.id) ? 'de novo' : c.r + c.l === 0 ? 'cartão novo' : opt.free ? 'estudo livre' : ''; who.append(el('i', { class: 'td-dot', style: { background: sbj.color } }), el('b', {}, sbj.name), tag ? el('small', {}, tag) : '');
+      for (let k = Math.min(q.length - 1, i + 2); k > i; k--) { const b = el('div', { class: 'fc-sc behind' }); b.style.setProperty('--d', k - i); b.style.setProperty('--sc', this.subj(q[k]).color); stack.append(b); }
+      flip = false; qe = el('div', { class: 'fc-qx' }, c.f); ae = el('div', { class: 'fc-ax' }, c.b); face = el('div', { class: 'fc-face' }, qe, ae); stamp = el('div', { class: 'fc-stamp' });
+      card = el('div', { class: 'fc-sc cur' + (hist.length ? ' in' : ''), 'aria-label': 'Toque para ver a resposta' }, face, stamp); card.style.setProperty('--sc', sbj.color); stack.append(card); drag(card); fit(); keys();
     };
-    const turn = () => { if (!card) return; flip = !flip; inner.classList.toggle('flip', flip); };
-    let flyTok = 0; /* v2.28.4: o ↶ cancela a saída que ainda está animando (antes ela avançava depois do voltar: o cartão não voltava e o voltar seguinte pulava um) */
-    const fly = (dx, dy, done0) => { const tk = ++flyTok, done = () => { if (tk === flyTok) done0(); }; if (!card) return done(); const c = card; card = null; const m = (c.style.transform.match(/rotate\((-?[\d.]+)deg\)/) || [])[1] || dx / 25; c.style.transition = 'transform .3s cubic-bezier(.4,0,1,1), opacity .3s'; c.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${m * 1.6}deg)`; c.style.opacity = '0'; setTimeout(done, 230); };
+    const fim = (cap) => {
+      const W = wait.map((x) => x.c), miss = W.length ? W : [...res].filter((x) => x[1] === 0).map((x) => this.D.list.find((c) => c.id === x[0])).filter(Boolean), n = [...res.values()].filter((v) => v !== 2).length, t1 = this.d0(Date.now()) + 864e5, am = this.D.list.filter((c) => !c.sus && c.r + c.l > 0 && c.due >= t1 && c.due < t1 + 864e5).length, h = el('p', { class: 'fc-et' }), p = el('p', { class: 'fc-es' });
+      const B = (cls, t, fn) => el('button', { class: 'fc-eb td-p ' + cls, onclick: fn }, t), sec = Math.round(spent / Math.max(1, n));
+      if (W.length) { const upd = () => { const ms = Math.max(0, wait[0] ? wait[0].at - Date.now() : 0); Today.set(h, `${W.length === 1 ? 'Um cartão volta' : W.length + ' cartões voltam'} em ${mmss(ms)}`); if (ms <= 0) return paint(); wt = setTimeout(upd, ms > 60000 ? 15000 : 1000); }; upd(); if (!wait.length || q[i]) return; p.textContent = 'São os que você não lembrou. Se sair agora, eles aparecem de novo no Hoje.'; }
+      else { h.textContent = !n ? 'Fim por hoje' : !miss.length ? 'Todos de primeira' : `${Math.round((ok / n) * 100)}% nesta sessão, a meta é 85%`; p.textContent = (cap ? 'Cota de hoje feita. ' : '') + (n ? `${spent < 90 ? Math.round(spent) + ' s' : Math.round(spent / 60) + ' min'}, uns ${sec} s por cartão. ` : '') + (am ? `Amanhã ${am === 1 ? 'volta 1 cartão' : `voltam ${am} cartões`}.` : ''); }
+      const more10 = () => { const n0 = q.length; if (!moreSame(10) && chain) nextSubj(true); if (q.length > n0) paint(); else toast('Não há mais cartões agora', 1800); };
+      stage.append(el('div', { class: 'fc-end' }, el('section', {}, el('p', { class: 'fc-en' }, el('b', {}, String(ok)), el('span', {}, `de ${n} ${ok === 1 && n === 1 ? 'lembrado' : 'lembrados'} de primeira`)), h, p,
+        el('div', { class: 'fc-ebs' }, W.length ? B('go', 'Rever agora', () => { pull(true); paint(); }) : opt.after ? B('go', opt.afterLabel || 'Continuar', () => { close(); opt.after(); }) : B('go', 'Concluir', close), W.length ? B('', 'Sair', close) : opt.after ? B('', 'Concluir', close) : null, !W.length && cap ? B('', 'Mais 10 cartões', more10) : null, hist.length ? IB(iaSvg('undo'), 'Voltar ao último cartão', () => undo()) : null)),
+        miss.length ? el('section', { class: 'fc-ms' }, el('h2', {}, 'Os que escaparam'), ...miss.slice(0, 30).map((c) => el('div', {}, el('i', { class: 'td-dot', style: { background: this.subj(c).color } }), el('span', {}, el('b', {}, c.f), el('small', {}, c.b))))) : null));
+    };
+    const turn = () => { if (!card) return; const y0 = qe.getBoundingClientRect(), z0 = parseFloat(qe.style.fontSize); flip = !flip; face.classList.toggle('back', flip); fit(); keys(); if (Today.calm() || !qe.animate) return;
+      const y1 = qe.getBoundingClientRect(), dy = y0.top + y0.height / 2 - y1.top - y1.height / 2, o = { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' }; qe.animate([{ transform: `translateY(${dy}px) scale(${z0 / parseFloat(qe.style.fontSize)})` }, { transform: 'none' }], o); if (flip) ae.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], o); };
+    let flyTok = 0; /* v2.28.4: o voltar cancela a saída que ainda está animando (antes ela avançava depois do voltar: o cartão não voltava e o voltar seguinte pulava um) */
+    const fly = (dx, dy, done0) => { hush(); const tk = ++flyTok, done = () => { if (tk === flyTok) done0(); }; if (!card) return done(); const c = card; card = null; const m = (c.style.transform.match(/rotate\((-?[\d.]+)deg\)/) || [])[1] || dx / 25; c.style.animation = 'none'; c.style.transition = 'transform .3s cubic-bezier(.4,0,1,1), opacity .3s'; void c.offsetWidth; c.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${m * 1.6}deg)`; c.style.opacity = '0'; setTimeout(done, 230); };
+    /* tudo o que o voltar devolve: o cartão (s), a fila, os que esperam, a barra e o registro do dia */
+    const snap = (x) => { const k = this.dk(Date.now()); hist.push({ day: this.D.day ? { ...this.D.day } : null, lg: [k, this.D.log && this.D.log[k] ? [...this.D.log[k]] : null], q: q.slice(), w: wait.map((y) => ({ ...y })), d: new Set(done), rs: new Map(res), sp: spent, i, ok, ...x }); };
     let lastAt = 0; /* v2.28.0: ritmo (s por cartão) — média móvel dos intervalos entre respostas (6–90 s; pausas maiores não contam) */
     const out = (g) => { const c = q[i]; if (!c || !card) return; const W = window.innerWidth; { const nowA = Date.now(), gap = (nowA - lastAt) / 1000; if (lastAt && gap >= 2 && gap <= 120) { const S = Store.settings; S.fcPace = Math.round((this.pace() * 0.85 + clamp(gap, 6, 90) * 0.15) * 10) / 10; Store.saveSettings(); } lastAt = nowA; }
-      hist.push({ c, s: { iv: c.iv, ef: c.ef, fs: c.fs, fd: c.fd, due: c.due, r: c.r, l: c.l, u: c.u }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), w: wait.map((x) => ({ ...x })), i, ok });
-      if (g > 0 && !seen.has(c.id)) ok++; seen.add(c.id);
-      if (!(opt.free && g > 0 && c.r + c.l > 0 && c.due >= this.d0(Date.now()) + 864e5)) this.grade(c, g); else { c.u = Date.now(); this.save(); } /* v2.17: marca a última vez (não repete no próximo estudo livre) */ /* v2.5.1: no estudo livre, "Lembrei" num cartão que ainda não venceu não mexe na data (não infla o intervalo); "Não lembrei" conta */ if (g === 0) { q.splice(i, 1); i--; wait.push({ c, at: c.due }); } /* v2.3.6: volta pelo tempo (fora da fila até c.due) */
+      snap({ c, s: { iv: c.iv, ef: c.ef, fs: c.fs, fd: c.fd, due: c.due, r: c.r, l: c.l, u: c.u } }); spent += clamp((Date.now() - markT) / 1000, 0, 120);
+      if (g > 0 && !seen.has(c.id)) ok++; seen.add(c.id); if (!res.has(c.id)) res.set(c.id, g > 0 ? 1 : 0);
+      if (!(g > 0 && still(c))) this.grade(c, g, opt.free); else { c.u = Date.now(); this.save(); } /* v2.17: marca a última vez (não repete no próximo estudo livre) */ if (g === 0) { q.splice(i, 1); i--; wait.push({ c, at: c.due }); } /* v2.3.6: volta pelo tempo (fora da fila até c.due) */
       const v = [[-W, 40], [0, W], [W, 40], [0, -W]][g]; fly(v[0], v[1], () => { i++; paint(); }); };
-    /* v2.3.8: pular (↑) também deixa o cartão de fora pelo tempo do "Não lembrei" (sem nota; volta depois, como os errados) */
-    /* v2.13.0: pular = "ainda não vi essa matéria" → fora por SKIP_D dias (antes voltava em 10 min) */
-    const skip = () => { const c = q[i]; if (!c || !card) return; hist.push({ c, s: { sk: c.sk, due: c.due }, day: this.D.day ? { ...this.D.day } : null, q: q.slice(), w: wait.map((x) => ({ ...x })), d: new Set(done), i, ok });
-      c.sk = this.d0(Date.now()) + this.SKIP_D * 864e5; if (c.r + c.l > 0 && c.due < c.sk) c.due = c.sk; this.save(); fly(0, -window.innerHeight, () => { q.splice(i, 1); paint(); }); };
-    /* v2.13.0: apagar o cartão (🗑) com efeito de desintegrar; ↶ desfaz */
-    const del = () => { const c = q[i]; if (!c || !card) return; const at = this.D.list.indexOf(c); hist.push({ del: c, at, q: q.slice(), w: wait.map((x) => ({ ...x })), d: new Set(done), i, ok });
-      const cd = card, tk = ++flyTok; card = null; this.dust(cd, () => { if (tk !== flyTok) return; q.splice(i, 1); this.D.list = this.D.list.filter((x) => x !== c); this.save(); paint(); }); };
+    /* v2.13.0: pular = "ainda não vi essa matéria" → fora por SKIP_D dias, sem nota */
+    const skip = () => { const c = q[i]; if (!c || !card) return; snap({ c, s: { sk: c.sk, due: c.due } });
+      c.sk = this.d0(Date.now()) + this.SKIP_D * 864e5; if (c.r + c.l > 0 && c.due < c.sk) c.due = c.sk; this.save(); if (!res.has(c.id)) res.set(c.id, 2); fly(0, -window.innerHeight, () => { q.splice(i, 1); paint(); }); say(`Pulado por ${this.SKIP_D} dias`); };
+    const susp = () => { const c = q[i]; if (!c || !card) return; snap({ c, s: { sus: c.sus } }); c.sus = 1; this.save(); if (!res.has(c.id)) res.set(c.id, 2); fly(0, -window.innerHeight, () => { q.splice(i, 1); paint(); }); say('Cartão suspenso'); };
+    /* v2.13.0: apagar o cartão com efeito de desintegrar */
+    const del = () => { const c = q[i]; if (!c || !card) return; hush(); snap({ del: c, at: this.D.list.indexOf(c) });
+      const cd = card, tk = ++flyTok; card = null; ctr.innerHTML = ''; this.dust(cd, () => { if (tk !== flyTok) return; q.splice(i, 1); res.delete(c.id); this.D.list = this.D.list.filter((x) => x !== c); this.save(); paint(); }); say('Cartão apagado'); };
     /* v2.3.8: revisão geral — passar para a próxima matéria quando quiser (os cartões que faltavam desta ficam para depois) */
-    const skipSubj = () => { const c = q[i]; if (!c) return; const k = c.sb || '~'; const h = { c: null, q: q.slice(), w: wait.map((x) => ({ ...x })), d: new Set(done), i, ok };
+    const skipSubj = () => { const c = q[i]; if (!c) return; const k = c.sb || '~'; snap({ c: null });
       const q2 = q.slice(0, i).concat(q.slice(i).filter((x) => (x.sb || '~') !== k)), w2 = wait.filter((x) => (x.c.sb || '~') !== k), q0 = q, w0 = wait; q = q2; wait = w2;
-      if (q.length <= i && !nextSubj()) { q = q0; wait = w0; return toast('É a última matéria', 1500); } hist.push(h); paint(); };
-    const undo = () => { const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); flyTok++; if (h.del) { if (!this.D.list.includes(h.del)) this.D.list.splice(Math.max(0, Math.min(h.at, this.D.list.length)), 0, h.del); this.save(); } if (h.c) { Object.assign(h.c, h.s); if (h.c.sk == null) delete h.c.sk; this.D.day = h.day; this.save(); } q = h.q; if (h.w) wait = h.w; if (h.d) done = h.d; i = h.i; ok = h.ok; paint(); };
-    /* v2.0.4: o cartão segue o dedo 1:1 (pedido: "segurar e levar pro lado e ele acompanha"). Antes o texto do cartão tinha rolagem
-       própria e o navegador tomava o gesto (pointercancel → o cartão voltava). Agora touch-action:none no cartão inteiro, posição
+      if (q.length <= i && !nextSubj()) { q = q0; wait = w0; hist.pop(); return toast('É a última matéria', 1500); } paint(); };
+    const undo = () => { hush(); const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); flyTok++; const D = this.D; if (h.del) { if (!D.list.includes(h.del)) D.list.splice(Math.max(0, Math.min(h.at, D.list.length)), 0, h.del); this.save(); }
+      if (h.c) { Object.assign(h.c, h.s); for (const k of ['sk', 'sus']) if (h.c[k] == null) delete h.c[k]; D.day = h.day; if (D.log) { if (h.lg[1]) D.log[h.lg[0]] = h.lg[1]; else delete D.log[h.lg[0]]; } this.save(); } q = h.q; wait = h.w; done = h.d; res = h.rs; spent = h.sp; i = h.i; ok = h.ok; paint(); };
+    /* v2.0.4: o cartão segue o dedo 1:1 (pedido: "segurar e levar pro lado e ele acompanha"): touch-action:none no cartão inteiro, posição
        aplicada a cada quadro (rAF), giro conforme o ponto pego, o cartão de trás cresce enquanto arrasta, e soltar rápido arremessa. */
     const drag = (el0) => { let p = null, raf = 0;
       const nx = () => { const L = stack.querySelectorAll('.fc-sc.behind'); return L[L.length - 1]; }; /* o mais perto (anexado por último) */
-      const apply = () => { raf = 0; if (!p) return; const { dx, dy } = p, rot = (dx / 18) * p.sgn;
+      const apply = () => { raf = 0; if (!p) return; const { dx, dy } = p, rot = (dx / 24) * p.sgn;
         el0.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${rot}deg)`;
-        const ax = Math.abs(dx), ay = Math.abs(dy), k = ay <= ax * 1.3 ? (dx > 0 ? 2 : 0) : (dy < 0 ? 3 : 1), a = Math.min(1, Math.max(ax, ay) / 110);
-        stamp.className = 'fc-stamp s' + k; stamp.textContent = ['NÃO LEMBREI', hist.length ? 'VOLTAR' : '—', 'LEMBREI', 'PULAR'][k]; stamp.style.opacity = Math.max(ax, ay) > 14 ? a : 0;
+        const ax = Math.abs(dx), ay = Math.abs(dy), k = ay <= ax * 1.3 ? (dx > 0 ? 2 : 0) : (dy < 0 ? 3 : 1), a = Math.min(1, (Math.max(ax, ay) - 14) / 96);
+        stamp.className = 'fc-stamp s' + k; stamp.textContent = ['Não lembrei', 'Voltar', 'Lembrei', 'Pular'][k]; stamp.style.opacity = k === 1 && !hist.length ? 0 : Math.max(0, a);
         const b = nx(); if (b) b.style.setProperty('--grow', Math.min(1, Math.max(ax, ay) / 160)); };
-      el0.addEventListener('pointerdown', (e) => { if (p || e.target.closest('.fc-tb')) return; e.preventDefault(); const r = el0.getBoundingClientRect();
+      el0.addEventListener('pointerdown', (e) => { if (p) return; e.preventDefault(); const r = el0.getBoundingClientRect();
         p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, dy: 0, sgn: e.clientY < r.top + r.height / 2 ? 1 : -1, hist: [[e.clientX, e.clientY, performance.now()]] };
-        try { el0.setPointerCapture(e.pointerId); } catch (_) {} el0.style.transition = 'none'; el0.classList.add('grab'); });
+        try { el0.setPointerCapture(e.pointerId); } catch (_) {} el0.style.transition = el0.style.animation = 'none'; el0.classList.add('grab'); });
       el0.addEventListener('pointermove', (e) => { if (!p || e.pointerId !== p.id) return; e.preventDefault(); p.dx = e.clientX - p.x; p.dy = e.clientY - p.y;
         p.hist.push([e.clientX, e.clientY, performance.now()]); if (p.hist.length > 6) p.hist.shift(); if (!raf) raf = requestAnimationFrame(apply); });
       const end = (e) => { if (!p || e.pointerId !== p.id) return; const { dx, dy, t, hist } = p, ax = Math.abs(dx), ay = Math.abs(dy); p = null; el0.classList.remove('grab'); stamp.style.opacity = 0;
         const h0 = hist[0], h1 = hist[hist.length - 1], dt = Math.max(1, h1[2] - h0[2]), vx = (h1[0] - h0[0]) / dt, vy = (h1[1] - h0[1]) / dt; /* px por ms */
         const b = nx(); if (b) b.style.setProperty('--grow', 0);
         if (e.type !== 'pointercancel' && ax < 8 && ay < 8 && Date.now() - t < 400) { el0.style.transform = ''; return turn(); }
-        if (ay <= ax * 1.3 && (ax > 110 || (Math.abs(vx) > 0.6 && ax > 30))) return out((ax > 110 ? dx : vx) > 0 ? 2 : 0);
-        if (ay > ax * 1.3 && (ay > 110 || (Math.abs(vy) > 0.6 && ay > 30))) { el0.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; el0.style.transform = ''; return (ay > 110 ? dy : vy) < 0 ? skip() : undo(); } /* v2.0.4: ↑ pula, ↓ volta ao anterior */
+        if (e.type !== 'pointercancel' && ay <= ax * 1.3 && (ax > 110 || (Math.abs(vx) > 0.6 && ax > 30))) return out((ax > 110 ? dx : vx) > 0 ? 2 : 0);
+        if (e.type !== 'pointercancel' && ay > ax * 1.3 && (ay > 110 || (Math.abs(vy) > 0.6 && ay > 30))) { const up = (ay > 110 ? dy : vy) < 0; if (!up) { el0.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; el0.style.transform = ''; } return up ? skip() : undo(); } /* v2.0.4: ↑ pula, ↓ volta ao anterior */
         el0.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; el0.style.transform = ''; };
       el0.addEventListener('pointerup', end); el0.addEventListener('pointercancel', end); };
     const key = (e) => { if (!wrap.isConnected || $('.modal-back')) return; const k = e.key; if (k === ' ' || k === 'Enter') { e.preventDefault(); turn(); } else if (k === 'ArrowRight') out(2); else if (k === 'ArrowLeft') out(0); else if (k === 'ArrowUp') skip(); else if (k === 'ArrowDown') undo(); else if (k === 'Backspace') undo(); };
@@ -559,7 +482,7 @@ const Cards = {
     const check = () => { if (!held && wrap.isConnected && covered()) { held = 1; wrap.remove(); } else if (held && !covered()) { held = 0; force = false; document.body.append(wrap); paint(); } };
     const mo = new MutationObserver(() => setTimeout(check, 0)); mo.observe(document.body, { childList: true }); { const e = document.getElementById('editor'); if (e) mo.observe(e, { attributes: true, attributeFilter: ['class'] }); }
     if (this._study) this._study.close(); this._study = { close, hold: () => { force = true; } };
-    paint(); document.body.append(wrap);
+    document.body.append(wrap); paint(); /* no DOM antes de desenhar: o tamanho da letra é medido */
   },
 
   /* v2.3.10: tela de escolher a matéria antes dos flashcards da revisão geral (pedido: "uma tela antes de selecionar a matéria").

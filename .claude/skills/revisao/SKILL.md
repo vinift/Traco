@@ -23,6 +23,6 @@ O app Traço (v2.1+) monta um retrato do estudo e grava SEMPRE no mesmo arquivo:
    PY
    ```
    Nenhum código pode ser inválido.
-4. **Responder:** mostre o bloco ```json completo (o usuário copia e cola no app em Orientação da IA → "Colar orientação"). Depois do bloco, no máximo 3 linhas com o diagnóstico em linguagem simples.
+4. **Responder:** mostre o bloco ```json completo (o usuário copia e cola no app em IA e flashcards → "Colar resposta"). Depois do bloco, no máximo 3 linhas com o diagnóstico em linguagem simples.
 
 Não grave o material nem a resposta no repositório (é PÚBLICO e o material tem as notas do usuário). Não use a API do Claude nem peça chave.

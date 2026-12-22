@@ -169,7 +169,7 @@ const NoteMenu = {
         note.tec ? item('checklist', 'Caderno do TEC', () => Tec.summary(note), (() => { const T = note.tec, n = Object.keys(T.ans).length; return `${n} de ${Object.keys(T.q).length} respondidas`; })()) : null,
         note.tec && note.tec.built ? item('belowDraft', 'Rascunho embaixo', () => setTimeout(() => Tec.spacePop(anchor), 0), Tec.SPACE_LAB[Tec.spOf(note.tec)] + ' · espaço abaixo de cada questão') : null,
         note.pages.some((p) => p.pdf) && !(note.tec && note.tec.built && !note.pages.some((p) => p.pdfW && p.pdfW < p.w)) ? item('sideDraft', 'Rascunho ao lado', () => Tec.scratchPop(anchor), (() => { const p = note.pages.find((x) => x.pdf); return p.pdfW && p.pdfW < p.w ? Math.round(((p.w - p.pdfW) / p.pdfW) * 100) + '% da página' : 'faixa em branco para contas'; })()) : null,
-        !note.tec && typeof Cards !== 'undefined' ? item('sparkle', 'Gerar flashcards desta nota', () => setTimeout(() => Cards.genPanel({ note: note.id }), 0), 'pela IA ou pelo chat do Claude') : null, /* v2.0 */
+        !note.tec && typeof Cards !== 'undefined' ? item('sparkle', 'Gerar flashcards desta nota', () => setTimeout(() => AIHub.ask('fc', [note.id]), 0), 'pelo Claude') : null, /* v2.0 */
         item('grid', 'Alterar modelo', () => templateModal()),
         item('search', 'Zoom', () => zoomMenu(anchor), Math.round(Editor.cam.z * 100) + '%'),
         item('settings', 'Definições', () => openSettings()),

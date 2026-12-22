@@ -11,17 +11,6 @@
    `route(texto)` também reconhece as respostas da orientação (traco_rev) e dos flashcards (traco_cards). */
 const AITools = {
   FILE: 'traco-pedido.txt',
-  TASKS: [
-    { k: 'ocr', ic: '✍️', t: 'Corrigir a leitura da escrita', d: 'A IA arruma os erros do reconhecimento da sua letra. Melhora flashcards, resumos e a orientação.', pick: 'notes' },
-    { k: 'resumo', ic: '📝', t: 'Resumo das notas', d: 'Resumo em tópicos que entra como página nova no fim de cada nota escolhida.', pick: 'notes' },
-    { k: 'simulado', ic: '🎯', t: 'Simulado sob medida', d: 'Itens Certo/Errado no estilo CEBRASPE, feitos das suas notas, nos assuntos em que você mais erra.', pick: 'subjects' },
-    { k: 'sumario', ic: '📑', t: 'Sumário automático', d: 'Títulos por página para o sumário das notas escolhidas.', pick: 'notes' },
-    { k: 'plano', ic: '📅', t: 'Ajuste do plano de estudos', d: 'Sugere quanto tempo dar a cada matéria na semana, pelo seu desempenho.' },
-    { k: 'semana', ic: '📊', t: 'Resumo da semana', d: 'O que melhorou, o que piorou e onde focar.' },
-    { k: 'edital', ic: '🎯', t: 'Edital do concurso (foco das questões)', d: 'Escolha o PDF do edital novo: a IA monta os pesos das matérias e os assuntos que mais caem para as estrelas das questões.', pick: 'pdf' }, /* v2.10.0 */
-  ],
-  task(k) { return this.TASKS.find((x) => x.k === k); },
-
   /* ---------- números do estudo ---------- */
   real(sb) { return typeof RevPlan !== 'undefined' ? RevPlan.real(sb) : !!sb && sb.key !== '~'; },
   timeBy(a, b) { try { return StudyReport.bySubj(StudyReport.within(a, b)).filter((x) => this.real(x)); } catch (_) { return []; } },
@@ -90,41 +79,16 @@ const AITools = {
   },
 
   /* ---------- escolher o que vai ---------- */
+  /* notas marcadas uma a uma; t.sel = as que já vêm marcadas */
   async pick(t) {
-    const subs = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-    if (t.pick === 'notes' || t.pick === 'note') {
-      const one = t.pick === 'note', sel = new Set(), box = el('div', { class: 'fc-pick' });
-      for (const f of subs) { const ids = this.notesOf(f.id); if (!ids.length) continue; const btns = [];
-        box.append(el('div', { class: 'ait-sub' }, el('i', { class: 'sr-dot', style: { background: f.color || 'var(--accent)' } }), f.name, one ? null : el('button', { class: 'ait-all', onclick: () => { const all = ids.every((x) => sel.has(x)); ids.forEach((x) => all ? sel.delete(x) : sel.add(x)); btns.forEach(([x, b]) => b.classList.toggle('on', sel.has(x))); } }, 'marcar todas')));
-        for (const id of ids) { const h = Store.heads[id], b = el('button', { class: 'fc-opt', onclick: () => { if (one) { sel.clear(); box.querySelectorAll('.fc-opt.on').forEach((x) => x.classList.remove('on')); } sel.has(id) ? sel.delete(id) : sel.add(id); b.classList.toggle('on', sel.has(id)); } }, el('b', {}, h.title || 'Sem título'), el('small', {}, `${h.pages || '?'} páginas · alterada ${new Date(h.updated || 0).toLocaleDateString('pt-BR')}`)); btns.push([id, b]); box.append(b); } }
-      if (!box.children.length) { toast('Nenhuma nota escrita (sem PDF) nas pastas-matéria', 3000); return null; }
-      const ok = await openModal({ title: t.ic + ' ' + t.t, body: el('div', {}, el('p', { class: 'muted' }, one ? 'Escolha a nota.' : 'Escolha as notas (as aulas em PDF ficam de fora).'), box), buttons: [{ label: 'Cancelar', value: false }, { label: 'Continuar', cls: 'primary', value: true }] });
-      if (!ok || !sel.size) return null; return one ? { note: [...sel][0] } : { notes: [...sel] };
-    }
-    if (t.pick === 'subjects') {
-      const A = this.accBy(Date.now() - 60 * 864e5, Date.now()), sel = new Set(A.by.sort((x, y) => this.pc(x) - this.pc(y)).slice(0, 2).map((s) => s.sb.key)), box = el('div', { class: 'fc-pick' }), nIn = el('input', { type: 'number', class: 'rp-in', min: 5, max: 40, value: 20, style: { maxWidth: '80px' } });
-      for (const f of subs) { const s = A.by.find((x) => x.sb.key === f.id), b = el('button', { class: 'fc-opt' + (sel.has(f.id) ? ' on' : ''), onclick: () => { sel.has(f.id) ? sel.delete(f.id) : sel.add(f.id); b.classList.toggle('on', sel.has(f.id)); } }, el('b', {}, f.name), el('small', {}, s ? `${s.t} questões em 60 dias · ${this.pc(s)}% de acerto` : 'sem questões recentes')); box.append(b); }
-      const ok = await openModal({ title: t.ic + ' ' + t.t, body: el('div', {}, el('p', { class: 'muted' }, 'Matérias do simulado (já vêm marcadas as de pior acerto).'), box, el('div', { class: 'fc-krow' }, el('span', {}, 'Itens'), nIn)), buttons: [{ label: 'Cancelar', value: false }, { label: 'Continuar', cls: 'primary', value: true }] });
-      if (!ok || !sel.size) return null; return { subjects: [...sel], n: clamp(+nIn.value || 20, 5, 40) };
-    }
-    if (t.pick === 'pdf') { /* v2.10.0: o edital (PDF) + o cargo */
-      const f = await pickPdf(); if (!f) return null; const cargo = await askText('Cargo do edital', 'Agente de Polícia Federal'); if (cargo == null) return null; return { file: f, cargo };
-    }
-    return {};
+    const subs = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), sel = new Set(t.sel || []), box = el('div', { class: 'fc-pick' });
+    for (const f of subs) { const ids = this.notesOf(f.id); if (!ids.length) continue; const btns = [];
+      box.append(el('div', { class: 'ait-sub' }, el('i', { class: 'sr-dot', style: { background: f.color || 'var(--accent)' } }), f.name, el('button', { class: 'ait-all', onclick: () => { const all = ids.every((x) => sel.has(x)); ids.forEach((x) => all ? sel.delete(x) : sel.add(x)); btns.forEach(([x, b]) => b.classList.toggle('on', sel.has(x))); } }, 'marcar todas')));
+      for (const id of ids) { const h = Store.heads[id], b = el('button', { class: 'fc-opt' + (sel.has(id) ? ' on' : ''), onclick: () => { sel.has(id) ? sel.delete(id) : sel.add(id); b.classList.toggle('on', sel.has(id)); } }, el('b', {}, h.title || 'Sem título'), el('small', {}, `${h.pages || '?'} páginas, alterada ${new Date(h.updated || 0).toLocaleDateString('pt-BR')}`)); btns.push([id, b]); box.append(b); } }
+    const ok = await openModal({ title: t.t, body: el('div', {}, el('p', { class: 'muted' }, 'Escolha as notas (as aulas em PDF ficam de fora).'), box), buttons: [{ label: 'Cancelar', value: false }, { label: 'Pronto', cls: 'primary', value: true }] });
+    return ok ? { notes: [...sel] } : null;
   },
-  cmd() { return `Leia no meu Google Drive o arquivo "${this.FILE}" (pasta Traço Notas › IA) inteiro e siga as instruções que estão no começo dele. Responda só com o bloco JSON pedido lá.`; },
-  async ask(k) {
-    const t = this.task(k), sel = await this.pick(t); if (!sel) return;
-    const R = await AIFiles.flow(t.ic + ' ' + t.t, this.FILE, (say) => this.build(k, sel, say)); if (!R) return; /* v2.3.3: janela de progresso */
-    const { text, sent } = R, drv = typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth(); const P = (await DB.get('meta', 'aiReq')) || {}; P.last = { k, at: Date.now() }; await DB.put('meta', P, 'aiReq'); AIHub.refresh();
-    const copy = async (s, msg) => { try { await navigator.clipboard.writeText(s); toast(msg, 2500); } catch (_) { toast('Não deu para copiar', 2000); } };
-    await openModal({ title: t.ic + ' ' + t.t, wide: true, body: el('div', { class: 'fc-help' },
-      el('p', { class: sent ? 'aip-okmsg' : '' }, sent ? `✓ Pedido enviado ao Drive (Traço Notas › IA › ${this.FILE}, ${AIFiles.kb(R.info && R.info.bytes || text.length)}; sempre o mesmo arquivo).` : drv ? `Não foi enviado ao Drive${R.failed ? ' (' + R.failed + ')' : ''}: use "Copiar o pedido inteiro".` : 'Sem o Drive conectado: copie o pedido inteiro e cole no chat.'),
-      el('div', { class: 'fc-step' }, el('b', { class: 'fc-n' }, '1'), el('div', {}, el('b', {}, sent ? 'Copie o comando e cole numa conversa do Claude' : 'Copie o pedido e cole numa conversa do Claude'), el('p', {}, sent ? 'Conversa comum com o Google Drive ligado, ou sessão do projeto Traço (lá também dá para digitar /ia).' : 'Numa conversa nova do app do Claude.'))),
-      el('div', { class: 'fc-step' }, el('b', { class: 'fc-n' }, '2'), el('div', {}, el('b', {}, 'Copie a resposta e volte aqui'), el('p', {}, 'Aba IA → "📋 Colar resposta da IA". O app reconhece o tipo sozinho.'))),
-      el('div', { class: 'aih-btns' }, sent ? el('button', { class: 'btn primary', onclick: () => copy(this.cmd(), 'Comando copiado. Cole no chat do Claude.') }, '📋 Copiar o comando') : null, el('button', { class: 'btn' + (sent ? ' ghost' : ' primary'), onclick: () => copy(text, 'Pedido copiado. Cole no chat do Claude.') }, 'Copiar o pedido inteiro'))),
-      buttons: [{ label: 'Fechar' }, { label: 'Colar resposta', cls: 'primary', action: () => { setTimeout(() => this.pastePanel(), 50); } }] });
-  },
+  ask(k) { AIHub.ask(k); }, /* v2.33.0: a tela dos pedidos é a parte "Pedidos" da aba IA */
 
   /* ---------- trazer a resposta (qualquer tipo) ---------- */
   parse(t) {
@@ -134,23 +98,17 @@ const AITools = {
     if (!out.length) { const a = t.indexOf('{'), b = t.lastIndexOf('}'); const j = a >= 0 && b > a ? tryJ(t.slice(a, b + 1)) : null; if (j) out.push(j); }
     return out;
   },
-  pastePanel() {
-    const ta = el('textarea', { class: 'rp-in fc-ta', rows: 10, placeholder: 'Cole aqui a resposta do Claude (o bloco de código)…' });
-    const file = el('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', style: { display: 'none' }, onchange: async () => { const f = file.files[0]; if (f) ta.value = await f.text(); } });
-    openModal({ title: '📋 Colar resposta da IA', body: el('div', { class: 'fc-edit' }, el('p', { class: 'muted' }, 'Serve para qualquer pedido: orientação, flashcards, correção da escrita, resumo, simulado, sumário, plano e resumo da semana.'), ta, file, el('button', { class: 'btn ghost', onclick: () => file.click() }, 'Escolher arquivo…')),
-      buttons: [{ label: 'Cancelar' }, { label: 'Aplicar', cls: 'primary', action: async () => { try { const msg = await this.route(ta.value); toast(msg, 4000); AIHub.refresh(); } catch (e) { toast(e.message || String(e), 4500); return false; } } }] });
-  },
-  async route(text) {
-    const J = this.parse(text || ''); if (!J.length) throw new Error('Não achei a resposta no texto. Cole o bloco de código inteiro.');
-    const msgs = [];
+  /* aplica a resposta e diz o que entrou: [{k: pedido ('rev', 'fc' ou o tipo do traco_ia), msg}] */
+  async take(text) {
+    const J = this.parse(text || ''); if (!J.length) throw new Error('não achei o bloco de código. Copie a resposta inteira.'); const out = [];
     for (const j of J) {
-      if (j.traco_cards || Array.isArray(j.cards)) { const r = await Cards.importText(JSON.stringify(j)); msgs.push(`${r.n} flashcards importados`); }
-      else if (j.traco_rev || j.prioridades) { await DB.put('meta', { at: Date.now(), d: j }, 'coach'); msgs.push('Orientação atualizada'); setTimeout(() => Coach.view(), 80); }
-      else if (j.traco_ia) msgs.push(await this.apply(j));
+      if (j.traco_cards || Array.isArray(j.cards)) { const r = await Cards.importText(JSON.stringify(j)); out.push({ k: 'fc', msg: `${r.n} ${r.n === 1 ? 'cartão novo entrou' : 'cartões novos entraram'}` + (r.skip ? ` (${r.skip} repetidos ou sem origem ficaram de fora)` : '') }); }
+      else if (j.traco_rev || j.prioridades) { await DB.put('meta', { at: Date.now(), d: j }, 'coach'); out.push({ k: 'rev', msg: 'Orientação atualizada' }); }
+      else if (j.traco_ia) out.push({ k: j.traco_ia, msg: await this.apply(j) });
     }
-    if (!msgs.length) throw new Error('Formato não reconhecido (esperava traco_ia, traco_rev ou traco_cards).');
-    return msgs.join(' · ');
+    if (!out.length) throw new Error('formato não reconhecido.'); return out;
   },
+  async route(text) { const L = await this.take(text); AIHub.refresh(); return L.map((x) => x.msg).join(' · '); }, /* usado pela skill tablet */
   async withNote(id, fn) {
     const open = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id, n = open ? Editor.note : await Store.getNote(id); if (!n) throw new Error('A nota não existe mais');
     const r = await fn(n, open); n.updated = Date.now();
@@ -179,8 +137,8 @@ const AITools = {
         if (!note.tocMan) { const idx = new Map(note.pages.map((p, i) => [p.id, i])); note.toc.sort((a, b) => (idx.get(a.pg) - idx.get(b.pg)) || (a.r[1] - b.r[1])); } }); }
       await save(); return `${c} ${c === 1 ? 'item entrou' : 'itens entraram'} no sumário` + (list.length === 1 ? ` de "${Store.heads[this.nid(list[0].k_nota)].title}"` : ` de ${list.length} notas`);
     }
-    if (k === 'simulado') { const it = (j.itens || []).filter((x) => x && x.afirmacao && /^[CE]/i.test(x.gabarito || '')); if (!it.length) throw new Error('O simulado veio sem itens válidos'); await DB.put('meta', { at: Date.now(), titulo: j.titulo || 'Simulado', itens: it, feitos: [] }, 'aiQuiz'); await save(); setTimeout(() => this.quiz(), 80); return `Simulado com ${it.length} itens pronto`; }
-    if (k === 'plano' || k === 'semana') { await save(); setTimeout(() => this.view(k), 80); return k === 'plano' ? 'Sugestão de plano recebida' : 'Resumo da semana recebido'; }
+    if (k === 'simulado') { const it = (j.itens || []).filter((x) => x && x.afirmacao && /^[CE]/i.test(x.gabarito || '')); if (!it.length) throw new Error('O simulado veio sem itens válidos'); await DB.put('meta', { at: Date.now(), titulo: j.titulo || 'Simulado', itens: it, feitos: [] }, 'aiQuiz'); await save(); return `Simulado com ${it.length} itens pronto`; }
+    if (k === 'plano' || k === 'semana') { await save(); return k === 'plano' ? 'Sugestão de plano recebida' : 'Resumo da semana recebido'; }
     throw new Error('Tipo de resposta desconhecido: ' + k);
   },
   /* resumo → caixas de texto em páginas novas (mesmo tamanho e modelo da última página), quebrando entre seções/tópicos */
@@ -201,16 +159,16 @@ const AITools = {
     const Q = await DB.get('meta', 'aiQuiz'); if (!Q || !Q.itens || !Q.itens.length) return toast('Nenhum simulado ainda: peça um na aba IA', 2500);
     let i = 0, ok = 0; const ans = []; const top = el('div', { class: 'fc-top' }), card = el('div', { class: 'aiq-card' }), foot = el('div', { class: 'aiq-foot' }), bar = el('i', {});
     const backB = el('button', { class: 'cbtn round', title: 'Sair', onclick: () => wrap.remove() }); backB.innerHTML = icon('arrowLeft');
-    const wrap = el('div', { class: 'settings-page fc-study' }, el('header', { class: 'sp-head' }, backB, top), el('div', { class: 'fc-pbar' }, bar), el('div', { class: 'fc-stage' }, card), foot);
+    const wrap = el('div', { class: 'settings-page fc-quiz' }, el('header', { class: 'sp-head' }, backB, top), el('div', { class: 'fc-pbar' }, bar), el('div', { class: 'fc-stage' }, card), foot);
     const paint = (shown) => {
       const it = Q.itens[i]; bar.style.width = (i / Q.itens.length) * 100 + '%'; card.innerHTML = ''; foot.innerHTML = ''; top.innerHTML = '';
-      if (!it) { Q.feitos = (Q.feitos || []).concat([{ at: Date.now(), ok, n: Q.itens.length }]); DB.put('meta', Q, 'aiQuiz'); card.append(el('div', { class: 'fc-done' }, el('b', {}, `${ok} de ${Q.itens.length} (${Math.round((ok / Q.itens.length) * 100)}%)`), el('p', {}, Q.titulo || 'Simulado'))); foot.append(el('button', { class: 'btn', onclick: () => { i = 0; ok = 0; ans.length = 0; paint(); } }, '↻ Refazer'), el('button', { class: 'btn primary', onclick: () => wrap.remove() }, 'Fechar')); return; }
+      if (!it) { Q.feitos = (Q.feitos || []).concat([{ at: Date.now(), ok, n: Q.itens.length }]); DB.put('meta', Q, 'aiQuiz'); card.append(el('div', { class: 'fc-done' }, el('b', {}, `${ok} de ${Q.itens.length} (${Math.round((ok / Q.itens.length) * 100)}%)`), el('p', {}, Q.titulo || 'Simulado'))); foot.append(el('button', { class: 'btn', onclick: () => { i = 0; ok = 0; ans.length = 0; paint(); } }, 'Refazer'), el('button', { class: 'btn primary', onclick: () => wrap.remove() }, 'Fechar')); return; }
       const sb = Coach.subjByName(it.materia); top.append(el('span', { class: 'fc-prog' }, `${i + 1} / ${Q.itens.length}`), el('span', { class: 'fc-tsub' }, sb ? el('i', { class: 'sr-dot', style: { background: sb.color } }) : null, it.materia || '', it.assunto ? ' · ' + it.assunto : ''));
       card.append(el('div', { class: 'aiq-t' }, it.afirmacao));
       const g = /^C/i.test(it.gabarito) ? 'C' : 'E';
-      if (shown) { const right = shown === g; card.append(el('div', { class: 'aiq-r ' + (right ? 'ok' : 'no') }, el('b', {}, (right ? '✓ Acertou' : '✗ Errou') + ` — gabarito: ${g === 'C' ? 'CERTO' : 'ERRADO'}`), el('p', {}, it.explicacao || '')),
-        it.k ? el('button', { class: 'btn ghost', onclick: () => { const [, nid, pid] = String(it.k).split(':'); if (!Store.heads[nid]) return toast('A nota não existe mais', 1800); App.openNote(nid).then(() => { const k2 = Editor.note ? Editor.note.pages.findIndex((p) => p.id === pid) : -1; if (k2 >= 0) Editor.goToPage(k2); }); } }, '📄 Ver na nota') : null);
-        foot.append(el('button', { class: 'btn primary', onclick: () => { i++; paint(); } }, i + 1 < Q.itens.length ? 'Próximo →' : 'Ver resultado')); }
+      if (shown) { const right = shown === g; card.append(el('div', { class: 'aiq-r ' + (right ? 'ok' : 'no') }, el('b', {}, (right ? 'Acertou' : 'Errou') + ` — gabarito: ${g === 'C' ? 'CERTO' : 'ERRADO'}`), el('p', {}, it.explicacao || '')),
+        it.k ? el('button', { class: 'btn ghost', onclick: () => { const [, nid, pid] = String(it.k).split(':'); if (!Store.heads[nid]) return toast('A nota não existe mais', 1800); App.openNote(nid).then(() => { const k2 = Editor.note ? Editor.note.pages.findIndex((p) => p.id === pid) : -1; if (k2 >= 0) Editor.goToPage(k2); }); } }, 'Ver na nota') : null);
+        foot.append(el('button', { class: 'btn primary', onclick: () => { i++; paint(); } }, i + 1 < Q.itens.length ? 'Próximo' : 'Ver resultado')); }
       else foot.append(el('button', { class: 'aiq-b c', onclick: () => { if (g === 'C') ok++; ans.push('C'); paint('C'); } }, 'Certo'), el('button', { class: 'aiq-b e', onclick: () => { if (g === 'E') ok++; ans.push('E'); paint('E'); } }, 'Errado'));
     };
     paint(); document.body.append(wrap);
@@ -220,23 +178,17 @@ const AITools = {
   async view(k) {
     const R = (await DB.get('meta', 'aiRes')) || {}, x = R[k]; if (!x) return toast('Nada recebido ainda', 1800); const d = x.d, body = el('div', { class: 'rp-body rt-page' });
     const back = el('button', { class: 'cbtn round', title: 'Voltar', onclick: () => page.remove() }); back.innerHTML = icon('arrowLeft');
-    body.append(el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, this.task(k).ic + ' ' + (k === 'semana' ? d.titulo || 'Resumo da semana' : 'Sugestão de plano')), el('small', {}, 'Recebido em ' + new Date(x.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))), el('button', { class: 'btn primary', onclick: () => { page.remove(); this.ask(k); } }, '🔄 Pedir de novo')));
+    body.append(el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, (k === 'semana' ? d.titulo || 'Resumo da semana' : 'Sugestão de plano')), el('small', {}, 'Recebido em ' + new Date(x.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))), el('button', { class: 'btn primary', onclick: () => { page.remove(); this.ask(k); } }, 'Pedir de novo')));
     const list = (t, L, cls) => (L && L.length ? el('div', { class: 'rp-card ' + (cls || '') }, el('b', {}, t), el('ul', { class: 'ait-ul' }, ...L.map((s) => el('li', {}, s)))) : null);
     if (k === 'plano') {
       if (d.resumo) body.append(el('div', { class: 'rp-card' }, el('p', { class: 'co-res' }, d.resumo)));
       if ((d.materias || []).length) body.append(el('div', { class: 'rp-card' }, el('b', {}, 'Minutos por semana'), ...d.materias.map((m) => { const sb = Coach.subjByName(m.materia), dif = (+m.sugerido || 0) - (+m.atual || 0);
         return el('div', { class: 'ait-pl' }, el('span', {}, sb ? el('i', { class: 'sr-dot', style: { background: sb.color } }) : null, ' ', m.materia), el('b', {}, `${m.atual ?? '?'} → ${m.sugerido ?? '?'} min`), el('em', { class: dif > 0 ? 'up' : dif < 0 ? 'down' : '' }, dif > 0 ? '+' + dif : dif < 0 ? String(dif) : '='), el('small', {}, m.por_que || '')); })));
-      body.append(list('Dicas', d.dicas), el('div', { class: 'aih-btns' }, typeof StudyPlan !== 'undefined' ? el('button', { class: 'btn', onclick: () => { StudyPlan.open(); } }, '📅 Abrir o plano de estudos para ajustar') : null), el('p', { class: 'muted' }, 'É só uma sugestão: o plano não muda sozinho.'));
+      body.append(list('Dicas', d.dicas), el('div', { class: 'aih-btns' }, typeof StudyPlan !== 'undefined' ? el('button', { class: 'btn', onclick: () => { StudyPlan.open(); } }, 'Abrir o plano de estudos') : null), el('p', { class: 'muted' }, 'É só uma sugestão: o plano não muda sozinho.'));
     } else {
       if ((d.numeros || []).length) body.append(el('div', { class: 'aih-chips' }, ...d.numeros.map((s) => el('span', { class: 'aih-chip' }, s))));
-      body.append(list('📈 Melhorou', d.melhorou, 'ait-up'), list('📉 Piorou', d.piorou, 'ait-down'), list('🎯 Foco na próxima semana', d.foco));
+      body.append(list('Melhorou', d.melhorou, 'ait-up'), list('Piorou', d.piorou, 'ait-down'), list('Foco na próxima semana', d.foco));
     }
-    const page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, this.task(k).t)), body); document.body.append(page);
-  },
-  /* cartões da seção "Ferramentas" da aba IA */
-  async section(close) {
-    const R = (await DB.get('meta', 'aiRes')) || {}, Q = await DB.get('meta', 'aiQuiz'), now = Date.now(), ago = (t) => { const m = Math.round((now - t) / 60000); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
-    return el('div', { class: 'ait-grid' }, ...this.TASKS.map((t) => { const r = R[t.k], extra = t.k === 'simulado' && Q && Q.itens ? el('button', { class: 'btn', onclick: () => { this.quiz(); } }, `▶ Fazer (${Q.itens.length})`) : (t.k === 'plano' || t.k === 'semana') && r ? el('button', { class: 'btn', onclick: () => { this.view(t.k); } }, 'Ver') : null;
-      return el('div', { class: 'ait-c' }, el('div', { class: 'ait-ch' }, el('span', { class: 'aih-ic' }, t.ic), el('div', {}, el('b', {}, t.t), el('small', {}, r ? 'última resposta ' + ago(r.at) : 'ainda não usado'))), el('p', {}, t.d), el('div', { class: 'aih-btns' }, el('button', { class: 'btn primary', onclick: () => { this.ask(t.k); } }, 'Pedir'), extra)); }));
+    const page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, AIHub.T(k).n)), body); document.body.append(page);
   },
 };

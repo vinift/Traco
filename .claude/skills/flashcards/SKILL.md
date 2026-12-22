@@ -5,7 +5,7 @@ description: Gera os flashcards do Traço a partir do material que o app mandou 
 
 # Gerar flashcards para o Traço (sem gastar créditos da API)
 
-O app Traço (v2.0+) monta o material em Flashcards → Gerar cartões → "Pelo chat (sem créditos)". O usuário envia esse material ao Drive (botão "Enviar ao Drive": desde a v2.1 vai SEMPRE para o mesmo arquivo `Traço Notas › IA › traco-flashcards.txt`, reescrito) ou cola aqui. Você gera os cartões e devolve um `.json` que o app importa. Responda sempre em português (pt-BR).
+O app Traço (v2.0+) monta o material em IA e flashcards → Pedidos → Flashcards. O usuário envia esse material ao Drive (botão "Enviar ao Drive": desde a v2.1 vai SEMPRE para o mesmo arquivo `Traço Notas › IA › traco-flashcards.txt`, reescrito) ou cola aqui. Você gera os cartões e devolve um `.json` que o app importa. Responda sempre em português (pt-BR).
 
 Argumento opcional: o nome de um arquivo (`traco-flashcards-2026-12-11-14-05.txt`) ou `parte N`. Sem argumento, use o arquivo mais recente.
 
@@ -48,7 +48,7 @@ O próprio arquivo começa com as regras, e elas valem: siga-as à risca. Resumo
 4. No fim, diga em poucas linhas:
    - quantos cartões saíram, por matéria;
    - quais itens ficaram sem cartão e por quê;
-   - como importar: no app, **Flashcards → "📋 Colar cartões"** → colar o texto ou "Escolher arquivo…" → Importar. Cartões repetidos e itens já importados são ignorados sozinhos.
+   - como importar: no app, **IA e flashcards → Pedidos → "Colar resposta"** (lê o texto copiado; a caixa que abre sem texto copiado também aceita arquivo). Cartões repetidos e itens já importados são ignorados sozinhos.
 
 ## Não faça
 - Não altere o repositório nem publique versão: este comando só gera cartões.

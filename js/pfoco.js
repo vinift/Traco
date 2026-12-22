@@ -100,7 +100,7 @@ const PFoco = {
       box.append(UI.slider('A partir deste ano contam como recentes', 2010, 2024, 1, P.anoBom || 2018, (v) => { own().anoBom = v; save(); }, (v) => String(v)));
       if ((P.alto || []).length || (P.fora || []).length) box.append(el('p', { class: 'muted' }, `Do edital: ${(P.alto || []).length} assunto(s) que mais caem, ${(P.fora || []).length} fora do edital.`));
       box.append(el('div', { class: 'pf-acts' },
-        el('button', { class: 'btn', onclick: () => (typeof AITools !== 'undefined' ? AITools.ask('edital') : toast('Abra a aba IA → Ferramentas → Edital do concurso', 3000)) }, 'Atualizar pelo edital novo (IA)'),
+        el('button', { class: 'btn', onclick: () => AIHub.ask('edital') }, 'Atualizar pelo edital novo (IA)'),
         el('button', { class: 'btn ghost', onclick: async () => { if (!(await confirmBox('Voltar ao padrão?', 'Os pesos voltam ao padrão Agente da PF (edital 2025).', 'Voltar'))) return; S.foco = null; save(); } }, 'Voltar ao padrão PF 2025')));
     };
     paint(); return box;

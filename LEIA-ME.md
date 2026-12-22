@@ -153,6 +153,16 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.33.0
+- **A aba "IA e flashcards" foi refeita**, com três partes e os nomes grandes em cima: **Orientação**, **Cartões** e **Pedidos**.
+- **Orientação:** as prioridades viram passos de marcar. Tocar no passo abre a nota na página certa, as questões ou os cartões da matéria; tocar no círculo marca como feito. Ao lado ficam os próximos dias e o que você estudou desde a resposta.
+- **Cartões:** mostra quanto você está lembrando (a meta é 85%), quantos cartões voltam em cada dia e o que cabe no seu tempo de revisão. **Estão travando** traz os cartões que você mais erra, para reescrever ou suspender. Tocar numa matéria abre a lista dela, com busca e filtros.
+- **Pedidos:** um botão só. "Enviar e abrir o Claude" junta o material, manda ao Drive, copia o comando e abre o Claude; depois ele vira "Colar resposta", que lê o que você copiou. Enquanto a resposta não chega, as outras partes avisam.
+- **Tela de estudar flashcards nova:** a pergunta continua à vista quando a resposta aparece, os botões "Não lembrei" e "Lembrei" dizem quando o cartão volta e só aparecem depois da resposta, e uma barra mostra acertos e erros. A **cor da matéria** ficou na faixa lateral, no verso e nos próximos cartões. Os gestos são os mesmos (lados respondem, para cima pula, para baixo volta). No fim, a lista dos que escaparam.
+- "Cartões" no Hoje agora começa o estudo direto. O **estudo livre** e a busca em todos os cartões ficam no ⋮ da parte Cartões.
+- **Corrigido:** o "Mais 10 cartões" deixava de fora todo cartão que você já tinha errado alguma vez, e às vezes dizia que não havia mais.
+- Abrir o Claude com o comando já escrito e colar com um toque pedem o **APK novo**. Sem ele, o app abre o site do Claude e a caixa de colar.
+
 ## Novidades da v2.32.1
 
 - **"Arrumar o Drive" não para mais no meio.** Quando o Google não deixa o app mexer numa pasta antiga, ele pula essa pasta, termina o resto e mostra no fim quais só você pode apagar, com o botão "Abrir no Drive". A pasta antiga ganha "(antiga, pode apagar)" no nome, para não ser confundida com a que está em uso.

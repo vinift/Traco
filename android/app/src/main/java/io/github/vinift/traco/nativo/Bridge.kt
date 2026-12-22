@@ -48,7 +48,7 @@ class Bridge(private val a: MainActivity) {
 
     @JavascriptInterface fun info(): String = JSONObject()
         .put("app", "nativo").put("ver", BuildConfigLite.version(a)).put("sdk", Build.VERSION.SDK_INT)
-        .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).put("pgInk", a.pageOk).put("pdfIdx", true).put("rec", true).toString() /* v2.20: escrita nativa */
+        .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).put("pgInk", a.pageOk).put("pdfIdx", true).put("rec", true).put("clip", true).toString() /* v2.20: escrita nativa */
 
     /* v1.88: cor do fundo da abertura (próxima vez que o app abrir) */
     @JavascriptInterface fun bootBg(c: String) { try { val k = Color.parseColor(c); a.getSharedPreferences("traco", android.content.Context.MODE_PRIVATE).edit().putString("bootBg", c).apply()
@@ -246,6 +246,14 @@ class Bridge(private val a: MainActivity) {
 
     /* ---- outros ---- */
     @JavascriptInterface fun openExternal(url: String) = a.openExternal(url)
+    /* v2.33: pedidos ao Claude (aba IA). A leitura só vale com o app na frente, e a web só chama no toque em "Colar resposta" */
+    @JavascriptInterface fun clipSet(text: String): String = try { a.clip().setPrimaryClip(android.content.ClipData.newPlainText("Traço", text)); "" } catch (e: Throwable) { e.message ?: "erro" }
+    @JavascriptInterface fun clipGet(id: Int) = a.runOnUiThread {
+        val o = JSONObject()
+        try { val c = a.clip().primaryClip; o.put("text", if (c != null && c.itemCount > 0) c.getItemAt(0).coerceToText(a).toString() else "") } catch (e: Throwable) { o.put("error", e.message ?: "erro") }
+        reply(id, o)
+    }
+    @JavascriptInterface fun openClaude(text: String) = a.runOnUiThread { a.openClaude(text) }
     @JavascriptInterface fun inbox(): String = a.inbox.list()
     @JavascriptInterface fun inboxDone(id: String) = a.inbox.done(id)
 }

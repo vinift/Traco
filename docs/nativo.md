@@ -85,3 +85,5 @@
 3. Diminuir o custo do envio: mandar só blocos visíveis primeiro, trabalho em ocioso, talvez `OffscreenCanvas` num Worker.
 4. Gestos/câmera no nativo (pinça e rolagem sem esperar o JS), avisando a página da câmera.
 5. Desenho dos itens no nativo (portar `drawElement`: traço/`penRadii`/spline, marca-texto, formas, texto, imagem, PDF, modelos). Só então os blocos deixam de passar pela página. O `StrokeFilter` da tinta já é a base do traço.
+
+**v2.33.0 — Pedidos ao Claude:** `clipSet(texto)` (devolve "" ou o erro), `clipGet(id)` → `{text}` (só com o app na frente; a web chama no toque em "Colar resposta") e `openClaude(texto)` (ACTION_SEND para `com.anthropic.claude`; se falhar, abre o app; sem o app, o site). `info().clip` = tem as três. No APK antigo a aba IA usa a área de transferência da web e `openExternal`.

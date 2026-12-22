@@ -54,7 +54,7 @@ return { msg, novos, por: Cards.D.list.slice(antes).reduce((m, c) => { const s =
 `return await Coach.build(() => {})` dá o texto do estudo (o mesmo do traco-revisao.txt; ~150 mil letras, grave em arquivo). Responda seguindo `.claude/skills/revisao/SKILL.md` (JSON `traco_rev`; o script de conferência de lá vale: nenhum `k` fora do material, nem os das questões que você leu no passo 2 mas que não estão neste material) e grave com `AITools.route(json)`; confira com `const c = await DB.get('meta', 'coach'); return [c.at, c.d.prioridades.length]` (a resposta fica em `c.d`).
 
 ## 3b. Conferir na tela
-`adb exec-out screencap -p > $SP/tela.png` e leia a imagem. Flashcards: `Cards.tab = 'todos'; Cards.open()` (lista por matéria com o total); depois `Nav.closeTop()` para voltar à tela em que o usuário estava. A orientação: tela "Orientação da IA" (aba IA).
+`adb exec-out screencap -p > $SP/tela.png` e leia a imagem. Flashcards: `AIHub.open('car')` (matérias com o total); depois `Nav.closeTop()` para voltar à tela em que o usuário estava. A orientação: `AIHub.open('ori')`.
 
 ## 4. Ferramentas da aba IA (ocr, resumo, simulado, sumario, plano, semana, edital)
 `return await AITools.build(tipo, sel, () => {})` monta o pedido (veja em `js/aitools.js` o `sel` de cada tipo: `sel.notes` = ids das notas). Responda seguindo `.claude/skills/ia/SKILL.md` (`{"traco_ia": tipo, …}`) e grave com `AITools.route(json)`.

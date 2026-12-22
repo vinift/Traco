@@ -252,6 +252,19 @@ class MainActivity : ComponentActivity() {
         try { startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 
+    fun clip(): ClipboardManager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+
+    /* v2.33: app do Claude com o pedido já escrito numa conversa nova (compartilhar texto direto para ele); se ele não aceitar, abre o app; sem o app, o site */
+    fun openClaude(text: String) {
+        val pkg = "com.anthropic.claude"
+        if (text.isNotEmpty()) try {
+            startActivity(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
+        } catch (_: Exception) {}
+        val go = packageManager.getLaunchIntentForPackage(pkg)
+        if (go != null) try { startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (_: Exception) {}
+        openExternal("https://claude.ai/new")
+    }
+
     /* v1.39.2: link do TEC → app do TEC Concursos (se instalado), não o navegador.
        1) um app que não é navegador e abre esse link (mesmo sem "abrir links compatíveis" ligado) → abre a questão nele;
        2) senão, abre o app do TEC na tela inicial e copia o link da questão; 3) senão, navegador (false). */
