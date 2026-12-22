@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.32.0
+- **Conferir repetidas (Pastas → Sem pasta):** compara cada nota fora das pastas com a de mesmo nome que está nas suas pastas e mostra a lista antes de mexer. O que não tem nada a mais vai para a Lixeira (30 dias, com "Desfazer"); o que não existe em nenhuma pasta é guardado na matéria certa.
+- **Escrita que só existe na cópia:** essas notas ficam onde estão até você decidir. "Ver o que é" mostra a página com o trecho marcado, e o botão ao lado troca o destino: Lixeira, uma pasta ou deixar aqui.
+- **Arrumar o Drive (Configurações → Backup e dados), refeito:** deixa as pastas do Drive iguais às do app. Junta as repetidas numa só, leva cada nota para a matéria certa e tira pastas vazias e cópias antigas, também com a lista antes. O que sai vai para a lixeira do Drive (30 dias). Sobras de notas que não existem mais só saem se você marcar.
+- **Backup mais seguro:** o app não cria mais outra pasta "PF" ao lado da que já existe depois de reinstalar ou restaurar, e uma nota cujo arquivo foi parar na lixeira do Drive é enviada de novo.
+
 ## Novidades da v2.31.0
 - **Relatório novo, em três partes:** **Ritmo**, **Acertos** e **Dias**, com os nomes grandes em cima, como nas Pastas. Saíram as oito abas.
 - **Ritmo:** quanto você estudou de quanto o plano pede, se está acima ou abaixo (o dia de hoje só conta contra quando acaba) e quanto falta por dia para fechar a semana. Arraste o dedo pelas barras para ler cada dia; toque numa matéria para destacá-la nelas.

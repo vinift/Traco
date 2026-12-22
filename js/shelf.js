@@ -88,6 +88,7 @@ const Shelf = {
     const ns = L.sortItems(c ? Object.values(Store.heads).filter((h) => h.folderId === c.id) : this.loose(), (x) => x.title, (x) => x.updated);
     if (chain.length > 2) { const up = el('button', { class: 'shf-up td-p', title: 'Voltar para ' + chain[chain.length - 2].name, onclick: () => this.back(c.parentId) }); up.innerHTML = tdSvg('back'); up.append(c.name); B.append(up); }
     const inside = chain.length > 1 && fs.length <= 3 && ns.length > 0, rec = c && chain.length < 2 && fs.length ? (L.S.recent || []).map((id) => Store.heads[id]).filter((h) => h && Store.folderChain(h.folderId).some((f) => f.id === c.id)).slice(0, 8) : [];
+    if (!c) { const n = Tidy.loose().length; if (n) B.append(el('div', { class: 'shf-tidy' }, el('p', { class: 'shf-info' }, n === 1 ? '1 nota daqui parece cópia de outra ou perdeu a pasta.' : `${n} notas daqui parecem cópias de outras ou perderam a pasta.`), el('button', { class: 'shf-btn td-p', onclick: () => Tidy.open(), html: tdSvg('cards') + '<span>Conferir repetidas</span>' }))); } /* v2.32 */
     if (fs.length && !inside) B.append(this.grid(fs.map((f) => this.folder(f))));
     if (rec.length) { B.append(el('h2', {}, 'Abertas por último'), this.grid(rec.map((h) => this.note(h, { rec: 1 })), 'rec')); if (ns.length) B.append(el('h2', {}, 'Soltas em ' + c.name)); }
     if (ns.length || inside) B.append(this.grid([...(inside ? fs.map((f) => this.folder(f, 1)) : []), ...ns.map((h) => this.note(h, { c }))]));

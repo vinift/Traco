@@ -226,30 +226,6 @@ const Library = {
   },
 };
 
-/* v1.3.0: "Arrumar o Drive" — analisa (Drive.tidyPlan), mostra a lista e só executa (Drive.tidyRun) depois do OK */
-async function tidyDrive() {
-  if (!Drive.configured() || !Drive.hasAuth()) return toast('Conecte o Drive primeiro', 3000);
-  let plan;
-  const HA = Progress.open('Analisando o Drive', { phase: 'Lendo as pastas do backup', delay: 0 }); /* v2.7.0 */
-  try { plan = await Drive.tidyPlan((n) => HA.set({ info: { 'Pastas lidas': n } })); HA.close(); }
-  catch (e) { return HA.fail(e.needAuth ? 'Conecte o Drive primeiro' : 'Não deu para analisar: ' + e.message); }
-  const mv = plan.ops.filter((o) => o.op === 'move'), tr = plan.ops.filter((o) => o.op === 'trash'), trF = tr.filter((o) => o.folder), trA = tr.filter((o) => !o.folder);
-  if (!plan.ops.length) return openModal({ title: 'Arrumar o Drive', body: el('p', {}, `Nada repetido: o Drive já está organizado (${plan.scanned} pastas analisadas).` + (plan.kept.length ? ` ${plan.kept.length} pasta(s) com o mesmo nome ficaram separadas porque são notas diferentes.` : '')), buttons: [{ label: 'Ok', cls: 'primary', value: true }] });
-  const line = (txt, sub) => el('li', {}, el('span', {}, txt), sub ? el('small', { class: 'muted', style: { display: 'block' } }, sub) : null);
-  const sec = (t, items) => items.length ? el('div', {}, el('h4', { style: { margin: '12px 0 4px' } }, t), el('ul', { style: { margin: 0, paddingLeft: '18px' } }, ...items.slice(0, 250), items.length > 250 ? el('li', {}, `… e mais ${items.length - 250}`) : null)) : null;
-  const body = el('div', {},
-    el('p', {}, `Analisei ${plan.scanned} pastas. Vou juntar ${trF.length} pasta(s) repetida(s) (${mv.length} item(ns) mudam de lugar) e mandar ${trA.length} cópia(s) antiga(s) para a lixeira do Drive. Nada que o app usa é apagado, e tudo que vai para a lixeira pode ser recuperado por 30 dias.`),
-    el('div', { style: { maxHeight: '48vh', overflow: 'auto', fontSize: '13px' } },
-      sec('Pastas repetidas que serão juntadas', trF.map((o) => line(o.path, o.why))),
-      sec('Itens que mudam de lugar', mv.map((o) => line(o.path, '→ ' + o.dest))),
-      sec('Cópias antigas para a lixeira', trA.map((o) => line(o.path, o.why))),
-      plan.kept.length ? sec('Ficam como estão (notas diferentes com o mesmo nome)', plan.kept.map((p) => line(p))) : null));
-  const ok = await openModal({ title: 'Arrumar o Drive', body, wide: true, buttons: [{ label: 'Cancelar', value: false }, { label: 'Arrumar', cls: 'primary', value: true }] });
-  if (!ok) return;
-  const H = Progress.open('Arrumando o Drive', { unit: 'mudanças', phase: 'Juntando pastas e movendo itens', delay: 0 });
-  try { await Drive.tidyRun(plan, (i, t) => H.set({ done: i, total: t })); H.ok(`${trF.length} pasta(s) juntada(s), ${trA.length} cópia(s) na lixeira do Drive`); }
-  catch (e) { H.fail('Parou no meio: ' + e.message + ' — toque em "Arrumar o Drive" de novo para continuar'); }
-}
 /* ===== Configurações ===== */
 async function openSettings(focus) {
   const S = Store.settings, D = S.drive;
@@ -276,7 +252,7 @@ async function openSettings(focus) {
     el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       B(Drive.native() ? 'Conectar' : 'Salvar e conectar', 'primary', async () => { if (Drive.native()) auto.checked = true; /* v1.0.1: no nativo, conectar já liga o backup (antes a caixa desmarcada deixava "desligado") */ saveDrive(); if (D.clientId || Drive.native()) { status.textContent = 'Conectando…'; await Drive.connect(); auto.checked = D.enabled !== false; status.textContent = stTxt(); } else toast('Informe o Client ID'); }),
       B('Fazer backup agora', '', () => { saveDrive(); Drive.sync(true); }),
-      B('Arrumar o Drive…', '', () => tidyDrive()), /* v1.3.0 */
+      B('Arrumar o Drive…', '', () => DriveTidy.open()), /* v1.3.0 */
       B('Restaurar do Drive', '', async () => {
         saveDrive(); if (!(await confirmBox('Restaurar do Drive', 'Baixar as notas do Drive? Notas que estão mais novas no Drive substituem as do tablet; as demais ficam como estão.', 'Restaurar'))) return;
         RestorePanel.start(); /* v1.90.3: painel com barra, velocidade, tempo restante, arquivo atual, falhas e Parar */

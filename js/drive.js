@@ -183,12 +183,23 @@ const Drive = {
   createFolder(name, parent, appProperties) {
     return this.api('POST', 'https://www.googleapis.com/drive/v3/files?fields=id', { body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', ...(parent ? { parents: [parent] } : {}), appProperties }), headers: { 'Content-Type': 'application/json' } });
   },
+  /* v2.32: antes de criar uma pasta, usa a de mesmo nome que já existe naquele lugar (senão um app reinstalado ou restaurado fazia outra
+     árvore igual ao lado). Só adota a que não é de outra coisa: nem de outra chave do mapa, nem marcada com outra pasta/nota que existe. */
+  async folderFor(name, parent, props) {
+    const used = new Set(Object.values(Store.driveMap).map((v) => (typeof v === 'string' ? v : v && v.id))), F = props.folderId, N = props.noteId;
+    try {
+      const r = await this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(`name='${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and '${parent}' in parents and trashed=false`)}&fields=files(id,name,appProperties)&orderBy=modifiedTime desc`);
+      const g = (r.files || []).find((f) => { const a = f.appProperties || {}; if (used.has(f.id) || f.name !== name) return false; return N ? a.noteId === N : F ? !a.noteId && (!a.folderId || a.folderId === F || !Store.folders.some((x) => x.id === a.folderId)) : !a.traco || a.traco === props.traco; });
+      if (g) return { id: g.id };
+    } catch (e) { if (e.needAuth || !e.status) throw e; console.warn('procurar pasta', e); }
+    return this.createFolder(name, parent, props);
+  },
   entry(key) { const v = Store.driveMap[key]; return !v ? null : typeof v === 'string' ? { id: v } : v; },
   async setEntry(key, v) { Store.driveMap[key] = v; await Store.saveDriveMap(); },
   async ensureDataFolder() { // arquivos internos (imagens, PDFs originais, índice) ficam fora da vista
     const root = await this.ensureFolder(), e = this.entry('data');
     if (e) { try { const f = await this.api('GET', `https://www.googleapis.com/drive/v3/files/${e.id}?fields=id,trashed`); if (!f.trashed) return e.id; } catch (er) { if (er.status !== 404) throw er; } }
-    const f = await this.createFolder('_arquivos do app (não mexer)', root, { traco: 'data' });
+    const f = await this.folderFor('_arquivos do app (não mexer)', root, { traco: 'data' });
     await this.setEntry('data', { id: f.id, parent: root }); return f.id;
   },
   async ensureNoteFolder(folderId, depth = 0) { // Traço Notas › pasta › subpasta…
@@ -208,7 +219,7 @@ const Drive = {
         }
       } catch (er) { if (er.status !== 404) throw er; }
     }
-    const nf = await this.createFolder(name, parent, { traco: 'folder', folderId });
+    const nf = await this.folderFor(name, parent, { traco: 'folder', folderId });
     await this.setEntry(key, { id: nf.id, parent, name, checked: Date.now() }); return nf.id;
   },
   async ensureNoteDir(note) { // Traço Notas › pasta › título da nota (pasta) › arquivos
@@ -225,7 +236,7 @@ const Drive = {
         }
       } catch (er) { if (er.status !== 404) throw er; }
     }
-    const f = await this.createFolder(name, parent, { traco: 'notedir', noteId: note.id });
+    const f = await this.folderFor(name, parent, { traco: 'notedir', noteId: note.id });
     await this.setEntry(key, { id: f.id, parent, name }); return f.id;
   },
   /* cria ou atualiza um arquivo; renomeia e move de pasta quando preciso */
@@ -240,8 +251,8 @@ const Drive = {
         let oldParent = e.parent;
         if (!oldParent) { const g = await this.api('GET', `https://www.googleapis.com/drive/v3/files/${e.id}?fields=parents`); oldParent = (g.parents || [])[0]; }
         const mv = oldParent && oldParent !== parent ? `&addParents=${parent}&removeParents=${oldParent}` : '';
-        await send('PATCH', `https://www.googleapis.com/upload/drive/v3/files/${e.id}?uploadType=multipart&fields=id${mv}`, { name, appProperties: props });
-        await this.setEntry(key, { id: e.id, parent, name }); return;
+        const g = await send('PATCH', `https://www.googleapis.com/upload/drive/v3/files/${e.id}?uploadType=multipart&fields=id,trashed${mv}`, { name, appProperties: props });
+        if (!g || !g.trashed) { await this.setEntry(key, { id: e.id, parent, name }); return; } /* v2.32: arquivo na lixeira do Drive aceita a gravação sem reclamar e o backup sumiria em 30 dias → cria outro */
       } catch (er) { if (er.status !== 404) throw er; }
     }
     const f = await send('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { name, parents: [parent], mimeType: mime, appProperties: props });
@@ -337,7 +348,7 @@ const Drive = {
     const job = async () => {
       const root = await this.ensureFolder(); let e = this.entry('bugs'), dir = e && e.id;
       if (dir) { try { const f = await this.api('GET', `https://www.googleapis.com/drive/v3/files/${dir}?fields=id,trashed`); if (f.trashed) dir = null; } catch (er) { if (er.status !== 404) throw er; dir = null; } }
-      if (!dir) { dir = (await this.createFolder('Relatórios de problema', root, { traco: 'bugs' })).id; await this.setEntry('bugs', { id: dir, parent: root }); }
+      if (!dir) { dir = (await this.folderFor('Relatórios de problema', root, { traco: 'bugs' })).id; await this.setEntry('bugs', { id: dir, parent: root }); }
       const create = (name, mime, data) => { const b = 'traco' + uid(), body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [dir], mimeType: mime, appProperties: { traco: 'bug', bugId: rep.id } })}\r\n--${b}\r\nContent-Type: ${mime}\r\n\r\n`, data, `\r\n--${b}--`]); return this.api('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { body, headers: { 'Content-Type': 'multipart/related; boundary=' + b } }); };
       const base = BugRec.fname(rep).replace(/\.json$/, '');
       const f = await create(base + '.json', 'application/json', JSON.stringify(rep, null, 1));
@@ -458,73 +469,7 @@ const Drive = {
     } while (pageToken);
     return out;
   },
-  /* ===== v1.3.0: "Arrumar o Drive" — junta pastas repetidas (nomes iguais no mesmo lugar) e manda cópias antigas para a lixeira.
-     K = tudo que o app usa (ids em Store.driveMap + a raiz): nunca vai para a lixeira; ao mover um item de K, o `parent` do mapa é
-     atualizado (senão o próximo backup tentaria tirar o arquivo da pasta antiga). Notas diferentes com o mesmo título (arquivos de K
-     com o mesmo nome) não são juntadas. tidyPlan só lê e simula; tidyRun executa o plano. */
-  async tidyList(id) {
-    const out = []; let pageToken = '';
-    do {
-      const r = await this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(`'${id}' in parents and trashed=false`)}&fields=nextPageToken,files(id,name,mimeType,modifiedTime)&pageSize=1000${pageToken ? '&pageToken=' + pageToken : ''}`);
-      out.push(...r.files); pageToken = r.nextPageToken || '';
-    } while (pageToken);
-    return out;
-  },
-  async tidyPlan(onProg) {
-    const root = await this.ensureFolder(), K = new Map();
-    for (const [k, v] of Object.entries(Store.driveMap)) { const e = typeof v === 'string' ? { id: v } : v; if (e && e.id) K.set(e.id, k); }
-    K.set(root, 'root');
-    const rootN = { id: root, name: this.FOLDER, folder: true, parent: null, kids: [], mod: 0 }, queue = [rootN]; let seen = 0;
-    while (queue.length) {
-      const F = queue.shift();
-      for (const f of await this.tidyList(F.id)) { const n = { id: f.id, name: f.name, folder: f.mimeType === 'application/vnd.google-apps.folder', parent: F, kids: [], mod: Date.parse(f.modifiedTime) || 0 }; F.kids.push(n); if (n.folder) queue.push(n); }
-      onProg && onProg(++seen);
-    }
-    const ops = [], kept = [], isK = (n) => K.has(n.id);
-    const path = (n) => { const a = []; for (let x = n; x && x !== rootN; x = x.parent) a.unshift(x.name); return a.join(' › '); };
-    const detach = (n) => { const i = n.parent.kids.indexOf(n); if (i >= 0) n.parent.kids.splice(i, 1); };
-    const move = (n, to) => { ops.push({ op: 'move', id: n.id, name: n.name, folder: n.folder, from: n.parent.id, to: to.id, path: path(n), dest: path(to) || this.FOLDER, key: K.get(n.id) }); detach(n); n.parent = to; to.kids.push(n); };
-    const trash = (n, why) => { ops.push({ op: 'trash', id: n.id, name: n.name, folder: n.folder, path: path(n), why }); detach(n); };
-    const kk = (A, B) => B.kids.some((b) => !b.folder && isK(b) && A.kids.some((x) => !x.folder && isK(x) && x.name === b.name));
-    const tidy = (F) => {
-      const groups = new Map();
-      for (const n of F.kids) { const g = (n.folder ? 'd|' : 'f|') + n.name; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(n); }
-      for (const g of groups.values()) {
-        if (g.length < 2) continue;
-        const ks = g.filter(isK), newest = g.slice().sort((a, b) => b.mod - a.mod)[0];
-        if (g[0].folder) {
-          const target = ks[0] || newest;
-          for (const b of g) {
-            if (b === target || isK(b)) continue; /* duas pastas em uso (ex.: notas diferentes com o mesmo título): ficam */
-            if (kk(target, b)) { kept.push(path(b)); continue; }
-            for (const c of b.kids.slice()) move(c, target);
-            trash(b, 'pasta repetida — o que tinha dentro foi para a outra "' + b.name + '"');
-          }
-        } else {
-          const keep = ks.length ? null : newest;
-          for (const b of g) if (!isK(b) && b !== keep) trash(b, ks.length ? 'cópia antiga (o app usa a outra)' : 'cópia mais antiga');
-        }
-      }
-      for (const n of F.kids.slice()) if (n.folder) tidy(n);
-    };
-    tidy(rootN);
-    return { ops, kept, scanned: seen };
-  },
-  async tidyRun(plan, onProg) {
-    const job = (async () => {
-      let i = 0;
-      for (const o of plan.ops) {
-        if (o.op === 'move') {
-          await this.api('PATCH', `https://www.googleapis.com/drive/v3/files/${o.id}?addParents=${o.to}&removeParents=${o.from}&fields=id`, { body: '{}', headers: { 'Content-Type': 'application/json' } });
-          if (o.key && Store.driveMap[o.key] && typeof Store.driveMap[o.key] === 'object') { Store.driveMap[o.key].parent = o.to; delete Store.driveMap[o.key].checked; }
-        } else await this.api('PATCH', `https://www.googleapis.com/drive/v3/files/${o.id}?fields=id`, { body: JSON.stringify({ trashed: true }), headers: { 'Content-Type': 'application/json' } });
-        onProg && onProg(++i, plan.ops.length);
-      }
-      await Store.saveDriveMap();
-      return i;
-    });
-    return navigator.locks ? navigator.locks.request('traco-drive', job) : job(); /* não roda junto com o backup */
-  },
+  /* "Arrumar o Drive": js/tidy.js (DriveTidy), desde a v2.32.0 */
   /* v1.11.4: os grupos de cores (presetGroups) vão no biblioteca.json com as bolinhas 'fade:<id>', mas a definição dos degradês
      (S.fades) não ia — no app restaurado (Traço Nativo) as bolinhas ficavam cinzas e sem toque. Agora vão juntas, e o app
      procura no Drive as definições que estão faltando. */
@@ -730,6 +675,7 @@ const Drive = {
         for (const f of uniq(await this.query(prop('ink')), await this.query(`name = 'rascunhos-erros.json'`))) { try { r.ink = (r.ink || 0) + await this.inkApply(await this.download(f, 'json')); } catch (e) { if (e.stopped) throw e; } }
       } catch (e) { if (e.stopped) throw e; console.warn('restaurar configurações', e); }
       if (!r.fail && !this.rpStop && Store.settings.cfgFresh) { delete Store.settings.cfgFresh; Store.saveSettings(); }
+      if (!r.fail && !this.rpStop && typeof DriveTidy !== 'undefined') try { r.phase = 'Reconhecendo as pastas do Drive'; r.name = ''; tick(); await DriveTidy.adopt(); } catch (e) { if (e.stopped) throw e; console.warn('pastas do Drive', e); } /* v2.32: o backup continua nas mesmas pastas */
       r.study = study; r.phase = 'Concluída'; r.name = ''; r.end = Date.now(); tick();
       this.lastRestore = { notes: noteFiles.length, blobs: blobs.length, fail: r.fail, lib: best, study }; /* v1.0.3: resumo para a mensagem */
       return r.notes;
