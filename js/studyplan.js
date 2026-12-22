@@ -149,7 +149,7 @@ const StudyPlan = {
   /* v2.14: também no item adiado (D = lista de adiamentos) e com a opção "Revisão geral" (com os flashcards, pelo RevPlan.recent) */
   endPop(anchor, t, f, fin, D) {
     const kind = D ? D[0].k : 'q', q = kind === 'q', rest = Math.round(D ? D.reduce((s, d) => s + Math.max(0, this.defRest(d) - this.dfrDone(d)), 0) : this.compRest(t, f)), pend = this.pending().length, eb = !!(typeof Tec !== 'undefined' ? Tec.errBookId() : Store.settings.tecErrNote && Store.heads[Store.settings.tecErrNote]), name = subjectOfNote('f:' + f).name, today = this.dk(t) === this.dk(Date.now());
-    const pick = (c, go) => { closePop(); if (D) this.setDfrEnd(D, true, c); else { this.setQEnd(t, f, true, 'q'); this.setComp(t, f, c); } fin(); if (go && today && typeof HomeTop !== 'undefined') HomeTop.go({ ...go, min: rest }, anchor.isConnected ? anchor : $('#homeCards .hc-plan')); };
+    const pick = (c, go) => { closePop(); if (D) this.setDfrEnd(D, true, c); else { this.setQEnd(t, f, true, 'q'); this.setComp(t, f, c); } fin(); if (go && today && typeof HomeTop !== 'undefined') HomeTop.go({ ...go, min: rest }, anchor.isConnected ? anchor : $('#today .td-list')); };
     const opt = (ic, b, s, fn, dis) => el('button', { class: 'pl-eopt', disabled: dis ? true : null, onclick: fn }, el('span', { class: 'pl-eic' }, ic), el('span', {}, el('b', {}, b), el('small', {}, s)));
     let fc = 0; try { if (typeof Cards !== 'undefined' && Cards.D) fc = Cards.dueCount(); } catch (_) {}
     const what = q ? 'questões' : kind === 'v' ? 'revisão' : 'estudo';

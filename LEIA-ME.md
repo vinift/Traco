@@ -153,6 +153,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.29.0
+- **Tela inicial nova, a "Hoje":** uma linha por matéria com os botões Estudar, Questões e Revisar, quanto falta no título ("3 horas para hoje") e uma barra com a cor de cada matéria. A próxima tarefa fica destacada; o que terminou vira "Feito" ✓.
+- **Cronômetro grande:** com o cronômetro em uso, ele toma o lugar do título, com um botão grande de pausar. O botão da matéria em andamento abre a nota de novo. Nas outras telas (Pastas, Relatório, IA) o tempo e o pausar ficam no topo.
+- **Opções raras no ⋮:** adiar (a matéria toda ou só uma parte), acabaram as questões, encerrar por hoje e desfazer. Ao adiar aparece "Desfazer" por alguns segundos.
+- **Topo só com ícones:** Hoje, Pastas, Relatório, IA e flashcards; à direita, cronômetro, busca e configurações. A lista lateral de pastas, as recentes, os marcadores e a lixeira ficaram dentro de Pastas.
+- **Embaixo:** continuar de onde parei, as 3 pastas usadas por último e Nova nota.
+- **Menos coisa na tela:** versão, APK e backup só aparecem quando há novidade ou erro. "Verificar atualização" está no topo das Configurações. O painel do cronômetro abre só com os controles (o resto fica em "Dia e metas"), e o temporizador ganhou "+5 min".
+
 ## Novidades da v2.28.4
 - **Voltar nos flashcards:** tocar em ↶ logo depois de responder (enquanto o cartão ainda saía da tela) não trazia o cartão de volta, e o voltar seguinte pulava um, mostrando cartões já feitos. Agora o voltar sempre traz o cartão anterior, na ordem.
 

@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.28.4',
+  version: '2.29.0',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -77,15 +77,15 @@ const App = {
     return this.openNote(id).finally(() => setTimeout(() => { try { localStorage.removeItem('traco-reopen-try'); } catch (_) {} }, 8000));
   },
   /* v0.24.7: lembra a pasta/visão da biblioteca antes de recarregar (atualização) e volta para ela depois */
-  keepPlace() { try { sessionStorage.setItem('traco-lib-place', JSON.stringify({ folder: Library.folder, view: Library.view })); } catch (_) {} },
+  keepPlace() { try { sessionStorage.setItem('traco-lib-place', JSON.stringify({ folder: Library.folder, view: Library.view, today: Library.today })); } catch (_) {} },
   restorePlace() {
     let p = null; try { p = JSON.parse(sessionStorage.getItem('traco-lib-place') || localStorage.getItem('traco-lib-place') || 'null'); sessionStorage.removeItem('traco-lib-place'); } catch (_) {} /* v0.29: também depois que o Android fecha o app */
     if (!p) return; Library.view = p.view && p.view !== 'recent' ? p.view : 'home';
-    Library.folder = p.folder && Store.folderChain(p.folder).length ? p.folder : null;
+    Library.folder = p.folder && Store.folderChain(p.folder).length ? p.folder : null; Library.today = p.today !== false && !Library.folder && Library.view === 'home';
   },
-  /* v1.89: confere em silêncio se há versão nova (ao abrir e a cada 30 min) — a pílula só fica em destaque quando há */
+  /* v1.89: confere em silêncio se há versão nova (ao abrir e a cada 10 min) — a pílula só fica em destaque quando há */
   async peekUpdate() {
-    if (!navigator.onLine || Date.now() - (this._peekT || 0) < 30 * 60000) return; this._peekT = Date.now();
+    if (!navigator.onLine || Date.now() - (this._peekT || 0) < 10 * 60000) return; this._peekT = Date.now();
     try { const r = await fetch('js/app.js?check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const m = (await r.text()).match(/version:\s*'([^']+)'/), v = m && m[1];
       const b = $('#btnUpdate'); if (!b || !v) return; const nw = cmpVersion(v, this.version) > 0; b.classList.toggle('has-upd', nw);
       const t = b.querySelector('.txt'); if (t) t.textContent = nw ? 'Atualizar' : 'Verificar atualização'; const u = $('#updVer'); if (u) u.textContent = 'v' + (nw ? v : this.version);
@@ -137,14 +137,13 @@ const App = {
     const nid = Editor.note && Editor.note.id, fromPlan = typeof HomeTop !== 'undefined' && HomeTop._fromPlan; if (typeof HomeTop !== 'undefined') HomeTop._fromPlan = false;
     try { await Editor.close(); } catch (e) { logError(e, 'fechar nota'); }
     finally { this._busy = false;
-      if (fromPlan && nid && Store.heads[nid]) { const sb = subjectOfNote(nid), fid = sb && !'_~?'.includes(sb.key[0]) && Store.folders.some((f) => f.id === sb.key) ? sb.key : Store.heads[nid].folderId; if (fid) { Library.folder = fid; Library.view = 'home'; Library.query = ''; const ls = $('#libSearch'); if (ls) ls.value = ''; } } /* v1.84: nota aberta pelo plano da tela inicial → volta na pasta da matéria */
+      if (fromPlan && nid && Store.heads[nid]) { const sb = subjectOfNote(nid), fid = sb && !'_~?'.includes(sb.key[0]) && Store.folders.some((f) => f.id === sb.key) ? sb.key : Store.heads[nid].folderId; if (fid) { Library._ft = Library.today ? fid : null; Library.today = false; Library.folder = fid; Library.view = 'home'; Library.query = ''; const ls = $('#libSearch'); if (ls) ls.value = ''; } } /* v1.84: nota aberta pelo plano da tela inicial → volta na pasta da matéria */
       Library.show(); if (typeof Tec !== 'undefined') Tec.bankBar(null); /* v1.26 */ this.unhold(); }
   },
   wire() {
     on(['btnNewNote2'], async () => { const n = await newNoteDialog(Library.folder); if (n) this.openNote(n.id); });
     on(['btnSettings'], () => openSettings());
-    on(['btnSideReport'], () => { if (typeof StudyReport !== 'undefined') StudyReport.open(); });
-    on(['btnSideCards'], () => { if (typeof AIHub !== 'undefined') AIHub.open(); else if (typeof Cards !== 'undefined') Cards.open(); }); /* v2.0; v2.2: aba IA */ /* v1.89: relatório na barra lateral */
+    on(['btnLibTimer'], (e) => StudyTimer.st && StudyTimer.open(e.currentTarget)); /* v2.29: cronômetro parado = só o relógio no topo; abas em Today.wire */
     /* v0.38.1: botões "Recentes" e "Estudo" saíram da barra lateral (Notas recentes + cartão Estudo de hoje) */
     on(['btnEdSettings'], (e) => NoteMenu.open(e.currentTarget));
     on(['btnUpdate'], (e) => this.checkUpdate(e.currentTarget));

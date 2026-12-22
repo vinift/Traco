@@ -301,7 +301,7 @@ const RevPlan = {
     const render = () => {
       body.innerHTML = '';
       if (!S.length) return body.append(el('p', { class: 'tm-hint rp-empty' }, 'Nenhuma matéria estudada ontem nem hoje (com tempo no cronômetro ou questões respondidas).'));
-      body.append(el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `${S.length} ${S.length === 1 ? 'matéria' : 'matérias'} de ontem e hoje`), el('small', {}, 'Releia os temas em que você mais errou. Os flashcards ficam no 🃏 da tela inicial; as questões erradas, no tempo de erros (📕 caderno de erros).'))));
+      body.append(el('div', { class: 'rp-fcb' }, el('div', {}, el('b', {}, `${S.length} ${S.length === 1 ? 'matéria' : 'matérias'} de ontem e hoje`), el('small', {}, 'Releia os temas em que você mais errou. Os flashcards ficam em Cartões, na tela Hoje; as questões erradas, no tempo de erros (📕 caderno de erros).'))));
       for (const o of S) {
         const sk = o.sb.key, act = R.filter((x) => x.subj.key === sk), has = this.real(o.sb) && this.materialIds(sk).length > 0, rd = has && this.ready(sk), I = rd ? this._idx.get(sk) : null;
         if (has && !rd && !this._bld.has(sk)) this.build(sk).then(() => page && render()).catch((e) => logError(e, 'material da revisão'));

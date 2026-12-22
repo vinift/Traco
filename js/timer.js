@@ -241,7 +241,7 @@ const StudyTimer = {
   /* fim do temporizador ou de uma fase do Pomodoro (endT = quando acabou de verdade, pode ser no passado) */
   phaseEnd(endT, skipped) {
     const s = this.st, P = s.pomo; this.closeAway(Math.max(endT, s.awayAt || 0)); this.boundary(endT);
-    if (s.mode === 'countdown') { s.running = false; s.acc = 0; s.target = s.cdMin * 60000; this.save(); this.alert('Tempo esgotado! ' + this.fmtDur(s.cdMin * 60000) + ' de estudo', endT, skipped); this.paint(); this.renderPanel(); return; }
+    if (s.mode === 'countdown') { const tgt = s.target; s.running = false; s.acc = 0; s.target = s.cdMin * 60000; this.save(); this.alert('Tempo esgotado! ' + this.fmtDur(tgt) + ' de estudo', endT, skipped); this.paint(); this.renderPanel(); return; }
     if (s.phase === 'focus') { // foco acabou: a pausa começa sozinha
       s.cycle++; s.phase = s.cycle % P.every === 0 ? 'long' : 'short'; this.resetPhase(); s.running = true; s.runStart = endT; s.segStart = endT;
       this.alert(`Foco concluído (${s.cycle}º). Pausa ${s.phase === 'long' ? 'longa ' : ''}de ${s.phase === 'long' ? P.long : P.short} min`, endT, skipped);
@@ -306,10 +306,10 @@ const StudyTimer = {
       pp.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (performance.now() - done > 700) act(); });
   },
   /* v2.3.5: cronômetro + pausar/continuar para páginas inteiras (flashcards). Sempre visível: parado mostra "Cronômetro" e ▶ (iniciar). */
-  widget() {
+  widget(live) { /* live = só aparece com o cronômetro em uso (relatório e IA) */
     const pill = el('span', { class: 'timer-pill tm-dyn tm-click' }), pp = el('button', { class: 'tm-pp tm-ppb', type: 'button' });
     pill.addEventListener('click', (e) => { e.stopPropagation(); this.open(pill); }); this.bindPP(pp);
-    const w = el('span', { class: 'tm-wid' }, pill, pp); if (this.st) { pill._k = pp._k = null; setTimeout(() => this.paint(), 0); } return w;
+    const w = el('span', { class: 'tm-wid' + (live ? ' lv' : '') }, pill, pp); if (this.st) { pill._k = pp._k = null; setTimeout(() => this.paint(), 0); } return w;
   },
 
   paint() {
@@ -330,13 +330,14 @@ const StudyTimer = {
       pp.classList.toggle('hidden', !show); pp.classList.toggle('goal', !!(show && this.goalHit())); if (show) this.placePP(); const k = show ? (s.running ? 'r' : 'p') : ''; if (pp._k !== k) { pp._k = k; pp.classList.toggle('paused', !s.running);
       pp.innerHTML = s.running ? '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="5" width="4.2" height="14" rx="1.3" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3" fill="currentColor"/></svg>' : '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l10.6-6.8a1 1 0 0 0 0-1.72L9.5 4.34A1 1 0 0 0 8 5.2Z" fill="currentColor"/></svg>';
       pp.title = s.running ? 'Pausar' : 'Continuar'; } }
+    const lib = document.getElementById('library'); if (lib) lib.classList.toggle('tm-live', show); if (typeof Today !== 'undefined') Today.tick(); /* v2.29 */
     const ct = document.querySelector('.ch-title'); if (ct) ct.classList.toggle('has-timer', show);
     if (typeof QuizPad !== 'undefined') QuizPad.sync();
     if (this.pop && this.pop.isConnected) { const b = this.pop.querySelector('.tm-big'); if (b) b.textContent = txt; this.paintRing(); const st = this.pop.querySelector('.tm-stats'); if (st && (!this._statT || Date.now() - this._statT > 15000)) { this._statT = Date.now(); st.replaceWith(this.statsEl()); } }
   },
 
   /* ---------- painel ---------- */
-  open(anchor) { this._statSel = null; /* v1.42.9: abre sempre no dia de hoje */ const box = el('div', { class: 'tm-pop' }); this.pop = box; this.renderPanel(true); openPop(anchor, box, { onClose: () => { if (this.pop === box) this.pop = null; } }); this.pop = box; this.fitPop(); },
+  open(anchor) { this._statSel = null; this._dayOpen = false; /* v1.42.9: abre sempre no dia de hoje */ const box = el('div', { class: 'tm-pop' }); this.pop = box; this.renderPanel(true); openPop(anchor, box, { onClose: () => { if (this.pop === box) this.pop = null; } }); this.pop = box; this.fitPop(); },
   /* mantém o painel dentro da tela (largura e altura) */
   fitPop() {
     const box = this.pop, pop = box && box.closest('.pop'); if (!pop) return;
@@ -378,6 +379,7 @@ const StudyTimer = {
       ring, subjBtn, subjList, noSubj ? el('p', { class: 'tm-hint tm-away' }, 'Sem matéria: este tempo não entra no relatório. Escolha uma matéria acima.') : null,
       el('div', { class: 'tm-ctrl' },
         s.running ? btn('Pausar', () => this.pause()) : btn(s.acc > 0 ? 'Continuar' : 'Iniciar', () => this.start(), 'primary'),
+        s.mode === 'countdown' && !this.idle() ? btn('+5 min', () => { s.target += 300000; this.save(); this.paint(); this.renderPanel(); }) : null, /* v2.29 */
         !this.idle() ? btn(s.mode === 'pomodoro' ? 'Parar' : 'Zerar', () => this.reset()) : null,
         s.mode === 'pomodoro' && !this.idle() ? btn(s.phase === 'focus' ? 'Pular para a pausa' : 'Pular pausa', () => this.skip()) : null),
     ];
@@ -397,7 +399,9 @@ const StudyTimer = {
       colB.push(el('label', { class: 'tm-sys' }, cb, el('span', {}, 'Avisar pelas notificações do tablet', el('small', {}, perm === 'denied' ? 'bloqueadas no Android — libere em Apps → Traço → Notificações' : 'tempo na tela de bloqueio e alarme ao terminar'))));
     }
     /* v0.43.1: duas colunas (controles | números) e altura limitada à tela — antes a parte de baixo saía da tela */
-    box.innerHTML = ''; box.append(el('div', { class: 'tm-colA' }, ...colA.filter(Boolean)), el('div', { class: 'tm-colB' }, ...colB.filter(Boolean))); this.paintRing(); this.fitPop();
+    /* v2.29: abre só com os controles; meta do dia, plano, gráfico e avisos ficam atrás de "Dia e metas" */
+    colA.push(el('button', { class: 'tm-dayb' + (this._dayOpen ? ' open' : ''), onclick: () => { this._dayOpen = !this._dayOpen; this.renderPanel(); } }, 'Dia e metas', iconEl('chevRight')));
+    box.classList.toggle('one', !this._dayOpen); box.innerHTML = ''; box.append(el('div', { class: 'tm-colA' }, ...colA.filter(Boolean)), this._dayOpen ? el('div', { class: 'tm-colB' }, ...colB.filter(Boolean)) : ''); this.paintRing(); this.fitPop();
   },
   /* tempo registrado num dia (sessões + trecho em andamento) */
   dayMs(t = Date.now()) { const d = new Date(t); d.setHours(0, 0, 0, 0); const a = d.getTime(), b = a + 86400000; let v = 0; for (const x of this.allSess()) if (StudyReport.countable(x)) v += Math.max(0, Math.min(b, x.e) - Math.max(a, x.s)); return v; },

@@ -255,7 +255,7 @@ const StudyReport = {
       try { if (T.st && T.st.running) T.boundary(Date.now()); await new Promise((r) => setTimeout(r, 120)); const l = await DB.get('meta', 'studyLog'); if (l && l.days) { T.log = l; T.migrate(); } } catch (e) { console.warn('relatório', e); }
       render(); reload.classList.remove('spin'); toast('Relatório atualizado', 1500);
     } }, iconEl('refresh'), el('span', {}, 'Recarregar'));
-    const page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Relatório de estudo'), units, nav, reload), tabs, body);
+    const page = el('div', { class: 'settings-page rp-page' }, el('header', { class: 'sp-head rp-head' }, back, el('h1', {}, 'Relatório de estudo'), units, nav, reload, T.widget(true)), tabs, body);
     const TABS = [['geral', 'Visão geral'], ['cal', 'Calendário'], ['subj', 'Matérias'], ['quest', 'Questões'], ['rev', 'Revisão'], ['hours', 'Horários'], ['sess', 'Sessões'], ['notes', 'Notas']];
     const render = () => {
       const r = this.range();

@@ -259,7 +259,7 @@ const AIHub = {
         el('div', { class: 'aih-btns' }, el('button', { class: 'btn ghost', onclick: () => Cards.help() }, '❓ Passo a passo'))));
       body.innerHTML = ''; body.append(...parts);
     };
-    const page = el('div', { class: 'settings-page fc-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, '🤖 IA'), gear), body);
+    const page = el('div', { class: 'settings-page fc-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, '🤖 IA'), typeof StudyTimer !== 'undefined' ? StudyTimer.widget(true) : null, gear), body);
     this._page = page; this._render = render; document.body.append(page); render();
   },
   refresh() { if (this._page && this._page.isConnected && this._render) this._render(); },

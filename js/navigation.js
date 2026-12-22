@@ -135,9 +135,11 @@ const Nav = {
     }
     const L = Library;
     if (L.selecting) { L.selecting = false; L.selected.clear(); L.render(); return true; }
-    if (L.query) { L.query = ''; $('#libSearch').value = ''; L.render(); return true; }
+    if (L.query || $('.lib-top .search.open')) { L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); $('#libSearch').blur(); L.render(); return true; }
+    if (L.folder && L.folder === L._ft) { L._ft = null; L.folder = null; L.today = true; L.render(); return true; } /* v2.29 */
     if (L.folder) { const f = Store.folders.find((x) => x.id === L.folder); L.folder = (f && f.parentId) || null; L.render(); return true; }
     if (L.view !== 'home') { L.view = 'home'; L.render(); return true; }
+    if (!L.today) { L.today = true; L.render(); return true; } /* v2.29: Pastas → Hoje */
     return false;
   },
 };
