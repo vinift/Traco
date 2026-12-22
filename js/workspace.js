@@ -527,7 +527,7 @@ const Focus = {
   /* caneta encostou: esconde as barras (se a opção estiver ligada); voltam ~1,5 s depois de parar */
   /* v2.24.0 (pedido 17/12): a caneta encostou → entra na tela cheia e FICA; sai só com um toque de dedo no topo, onde ficam as barras (initTopTap).
      Antes: as barras do topo sumiam (.writing) e voltavam sozinhas depois de S.writeHideSec s; tela cheia era um modo à parte (botão/toque duplo). */
-  writing() { if (Store.settings.hideWhileWriting === false || this.on) return; this.toggle(true); },
+  writing() { if (Store.settings.hideWhileWriting === false || this.on || (typeof TecUI !== 'undefined' && TecUI.onUi)) return; /* v2.35.0: a caneta tocando num botão do caderno não é escrever */ this.toggle(true); },
   writingEnd() {},
 };
 /* v1.77.5: tom do vidro das barras (S.glassTone) — opacidade do fundo das barras */

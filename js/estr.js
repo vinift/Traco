@@ -199,7 +199,7 @@ const Estr = {
       const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, order: Tec.ordOf(T) });
       const fz = (fora ? ` · ${fora} já ${fora > 1 ? 'feitas' : 'feita'} na aula ficaram de fora` : '') + (resp ? ` · ${resp} já ${resp > 1 ? 'respondidas' : 'respondida'} não ${resp > 1 ? 'vieram' : 'veio'}` : '');
       if (r.empty) { H.close(); toast('Nenhuma questão nova: as dessas aulas já estão no caderno, já foram respondidas' + (fora || resp ? ' ou você já fez' : ''), 4000); return; }
-      H.ok(`📘 ${r.novas} questões das aulas · ${r.R.n} no caderno${fz}${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`);
+      H.ok(`${r.novas} questões das aulas · ${r.R.n} no caderno${fz}${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`);
     } catch (e) { logError(e, 'questões das aulas'); H.fail('Não deu para trazer as questões: ' + e.message); }
     finally { Tec._mounting = false; Tec._H = null; }
   },
@@ -212,15 +212,10 @@ const Estr = {
     return this.add(note, [lesson.id], f);
   },
   /* ===== comentário do professor: recorte das páginas da aula, como imagem embaixo da questão (tocar fecha). Não entra no desfazer. */
-  /* v1.88: a pílula 💬 mostra se o comentário está aberto */
-  cmPill(note, num) { if (typeof Tec === 'undefined' || !Tec.cmLook) return; const on = this.cmEls(note, num).length > 0, open = typeof Editor !== 'undefined' && Editor.note === note; let ch = 0;
-    for (const p of note.pages) for (const e of [...p.elements]) { if (e.tqc == null || String(e.tqc) !== String(num)) continue; const L = Tec.cmLook(on, e); if (e.text === L.text && e.bg === L.bg) continue;
-      const n2 = { ...e, ...L }; if (open) Editor.recReplace(p, e, n2); else { const i = p.elements.indexOf(e); if (i >= 0) p.elements[i] = n2; } ch = 1; }
-    if (ch && open) { const op = Editor.curOp; Editor.opCommit(); const U = Editor.undoStack; if (op && U[U.length - 1] === op) U.pop(); Editor.markChanged(); Editor.requestRender(); } },
   cmEls(note, num) { const out = []; for (const p of note.pages) for (const e of p.elements) if (e.tqk != null && String(e.tqk) === String(num)) out.push([p, e]); return out; },
   closeCm(note, num) { const H = this.cmEls(note, num); if (!H.length) return false;
-    const P = H[0][0]; if (typeof Tec !== 'undefined' && Tec.rollPage(note, P)) { Tec.rollSet(note, P, 0, P.xs || 0, [], H.map((h) => h[1]), Editor.note !== note); for (const [, e] of H) this.dropBlob(e.blobId); this.cmPill(note, num); return true; } /* v1.84: a folha encolhe */
-    this.apply(note, [], H); for (const [, e] of H) this.dropBlob(e.blobId); this.cmPill(note, num); return true; },
+    const P = H[0][0]; if (typeof Tec !== 'undefined' && Tec.rollPage(note, P)) { Tec.rollSet(note, P, 0, P.xs || 0, [], H.map((h) => h[1]), Editor.note !== note); for (const [, e] of H) this.dropBlob(e.blobId); return true; } /* v1.84: a folha encolhe */
+    this.apply(note, [], H); for (const [, e] of H) this.dropBlob(e.blobId); return true; },
   /* mexe nos itens sem passo no desfazer (como as marcas do TEC) */
   apply(note, adds, rms) { const open = typeof Editor !== 'undefined' && Editor.note === note;
     for (const [p, e] of rms) { if (open) Editor.recRemove(p, e); else { const i = p.elements.indexOf(e); if (i >= 0) p.elements.splice(i, 1); } }
@@ -258,8 +253,8 @@ const Estr = {
       this._cmBusy = true; const H = Progress.open('Recortando o comentário da aula', { phase: 'Questão ' + num }); /* v2.7.0 */
       try { const L = await this.cmPieces(note, q); H.close(); if (Editor.note !== note || !L) return; const P = G0.pg0; let y = P.pdfH + 4; const els = [];
         for (const x of L) { const bid = await Store.putBlob(x.b); els.push({ id: uid(), type: 'image', x: G0.X, y, w: G0.W, h: x.h, blobId: bid, tqk: num, ...(L.length === 1 ? { frame: { color: '#f5b544', w: 1.2, r: 8, pad: 0 } } : {}) }); y += x.h; }
-        Tec.rollSet(note, P, Math.ceil(y - P.pdfH + 8), P.xs || 0, els, []); this.cmPill(note, num);
-        hint('estrcm', 'Comentário do professor recortado da aula, embaixo da questão. Toque em 💬 para fechar.');
+        Tec.rollSet(note, P, Math.ceil(y - P.pdfH + 8), P.xs || 0, els, []);
+        hint('estrcm', 'Comentário do professor recortado da aula, embaixo da questão. Toque em Comentário para fechar.');
       } catch (e) { logError(e, 'comentário'); H.fail('Não deu para mostrar o comentário: ' + e.message); }
       finally { this._cmBusy = false; }
       return;
@@ -284,8 +279,8 @@ const Estr = {
         const blob = await new Promise((r) => c2.toBlob(r, 'image/jpeg', 0.86)), bid = await Store.putBlob(blob);
         els.push([P, { id: uid(), type: 'image', x: X, y, w: W, h: take * f, blobId: bid, tqk: num, frame: { color: '#f5b544', w: 1.2, r: 8, pad: 0 } }]); done += take; pi++; y = 12; }
       if (Editor.note !== note) { for (const [, e] of els) this.dropBlob(e.blobId); return; }
-      this.apply(note, els, []); this.cmPill(note, num);
-      hint('estrcm', 'Comentário do professor recortado da aula. Toque nele (ou em 💬) para fechar.');
+      this.apply(note, els, []);
+      hint('estrcm', 'Comentário do professor recortado da aula. Toque nele para fechar.');
     } catch (e) { logError(e, 'comentário'); toast('Não deu para mostrar o comentário: ' + e.message, 4000); }
     finally { this._cmBusy = false; }
   },

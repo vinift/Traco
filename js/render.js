@@ -106,6 +106,7 @@ function drawElement(ctx, e) {
     ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
     for (const [k, w] of [[0.3, 0.6], [0.5, 0.6], [0.7, 0.36]]) { ctx.moveTo(x + F * 0.2, y + F * k); ctx.lineTo(x + F * (0.2 + w), y + F * k); }
     ctx.stroke();
+  } else if (e.type === 'text' && e.tw) { if (typeof TecUI !== 'undefined') TecUI.paint(ctx, e); /* v2.35.0: cartão e resposta dos cadernos */
   } else if (e.type === 'text') {
     const L = layoutText(e);
     let tx = e.x, ty = e.y;
@@ -173,14 +174,12 @@ function drawPageContent(ctx, note, page, vis, z, opts = {}) {
   }
 }
 
-/* v1.84: parte de baixo da folha da questão (rolo contínuo): rascunho quadriculado com borda tracejada e cantos redondos */
+/* v1.84: parte de baixo da folha da questão (rolo contínuo): rascunho quadriculado */
 function drawRollExt(ctx, note, page, ph, pw, vis, z, dpr) {
   const y0 = ph + (page.xc || 0), h = page.h - y0; if (h < 4) return;
-  const x0 = 14, w = pw - 28, top = y0 + 4, hh = h - 12; if (hh < 8) return;
-  ctx.save(); ctx.beginPath(); ctx.roundRect(x0, top, w, hh, 10); ctx.clip();
-  ctx.fillStyle = '#fcfcfe'; ctx.fillRect(x0, top, w, hh);
-  drawTemplate(ctx, scratchTpl(note), vis, z, true, page.w, page.h, dpr); ctx.restore();
-  ctx.save(); ctx.strokeStyle = 'rgba(148,163,184,.75)'; ctx.lineWidth = Math.max(1 / z, 0.9); ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.roundRect(x0, top, w, hh, 10); ctx.stroke(); ctx.restore();
+  /* v2.35.0: grade na largura toda, sem borda */
+  ctx.save(); ctx.beginPath(); ctx.rect(0, y0, pw, h); ctx.clip(); ctx.fillStyle = '#fdfdfb'; ctx.fillRect(0, y0, pw, h); drawTemplate(ctx, scratchTpl(note), vis, z, true, page.w, page.h, dpr);
+  ctx.fillStyle = '#dfe5e8'; ctx.fillRect(0, y0, pw, Math.max(1 / z, 0.8)); ctx.restore();
 }
 
 /* Renderiza uma página isolada num canvas (miniaturas, exportação) */

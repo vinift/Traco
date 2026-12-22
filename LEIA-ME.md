@@ -153,6 +153,18 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.35.0
+
+- **Caderno de questões novo.** Folha contínua, sem caixas nem emojis: assunto e prova no alto, Certo e Errado grandes, e à direita Termos (só o ícone), Dúvida e Rascunho. Depois de responder, o resultado aparece embaixo com o gabarito, quando a questão volta, o Comentário da aula e o Refazer (só o ícone, com "Desfazer").
+- **Enunciado preso no alto.** Com o rascunho aberto, quando o enunciado sai da tela ele fica num cartão no alto, com Certo e Errado juntos. Puxe a barrinha para mostrar mais, toque na seta para ver inteiro ou no alfinete para soltar.
+- **O rascunho cresce sozinho** quando a escrita chega perto do fim.
+- **Dividir com uma alça**: nas questões de mesmo enunciado, a linha já aparece e você arrasta para o lugar. Os itens viraram abas, com certo, errado ou dúvida em cada uma.
+- **Segure Certo ou Errado** para responder com dúvida de uma vez. Os motivos da dúvida ficam embaixo da questão, sem janela.
+- **Pílula "2 de 60"** embaixo, à direita: setas para andar e uma barra com as certas, erradas e com dúvida. Toque nela para abrir Questões (com filtros), Resumo (acertos por assunto) e Montar.
+- **Montar** junta num lugar só o que estava espalhado: quais questões, ordem, juntar enunciados iguais e trazer mais questões.
+- **Caderno de erros** no mesmo desenho, com quantas faltam para hoje, o tempo no seu ritmo e as matérias no alto.
+- Os cadernos que você já tem se refazem uma vez ao abrir, com respostas, dúvidas e escrita no lugar.
+
 ## Novidades da v2.34.0
 
 - **Cronômetro que cresce da pílula.** Toque no tempo (na nota ou no Hoje) e o cartão abre dali mesmo: matéria em cima, tempo grande, iniciar e pausar, o que você está fazendo (Estudo, Questões, Erros, Revisão), quanto falta para a meta do dia e os três modos. No temporizador, arraste o próprio tempo para os lados. "Zerar" tem "Desfazer". Toque fora e ele volta para a pílula.
