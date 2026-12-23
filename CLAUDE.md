@@ -9,7 +9,7 @@ Este arquivo é o caderno de bordo: só o essencial. O detalhe de cada parte fic
 ## 1. Começando numa sessão nova
 
 1. `git fetch origin main && git log --oneline -5 origin/main`: veja a versão atual (também em `js/app.js` → `version`). Trabalhe a partir da `main` mais recente.
-2. Se o ambiente exigir um branch de trabalho da sessão (`claude/...`), commite nele e, quando o usuário autorizar, publique na `main` (`git push origin HEAD:main`). Se a `main` andou na frente: `git fetch` + merge antes de publicar (nunca force-push). Não crie pull requests.
+2. Se o ambiente exigir um branch de trabalho da sessão (`claude/...`), commite nele e, quando o usuário autorizar (só documentação não precisa), publique na `main` (`git push origin HEAD:main`). Se a `main` andou na frente: `git fetch` + merge antes de publicar (nunca force-push). Não crie pull requests.
 3. Se o GitHub recusar o push: a conta da sessão precisa do GitHub conectado com acesso a `vinift/Traco` (claude.ai → Configurações → Conectores / app do Claude no GitHub).
 4. `HISTORICO.md` (uma linha por versão): **NUNCA leia inteiro** (~390 KB). `grep -n` pela versão ou função antes de mexer numa parte. Várias decisões foram ida-e-volta (zoom, memória, palma, rolagem, caderno do TEC) e não se desfazem sem perguntar.
 5. **Pendências** (só trabalho realmente aberto; ver regra "testes" na seção 2):
@@ -21,7 +21,7 @@ Este arquivo é o caderno de bordo: só o essencial. O detalhe de cada parte fic
 ## 2. Como trabalhar com o Vinicius
 
 - **Responda sempre em português (pt-BR).** Ele é destro, estuda (informática, redes, concurso de Agente da PF) e usa o app todo dia no Pad 7.
-- **Publicar:** PERGUNTE antes de publicar na `main` (cada publicação gasta crédito). Salvar no branch da sessão sem publicar é ok. Não publique ajustes pequenos em versão nova enquanto houver mais no mesmo assunto: junte.
+- **Publicar:** registro só de documentação (CLAUDE.md, `docs/`, HISTORICO, skills) vai direto para a `main`, sem perguntar (23/12/2026). Mudança de fato no app: PERGUNTE antes de publicar na `main` (ele pode querer juntar mais coisas, e cada publicação gasta crédito). Salvar no branch da sessão sem publicar é ok. Não publique ajustes pequenos em versão nova enquanto houver mais no mesmo assunto: junte.
 - **Vários pedidos seguidos:** faça todos e publique UMA vez no final.
 - **APK:** se a publicação gera APK novo (mexeu em `android/**`), diga no relatório o número (`gh api repos/vinift/Traco/releases?per_page=1 --jq '.[0].tag_name'` depois do CI; no app aparece `TracoNativo/1.0.<run>`).
 - **Testes (17/12/2026):** NÃO peça a ele para confirmar testes nem liste "falta o usuário testar" como pendência. Se ele não relatou problema depois de uma versão, está resolvido. Ele avisa quando algo dá errado.
