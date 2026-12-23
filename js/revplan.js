@@ -255,7 +255,7 @@ const RevPlan = {
   /* abre a página do material com os trechos marcados */
   async goPage(I, p) {
     const h = this.hits(I, p); if (!Store.heads[p.note]) return toast('Essa nota não existe mais', 2000);
-    try { if (!Editor.note || Editor.note.id !== p.note) await App.openNote(p.note); const i = Editor.note.pages.findIndex((x) => x.id === p.pid); if (i < 0) return;
+    try { if (!Editor.note || Editor.note.id !== p.note) { await App.openNote(p.note); Editor.peek(); } const i = Editor.note.pages.findIndex((x) => x.id === p.pid); if (i < 0) return;
       setTimeout(() => { if (h.rects.length) Editor.flashRects(i, h.rects, true, 'keep'); else Editor.goToPage(i); }, 80); } catch (e) { logError(e, 'plano de revisão'); }
   },
   /* v2.0.5: "revisar as matérias que vi ontem e hoje": matérias com tempo de estudo (sessões) ou questões respondidas desde ontem 0h.

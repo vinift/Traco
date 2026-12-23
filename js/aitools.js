@@ -167,7 +167,7 @@ const AITools = {
       card.append(el('div', { class: 'aiq-t' }, it.afirmacao));
       const g = /^C/i.test(it.gabarito) ? 'C' : 'E';
       if (shown) { const right = shown === g; card.append(...[el('div', { class: 'aiq-r ' + (right ? 'ok' : 'no') }, el('b', {}, (right ? 'Acertou' : 'Errou') + `, gabarito ${g === 'C' ? 'CERTO' : 'ERRADO'}`), el('p', {}, it.explicacao || '')),
-        it.k ? el('button', { class: 'btn ghost', onclick: () => { const [, nid, pid] = String(it.k).split(':'); if (!Store.heads[nid]) return toast('A nota não existe mais', 1800); App.openNote(nid).then(() => { const k2 = Editor.note ? Editor.note.pages.findIndex((p) => p.id === pid) : -1; if (k2 >= 0) Editor.goToPage(k2); }); } }, 'Ver na nota') : null].filter(Boolean));
+        it.k ? el('button', { class: 'btn ghost', onclick: () => { const [, nid, pid] = String(it.k).split(':'); if (!Store.heads[nid]) return toast('A nota não existe mais', 1800); App.openNote(nid).then(() => { Editor.peek(); const k2 = Editor.note ? Editor.note.pages.findIndex((p) => p.id === pid) : -1; if (k2 >= 0) Editor.goToPage(k2); }); } }, 'Ver na nota') : null].filter(Boolean));
         foot.append(el('button', { class: 'btn primary', onclick: () => { i++; paint(); } }, i + 1 < Q.itens.length ? 'Próximo' : 'Ver resultado')); }
       else foot.append(el('button', { class: 'aiq-b c', onclick: () => { if (g === 'C') ok++; ans.push('C'); paint('C'); } }, 'Certo'), el('button', { class: 'aiq-b e', onclick: () => { if (g === 'E') ok++; ans.push('E'); paint('E'); } }, 'Errado'));
     };

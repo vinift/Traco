@@ -75,6 +75,15 @@ const BugRec = {
     document.addEventListener('touchend', (e) => { if (e.touches.length || !f) return; const g = f; f = null; if (g.ok && performance.now() - g.t < 800) this.capture('4 dedos'); }, op);
     document.addEventListener('touchcancel', () => { f = null; }, op);
   },
+  /* v2.40.6: caderno de questões — o que está na tela e de onde veio cada uma, para achar a questão no PDF original sem depender do print */
+  questoes() {
+    try { const n = Editor.note, T = n && n.tec; if (!T || !T.q || typeof Tec === 'undefined') return undefined; const src = Tec.srcOfQ(T), z = Editor.cam.z, y0 = Editor.cam.y, y1 = y0 + Editor.H / z, out = [];
+      n.pages.forEach((p, i) => { const o = Editor.layout[i]; if (!o || !p.pdf || o.y + p.h < y0 || o.y > y1) return; const idx = p.pdf.index;
+        let nums = T.roll && T.built ? [Tec.rollNum(n, p)] : Object.keys(T.q).filter((k) => (T.q[k].top || T.q[k].nr || [])[0] === idx);
+        for (const k of nums) { const q = k && T.q[k]; if (!q) continue; const S = (T.srcs || [])[src[k] ?? q.src], V = ((T.vis || {})[(q.top || [])[0]] || []).map((v) => [v[1] + 1, Math.round(v[2]), Math.round(v[3])]);
+          out.push({ num: k, id: q.id, assunto: q.ass, banca: q.banca, gabarito: (T.gab || {})[k] ?? null, resposta: T.ans && T.ans[k] ? T.ans[k].a : null, noOriginal: q.on || null, pdf: S ? S.name : null, aula: S && S.kind === 'estr' ? S.note : undefined, recortes: V /* [página do PDF original, de, até] */, grupo: q.gid || undefined, tela: [Math.round((o.y - y0) * z), Math.round((o.y + p.h - y0) * z)] }); } });
+      return { caderno: n.title, total: Object.keys(T.q).length, naTela: out }; } catch (e) { return { erro: String(e.message || e) }; }
+  },
   state() {
     const S = Store.settings, E = typeof Editor !== 'undefined' ? Editor : null, n = E && E.note, m = this.canvasMB(), mm = (q) => { try { return matchMedia(q).matches; } catch (_) { return null; } };
     return {
@@ -82,6 +91,7 @@ const BugRec = {
       tela: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, vv: window.visualViewport ? [Math.round(visualViewport.width), Math.round(visualViewport.height)] : null, modo: mm('(display-mode: fullscreen)') ? 'fullscreen' : mm('(display-mode: standalone)') ? 'standalone' : 'browser', safe: ['--sat', '--sar', '--sab', '--sal'].map((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim()) },
       nota: n ? { paginas: n.pages.length, pagina: E.currentPageIndex ? E.currentPageIndex() + 1 : null, modo: n.mode || 'pages', elementos: n.pages.reduce((a, p) => a + ((p.elements && p.elements.length) || 0), 0), pdf: n.pages.some((p) => !!p.pdf) } : null,
       editor: E && n ? { z: E.cam.z, cam: [Math.round(E.cam.x), Math.round(E.cam.y)], ferramenta: E.tool, classes: document.getElementById('editor').className, blocos: E.tiles ? E.tiles.size : null, dividida: !!(S.split && S.split.id) } : null,
+      questoes: E ? this.questoes() : undefined,
       memoria: Object.assign(m, { android: this.nmem(), paginaNativa: typeof NatPage !== 'undefined' && NatPage.on() ? Object.assign(NatPage.stat() || {}, { enviados: NatPage.sent, fila: NatPage._sq.length, apagar: NatPage._fq.length, nivelAtual: Editor._curLvl, reserva: Editor._fbLvl, afastado: Editor._ovLvl, completo: !!Editor._curDone }) : undefined, telasPerdidas: this.lostN, telasVoltaram: this.restoredN, canvases: document.querySelectorAll('canvas').length }), nos: document.getElementsByTagName('*').length, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, barras: this.bars(),
       config: { zoomQuality: S.zoomQuality || 'eco', barSize: S.barSize, barScale: S.barScale, hideWhileWriting: S.hideWhileWriting !== false, writeHideSec: S.writeHideSec, lowLatency: !!S.lowLatency, palmGuard: S.palmGuard, palmSize: S.palmSize, palmZone: S.palmZone, hand: S.hand, theme: S.theme },
       erros: typeof readErrors === 'function' ? readErrors().slice(-10) : [],

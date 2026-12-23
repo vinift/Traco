@@ -110,7 +110,7 @@ const AIHub = {
         else if (sb && typeof RevPlan !== 'undefined') { o.go = () => RevPlan.open(sb.key); }
         const dn = (C.done || {})[id]; o.on = dn != null ? !!dn : o.auto; return o; }) }; });
   },
-  async toPage(nid, pid) { await App.openNote(nid); const i = Editor.note ? Editor.note.pages.findIndex((p) => p.id === pid) : -1; if (i >= 0) Editor.goToPage(i); },
+  async toPage(nid, pid) { await App.openNote(nid); Editor.peek(); const i = Editor.note ? Editor.note.pages.findIndex((p) => p.id === pid) : -1; if (i >= 0) Editor.goToPage(i); },
   tag(sb) { if (!sb) return ''; try { const q = Report.acc().map.get(sb.key), w = typeof PFoco !== 'undefined' ? PFoco.folderW(sb.name) : null; return [q && q.n >= 5 ? q.p + '% de acerto' : '', w != null && RL_CAI[w] ? RL_CAI[w] : ''].filter(Boolean).join(', '); } catch (_) { return ''; } },
   /* dia do plano da resposta → data (contada do dia em que ela chegou) */
   dayOf(lab, at) {

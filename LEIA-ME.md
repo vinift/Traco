@@ -153,6 +153,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.40.6
+
+- **Questões da aula incompletas agora vêm inteiras.** Quando a lista do fim da aula traz a questão sem o final, o app usa a versão comentada, que tem tudo. Os cadernos com aula se atualizam uma vez, ao abrir, com as mesmas questões e respostas.
+- **O caderno refeito ao sair abre na primeira questão por fazer.**
+- **Olhar uma nota pelo flashcard não muda mais o lugar dela.** Na próxima vez ela abre na última página escrita. Vale também para revisão, orientação da IA e resultado da busca. Se você escrever algo nessa visita, ela volta onde você escreveu.
+- **Relatório de problema no caderno de questões** leva sozinho o número da questão e de qual página do PDF ela veio.
+
 ## Novidades da v2.40.5
 
 - **O app não trava mais quando você volta depois de um tempo parado.** Era a cópia automática no tablet gravando a nota grande de uma vez, com a tela esperando. Com o app nativo novo ela grava em segundo plano; no antigo, as notas grandes esperam você fechar a nota ou sair do app.

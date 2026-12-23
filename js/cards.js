@@ -318,7 +318,7 @@ const Cards = {
   async goSrc(c) {
     const s = c.src || {}; if (this._study) this._study.hold(); /* v2.5.2: a página dos flashcards fica guardada (App._held) */ /* v2.3.12: guarda a sessão; volta ao fechar */
     if (s.k === 'q' && typeof Tec !== 'undefined') return Tec.openQ(s.n, s.q);
-    if (s.k === 'n' && Store.heads[s.n]) { await App.openNote(s.n); const i = Editor.note ? Editor.note.pages.findIndex((p) => p.id === s.p) : -1; if (i < 0) return;
+    if (s.k === 'n' && Store.heads[s.n]) { await App.openNote(s.n); Editor.peek(); const i = Editor.note ? Editor.note.pages.findIndex((p) => p.id === s.p) : -1; if (i < 0) return;
       const r = this.locate(Editor.note.pages[i], c); if (r) Editor.flashRects(i, [r], true, 'keep'); else Editor.goToPage(i); return; } /* v2.18.6: vai ao trecho do cartão (antes só ao topo da página) */
     toast('A origem deste cartão não existe mais', 2500);
   },

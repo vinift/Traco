@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.40.5',
+  version: '2.40.6',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -125,7 +125,7 @@ const App = {
       if (typeof Tec !== 'undefined') Tec.check(Editor.note); /* v1.21: reconhece caderno do TEC Concursos */
       try { if (typeof Tables !== 'undefined' && Tables.upNote(Editor.note)) { Editor.markChanged(); Editor.requestRender(); } } catch (e) { logError(e, 'tabelas antigas'); } /* v2.6: tabelas antigas → formato novo */
       try { localStorage.setItem('traco-last-note', id); } catch (_) {} // ao voltar para o app, reabre aqui
-      if (focus) setTimeout(() => Editor.focusElement(focus[0], focus[1]), 60);
+      if (focus) Editor.peek(); if (focus) setTimeout(() => Editor.focusElement(focus[0], focus[1]), 60);
       if (hold) { await Editor.whenShown(2500); lib.classList.add('hidden'); }
     } catch (e) { logError(e, 'abrir nota'); toast('Erro ao abrir a nota: ' + e.message, 4000); Editor.note = null; Library.show(); this.unhold(); }
     finally { this._busy = false; $('#library').classList.remove('lib-hold'); }

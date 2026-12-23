@@ -75,7 +75,7 @@ const Editor = {
     if (typeof NatPdf !== 'undefined' && !this._natPdf) setTimeout(() => { if (this.note === note) NatPdf.want(note); }, 2500); /* manda em segundo plano: vale na próxima abertura */
     this.resetTiles(); this._prevZ = undefined; this.lastInput = Date.now(); // nota recém-aberta conta como "em uso" (o backup pesado espera)
     { const L = Store.settings.tools.lasso; if (L && L.mode === 'shot') L.mode = 'free'; }
-    if (this.crop) this.cancelCrop(); this.note = note; this._mg = null; this.undoStack = (pre && pre.undo) || []; this.redoStack = (pre && pre.redo) || []; this.sel = null; this.selTf = null; this.action = null; this.editingId = null; this._tg = null; /* v2.6.1 */
+    if (this.crop) this.cancelCrop(); this.note = note; this._mg = null; this._peek = false; this.undoStack = (pre && pre.undo) || []; this.redoStack = (pre && pre.redo) || []; this.sel = null; this.selTf = null; this.action = null; this.editingId = null; this._tg = null; /* v2.6.1 */
     this.readOnly = false; $('#editor').classList.remove('reading'); { const rb = $('#btnRead'); if (rb) rb.classList.remove('soft-on'); }
     $('#noteTitle').value = note.title;
     this.desk = getComputedStyle(document.documentElement).getPropertyValue('--desk').trim() || '#d9dde3';
@@ -109,9 +109,8 @@ const Editor = {
     this.ocrDebounced.cancel(); this.viewDebounced.cancel(); this.thumbDebounced.cancel && this.thumbDebounced.cancel();
     if (this.crop) this.cancelCrop();
     const note = this.note; if (!note) return null;
-    const cam = { ...this.cam }, page = this.currentPageIndex();
     this.saveNow().catch((e) => logError(e, 'trocar lado: salvar')); /* lê nota e título agora, grava depois */
-    DB.get('meta', 'views').then((v) => { v = v || {}; v[note.id] = { ...cam, page, at: Date.now() }; return DB.put('meta', v, 'views'); }).catch(() => {});
+    { const pk = this._peek && !this.undoStack.length, cur = pk ? null : this.viewNow(), end = pk ? this.viewNow(null) : null; DB.get('meta', 'views').then((v) => { v = v || {}; const x = cur || (end ? { ...end, ...(v[note.id] ? { x: v[note.id].x } : {}) } : v[note.id]); if (!x) return; v[note.id] = x; return DB.put('meta', v, 'views'); }).catch(() => {}); }
     this.sel = null; this.selTf = null; this.action = null; this.gesture = null; this.stopInertia(); this.pointers.clear(); this.vEdit = false; this.tEdit = false; this.tsel = null; this.tPreview = null; this.guides = null;
     if (this.inkOn) this.inkHide(); this.clearLive();
     const w = this.world; this.world = null; this.wFrames = null; this.wLevels = new Map(); this._frDivs = new Map(); this._frSig = null;
@@ -134,9 +133,19 @@ const Editor = {
     this.note.view = { ...this.cam }; this.note.title = $('#noteTitle').value.trim() || 'Nota sem título';
     await Store.putNote(this.note);
   },
+  /* v2.40.6: nota aberta só para OLHAR um ponto (flashcard, revisão, orientação, resultado da busca): se nada foi escrito, esse lugar não vira o
+     "de onde parei" — a nota volta no fim do que está escrito (última página com alguma coisa). Caderno de questões e nota sem escrita: fica como estava. */
+  peek() { if (this.note && !this.undoStack.length) this._peek = true; },
+  viewNow(prev) {
+    if (!this._peek || this.undoStack.length) return { ...this.cam, page: this.currentPageIndex(), at: Date.now() };
+    const n = this.note; if (n.mode === 'infinite' || n.tec) return prev || null; let i = n.pages.length - 1, b = 0;
+    for (; i >= 0; i--) { b = 0; for (const e of n.pages[i].elements) { const r = elBBox(e); if (r) b = Math.max(b, r.y + r.h); } if (b > 0) break; } if (i < 0 || !this.layout[i]) return prev || null;
+    const m = this.barMargins(), z = prev ? prev.z : clamp((this.W - m.mL - m.mR) / this.maxW, 0.2, 3), o = this.layout[i];
+    return { x: prev ? prev.x : -this.maxW / 2 - m.mL / z, y: Math.max(o.y - 16 / z, o.y + Math.min(b, n.pages[i].h) - (this.H * 0.6) / z), z, page: i, at: Date.now() };
+  },
   async saveView() { // posição de leitura salva à parte (não dispara backup no Drive)
-    if (!this.note) return; const views = (await DB.get('meta', 'views')) || {};
-    views[this.note.id] = { ...this.cam, page: this.currentPageIndex(), at: Date.now() };
+    if (!this.note) return; const note = this.note, views = (await DB.get('meta', 'views')) || {}; if (this.note !== note) return;
+    const v = this.viewNow(views[note.id]); if (!v) return; views[note.id] = v;
     const keys = Object.keys(views); if (keys.length > 400) keys.sort((a, b) => views[a].at - views[b].at).slice(0, keys.length - 400).forEach((k) => delete views[k]);
     await DB.put('meta', views, 'views');
   },

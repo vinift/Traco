@@ -141,7 +141,7 @@ const Estr = {
         if (cur.gt) continue;
         { const A = cur.all || (cur.all = [[cur.start[0], cur.start[1] - 2, cur.end[1]]]), sa = A[A.length - 1]; if (sa[0] === pg) sa[2] = L[1] + L[2]; else A.push([pg, L[1] - 2, L[1] + L[2]]); cur.al0 = Math.min(cur.al0 || 1e9, L[3][0][1], cur.x); } /* sem "Comentários:", mostra a questão comentada inteira */
         if (!cur.cm && /^COMENTARIOS?(\s+COMPLETOS?)?\s*:?/.test(this.N(t))) { cur.cm = [[pg, L[1] - 2, L[1] + L[2]]]; cur.cl = L[3][0][1]; continue; }
-        if (!cur.cm) { cur.ln.push(t); continue; }
+        if (!cur.cm) { cur.ln.push(t); cur.lp.push([pg, L[1], L[2], t]); cur.ly.push([pg, L[1], L[2], t, L[3][0][1], this.rx(L)]); if (cur.bOnly === 1) cur.bOnly = [pg, L[1]]; cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); cur.rx = Math.max(cur.rx || 0, this.rx(L)); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) cur.al.push(a[1].toUpperCase()); continue; } /* v2.40.6: posição do enunciado também na comentada (ver `full`) */
         const sp = cur.cm[cur.cm.length - 1]; if (sp[0] === pg) sp[2] = L[1] + L[2]; else cur.cm.push([pg, L[1] - 2, L[1] + L[2]]); cur.cl = Math.min(cur.cl, L[3][0][1]);
         const g = t.match(/^\s*Gabarito\s*:\s*(.+)$/i); if (g) { cur.gt = g[1]; cur.g = this.ans(g[1]); }
       }
@@ -159,6 +159,13 @@ const Estr = {
     const q = {}, gab = {}; let n = 0;
     const kOf = (x) => this.N((x.ln || []).join(' ')).replace(/[^A-Z0-9]/g, '').slice(0, 60), kE = (x) => this.key((x.ln || []).slice(x.cmd || 0)) || '';
     const same = (c, x) => kOf(c) === kOf(x) || (kE(x) && kE(c) === kE(x)); /* v1.80.1: começo OU fim do enunciado (o comando "Julgue…" antes do número só está na lista) */
+    /* v2.40.6: a lista do fim às vezes vem sem o final do enunciado (relatório 23/12: "Nesse caso, considera-se crime…" sem a frase a julgar) ou
+       sem as alternativas, e a comentada tem tudo. Se a comentada é o texto da lista + mais alguma coisa, o recorte sai dela (id continua o da lista) */
+    const nz = (t) => this.N(t).replace(/[^A-Z0-9]/g, ''), foot = (t) => /^\s*(\d{1,4}|\d{6,}\s*-.*|(www\.)?estrategiaconcursos\.com.*|pol[ií]cia federal(\s*[-(].*)?|no[çc][õo]es de .*\d*)\s*$/i.test(t);
+    const full = (x, c) => { if (!c || !c.cm || c.gt == null || c.lp.length !== c.ln.length) return null; const a = nz(x.ln.filter((t) => !foot(t)).join(' ')); if (a.length < 25) return null;
+      const lp = c.lp.filter((v) => !foot(v[3])), L = lp.map((v) => v[3]), e = L.length; let k = 0, h = ''; while (k < L.length && h.length < a.length) h += nz(L[k++]); /* k = 1ª linha a mais (o resto pode começar no meio da linha) */
+      if (!h.startsWith(a) || h.length - a.length + nz(L.slice(k).join(' ')).length < 15 || L.slice(k).some((t) => this.startOf(t) || /\([A-Z]{3,}[^)]{2,60}(19|20)\d{2}\)/.test(t))) return null; /* outra questão grudada */
+      const z = lp[e - 1]; return { ...c, ln: L, lp, end: [z[0], z[1] + z[2]], ly: (c.ly || []).filter((v) => !foot(v[3])), xk: k }; }; /* sem as linhas do rodapé, o recorte pula o fim da página (q.br) */
     blocks.list.forEach((LB, bi) => {
       const CB = blocks.com[bi], T = tab(blocks.gab[bi]), used = new Set();
       LB.qs.forEach((x, i) => {
@@ -166,13 +173,14 @@ const Estr = {
         let c = CB && CB.qs[i]; if (c && !same(c, x)) c = (CB.qs.find((y) => !used.has(y) && same(y, x))) || null; if (c) used.add(c);
         let g = c && c.g; if (!g && T) g = (x.no && T.num[x.no]) || T.seq[i] || null;
         const k = this.key(x.ln.slice(x.cmd || 0)) || this.keyShort(x); if (!k) return; /* v1.84: enunciado curto ("Os saldos devedores somam R$ 89 mil.") não some */ /* sem o comando "Julgue…" (o mesmo id da v1.79 e da comentada) */
+        const lst = x, fu = full(x, c); if (fu) x = { ...fu, no: lst.no, ass: lst.ass, cmd: 0, pre: null, ceA: 0, fromCom: 1 };
         const ceA = x.ceA === 2 && x.al.join('') === 'CE'; if (ceA && g) g = g.toUpperCase(); /* v1.81.2: alternativas C) Certo / E) Errado */
         const md = !ceA && (x.al.length >= 2 || /^[a-e]$/.test(g || '')) ? 'ae' : 'ce', mx = Math.max(4, ...x.al.map((a) => a.charCodeAt(0) - 65)), al = md === 'ae' ? 'ABCDE'.slice(0, Math.min(5, mx + 1)).split('') : null;
         if (md === 'ae') g = /^[a-e]$/.test(g || '') ? g.toUpperCase() : g === 'X' ? 'X' : null; else if (!/^[CEX]$/.test(g || '')) g = null;
         const num = String(++n);
-        q[num] = { id: 'e:' + this.hash(k), banca: x.banca, mat: mat || name, ass: x.ass || name, c: null, e: null, nr: x.nr, top: [x.start[0], x.start[1]], end: ceA && x.ceCut ? [x.ceCut[0], Math.round(x.ceCut[1] * 10) / 10] : [x.end[0], Math.round(x.end[1] * 10) / 10], ln: x.ln.slice(), md, al, x: Math.round(x.x * 10) / 10, rx: Math.round((x.rx || 0) * 10) / 10, est: 1 };
+        q[num] = { id: 'e:' + this.hash(k), banca: x.banca, mat: mat || name, ass: x.ass || name, c: null, e: null, nr: x.nr, top: [x.start[0], x.start[1]], end: ceA && x.ceCut ? [x.ceCut[0], Math.round(x.ceCut[1] * 10) / 10] : [x.end[0], Math.round(x.end[1] * 10) / 10], ln: x.ln.slice(), md, al, x: Math.round(x.x * 10) / 10, rx: Math.round((x.rx || 0) * 10) / 10, est: 1 }; if (x.fromCom) q[num].fc = x.xk;
         { const R = (a, b) => { const o = []; for (let p = a[0]; p <= b[0]; p++) o.push([p, p === a[0] ? a[1] - 4 : 0, p === b[0] ? b[1] + 4 : 1e5]); return o; }; /* v1.80: onde a escrita do usuário na aula marca a questão como feita (lista + enunciado da comentada) */
-          const rg = R(x.start, x.end); if (c) rg.push(...(c.cm ? R(c.start, [c.cm[0][0], c.cm[0][1]]) : (c.all || []).map((s) => [s[0], s[1] - 2, s[2] + 4]))); q[num].rg = rg.map((s) => s.map((v) => Math.round(v))); }
+          const rg = R(lst.start, lst.end); if (c) rg.push(...(c.cm ? R(c.start, [c.cm[0][0], c.cm[0][1]]) : (c.all || []).map((s) => [s[0], s[1] - 2, s[2] + 4]))); q[num].rg = rg.map((s) => s.map((v) => Math.round(v))); }
         { const r1 = (v) => Math.round(v * 10) / 10; /* v1.82: linhas com posição (só se batem 1 a 1 com o texto) e o 1º/último texto de cada página da questão (sem vão na troca de página) */
           if (x.lp && x.lp.length === x.ln.length && x.lp.every((l, i) => l[3] === x.ln[i])) q[num].lp = x.lp.map((l) => [l[0], r1(l[1]), r1(l[2])]);
           const br = {}; for (const l of [...(x.ly || []), ...(x.lp || [])]) if (l[2] && l[0] >= x.start[0] && l[0] <= q[num].end[0]) { const b = br[l[0]] || (br[l[0]] = [1e9, 0]); b[0] = Math.min(b[0], l[1]); b[1] = Math.max(b[1], l[1] + l[2]); }

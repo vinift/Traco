@@ -337,7 +337,7 @@ null);
   errDue() { const now = Date.now(); return [...this.rev().values()].filter((x) => !x.out && x.due <= now).sort((a, b) => a.due - b.due); },
   /* abre a nota na questão (pelo id; o caderno pode ter sido remontado) */
   async openQ(noteId, qid) {
-    if (!Store.heads[noteId]) return toast('A nota dessa questão não existe mais', 2200); if (!Editor.note || Editor.note.id !== noteId) { closePop(); await App.openNote(noteId); }
+    if (!Store.heads[noteId]) return toast('A nota dessa questão não existe mais', 2200); if (!Editor.note || Editor.note.id !== noteId) { closePop(); await App.openNote(noteId); Editor.peek(); }
     const T = Editor.note && Editor.note.tec; if (!T) return; const num = Object.keys(T.q).find((k) => T.q[k].id === qid); if (!num) return toast('Essa questão não está mais nesse caderno', 2500); this.goTo(noteId, T.q[num], T.blob);
   },
   seen() {
@@ -817,12 +817,14 @@ null);
     let fin; this._bg = { id: note.id, p: new Promise((r) => (fin = r)) };
     setTimeout(async () => { try { await this.autoTrim(note, left); } catch (e) { logError(e, 'refazer caderno ao sair'); } finally { this._bg = null; fin(); } }, 250);
   },
+  /* v2.40.6: caderno refeito ao sair abre na 1ª questão por fazer (antes voltava na altura em que estava, já com outras questões ali) */
+  async viewTop(id) { const V = (await DB.get('meta', 'views')) || {}, v = V[id]; if (!v || (Editor.note && Editor.note.id === id)) return; V[id] = { ...v, y: -58 / (v.z || 1), page: 0, at: Date.now() }; await DB.put('meta', V, 'views'); },
   async autoTrim(note, left) {
     const T = note.tec, only = new Set(left.map((n) => T.q[n].id)), keep = {}; left.forEach((n, i) => { keep[T.q[n].id] = i + 1; }); const gone = Object.keys(T.q).length - left.length;
     const srcs = note.bank ? await this.bankSources() : T.srcs || [{ name: note.title, blobId: T.blob }];
     this._mounting = true; this._H = Progress.open('Refazendo o caderno', { unit: 'passos', phase: `${note.title}: tirando as ${gone} respondidas` });
     try { const r = await this.remount(note, srcs, { only, keep, skip: srcs.drop || (note.tecDrop && note.tecDrop.length ? new Set(note.tecDrop) : null), notes: note.bank ? this.noteMap() : null });
-      if (r.empty) this._H.close(); else this._H.ok(`${note.title}: ${gone} respondidas saíram · ${r.R.n} para fazer`); if (typeof Library !== 'undefined' && !Editor.note) Library.render(); }
+      if (r.empty) this._H.close(); else this._H.ok(`${note.title}: ${gone} respondidas saíram · ${r.R.n} para fazer`); if (!r.empty) await this.viewTop(note.id); if (typeof Library !== 'undefined' && !Editor.note) Library.render(); }
     catch (e) { logError(e, 'refazer caderno'); this._H.fail('Não deu para refazer o caderno: ' + e.message); }
     finally { this._mounting = false; this._H = null; }
   },
@@ -903,7 +905,7 @@ null);
   },
   /* cadernos montados antes da v1.38.2: refaz o PDF uma vez com o cabeçalho novo, mesmos números, respostas e escrita */
   /* v1.69.2: cadernos agrupados na v1.68 (cartões) viram páginas de grupo */
-  EV: 7, /* v2.10.2: largura do cartão pela maior origem (TEC misturado com aula cortava o fim das linhas; remonta uma vez) */ /* v2.9.1: caso "julgue o próximo item" com vão maior passa para a questão seguinte (remonta os cadernos com aula) */ /* v1.82: enunciados iguais das aulas agrupados, comando antes do número e sem vão na troca de página */ /* v1.81.2: de novo (aula com alternativas "C) Certo / E) Errado" virava A–E sem gabarito); */ /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados); v1.81.1: de novo (questão de banca com minúsculas grudada na anterior) */
+  EV: 8, /* v2.40.6: questão que a lista da aula trouxe incompleta sai da comentada (remonta os cadernos com aula uma vez) */ /* v2.10.2: largura do cartão pela maior origem (TEC misturado com aula cortava o fim das linhas; remonta uma vez) */ /* v2.9.1: caso "julgue o próximo item" com vão maior passa para a questão seguinte (remonta os cadernos com aula) */ /* v1.82: enunciados iguais das aulas agrupados, comando antes do número e sem vão na troca de página */ /* v1.81.2: de novo (aula com alternativas "C) Certo / E) Errado" virava A–E sem gabarito); */ /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados); v1.81.1: de novo (questão de banca com minúsculas grudada na anterior) */
   DV: 1, /* v2.40.0: conferência de repetidas (uma vez por caderno; ver Estr.twins) */
   /* v2.40.2: as da própria aula feitas à mão no PDF dela saem do caderno, uma vez por caderno (T.hd; trazidas de propósito com "Trazer também as que já fiz" ficam: Estr.add marca T.hd); T.bh = caderno de erros */
   handOf(T) { return !!T && !T.hd && !T.bh && Object.keys(T.q || {}).length > 1 && (T.srcs || []).some((x) => x.kind === 'estr'); },
