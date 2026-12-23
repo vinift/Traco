@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.40.1
+
+- **Raciocínio Lógico:** as questões da própria aula que você já fez à mão no PDF também saem do caderno, uma vez, ao abrir. Nas outras matérias elas continuam.
+
 ## Novidades da v2.40.0
 
 - **Questões repetidas saem dos cadernos.** Na primeira vez que você abrir cada caderno de questões, o app confere e tira as repetidas, e avisa quantas saíram. Respostas, escrita e estatísticas ficam.

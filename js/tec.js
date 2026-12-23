@@ -389,7 +389,7 @@ null);
      última resposta errada/com dúvida) e gera um PDF: cada questão recortada do original (embedPage, continua vetor) com uma
      faixa de cabeçalho própria (número · assunto · banca) e o número novo por cima do antigo. Devolve {bytes, tec} — tec já
      com os retângulos no PDF novo (não precisa reconhecer de novo). */
-  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, cap = null, order = 'mix', sp = 'none', notes = null, group = true, regroup = false, focus = false, bank = false, ex = null, pref = null, fresh = null, cur = null } = {}, onStep = () => {}) {
+  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, cap = null, order = 'mix', sp = 'none', notes = null, group = true, regroup = false, focus = false, bank = false, ex = null, pref = null, fresh = null, cur = null, hand = null } = {}, onStep = () => {}) {
     const lib = await PdfCache.loadLib(), PL = await loadPdfLib(), out = await PL.PDFDocument.create(), seen = this.seen();
     const font = await out.embedFont(PL.StandardFonts.Helvetica), bold = await out.embedFont(PL.StandardFonts.HelveticaBold);
     const items = [], byId = new Set();
@@ -418,6 +418,8 @@ null);
     const stOk = ({ q }) => { const s = seen.get(q.id); return filter === 'new' ? !s : filter === 'newwrong' ? !s || !s.ok || s.d : filter === 'redo' ? this.revDue(q.id) /* v1.84: revisão espaçada */ : filter === 'everwrong' ? ever.has(q.id) || (!!s && !!s.d) : true; };
     const matCount = {}; for (const it of items) if (stOk(it)) matCount[it.q.mat || '—'] = (matCount[it.q.mat || '—'] || 0) + 1; /* v1.26: matérias (para os chips do caderno de erros), já com o filtro de situação */
     /* fresh = ids respondidos NESTE caderno: as já respondidas antes, que voltaram ao importar um PDF (até a v2.39), saem */
+    /* v2.40.1: hand = ids respondidos aqui; as da própria aula feitas à mão no PDF dela (ex) saem também e não voltam */
+    if (hand) { const E = new Set((ex || []).map((x) => x.q.id)); for (const it of items) if (E.has(it.q.id) && !hand.has(it.q.id)) { twDrop.add(it.q.id); twOut.add(it.q.id); } }
     if (fresh) for (const it of items) if (seen.has(it.q.id) && !fresh.has(it.q.id)) twDrop.add(it.q.id);
     let list = items.filter((it) => { if (twDrop.has(it.q.id) || (skip && skip.has(it.q.id))) return false; if (focus && typeof PFoco !== 'undefined' && PFoco.of(it.q).off) return false; /* v2.10.1 */ if (only && !only.has(it.q.id)) return false; if (mats && mats.length && !mats.includes(it.q.mat || '—')) return false; return stOk(it); });
     if (TW.size && bank) { const G = new Set(); list = list.filter((it) => { const g = TW.get(it.q.id); if (!g) return true; if (G.has(g)) return false; G.add(g); return true; }); } /* v2.40.0: no caderno de erros, uma de cada */
@@ -794,7 +796,7 @@ null);
     if (!R || R.empty) return { empty: true };
     const novas = Object.values(R.tec.q).filter((q) => !oldIds.has(q.id)).length; this.twKeep(note, R, ink, out);
     const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file, P.pdf), R.tec);
-    const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord: bopts.order || T.ord }; if (after) after(T2, novas);
+    const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord: bopts.order || T.ord }; if (T.hd) T2.hd = 1; if (after) after(T2, novas);
     try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
     this.inkPlace(pages, T2, ink, T); this.rollPost(T2, pages, T); this.keepScratch(note.pages, pages); this.fitScratch(pages);
     if (loose.length && pages[0]) pages[0].elements.push(...loose);
@@ -903,12 +905,15 @@ null);
   /* v1.69.2: cadernos agrupados na v1.68 (cartões) viram páginas de grupo */
   EV: 7, /* v2.10.2: largura do cartão pela maior origem (TEC misturado com aula cortava o fim das linhas; remonta uma vez) */ /* v2.9.1: caso "julgue o próximo item" com vão maior passa para a questão seguinte (remonta os cadernos com aula) */ /* v1.82: enunciados iguais das aulas agrupados, comando antes do número e sem vão na troca de página */ /* v1.81.2: de novo (aula com alternativas "C) Certo / E) Errado" virava A–E sem gabarito); */ /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados); v1.81.1: de novo (questão de banca com minúsculas grudada na anterior) */
   DV: 1, /* v2.40.0: conferência de repetidas (uma vez por caderno; ver Estr.twins) */
-  needsRebuild(T) { return !!(T && T.built && (((T.dv || 0) < this.DV && Object.keys(T.q || {}).length > 1) || (T.hv || 1) < this.HV || ((T.ev || 1) < this.EV && (T.srcs || []).some((x) => x.kind === 'estr') && Object.keys(T.q || {}).length) || (T.grp && (!T.gbx || T.gv !== 2) && Object.keys(T.q || {}).length))); },
+  /* v2.40.1: matérias em que ele mandou tirar as da aula feitas à mão que já estavam no caderno (nas outras ficam, regra da v1.80); uma vez por caderno (T.hd); T.bh = caderno de erros */
+  HAND: /^racioc[ií]nio l[oó]gico$/i,
+  handOf(T) { return !!T && !T.hd && !T.bh && Object.keys(T.q || {}).length > 1 && (T.srcs || []).some((x) => x.kind === 'estr' && this.HAND.test((x.mat || '').trim())); },
+  needsRebuild(T) { return !!(T && T.built && (this.handOf(T) || ((T.dv || 0) < this.DV && Object.keys(T.q || {}).length > 1) || (T.hv || 1) < this.HV || ((T.ev || 1) < this.EV && (T.srcs || []).some((x) => x.kind === 'estr') && Object.keys(T.q || {}).length) || (T.grp && (!T.gbx || T.gv !== 2) && Object.keys(T.q || {}).length))); },
   async rebuild(note) {
     const T = note && note.tec; if (!T || this._mounting || !this.needsRebuild(T)) return;
-    const dv = (T.dv || 0) < this.DV; if (dv && note.bank) { T.dv = this.DV; Editor.markChanged(); if (!this.needsRebuild(T)) return; }
+    const hd = !note.bank && this.handOf(T), dv = (T.dv || 0) < this.DV; if (note.bank && !T.hd && this.handOf(T)) T.hd = 1; if (dv && note.bank) { T.dv = this.DV; Editor.markChanged(); if (!this.needsRebuild(T)) return; }
     if (!Object.keys(T.q).length) { T.hv = this.HV; T.sp = this.spOf(T); Editor.markChanged(); return; }
-    return this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { post: (n) => this.fixCe(n), regroup: true, tw: dv && !note.bank, ...(dv && !note.bank ? { msg: 'Conferindo questões repetidas…', done: (R) => (R.twIn.length ? this.twMsg(R.twIn.length) + ` · ${R.n} no caderno` : 'Nenhuma questão repetida') } : {}) });
+    return this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { post: (n) => this.fixCe(n), regroup: true, tw: dv && !note.bank, hd, ...((dv && !note.bank) || hd ? { msg: 'Conferindo questões repetidas…', done: (R) => (R.twIn.length ? this.twMsg(R.twIn.length) + ` · ${R.n} no caderno` : 'Nenhuma questão repetida') } : {}) });
   },
   /* v1.81.2: questão da aula que virou Certo/Errado — a resposta dada como "C"/"E" (antes "sem gabarito") ganha a correção e entra no relatório; letra sem sentido sai */
   fixCe(note) {
@@ -933,13 +938,13 @@ null);
       const { byId: ink, loose } = this.inkPack(note, true), srcs = opt.srcs || T.srcs || [{ name: note.title, blobId: T.blob }];
       const keep = opt.keep ? opt.keep : keepNums ? Object.fromEntries(Object.entries(idOf).map(([n, id]) => [id, +n])) : null;
       H = Progress.open((opt.msg || (keepNums ? (sp && sp !== T.sp && T.sp ? 'Mudando o rascunho embaixo…' : 'Atualizando o caderno…') : ord === 'seq' ? 'Pondo as questões em ordem…' : 'Embaralhando as questões…')).replace(/…$/, ''), { unit: 'passos' }); /* v2.7.0 */
-      const HP = this.prog(H), ex = opt.tw && typeof Estr !== 'undefined' ? await Estr.doneAll(note, (m) => H.set({ phase: m, total: 0 })) : null, R = await this.build(srcs, { ex, fresh: opt.tw ? new Set(Object.keys(T.ans).map((n) => idOf[n])) : null, pref: new Set(Object.keys(ink)), cur: new Set(Object.values(idOf)), regroup: !!opt.regroup, order: ord, only: opt.only || new Set(Object.values(idOf)), keep, sp: sp || this.spOf(T), group: opt.group != null ? opt.group : this.grpOf(T), notes: note.bank ? this.noteMap() : null, bank: !!note.bank }, HP.step);
-      if (!R || R.empty) { T.dv = this.DV; H.close(); if (opt.after) toast('Não sobraria nenhuma questão no caderno', 4000); return; }
+      const HP = this.prog(H), ex = (opt.tw || opt.hd) && typeof Estr !== 'undefined' ? await Estr.doneAll(note, (m) => H.set({ phase: m, total: 0 })) : null, R = await this.build(srcs, { ex, hand: opt.hd ? new Set(Object.keys(T.ans).map((n) => idOf[n])) : null, fresh: opt.tw ? new Set(Object.keys(T.ans).map((n) => idOf[n])) : null, pref: new Set(Object.keys(ink)), cur: new Set(Object.values(idOf)), regroup: !!opt.regroup, order: ord, only: opt.only || new Set(Object.values(idOf)), keep, sp: sp || this.spOf(T), group: opt.group != null ? opt.group : this.grpOf(T), notes: note.bank ? this.noteMap() : null, bank: !!note.bank }, HP.step);
+      if (!R || R.empty) { T.dv = this.DV; T.hd = 1; H.close(); if (opt.after) toast('Não sobraria nenhuma questão no caderno', 4000); return; }
       const numOf = {}, outK = { ...(note.tecOut || {}) }; for (const [n, q] of Object.entries(R.tec.q)) numOf[q.id] = n; this.twKeep(note, R, ink, outK); note.tecOut = outK;
       const map = (k) => (idOf[k] != null && numOf[idOf[k]] != null ? numOf[idOf[k]] : null), remap = (o) => { const r = {}; for (const [k, v] of Object.entries(o || {})) { const n = map(k); if (n != null) r[n] = v; } return r; };
       for (const els of Object.values(ink)) for (const e of els) for (const k of this.TAGS) if (k !== 'tqg' && e[k] != null) { const n = map(String(e[k])); if (n != null) e[k] = typeof e[k] === 'number' ? +n : n; }
       const oldBlob = T.blob, pages = this.trimVar(await importPdfFile(new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), HP.pdf), R.tec);
-      const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord, ans: remap(T.ans), d: remap(T.d), rep: remap(T.rep), shown: remap(T.shown), gq: remap(T.gq), gw: remap(T.gw) }; { const oc = Object.values(T.gcur || {}).map((v) => map(String(v))).filter((v) => v != null).map(String), gc = {}; for (const [g, B] of Object.entries(T2.gbx || {})) { const c = B.items.find((n) => oc.includes(n)); if (c) gc[g] = c; } T2.gcur = gc; } if (opt.after) opt.after(T2);
+      const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord, ans: remap(T.ans), d: remap(T.d), rep: remap(T.rep), shown: remap(T.shown), gq: remap(T.gq), gw: remap(T.gw) }; { const oc = Object.values(T.gcur || {}).map((v) => map(String(v))).filter((v) => v != null).map(String), gc = {}; for (const [g, B] of Object.entries(T2.gbx || {})) { const c = B.items.find((n) => oc.includes(n)); if (c) gc[g] = c; } T2.gcur = gc; } if (opt.hd || T.hd) T2.hd = 1; if (opt.after) opt.after(T2);
       const side = note.pages.some((p) => p.pdfW && p.elements.some((e) => { if (this.isTag(e)) return false; const b = elBBox(e); return b && b.x + b.w > p.pdfW + 2; }));
       try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
       this.inkPlace(pages, T2, ink, T); this.rollPost(T2, pages, T); if (!dropSide || side) this.keepScratch(note.pages, pages); this.noteEls(T2, pages);
@@ -949,7 +954,7 @@ null);
       await Store.putNote(note); if (oldBlob && !srcs.some((x) => x.blobId === oldBlob)) { try { await DB.del('blobs', oldBlob); } catch (_) {} if (typeof NatPdf !== 'undefined') NatPdf.drop(oldBlob); }
       App._busy = false; await App.openNote(note.id);
       H.ok(opt.done ? opt.done(R) : keepNums ? '' : ord === 'seq' ? 'Questões em ordem' : 'Questões embaralhadas');
-    } catch (e) { logError(e, 'ordem do caderno'); if (keepNums) { T.hv = this.HV; T.ev = this.EV; T.dv = this.DV; T.sp = T.sp || 'none'; Editor.markChanged(); if (H) H.close(); } else if (H) H.fail((opt.fail || 'Não deu para mudar a ordem: ') + e.message); else toast((opt.fail || 'Não deu para mudar a ordem: ') + e.message, 6000); }
+    } catch (e) { logError(e, 'ordem do caderno'); if (keepNums) { T.hv = this.HV; T.ev = this.EV; T.dv = this.DV; T.hd = 1; T.sp = T.sp || 'none'; Editor.markChanged(); if (H) H.close(); } else if (H) H.fail((opt.fail || 'Não deu para mudar a ordem: ') + e.message); else toast((opt.fail || 'Não deu para mudar a ordem: ') + e.message, 6000); }
     finally { this._mounting = false; }
   },
   /* v1.58: de qual PDF de origem (índice em T.srcs) veio cada questão — pelo 1º pedaço do cartão em T.vis ([si, pg, u, v, left, y]) */
