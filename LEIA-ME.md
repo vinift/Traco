@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.37.1
+- **Barra de ferramentas:** o destaque desliza até a ferramenta e fica; antes ele apagava e reacendia na chegada, parecendo um clique.
+- **Relatório:** ao arrastar, a semana (ou o mês) vizinha já aparece ao lado e acompanha o dedo. Um arrasto curto e rápido também troca; se você desistir no meio, a página volta. As setas e os nomes Ritmo, Acertos e Dias usam o mesmo movimento, e a aba de IA também.
+- **Pastas:** "Abertas por último" foi para o alto. Embaixo ficam as pastas e, logo depois, as notas soltas. Capas e pastas um pouco menores (cabem 8 por fileira em vez de 7), sem mexer no tamanho do resto do app.
+
 ## Novidades da v2.37.0
 
 - **Plano de estudos com segurar e arrastar.** Os sete dias ficam lado a lado. Segure uma matéria e arraste para mudar a ordem ou o dia. Durante o arrasto aparecem embaixo "Repetir em todos os dias" e "Apagar": solte em cima.

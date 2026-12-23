@@ -98,31 +98,45 @@ const Report = {
     try { StudyPlan.freezePast(); } catch (_) {} { const t = this.today(); if (!this.anchor || this._td !== t) this.start(); this._td = t; } /* 1ª vez ou virou o dia */ this._d.clear(); this._stk = null; this.paint();
     if (typeof RevPlan !== 'undefined' && !RevPlan.qiReady()) RevPlan.loadQ().then((ch) => { if (ch && this.shown()) { this._acc = null; this.paint(); } }).catch(() => {});
   },
-  paint(dir) {
-    const E = this.E, V = this.view, S = this; try {
+  /* nome do período e setas (no arrasto, só mudam ao soltar) */
+  head() { const E = this.E, N = this.nav; if (!N || this._hold) return; Today.set(E.per, N.label); E.prev.disabled = !N.prev; E.next.disabled = !N.next; },
+  /* dir = troca de página com movimento; top = altura da rolagem da que entra */
+  paint(dir, top) {
+    const E = this.E, V = this.view, S = this, sl = dir && Slide.begin(E.mv, top); try {
       for (const b of E.tabs.children) Shelf.cur(b, b.dataset.v === V); const pb = E.per.parentNode; pb.classList.toggle('hidden', V === 'acertos');
       this.nav = V === 'ritmo' ? this.range() : V === 'dias' ? { ...StudyReport.range('month', this.month) } : null;
-      if (this.nav) { const N = this.nav; N.prev = N.a > this.first(); N.next = N.b <= Date.now(); if (V === 'dias') { const d = new Date(N.a); N.label = this.cap(RL_MO[d.getMonth()]) + (d.getFullYear() !== new Date().getFullYear() ? ' de ' + d.getFullYear() : ''); } Today.set(E.per, N.label); E.prev.disabled = !N.prev; E.next.disabled = !N.next; }
+      if (this.nav) { const N = this.nav; N.prev = N.a > this.first(); N.next = N.b <= Date.now(); if (V === 'dias') { const d = new Date(N.a); N.label = this.cap(RL_MO[d.getMonth()]) + (d.getFullYear() !== new Date().getFullYear() ? ' de ' + d.getFullYear() : ''); } this.head(); }
       for (const k of ['ritmo', 'acertos', 'dias']) { if (E[k]) E[k].root.classList.toggle('hidden', k !== V); if (k === V) { if (!E[k]) { E[k] = this['mk_' + k](); E.mv.append(E[k].root); } this['up_' + k](E[k]); } }
-      this.paintBar(); if (dir && !Today.calm()) { E.mv.classList.remove('fw', 'bk'); void E.mv.offsetWidth; E.mv.classList.add(dir > 0 ? 'fw' : 'bk'); }
-    } catch (e) { logError(e, 'relatório'); }
+      this.paintBar();
+    } catch (e) { logError(e, 'relatório'); } if (sl) Slide.run(dir);
   },
-  go(v, key) { const o = ['ritmo', 'acertos', 'dias'], d = o.indexOf(v) - o.indexOf(this.view); if (!d) return; this.view = v; this.ses = null; this.pop = null; if (v !== 'ritmo') this.hl = null; this.E.sc.scrollTop = 0; this.paint(d); if (key) { const r = this.E.acertos.list.querySelector(`[data-k="${CSS.escape(key)}"]`); if (r) r.scrollIntoView({ block: 'center' }); } },
-  step(n) {
-    const N = this.nav; if (!N || !(n < 0 ? N.prev : N.next)) return; const R = StudyReport; this.pop = null;
+  go(v, key) { Slide.end(); const o = ['ritmo', 'acertos', 'dias'], d = o.indexOf(v) - o.indexOf(this.view); if (!d) return; this.view = v; this.ses = null; this.pop = null; if (v !== 'ritmo') this.hl = null; this.paint(d, 0); if (key) { const r = this.E.acertos.list.querySelector(`[data-k="${CSS.escape(key)}"]`), sc = this.E.sc; if (r) { const a = r.getBoundingClientRect(), b = sc.getBoundingClientRect(); sc.scrollTop += (a.top + a.height / 2 - b.top - b.height / 2) / uiScale(); Slide.fix(); } } }, /* sem scrollIntoView: no meio da troca ele rolaria também de lado */
+  step(n, quiet) {
+    if (!quiet) Slide.end(); const N = this.nav; if (!N || !(n < 0 ? N.prev : N.next)) return; const R = StudyReport; this.pop = null;
     if (this.view === 'dias') { const d = new Date(N.a); d.setMonth(d.getMonth() + n, 1); this.month = d.getTime(); const M = R.range('month', this.month); this.day = Math.min(this.today(), R.addDays(M.b, -1)); this.ses = null; this.offs = false; }
     else { const d = new Date(N.a); if (this.unit === 'week') d.setDate(d.getDate() + 7 * n); else if (this.unit === 'month') d.setMonth(d.getMonth() + n, 1); else d.setFullYear(d.getFullYear() + n); this.anchor = d.getTime(); this.sel = null; }
-    this.paint(n);
+    this.paint(quiet ? 0 : n);
   },
   back() { if (!this.ses && !this.tp && !this.hl) return false; this.ses = this.tp = this.hl = null; this.paint(); return true; },
   tap(f) { return (e) => { if (Date.now() - this._swT > 90) f(e); }; },
 
-  /* arrastar de lado: o conteúdo acompanha o dedo; mais de 90 px troca o período. [data-ns] = áreas em que o arrasto é outra coisa */
+  /* arrastar de lado: a página acompanha o dedo com a vizinha do lado; mais de 90 px, ou um arrasto rápido, troca o período. [data-ns] = áreas em que o arrasto é outra coisa */
   swipe(box) {
-    const E = this.E, set = (x) => { E.mv.style.transform = x ? `translateX(${x}px)` : ''; E.mv.style.opacity = x ? 1 - Math.min(0.5, Math.abs(x) / 400) : ''; };
-    box.addEventListener('pointerdown', (e) => { this._sw = null; if (!this.nav || !e.isPrimary || e.target.closest('[data-ns]')) return; this._sw = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
-    box.addEventListener('pointermove', (e) => { const w = this._sw; if (!w || e.pointerId !== w.id || !e.buttons) return; const x = e.clientX - w.x, y = e.clientY - w.y; if (!w.on) { if (Math.abs(x) < 12 || Math.abs(x) < Math.abs(y) * 1.5) return; w.on = 1; E.mv.classList.remove('fw', 'bk'); E.mv.classList.add('drag'); } w.d = x; set(x * ((x > 0 ? this.nav.prev : this.nav.next) ? 0.6 : 0.12)); });
-    const end = (e) => { const w = this._sw; if (!w || e.pointerId !== w.id) return; this._sw = null; if (!w.on) return; this._swT = Date.now(); E.mv.classList.remove('drag'); set(0); if (e.type === 'pointerup' && Math.abs(w.d) >= 90) this.step(w.d > 0 ? -1 : 1); };
+    const E = this.E, K = ['anchor', 'month', 'day', 'sel', 'ses', 'offs', 'pop'];
+    box.addEventListener('pointerdown', (e) => { if (!e.isPrimary) return; this._sw = null; Slide.end(); if (!this.nav || e.target.closest('[data-ns]')) return; this._sw = { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0, v: 0, t: e.timeStamp, lx: e.clientX }; });
+    box.addEventListener('pointermove', (e) => {
+      const w = this._sw; if (!w || e.pointerId !== w.id || !e.buttons) return; const dt = e.timeStamp - w.t; if (dt > 0) { w.v = w.v * 0.4 + ((e.clientX - w.lx) / dt) * 0.6; w.t = e.timeStamp; w.lx = e.clientX; }
+      if (!w.on) {
+        const x = e.clientX - w.x, y = e.clientY - w.y; if (Math.abs(x) < 12 || Math.abs(x) < Math.abs(y) * 1.5) return; w.on = 1; w.n = x > 0 ? -1 : 1; w.x += -w.n * 12; w.can = w.n < 0 ? this.nav.prev : this.nav.next; try { box.setPointerCapture(e.pointerId); } catch (_) {} /* a vizinha é pintada agora: o nó tocado pode sair da tela */
+        if (w.can) { const was = {}; for (const k of K) was[k] = this[k]; this._hold = 1; w.sl = Slide.begin(E.mv, null, () => { this._hold = 0; Object.assign(this, was); this.paint(); }); if (w.sl) this.step(w.n, true); else this._hold = 0; }
+      }
+      w.d = w.n < 0 ? Math.max(0, e.clientX - w.x) : Math.min(0, e.clientX - w.x); if (w.sl) Slide.place(w.n, w.d); else E.mv.style.transform = `translateX(${w.d * 0.12}px)`;
+    });
+    const end = (e) => {
+      const w = this._sw; if (!w || e.pointerId !== w.id) return; this._sw = null; if (!w.on) return; this._swT = Date.now(); const v = e.timeStamp - w.t > 80 ? 0 : w.v, fast = Math.abs(v) > 0.35, go = e.type === 'pointerup' && w.can && (fast ? v * -w.n > 0 && Math.abs(w.d) > 16 : Math.abs(w.d) >= 90);
+      if (w.sl) { if (go) { this._hold = 0; this.head(); } Slide.run(w.n, w.d || -w.n, !go); return; }
+      const t = E.mv.style.transform; E.mv.style.transform = ''; if (go) this.step(w.n); else if (t && !Today.calm()) E.mv.animate([{ transform: t }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
+    };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
     box.addEventListener('click', (e) => { if (Date.now() - this._swT < 90) { e.stopPropagation(); e.preventDefault(); } }, true); /* um arrasto não vira toque */
   },

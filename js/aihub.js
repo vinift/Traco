@@ -65,17 +65,16 @@ const AIHub = {
     if (typeof RevPlan !== 'undefined' && !RevPlan.qiReady()) RevPlan.loadQ().then((ch) => { if (ch && this.shown()) this.paint(); }).catch(() => {});
   },
   async saveP() { await DB.put('meta', this.M.P, 'aiReq'); },
-  go(v, o = {}) { const K = ['ori', 'car', 'ped'], d = K.indexOf(v) - K.indexOf(this.view); if (!d && !this.sub && !Object.keys(o).length) return; Object.assign(this, { view: v, sub: null, card: null, q: '' }, o); this.E.sc.scrollTop = 0; this.paint(d || -1); },
-  back() { if (this.card) { this.card = null; this.paint(); return true; } if (this.sub != null) { this.sub = null; this.q = ''; this.E.sc.scrollTop = this._y || 0; this.paint(-1); this.E.sc.scrollTop = this._y || 0; return true; } return false; },
-  paint(dir) {
-    const E = this.E, V = this.view, sub = V === 'car' && this.sub != null; if (!this._ld) return;
+  go(v, o = {}) { const K = ['ori', 'car', 'ped'], d = K.indexOf(v) - K.indexOf(this.view); if (!d && !this.sub && !Object.keys(o).length) return; Object.assign(this, { view: v, sub: null, card: null, q: '' }, o); this.paint(d || -1, 0); },
+  back() { if (this.card) { this.card = null; this.paint(); return true; } if (this.sub != null) { this.sub = null; this.q = ''; this.paint(-1, this._y || 0); this.E.sc.scrollTop = this._y || 0; Slide.fix(); return true; } return false; },
+  paint(dir, top) {
+    const E = this.E, V = this.view, sub = V === 'car' && this.sub != null; if (!this._ld) return; const sl = dir && Slide.begin(E.mv, top);
     try {
       for (const b of E.tabs.children) Shelf.cur(b, b.dataset.v === V); E.tabs.classList.toggle('hidden', sub); E.tit.classList.toggle('hidden', !sub); E.find.classList.toggle('hidden', !sub); if (E.find.value !== this.q && document.activeElement !== E.find) E.find.value = this.q;
       const [ic, t, fn] = V === 'car' ? ['spark', 'Gerar cartões', () => this.ask('fc')] : V === 'ped' ? ['paste', 'Colar resposta', () => this.paste()] : ['redo', this.M.C ? 'Pedir outra' : 'Pedir orientação', () => this.ask('rev')]; E.main.innerHTML = iaSvg(ic); E.main.append(el('span', {}, t)); E.main.onclick = fn; E.main.classList.toggle('hidden', sub);
       const w = V !== 'ped' && !sub && this.M.P.w, B = el('div', {}); if (w) B.append(el('div', { class: 'ia-wait' }, el('i', {}), el('span', {}, el('b', {}, this.T(w.k).n), ' espera a resposta do Claude'), this.btn('paste', 'Colar resposta', () => this.paste(), 'soft')));
       B.append(sub ? this.vSub() : V === 'car' ? this.vCar() : V === 'ped' ? this.vPed() : this.vOri()); E.mv.replaceChildren(B); this.paintBar();
-      if (dir && !Today.calm()) { E.mv.classList.remove('fw', 'bk'); void E.mv.offsetWidth; E.mv.classList.add(dir > 0 ? 'fw' : 'bk'); }
-    } catch (e) { logError(e, 'aba IA'); }
+    } catch (e) { logError(e, 'aba IA'); } if (sl) Slide.run(dir);
   },
   btn(ic, t, fn, cls = '') { const b = el('button', { class: 'rl-btn td-p ' + cls, onclick: (e) => fn(e.currentTarget) }); b.innerHTML = ic ? iaSvg(ic) : ''; if (!ic) b.classList.add('txt'); b.append(el('span', {}, t)); return b; },
   /* o que é raro fica aqui */

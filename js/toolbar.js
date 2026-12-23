@@ -111,7 +111,7 @@ const UI = {
   glide(host, sel, from) {
     const b = host.querySelector(sel); if (!b || !from || Today.calm() || !b.animate) return; const to = b.getBoundingClientRect(), h = host.getBoundingClientRect(), dx = from.left - to.left, dy = from.top - to.top; if (!to.width || (Math.abs(dx) < 2 && Math.abs(dy) < 2)) return;
     const cs = getComputedStyle(b), g = el('i', { class: 'hi-glide', style: { left: to.left - h.left - host.clientLeft + host.scrollLeft + 'px', top: to.top - h.top - host.clientTop + host.scrollTop + 'px', width: to.width + 'px', height: to.height + 'px', background: cs.backgroundColor, borderRadius: cs.borderRadius } });
-    host.prepend(g); b.classList.add('gliding'); const end = () => { g.remove(); b.classList.remove('gliding'); }; g.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,1.15,.4,1)' }).onfinish = end; setTimeout(end, 320);
+    host.prepend(g); b.classList.add('gliding'); const end = () => { if (!g.parentNode) return; b.style.transition = 'none'; b.classList.remove('gliding'); g.remove(); void b.offsetWidth; b.style.transition = ''; }; /* v2.37.1: sem a transição de cor do .cbtn, senão o botão apaga e reacende na chegada */ g.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,1.15,.4,1)' }).onfinish = end; setTimeout(end, 320);
   },
   /* trocou a grossura ou a cor: mostra por 1,1 s como o traço fica, no tamanho que ele tem na tela agora */
   strokePrev(t) {

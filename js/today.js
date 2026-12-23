@@ -215,3 +215,24 @@ const Today = {
     void n.offsetWidth; n.classList.add('on'); this._st = setTimeout(() => n.classList.remove('on'), 5000);
   },
 };
+
+/* v2.37.1: troca de página lado a lado (Relatório e IA): a que sai (cópia parada, .rl-gh) e a que entra andam juntas, só com transform.
+   begin() ANTES de repintar; depois run(). No arrasto: begin, place a cada movimento e run ao soltar (back = desistiu; undo repinta a de antes).
+   n = 1 entra pela direita, -1 pela esquerda; x em px da tela. */
+const Slide = {
+  s: null,
+  begin(mv, top, undo) {
+    this.end(); const sc = mv.parentNode, y = sc.scrollTop; if (Today.calm() || !mv.offsetWidth) { if (top != null) sc.scrollTop = top; return false; }
+    const g = mv.cloneNode(true); g.classList.add('rl-gh'); g.setAttribute('aria-hidden', 'true'); g.inert = true; sc.append(g); mv.classList.add('q'); if (top != null) sc.scrollTop = top; this.s = { mv, sc, g, y, undo, a: [] }; this.fix(); return true;
+  },
+  /* a rolagem mudou depois do begin: a cópia continua na altura em que estava */
+  fix() { const s = this.s; if (s) s.g.style.top = s.sc.scrollTop - s.y + 'px'; },
+  at: (pc, x) => `translate3d(calc(${pc}% + ${x}px),0,0)`,
+  place(n, x) { const s = this.s; if (!s) return; n = Math.sign(n); x /= uiScale(); s.g.style.transform = this.at(0, x); s.mv.style.transform = this.at(n * 100, x); },
+  run(n, x = 0, back) {
+    const s = this.s; if (!s) return; n = Math.sign(n); if (!back) s.undo = null; const W = s.sc.clientWidth || 1, k = x / uiScale(), left = back ? Math.abs(k) : W - Math.abs(k), o = { duration: x ? clamp(140 + (left / W) * 180, 160, 300) : 300, easing: x ? 'cubic-bezier(.25,.7,.3,1)' : 'cubic-bezier(.35,.1,.15,1)', fill: 'both' };
+    s.a = [s.g.animate([{ transform: this.at(0, k) }, { transform: this.at(back ? 0 : -n * 100, 0) }], o), s.mv.animate([{ transform: this.at(n * 100, k) }, { transform: this.at(back ? n * 100 : 0, 0) }], o)];
+    const fim = () => { if (this.s === s) this.end(); }; s.a[1].onfinish = fim; setTimeout(fim, o.duration + 150);
+  },
+  end() { const s = this.s; if (!s) return; this.s = null; if (s.undo) s.undo(); for (const a of s.a) { a.onfinish = null; a.cancel(); } s.mv.style.transform = ''; s.g.remove(); void s.mv.offsetWidth; s.mv.classList.remove('q'); },
+};

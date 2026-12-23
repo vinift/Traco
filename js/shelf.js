@@ -89,8 +89,9 @@ const Shelf = {
     if (chain.length > 2) { const up = el('button', { class: 'shf-up td-p', title: 'Voltar para ' + chain[chain.length - 2].name, onclick: () => this.back(c.parentId) }); up.innerHTML = tdSvg('back'); up.append(c.name); B.append(up); }
     const inside = chain.length > 1 && fs.length <= 3 && ns.length > 0, rec = c && chain.length < 2 && fs.length ? (L.S.recent || []).map((id) => Store.heads[id]).filter((h) => h && Store.folderChain(h.folderId).some((f) => f.id === c.id)).slice(0, 8) : [];
     if (!c) { const n = Tidy.loose().length; if (n) B.append(el('div', { class: 'shf-tidy' }, el('p', { class: 'shf-info' }, n === 1 ? '1 nota daqui parece cópia de outra ou perdeu a pasta.' : `${n} notas daqui parecem cópias de outras ou perderam a pasta.`), el('button', { class: 'shf-btn td-p', onclick: () => Tidy.open(), html: tdSvg('cards') + '<span>Conferir repetidas</span>' }))); } /* v2.32 */
-    if (fs.length && !inside) B.append(this.grid(fs.map((f) => this.folder(f))));
-    if (rec.length) { B.append(el('h2', {}, 'Abertas por último'), this.grid(rec.map((h) => this.note(h, { rec: 1 })), 'rec')); if (ns.length) B.append(el('h2', {}, 'Soltas em ' + c.name)); }
+    /* v2.37.1: atalho primeiro, depois a pasta inteira junta (pastas e soltas); antes as últimas abertas ficavam no meio */
+    if (rec.length) B.append(el('h2', {}, 'Abertas por último'), this.grid(rec.map((h) => this.note(h, { rec: 1 })), 'rec'), el('h2', {}, 'Pastas em ' + c.name));
+    if (fs.length && !inside) B.append(this.grid(fs.map((f) => this.folder(f)))); if (rec.length && ns.length) B.append(el('h2', {}, 'Soltas em ' + c.name));
     if (ns.length || inside) B.append(this.grid([...(inside ? fs.map((f) => this.folder(f, 1)) : []), ...ns.map((h) => this.note(h, { c }))]));
     if (!fs.length && !ns.length) B.append(el('p', { class: 'shf-none' }, 'Nada aqui ainda. Toque em Novo para criar a primeira nota.'));
   },
