@@ -1,0 +1,9 @@
+---
+paths:
+  - "js/{drive,tidy,localbak,store,bg-sync}.js"
+  - "sw.js"
+---
+# Backup e Drive: decisões dele e cuidados
+
+- "Minha letra" (meta 'myHand') NUNCA pode se perder (vai no backup). Meta nova de dados do usuário → incluir no `Drive.configPack`.
+- **"Sem pasta" e Drive** (v2.32.0, `tidy.js`): quem executa é ele, no app: 1º "Conferir repetidas" (Pastas → Sem pasta), 2º "Arrumar o Drive". Pasta que o Google recusa (403 `appNotAuthorizedToChild`) é pulada e listada para ele apagar à mão (v2.32.1). Origem: 45 notas de duas importações antigas (14 e 15/11) com pastas que não existem mais, **que só existem no tablet**, e duas árvores no Drive (23/11 e 11/12) mais pastas vazias de 20/12. O conector do Drive não pode mover nem apagar nada ali, só o app.

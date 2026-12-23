@@ -1,0 +1,11 @@
+---
+paths:
+  - "js/{cards,coach,ai,aitools,aihub,tec,tecui,estr,revplan,revui,studyplan,planui,pfoco}.js"
+---
+# Estudo: decisões dele (não desfazer sem perguntar)
+
+- **Flashcards:** estudar SÓ pelo painel inicial (não espalhar botões). FSRS (`FSRS` no util.js) com lembrança-alvo 85%; novo acertado ≥ 7 dias; volta espalhada (`Cards.spread`: faixa ×0,88–×1,25, dia mais vazio) para não repetir o dia de uma semana antes.
+- **Revisão e erros pelo TEMPO do plano** (v2.28): cota diária = minutos do plano ÷ ritmo medido (flashcards: 65% do tempo de revisão, `S.fcPace`; erros: `Tec.errPace`); o que não cabe fica para os próximos dias. Revisão = flashcards + reler notas (questões saíram da revisão).
+- **Caderno de erros:** errou volta em 3 dias, acertou com dúvida em 7, acertou sem dúvida SAI de vez (sem FSRS nas questões); pega a cota no 1º acesso do dia (`bank.day`). Caderno do TEC montado se refaz ao sair só com as não respondidas (`Tec.leave`/`autoTrim`).
+- **Revisão de ontem e hoje** (v2.28.1): temas para reler por matéria, sem lista de questões.
+- **Cadernos** (v2.35, `tecui.js`): folha contínua com enunciado preso no alto enquanto escreve no rascunho (não a "uma por vez"); Termos e Refazer são botões na questão só com o ícone; rascunho, dividir e agrupar ficam. Etiquetas dos itens de grupo ("7 8", `gboxEls`): ele GOSTA, não tirar.

@@ -9,3 +9,9 @@ O usuário relata problemas pelo app: toque com 4 dedos na nota, ou ⋯ → "Rel
 2. **Sem conector do Drive:** peça ao usuário para abrir Configurações → Avançado → Relatórios de problema e tocar em "Copiar" (o JSON sem o print, para colar na conversa) ou "Compartilhar" (o arquivo `.json` com o print dentro, campo `print` em base64).
 3. **Prints e vídeos de exemplo** (não são relatórios): o usuário põe na raiz do Drive ("Screenshot_…_io.github.vinift.traco.nativo.jpg", "VID_….mp4"). Procure com `search_files` por `mimeType contains 'image/'` (ou `'video/'`) e `modifiedTime` recente, `orderBy: 'modifiedTime desc'`; vídeo → `ffmpeg` em quadros (tem no ambiente). Só leitura.
 4. Leitura dos campos: seção 4 (`js/bugreport.js`) e os itens do `HISTORICO.md` da v0.54, v1.2.3, v1.45.5, v1.45.10, v1.45.11 e v1.46.
+
+## Erros automáticos (Sentry)
+
+Projeto "traco", org `traco-xo`; envio pelo `ErrSend` (util.js). Leia com o conector Sentry (`search_issues`) quando o usuário falar de e-mail de erro. Já resolvidos: TRACO-2/TRACO-3 (ruído: app fechado nos recentes, internet caída; filtrados na v2.26.2), TRACO-4 (cópia local com nomes ~2…~5 ocupados; v2.28.2), TRACO-6 (403 ao arrumar o Drive; v2.32.1).
+
+Desde 18/12/2026 a tarefa agendada "Erros do Traço no Sentry" (todo dia ~21h50, nuvem) investiga issues novas, corrige num branch `claude/sentry-AAAA-MM-DD` sem publicar e avisa no celular. Ela precisa do conector Sentry e do repositório `vinift/Traco` nas fontes da própria tarefa (claude.ai/code → rotinas); sem o repositório o push é recusado.
