@@ -60,6 +60,20 @@ const BugRec = {
     addEventListener('error', (e) => this.push('err', { msg: String(e.message || e).slice(0, 200) }));
     addEventListener('unhandledrejection', (e) => this.push('err', { msg: String((e.reason && e.reason.message) || e.reason).slice(0, 200) }));
     setInterval(() => this.sample(), 1000);
+    setTimeout(() => this.flush(), 20000); /* v2.38.2 */
+    /* v2.38.2: com o bloqueio do lado da mão (S.sideBlock) os dedos daquele lado não entram no gesto do editor e o toque com 4 dedos nunca
+       contava 4. Aqui conta os dedos direto do toque: 4 na folha, todos em até 0,3 s, com pelo menos um no lado bloqueado, sem arrastar e
+       sem caneta por perto há 1 s (a palma apoiada enquanto escreve não conta). `four` = o editor não desfaz/refaz com os dedos livres. */
+    let f = null; const op = { capture: true, passive: true };
+    document.addEventListener('touchstart', (e) => {
+      const now = performance.now(), n = e.touches.length; if (n === 1) { f = { t: now, ok: 0, p: new Map() }; this.four = 0; } if (!f) return;
+      for (const x of e.changedTouches) f.p.set(x.identifier, [x.clientX, x.clientY]);
+      if (n < 4 || f.ok || !this.edOpen() || !Store.settings.sideBlock || typeof Palm === 'undefined' || !Palm.sideIds.size || now - f.t > 300 || Editor.penDown || now - Editor.lastPenSeen < 1000) return;
+      if ([...e.touches].every((x) => x.target && x.target.closest && x.target.closest('#stage'))) { f.ok = 1; this.four = now; }
+    }, op);
+    document.addEventListener('touchmove', (e) => { if (f && f.ok) for (const x of e.changedTouches) { const p = f.p.get(x.identifier); if (p && Math.hypot(x.clientX - p[0], x.clientY - p[1]) > 24) { f.ok = 0; return; } } }, op);
+    document.addEventListener('touchend', (e) => { if (e.touches.length || !f) return; const g = f; f = null; if (g.ok && performance.now() - g.t < 800) this.capture('4 dedos'); }, op);
+    document.addEventListener('touchcancel', () => { f = null; }, op);
   },
   state() {
     const S = Store.settings, E = typeof Editor !== 'undefined' ? Editor : null, n = E && E.note, m = this.canvasMB(), mm = (q) => { try { return matchMedia(q).matches; } catch (_) { return null; } };
@@ -78,6 +92,9 @@ const BugRec = {
   },
   /* dispara: congela os últimos 30 s e o estado, depois pergunta o que aconteceu */
   async capture(src) {
+    if (this._open) return; this._open = true; try { await this._capture(src); } finally { this._open = false; }
+  },
+  async _capture(src) {
     this.sample(); const now = Date.now(), ev = this.ev.filter((x) => x.t >= now - 30000).map((x) => Object.assign({}, x, { t: x.t - now }));
     const rep = { id: uid(), at: now, src, desc: '', estado: this.state(), eventos: ev };
     /* v1.46.1: print da tela no app nativo, tirado ANTES da janela abrir (vai junto para o Drive e no Compartilhar) */
@@ -85,24 +102,47 @@ const BugRec = {
     const tr = ev.filter((x) => x.k === 'trim').length, cx = ev.filter((x) => x.k === 'ctx').length;
     const g = ev.filter((x) => x.k === 'fr'), slow = g.reduce((a, x) => a + x.slow, 0), hid = ev.filter((x) => x.k === 's' && this.oddHidden(x)).length;
     const ta = el('textarea', { class: 'br-desc', rows: 3, placeholder: 'O que você viu? (ex.: a barra da direita sumiu ao dar zoom)' });
+    /* v2.38.2: o que ele escreve fica guardado enquanto digita (rascunho `draft`) e fechar sem querer (tocar fora, voltar, app fechado)
+       não joga mais o texto fora: só "Descartar" apaga. Sem texto, fechar por fora continua descartando (4 dedos sem querer). */
+    let dt = 0, q = Promise.resolve(); const draft = () => { rep.desc = ta.value.trim(); q = q.then(() => this.store(Object.assign({}, rep, { draft: 1 }))).catch((e) => logError(e, 'relatório')); };
+    ta.addEventListener('input', () => { clearTimeout(dt); dt = setTimeout(draft, 400); });
     const ok = await openModal({ title: 'Relatar problema visual', body: el('div', { class: 'br-new' },
       el('p', {}, `Gravado: últimos 30 s (${ev.length} registros, ${g.length} gesto${g.length === 1 ? '' : 's'}, ${slow} quadro${slow === 1 ? '' : 's'} lento${slow === 1 ? '' : 's'}${hid ? `, barra escondida em ${hid} amostra${hid === 1 ? '' : 's'}` : ''}${tr ? `, ${tr} aviso${tr === 1 ? '' : 's'} de memória do Android` : ''}${cx ? ', telas de desenho perdidas' : ''}) + estado atual.`),
-      ta, el('small', {}, 'Fica em Configurações → Avançado → Diagnóstico, para compartilhar ou copiar.')),
+      ta, el('small', {}, 'Fica em Configurações → Avançado → Relatórios de problema, para compartilhar ou copiar.')),
       buttons: [{ label: 'Descartar', value: false }, { label: 'Salvar', cls: 'primary', value: true }] });
-    if (!ok) return;
-    rep.desc = ta.value.trim();
+    clearTimeout(dt); rep.desc = ta.value.trim();
+    if (ok === false || (!ok && !rep.desc)) { await q; await this.drop(rep.id); return; }
+    draft(); await q; /* guarda já, sem esperar o print (até 4 s) */
     const sh = await shotP; if (sh && sh.jpg) rep.print = sh.jpg;
-    const list = (await DB.get('meta', 'bugReports')) || []; list.unshift(rep); await DB.put('meta', list.slice(0, 20), 'bugReports');
+    try { await this.store(rep); } catch (e) { logError(e, 'relatório'); toast('Não deu para salvar o relatório: ' + ((e && e.message) || e), 6000); return; }
     if (this.driveOn()) { toast('Relatório salvo · enviando ao Drive…', 2600); this.toDrive(rep); }
-    else toast('Relatório salvo · Configurações → Avançado → Diagnóstico', 2600);
+    else toast('Relatório salvo · Configurações → Avançado → Relatórios de problema', 2600);
+  },
+  async store(r) { const list = ((await DB.get('meta', 'bugReports')) || []).filter((x) => x.id !== r.id); list.unshift(r); await DB.put('meta', list.slice(0, 20), 'bugReports'); },
+  async drop(id) { const list = (await DB.get('meta', 'bugReports')) || []; if (list.some((x) => x.id === id)) await DB.put('meta', list.filter((x) => x.id !== id), 'bugReports'); },
+  /* v2.38.2: relatório dos últimos 7 dias que não chegou ao Drive (app fechado enquanto esperava o backup, internet caída) vai sozinho:
+     20 s depois de abrir o app e no fim de cada backup (drive.js `_sync`). `_out` = enviando agora. */
+  _out: new Set(),
+  async flush() {
+    if (this._fl || this._open || !this.driveOn() || !navigator.onLine) return; this._fl = true;
+    try {
+      const lim = Date.now() - 7 * 864e5;
+      for (const r of (await DB.get('meta', 'bugReports')) || []) {
+        if (r.drive === 'ok' || r.at < lim || this._out.has(r.id)) continue;
+        if (r.draft) { delete r.draft; await this.store(r); }
+        if (!(await this.toDrive(r, true))) break;
+      }
+    } catch (e) { logError(e, 'relatório'); } finally { this._fl = false; }
   },
   fname(r) { const d = new Date(r.at), f = (x) => String(x).padStart(2, '0'); return `traco-bug-${d.getFullYear()}-${f(d.getMonth() + 1)}-${f(d.getDate())}-${f(d.getHours())}${f(d.getMinutes())}${f(d.getSeconds())}-${String(r.id).slice(-4)}.json`; },
   /* v1.46.1: envio automático ao Google Drive (S.bugDrive, padrão ligado; só com o backup no Drive conectado) */
   driveOn() { return Store.settings.bugDrive !== false && typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth(); },
   async toDrive(r, quiet) {
-    const { print, ...data } = r;
+    if (this._out.has(r.id)) return false; this._out.add(r.id);
+    const { print, drive, draft, ...data } = r;
     try { await Drive.uploadReport(data, print); await this.mark(r.id, 'ok'); if (!quiet) toast('Relatório enviado ao Drive', 1800); return true; }
-    catch (e) { await this.mark(r.id, 'erro'); toast('Não deu para enviar o relatório ao Drive: ' + (e.message || e) + ' — use Compartilhar', 5000); return false; }
+    catch (e) { logError(e, 'relatório ao Drive'); await this.mark(r.id, 'erro'); if (!quiet) toast('O relatório está salvo, mas não subiu ao Drive: ' + (e.message || e) + '. O app tenta de novo sozinho', 5000); return false; }
+    finally { this._out.delete(r.id); }
   },
   async mark(id, st) { const list = (await DB.get('meta', 'bugReports')) || []; const x = list.find((y) => y.id === id); if (x) { x.drive = st; await DB.put('meta', list, 'bugReports'); } },
   async share(r) {

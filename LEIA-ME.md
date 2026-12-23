@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.38.2
+
+- **Relatório de problema não se perde mais.** O que você escreve na janela fica guardado enquanto digita. Tocar fora ou voltar guarda o relatório; só "Descartar" apaga.
+- **Envio ao Drive com nova tentativa.** Se o app fechar ou a internet cair antes de o relatório subir, ele vai sozinho ao abrir o app ou no fim do próximo backup (vale para os últimos 7 dias).
+- **Toque com 4 dedos na folha toda.** Agora abre o relatório também com o bloqueio do lado da mão ligado, e não desfaz mais o último traço quando os dedos caem no meio da tela.
+
 ## Novidades da v2.38.1
 
 - **Relatório, arrastar entre semanas e meses:** a página agora rola com o mesmo mecanismo da rolagem para cima e para baixo. Antes ela dependia de avisos do toque que chegavam poucas vezes por segundo, e por isso andava aos saltos no arrasto lento. A semana de antes e a de depois já ficam prontas ao lado.
