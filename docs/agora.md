@@ -2,8 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **Publicado na `main`:** v2.40.4 (23/12/2026), com APK novo: escrita sobre PDF não engrossa depois do zoom; etiquetas dos itens menores que o número da questão.
-- **Pronto no branch `claude/nifty-fermat-ay7wbc`, falta ele autorizar publicar:** v2.40.5 (gera APK: trava ao voltar depois de parado; cópia no tablet em segundo plano). Se travar de novo, olhar `tar` no relatório.
+- **Publicado na `main`:** v2.40.5 (23/12/2026), com APK novo: cópia no tablet grava em segundo plano (trava ao voltar depois de parado). Se travar de novo, olhar `tar` no relatório.
 - **Em andamento:** questões do TEC para a PF (skill `tec`; plano e listas no Drive dele, Traço Notas › IA). Ele imprime pela extensão do Chrome (o computador não roda o Claude Code) e sobe ao Drive; a nuvem confere, limpa e devolve na pasta da matéria. Contabilidade/escrituração feita em 23/12: 78 impressas, 39 repetidas, 23 prontas e 16 separadas para depois. O assunto se esgotou com esses filtros; a sobra vai para Português.
 - **Pausado por ele (23/12):** achou trabalhoso pela extensão; retoma quando estiver no computador dele, com `claude --chrome` e `/tec`. Próximo: Português (conjunções e conectivos). Não cobrar.
 
