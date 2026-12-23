@@ -51,6 +51,7 @@ Estado do trabalho agora (carregado junto): @docs/agora.md
 | App nativo (`android/`, ponte `TracoNative`, `tiles.js`/`natpage.js`), APK | `docs/nativo.md` |
 | Testar no tablet de verdade (adb pelo notebook) | `docs/ponte.md` |
 | Flashcards/orientação/IA direto no tablet | skill `tablet` |
+| Escolher, imprimir ou conferir questões do TEC | skill `tec` |
 | Relatório de problema do app; erros do Sentry | `docs/relatorios.md` |
 | Teste no navegador além do kit | `docs/testes.md` |
 | APK antigo do PWABuilder, `assetlinks` | `docs/apk-pwabuilder.md` |

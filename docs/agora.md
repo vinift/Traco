@@ -3,8 +3,8 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **Publicado na `main`:** v2.39.0 (23/12/2026).
-- **Em andamento:** pedido de 23/12: analisar as notas dele (menos as aulas), escolher no TEC Concursos (conta dele, navegador) questões boas para a PF das matérias já vistas, sem repetir as das aulas do Estratégia, até 1000 por dia repartidas por matéria, e importar no app pelo Drive.
-- **Esperando decisão dele:** nada.
+- **Em andamento:** questões do TEC para a PF (pedido de 23/12): skill `tec` pronta (lê, compara com as aulas, lista as repetidas; testada em 11 cadernos dele). Falta a parte do navegador, que só funciona numa sessão no computador dele (`claude --chrome`): filtrar, imprimir e subir ao Drive.
+- **Esperando decisão dele:** a divisão das 1000 questões por matéria (proposta na memória do projeto) e abrir a sessão no computador.
 
 ## Aberto, sem pressa
 
