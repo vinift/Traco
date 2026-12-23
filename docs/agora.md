@@ -3,8 +3,8 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **Publicado na `main`:** v2.39.0 (23/12/2026).
-- **Em andamento:** nada.
-- **Esperando decisão dele:** se quer que a caneta também alinhe (hoje, a pedido dele na v0.25, mover com a caneta é sempre livre).
+- **Em andamento:** pedido de 23/12: analisar as notas dele (menos as aulas), escolher no TEC Concursos (conta dele, navegador) questões boas para a PF das matérias já vistas, sem repetir as das aulas do Estratégia, até 1000 por dia repartidas por matéria, e importar no app pelo Drive.
+- **Esperando decisão dele:** nada.
 
 ## Aberto, sem pressa
 
