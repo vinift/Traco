@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.40.3
+
+- **Fixar o enunciado virou um botão.** Com o rascunho aberto, o alfinete aparece ao lado de "Aa", Dúvida e Rascunho. Aceso, o enunciado fica preso no alto quando você desce. Saiu dos três pontinhos.
+- **X no enunciado fixado**, no canto de cima, para tirar na hora. O aviso que aparece tem "Desfazer".
+- **Escrita dos botões das questões** (Certo, Errado, Dúvida, Rascunho…) não pula mais dentro do botão ao dar zoom.
+
 ## Novidades da v2.40.2
 
 - **Questões da aula que você já fez à mão saem dos cadernos de todas as matérias**, uma vez, ao abrir cada caderno. Se você trouxer de propósito, com "Trazer também as que já fiz", elas ficam.

@@ -2631,8 +2631,10 @@ button.ia-sb{cursor:pointer}
 .tqp-a:disabled{opacity:1}.tqp-a.dim{color:#8b979d;background:transparent}.tqp-a.ok{background:#187345;color:#fff}.tqp-a.no{background:#b3261e;color:#fff}.tqp-a.gd{background:#dff2e7;color:#187345}
 .tqp-b{width:48px;height:44px;padding:0;border:0;border-radius:22px;background:transparent;color:#5c6b73;display:grid;place-items:center}
 .tqp-b svg{width:21px;height:21px;transition:transform .2s}
-.tqp-b.on{color:#1c6b80}
-#tqPin.up .tqp-b:not(.on) svg{transform:rotate(180deg)}
+.tqp-b.x{color:#1f2933}
+.tqp-b.x svg{width:23px;height:23px;stroke-width:2.4}
+.tqp-b:active{background:#eef1f2}
+#tqPin.up .tqp-b:not(.x) svg{transform:rotate(180deg)}
 .tqp-g{position:absolute;left:50%;bottom:-10px;width:120px;height:32px;margin-left:-60px;display:grid;place-items:center;touch-action:none;cursor:ns-resize}
 .tqp-g i{width:38px;height:4px;border-radius:2px;background:#c3ccd0}
 /* segurar = com dúvida; efeito da resposta; linha de dividir andando */

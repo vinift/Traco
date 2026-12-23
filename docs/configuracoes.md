@@ -11,6 +11,6 @@ Sem uso desde a v2.30 (a estante não tem lista nem barra lateral): `libView`, `
 
 `uiScale` (v2.34, 0,7–1,2, padrão 0,9): escala das telas iniciais, Configurações, folhas, janelas e menus (`uiScale()`/`applyUiScale()` no toolbar.js, `--ui` + `zoom` no CSS). Dentro desses elementos, posição lida com `getBoundingClientRect`/`clientX` está na escala da tela: divida por `uiScale()` antes de gravar em px. As barras da nota usam `barScale`. A tela das Configurações é descrita em `Conf.parts()` (js/conf.js).
 
-Cadernos de questões (v2.35): `tecPin` (enunciado preso no alto enquanto escreve no rascunho; padrão ligado, ⋮ da questão ou alfinete do cartão), `tecPinH` (altura do cartão preso em px, puxando a barrinha; padrão 92).
+Cadernos de questões (v2.35): `tecPin` (enunciado preso no alto enquanto escreve no rascunho; padrão ligado; alfinete na linha dos botões com o rascunho aberto, X no cartão preso; `TecUI.setPin`), `tecPinH` (altura do cartão preso em px, puxando a barrinha; padrão 92).
 
 Atalhos rápidos (v2.36): `quickSide` ('l' = telinha à esquerda; padrão à direita). `quickTab` agora é `size`/`look`/`br` (o antigo `sign` abre em Estilo).

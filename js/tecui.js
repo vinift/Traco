@@ -28,7 +28,9 @@ const TecUI = {
     ctx.save(); ctx.translate(e.x, e.y); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineCap = ctx.lineJoin = 'round'; for (const p of e.tw) this.part(ctx, p); ctx.restore();
   },
   ic(ctx, k, x, y, s, col, lw = 1.9) { ctx.save(); ctx.translate(x, y); ctx.scale(s / 24, s / 24); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(this.path(k)); ctx.restore(); },
-  txt(ctx, t, x, y, s, col, b = 600) { ctx.font = `${b} ${s}px ${this.F}`; ctx.fillStyle = col; ctx.fillText(t, x, y + s * 0.04); },
+  txt(ctx, t, x, y, s, col, b = 600) { ctx.font = `${b} ${s}px ${this.F}`; ctx.fillStyle = col;
+    /* v2.40.3: em texto reto o navegador encaixa a linha de base no pixel inteiro — a cada nível de zoom a escrita pulava ~1 px dentro do botão. Um giro de 0,03° (nem 0,1 px numa palavra) desliga o encaixe */
+    ctx.save(); ctx.translate(x, y + s * 0.04); ctx.rotate(5e-4); ctx.fillText(t, 0, 0); ctx.restore(); },
   rrect(ctx, x, y, w, h, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); },
   part(ctx, p) {
     const C = this.C, cy = p.y + p.h / 2, col = C[p.c] || p.c || C.sub;
@@ -46,6 +48,8 @@ const TecUI = {
   },
 
   /* ---------- resposta por cima dos botões do PDF ---------- */
+  /* botões de resposta antes de responder: os mesmos do PDF, pintados pelo app (mesma letra de depois de responder e sem pular no zoom) */
+  idle(q) { return this.btns(q).map(([, r, t]) => ({ s: 'an', x: r[1], y: r[2], w: r[3], h: r[4], r: r[4] / 2, wh: 1, z: 14.2, t, c: 'ink', b: 'btn' })); },
   btns(q) { return q.alts ? Object.entries(q.alts).map(([L, r]) => [L, r, L]) : q.c && q.e ? [['C', q.c, 'Certo'], ['E', q.e, 'Errado']] : []; },
   ansEl(note, num, tqa) {
     const T = note.tec, q = T.q[num], g = T.gab[num], B = this.btns(q), x0 = Math.min(...B.map((b) => b[1][1])), y0 = Math.min(...B.map((b) => b[1][2])), x1 = Math.max(...B.map((b) => b[1][1] + b[1][3])), y1 = Math.max(...B.map((b) => b[1][2] + b[1][4]));
@@ -83,7 +87,8 @@ const TecUI = {
     /* linha dos botões */
     const by = q.rw != null ? q.rw + this.BH / 2 : B.length ? (Math.min(...B.map((b) => b[1][2])) + Math.max(...B.map((b) => b[1][2] + b[1][4]))) / 2 : page.pdfH - 22, inked = !page.xs && Tec.rollInk(page).length > 0; let xr = X.r;
     const btn = (a, i, t, on, col = 'teal', bg = 'pale') => { const w = t ? 20 + 15 + 6 + this.mw(t, 11.5, 600) : H; xr -= w; add({ a, i, t, x: xr, y: by - H / 2, w, h: H, c: on ? col : 'sub', b: on ? bg : null }); xr -= 4; };
-    btn('sp', 'draft', inked ? 'Rascunho guardado' : 'Rascunho', page.xs || inked, 'teal', page.xs ? 'pale' : null); btn('dbt', 'ask', 'Dúvida', d, 'warn', 'warnp'); if (q.qt && q.qt.length) btn('find', 'word', '', Tec.termsOn(page));
+    btn('sp', 'draft', inked ? 'Rascunho guardado' : 'Rascunho', page.xs || inked, 'teal', page.xs ? 'pale' : null); btn('dbt', 'ask', 'Dúvida', d, 'warn', 'warnp'); if (q.qt && q.qt.length) btn('find', 'word', '', Tec.termsOn(page)); if (page.xs) btn('pin', 'pin', '', Store.settings.tecPin !== false); /* v2.40.3: fixar o enunciado (só com o rascunho aberto, onde ele age) */
+    if (!A) for (const p of this.idle(q)) add(p);
     { const s = T.rep && T.rep[num]; if (s && !A) { const t = `Já feita em ${new Date(s.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${s.ok ? (s.d ? 'certa com dúvida' : 'certa') : 'errada'}`, x = B.length ? Math.max(...B.map((b) => b[1][1] + b[1][3])) + 14 : X.l; if (x + this.mw(t, 10.5, 500) < xr - 6) add({ s: 't', l: 1, t, z: 10.5, wt: 500, c: s.ok ? 'sub' : 'no', x, y: by - H / 2, w: 10, h: H }); } }
     /* resultado */
     let y = page.pdfH - 8;
@@ -114,6 +119,7 @@ const TecUI = {
     if (a === 'pf') PFoco.explain(q); else if (a === 'more') this.more(note, page, num, p); else if (a === 'tab') { if (p.v !== num) Tec.gSwitch(note, String(q.gid), p.v); }
     else if (a === 'sp') Tec.spToggle(note, page); else if (a === 'dbt') Tec.doubt(note, page, num); else if (a === 'find') { if (Tec.termsOn(page)) Editor.flashRects(null); else Tec.findTerms(note, page, num); }
     else if (a === 'cm') Estr.toggleCm(note, num); else if (a === 'old') Tec.oldInk(note, num); else if (a === 'redo') this.redo(note, page, num);
+    else if (a === 'pin') this.setPin(Store.settings.tecPin === false);
     else if (a === 'why') { Tec.setWhy(note, num, this.why(note, page, num) === p.v ? null : p.v); Tec.cardSync(note, page); }
     else if (a === 'whyo') askText('Por que a dúvida?', '', 'Só para esta questão').then((t) => { if (!t || Editor.note !== note) return; Tec.setWhy(note, num, t); Tec.cardSync(note, page); });
     else if (a === 'div') { const G = T.gsh || (T.gsh = {}), k = String(q.gid), old = G[k]; if (old) { delete G[k]; Today.snack('Divisão tirada', () => { G[k] = old; if (Editor.note === note) Tec.rollSet(note, page, 0, page.xs || 0); }); } else { G[k] = Math.round(Math.min(160, (page.xs || 320) / 2)); hint('tecdiv', 'O que você escrever em cima da linha aparece em todos os itens. Arraste a alça para mudar o lugar.'); } Tec.rollSet(note, page, 0, page.xs || 0); }
@@ -123,11 +129,15 @@ const TecUI = {
   /* retângulo da página → tela */
   rect(page, x, y, w, h) { const i = Editor.note ? Editor.note.pages.indexOf(page) : -1, o = Editor.layout && Editor.layout[i]; if (!o) return null; const st = Editor.stage.getBoundingClientRect(), a = Editor.toScreen(x + o.x, y + o.y), z = Editor.cam.z; return { x: st.left + a.x, y: st.top + a.y, w: w * z, h: h * z }; },
   anchor(page, p) { let n = document.getElementById('tqAnc'); if (!n) { n = el('div', { id: 'tqAnc' }); document.body.append(n); } const r = this.rect(page, p.x, p.y, p.w, p.h); if (r) Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); return n; },
+  /* v2.40.3: fixar/soltar o enunciado (vale para todas as questões); o alfinete dos cartões com rascunho aberto acompanha */
+  setPin(v, quiet) {
+    const note = Editor.note, S = Store.settings; S.tecPin = v; Store.saveSettings(); if (note && this.on(note.tec)) Tec.rollSync(note); this.view(true); Editor.requestRender();
+    if (!quiet) Today.snack(v ? 'Enunciado fixado no alto quando você descer no rascunho' : 'Enunciado solto', () => this.setPin(!v, true));
+  },
   more(note, page, num, p) {
-    const q = note.tec.q[num], S = Store.settings, n = q.on || num;
+    const q = note.tec.q[num];
     menu(this.anchor(page, p), [
       q.est ? null : { label: `Abrir no TEC, questão ${q.id}`, icon: 'external', run: () => window.open(Tec.url(q.id), '_blank') },
-      { label: S.tecPin === false ? 'Prender o enunciado no alto' : 'Não prender o enunciado', icon: 'pin', run: () => { S.tecPin = S.tecPin === false; Store.saveSettings(); this.view(true); } },
       { label: 'Remover, foi anulada', icon: 'trash', run: () => Tec.dropQ(note, num) },
     ].filter(Boolean));
   },
@@ -208,8 +218,8 @@ const TecUI = {
     const T = note.tec, q = T.q[num], S = Store.settings, A = T.ans[num], was = this.P, b = this.pinBox(), bs = this.btns(q), g = q.gid && T.gbx[q.gid], it = g && g.it && (g.it[g.items.indexOf(num)] || g.it[0]);
     const cv = el('canvas'), sc = el('div', { class: 'tqp-sc' }, cv), P = { key, page, num, full: was && was.num === num ? was.full : false }, old = was && was.n; let bmp = null; this.P = P;
     const pick = (v) => el('button', { class: 'tqp-a' + (A ? (A.a === v[0] ? (A.ok === false ? ' no' : ' ok') : A.ok === false && T.gab[num] === v[0] ? ' gd' : ' dim') : ''), disabled: !!A, onclick: () => Tec.answer(note, page, num, v[0]) }, v[2]);
-    const fold = el('button', { class: 'tqp-b', title: 'Mostrar tudo', 'aria-label': 'Mostrar tudo', onclick: () => { P.full = !P.full; size(true); } }, iconEl('chevDown')), un = el('button', { class: 'tqp-b on', title: 'Soltar o enunciado', 'aria-label': 'Soltar o enunciado', onclick: () => { S.tecPin = false; Store.saveSettings(); this.view(true); Today.snack('Enunciado solto', () => { S.tecPin = true; Store.saveSettings(); this.view(true); }); } }, iconEl('pin')), gr = el('div', { class: 'tqp-g' }, el('i'));
-    const side = el('div', { class: 'tqp-s' }, bs.length === 2 ? [el('div', {}, pick(bs[0]), fold), el('div', {}, pick(bs[1]), un)] : [el('div', {}, fold, un)]);
+    const fold = el('button', { class: 'tqp-b', title: 'Mostrar tudo', 'aria-label': 'Mostrar tudo', onclick: () => { P.full = !P.full; size(true); } }, iconEl('chevDown')), un = el('button', { class: 'tqp-b x', title: 'Soltar o enunciado', 'aria-label': 'Soltar o enunciado', onclick: () => this.setPin(false) }, iconEl('x')), gr = el('div', { class: 'tqp-g' }, el('i'));
+    const side = el('div', { class: 'tqp-s' }, bs.length === 2 ? [el('div', {}, pick(bs[0]), un), el('div', {}, pick(bs[1]), fold)] : [el('div', {}, fold, un)]);
     const n = (P.n = el('div', { id: 'tqPin', class: old ? '' : 'in' }, el('span', { class: 'tqp-n' }, num), sc, side, gr)); n.style.width = b.w + 'px'; for (const ev of ['pointerdown', 'wheel', 'touchstart']) n.addEventListener(ev, (e) => e.stopPropagation());
     if (old) old.remove(); $('#editor').append(n); this.pinPlace();
     const size = (an) => { const full = sc.scrollHeight, max = Editor.H * 0.6, h = P.full ? Math.min(full, max) : Math.min(full, clamp(+S.tecPinH || 92, 56, max)); sc.style.transition = an ? 'height .22s cubic-bezier(.2,.8,.2,1)' : 'none'; sc.style.height = h + 'px'; n.classList.toggle('all', h >= full - 2); n.classList.toggle('up', P.full); fold.style.visibility = full <= (+S.tecPinH || 92) + 2 ? 'hidden' : ''; };
