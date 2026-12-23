@@ -457,8 +457,8 @@ const Cards = {
       const apply = () => { raf = 0; if (!p) return; const { dx, dy } = p, rot = (dx / 24) * p.sgn;
         el0.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${rot}deg)`;
         const ax = Math.abs(dx), ay = Math.abs(dy), k = ay <= ax * 1.3 ? (dx > 0 ? 2 : 0) : (dy < 0 ? 3 : 1), a = Math.min(1, (Math.max(ax, ay) - 14) / 96);
-        stamp.className = 'fc-stamp s' + k; stamp.textContent = ['Não lembrei', 'Voltar', 'Lembrei', 'Pular'][k]; stamp.style.opacity = k === 1 && !hist.length ? 0 : Math.max(0, a);
-        const b = nx(); if (b) b.style.setProperty('--grow', Math.min(1, Math.max(ax, ay) / 160)); };
+        if (stamp._k !== k) { stamp._k = k; stamp.className = 'fc-stamp s' + k; stamp.textContent = ['Não lembrei', 'Voltar', 'Lembrei', 'Pular'][k]; } stamp.style.opacity = k === 1 && !hist.length ? 0 : Math.max(0, a);
+        const b = nx(), e1 = 1 - Math.min(1, Math.max(ax, ay) / 160); if (b) { b.style.transition = 'none'; b.style.transform = `translateY(${e1 * 13}px) scaleX(${1 - e1 * 0.044})`; } };
       el0.addEventListener('pointerdown', (e) => { if (p) return; e.preventDefault(); const r = el0.getBoundingClientRect();
         p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, dy: 0, sgn: e.clientY < r.top + r.height / 2 ? 1 : -1, hist: [[e.clientX, e.clientY, performance.now()]] };
         try { el0.setPointerCapture(e.pointerId); } catch (_) {} el0.style.transition = el0.style.animation = 'none'; el0.classList.add('grab'); });
@@ -466,7 +466,7 @@ const Cards = {
         p.hist.push([e.clientX, e.clientY, performance.now()]); if (p.hist.length > 6) p.hist.shift(); if (!raf) raf = requestAnimationFrame(apply); });
       const end = (e) => { if (!p || e.pointerId !== p.id) return; const { dx, dy, t, hist } = p, ax = Math.abs(dx), ay = Math.abs(dy); p = null; el0.classList.remove('grab'); stamp.style.opacity = 0;
         const h0 = hist[0], h1 = hist[hist.length - 1], dt = Math.max(1, h1[2] - h0[2]), vx = (h1[0] - h0[0]) / dt, vy = (h1[1] - h0[1]) / dt; /* px por ms */
-        const b = nx(); if (b) b.style.setProperty('--grow', 0);
+        const b = nx(); if (b) b.style.transition = b.style.transform = '';
         if (e.type !== 'pointercancel' && ax < 8 && ay < 8 && Date.now() - t < 400) { el0.style.transform = ''; return turn(); }
         if (e.type !== 'pointercancel' && ay <= ax * 1.3 && (ax > 110 || (Math.abs(vx) > 0.6 && ax > 30))) return out((ax > 110 ? dx : vx) > 0 ? 2 : 0);
         if (e.type !== 'pointercancel' && ay > ax * 1.3 && (ay > 110 || (Math.abs(vy) > 0.6 && ay > 30))) { const up = (ay > 110 ? dy : vy) < 0; if (!up) { el0.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; el0.style.transform = ''; } return up ? skip() : undo(); } /* v2.0.4: ↑ pula, ↓ volta ao anterior */

@@ -39,16 +39,22 @@ const NavPane = {
     const n = Editor.note; if (!n) return; if (n.mode === 'infinite') tab = 'b'; Editor.commitText();
     if (this.qn !== n.id) { this.qn = n.id; this.q = ''; } this.n = n; this.sel = null; this.mv = false; this.hit = null;
     this.box = Pane.open('l', 'Páginas, sumário e busca', { onClose: () => this.done() }); Pane.cur.back = () => { if (!this.sel) return false; this.pick(null); return true; };
-    this.tab = tab; this.render();
+    this.tab = tab; this._hot = performance.now() + 320; this.render();
   },
   done() { this.stop(); this.box = null; this._tok = null; if (Editor.paneL) { Editor.paneL = 0; if (Editor.note) { Editor.clampCam(); Editor.requestRender(); } } },
   stop() { if (this.ptok) this.ptok.stop = true; this.ptok = null; clearTimeout(this.pT); },
   live() { return this.box && this.box.isConnected && Editor.note === this.n; },
   render() {
-    if (!this.live()) return; const inf = this.n.mode === 'infinite'; this.stop(); this.box.innerHTML = '';
-    const tabs = (inf ? this.TABS.slice(2) : this.TABS).map(([k, t]) => el('button', { class: 'np-tab', 'data-k': k, 'aria-current': this.tab === k ? 'page' : 'false', onclick: () => { if (this.tab === k) return; this.sel = null; this.mv = false; this.tab = k; this.render(); } }, t));
-    this.box.append(el('div', { class: 'np-top' }, ...tabs, el('span', { class: 'td-sp' }), this.tab === 'b' ? null : Pane.btn('more', 'Mais opções', (e) => this.more(e.currentTarget)), Pane.btn('x', 'Fechar', () => Pane.close())));
+    if (!this.live()) return; this.stop(); this.box.innerHTML = '';
+    this.top = el('div', { class: 'np-top' }); this.box.append(this.top); this.head();
     if (this.tab === 'p') this.pages(); else if (this.tab === 's') this.toc(); else this.search();
+  },
+  /* topo: as três abas; escolhendo páginas, quantas são, "Todas" e o x que sai da escolha */
+  head() {
+    const n = this.n, inf = n.mode === 'infinite', s = this.sel; this.top.innerHTML = ''; this.top.classList.toggle('pk', !!s);
+    if (s) { const k = s.size, all = k === n.pages.length; this.top.append(el('b', { class: 'np-cnt', 'aria-live': 'polite' }, !k ? 'Toque nas páginas' : k === 1 ? '1 página' : k + ' páginas'), el('span', { class: 'td-sp' }), el('button', { class: 'np-goto td-p', onclick: () => this.pick(all ? new Set() : new Set(n.pages.map((p) => p.id))) }, all ? 'Nenhuma' : 'Todas'), Pane.btn('x', 'Sair da seleção', () => this.pick(null))); return; }
+    const tabs = (inf ? this.TABS.slice(2) : this.TABS).map(([k, t]) => el('button', { class: 'np-tab', 'data-k': k, 'aria-current': this.tab === k ? 'page' : 'false', onclick: () => { if (this.tab === k) return; this.sel = null; this.mv = false; this.tab = k; this.render(); } }, t));
+    this.top.append(...[...tabs, el('span', { class: 'td-sp' }), this.tab === 'b' ? null : Pane.btn('more', 'Mais opções', (e) => this.more(e.currentTarget)), Pane.btn('x', 'Fechar', () => Pane.close())].filter(Boolean));
   },
   /* vai até um trecho; se ele cairia embaixo da folha, a página chega para o lado até a folha fechar */
   goRect(i, rects, keep) {
@@ -71,10 +77,7 @@ const NavPane = {
       { label: 'Ligar um atalho rápido a um nível', icon: 'tune', run: () => Outline.qkPop(a, n, () => this.render()) },
       n.tocMan ? { label: 'Voltar à ordem das páginas', icon: 'refresh', run: () => { delete n.tocMan; Editor.markChanged(); this.render(); } } : null,
     ].filter(Boolean));
-    const all = this.sel && this.sel.size === n.pages.length;
     menu(a, [
-      { label: all ? 'Desmarcar todas' : 'Selecionar todas', icon: 'checkSq', run: () => this.pick(all ? null : new Set(n.pages.map((p) => p.id))) },
-      this.sel ? { label: 'Pôr ou tirar marcador', icon: 'bookmark', run: () => { const L = n.pages.filter((p) => this.sel.has(p.id)), v = !L.every((p) => p.bookmark); L.forEach((p) => (p.bookmark = v)); Editor.markChanged(); Editor.updateHud(); this.pick(null); this.render(); } } : null,
       { label: 'Ver em tela cheia e mudar a ordem', icon: 'pages', run: () => { close(); PageManager.open(); } },
       { label: 'Inserir PDF no fim', icon: 'file', run: async () => { await PageManager.insertPdf(); Editor.afterPagesChanged(); this.render(); } },
       { label: 'Modelo da página', icon: 'pageTpl', run: () => { close(); templateModal(); } },
@@ -85,31 +88,34 @@ const NavPane = {
   pages() {
     const n = this.n, cur = Editor.currentPageIndex(), grid = el('div', { class: 'np-grid np-sc' }), tok = (this._tok = {}), queue = []; let busy = false;
     /* miniaturas aos poucos: as do cache na hora, as outras só quando chegam perto da tela */
-    const pump = async () => { if (busy) return; busy = true; while (queue.length && this._tok === tok) { const [p, im] = queue.shift(); try { const u = await pageThumb(n, p); if (this._tok === tok) im.src = u; } catch (_) { /* fica em branco */ } await new Promise((r) => setTimeout(r, 0)); } busy = false; };
+    const pump = async () => { if (busy) return; busy = true; const w = this._hot - performance.now(); if (w > 0) await new Promise((r) => setTimeout(r, w)); /* desenhar miniaturas só depois de a folha entrar */ while (queue.length && this._tok === tok) { const [p, im] = queue.shift(); try { const u = await pageThumb(n, p); if (this._tok === tok) im.src = u; } catch (_) { /* fica em branco */ } await new Promise((r) => setTimeout(r, 0)); } busy = false; };
     const io = new IntersectionObserver((es) => { for (const en of es) if (en.isIntersecting) { io.unobserve(en.target); queue.unshift(en.target._q); } pump(); }, { root: grid, rootMargin: '300px 0px' });
-    if (n.pages.length > 12) { const g = el('button', { class: 'np-goto td-p', onclick: () => GoPage.open(g, () => { this.now(); const c = grid.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'center' }); }) }, `Ir para a página… (1 a ${n.pages.length})`); this.box.append(g); }
+    const row = el('div', { class: 'np-r2' }, el('button', { class: 'np-goto td-p', onclick: () => this.pick(new Set()) }, 'Selecionar')); this.box.append(row);
+    if (n.pages.length > 12) { const g = el('button', { class: 'np-goto td-p', onclick: () => GoPage.open(g, () => { this.now(); const c = grid.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'center' }); }) }, `Ir para a página… (1 a ${n.pages.length})`); row.prepend(g); }
     n.pages.forEach((p, i) => {
       const img = el('img', { alt: '', draggable: 'false' }), b = el('button', { class: 'np-pg' + (i === cur ? ' cur' : ''), 'data-i': i, 'data-id': p.id, 'aria-label': `Página ${i + 1}` }, el('span', { class: 'np-th', style: { aspectRatio: String(clamp(p.w / p.h, 0.6, 1.4)) } }, img, p.bookmark ? el('i', { class: 'np-bm' }) : null, el('i', { class: 'np-ck' }, iconEl('check'))), el('small', {}, String(i + 1)));
-      let t = 0, held = false; const off = () => clearTimeout(t);
-      b.addEventListener('pointerdown', () => { off(); held = false; t = setTimeout(() => { held = true; if (navigator.vibrate) navigator.vibrate(12); const s = new Set(this.sel || []); s.add(p.id); this.pick(s); }, 420); });
-      for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'contextmenu']) b.addEventListener(ev, (e) => { off(); if (ev === 'contextmenu') e.preventDefault(); });
+      let t = 0, held = false; const off = () => { clearTimeout(t); t = 0; }, hold = () => { off(); held = true; if (navigator.vibrate) navigator.vibrate(12); const s = new Set(this.sel || []); s.add(p.id); this.pick(s); };
+      b.addEventListener('pointerdown', () => { off(); held = false; if (!this.mv) t = setTimeout(hold, 380); });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, off); b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (t) hold(); }); /* v2.37.2: o toque longo do Android (~400 ms) chega como contextmenu: vale como segurar (antes cancelava a espera de 420 ms) */
       b.addEventListener('click', () => { if (held) { held = false; return; } this.tap(p, i); });
       grid.append(b); const c = PageThumbs.get(p.id); if (c && c.sig === pageSig(p, n)) img.src = c.url; else { b._q = [p, img]; io.observe(b); }
     });
     grid.append(el('button', { class: 'np-new td-p', onclick: () => { const i = Editor.currentPageIndex(); Editor.addPage(i); this.render(); Today.snack(`Página nova depois da ${i + 1}`, () => { Editor.undo(); this.render(); }); } }, iconEl('plus'), 'Nova página'));
     this.grid = grid; this.bar = el('div', { class: 'np-bar' }); this.box.append(grid, this.bar); this.pick(this.sel); const c = grid.children[cur]; if (c) grid.scrollTop = Math.max(0, c.offsetTop - 160);
   },
+  /* s = páginas escolhidas (vazio = escolhendo, nenhuma ainda); null = sai da escolha */
   pick(s) {
-    const n = this.n; this.sel = s && s.size ? s : null; if (!this.sel) this.mv = false; if (!this.grid || this.tab !== 'p') return; s = this.sel;
+    const n = this.n; this.sel = s || null; if (!s || !s.size) this.mv = false; if (!this.grid || this.tab !== 'p') return; this.head();
     this.grid.classList.toggle('picking', !!s); this.grid.classList.toggle('moving', this.mv); this.grid.querySelectorAll('.np-pg').forEach((x) => x.classList.toggle('sel', !!s && s.has(x.dataset.id)));
-    this.bar.classList.toggle('on', !!s); if (!s) return; const k = s.size, ids = () => n.pages.filter((p) => s.has(p.id)); this.bar.innerHTML = '';
+    this.bar.classList.toggle('on', !!s && s.size > 0); this.bar.classList.toggle('mv', this.mv); if (!s || !s.size) return; const k = s.size, ids = () => n.pages.filter((p) => s.has(p.id)); this.bar.innerHTML = '';
     const after = (msg) => { this.sel = null; Editor.afterPagesChanged(); this.render(); Today.snack(msg, () => { Editor.undo(); this.render(); }); };
     if (this.mv) { this.bar.append(el('b', {}, 'Toque na página que fica antes'), Pane.act('up', 'No início', () => this.moveTo(null, after)), Pane.act('x', 'Cancelar', () => { this.mv = false; this.pick(this.sel); })); return; }
-    this.bar.append(el('b', {}, k === 1 ? '1 página' : k + ' páginas'),
-      Pane.act('copy', 'Duplicar', () => { Editor.recPages(() => { for (const p of ids()) { const c = clone(p); c.id = uid(); c.elements.forEach((e) => (e.id = uid())); n.pages.splice(n.pages.indexOf(p) + 1, 0, c); } }); after(k === 1 ? 'Página duplicada' : `${k} páginas duplicadas`); }),
+    const L = ids(), mk = L.every((p) => p.bookmark);
+    this.bar.append(...[Pane.act('copy', 'Duplicar', () => { Editor.recPages(() => { for (const p of ids()) { const c = clone(p); c.id = uid(); c.elements.forEach((e) => (e.id = uid())); n.pages.splice(n.pages.indexOf(p) + 1, 0, c); } }); after(k === 1 ? 'Página duplicada' : `${k} páginas duplicadas`); }),
       k < n.pages.length ? Pane.act('move', 'Mover', () => { this.mv = true; this.pick(this.sel); }) : null,
+      Pane.act('bookmark', mk ? 'Desmarcar' : 'Marcar', () => { L.forEach((p) => (p.bookmark = !mk)); Editor.markChanged(); Editor.updateHud(); this.sel = null; this.render(); }),
       Pane.act('external', 'Exportar', () => { const L = new Set(n.pages.map((p, i) => (s.has(p.id) ? i : -1)).filter((i) => i >= 0)); ExportPanel.open(n, { sel: L }); }),
-      Pane.act('trash', 'Apagar', () => { if (k >= n.pages.length) return toast('A nota precisa de pelo menos uma página'); Editor.sel = null; Editor.recPages(() => { n.pages = n.pages.filter((p) => !s.has(p.id)); }); after(k === 1 ? 'Página apagada' : `${k} páginas apagadas`); }));
+      Pane.act('trash', 'Apagar', () => { if (k >= n.pages.length) return toast('A nota precisa de pelo menos uma página'); Editor.sel = null; Editor.recPages(() => { n.pages = n.pages.filter((p) => !s.has(p.id)); }); after(k === 1 ? 'Página apagada' : `${k} páginas apagadas`); })].filter(Boolean));
   },
   moveTo(p, after) { const n = this.n, L = n.pages.filter((x) => this.sel.has(x.id)), k = L.length; Editor.recPages(() => { const rest = n.pages.filter((x) => !this.sel.has(x.id)); rest.splice(p ? rest.indexOf(p) + 1 : 0, 0, ...L); n.pages = rest; }); this.mv = false; after(k === 1 ? 'Página movida' : `${k} páginas movidas`); },
   tap(p, i) {

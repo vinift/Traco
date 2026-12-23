@@ -74,7 +74,7 @@ const Report = {
     if (this.el) return this.el; const E = (this.E = {}), B = (ic, title, fn, cls = '') => el('button', { class: 'td-more td-p ' + cls, title, 'aria-label': title, html: rlSvg(ic), onclick: fn });
     E.tabs = el('nav', { class: 'shf-tabs', 'aria-label': 'Partes do relatório' }); for (const [k, n] of [['ritmo', 'Ritmo'], ['acertos', 'Acertos'], ['dias', 'Dias']]) E.tabs.append(el('button', { class: 'shf-tab', 'data-v': k, onclick: () => this.go(k) }, n));
     E.prev = B('left', 'Período anterior', () => this.step(-1)); E.next = B('right', 'Próximo período', () => this.step(1)); E.per = el('button', { class: 'rl-per td-p', title: 'Trocar o período', onclick: () => this.perMenu() });
-    E.mv = el('div', { class: 'rl-mv' }); E.sc = el('div', { class: 'rl-sc' }, E.mv); E.bar = el('div', { class: 'shf-sel', role: 'toolbar', 'aria-label': 'Ajustar' });
+    E.mv = el('div', { class: 'rl-mv' }); E.sc = el('div', { class: 'rl-sc' }, el('div', { class: 'rl-cl' }, E.mv)); E.bar = el('div', { class: 'shf-sel', role: 'toolbar', 'aria-label': 'Ajustar' });
     this.el = el('div', { id: 'rlRoot', class: 'rl' }, el('header', { class: 'rl-head' }, E.tabs, el('span', { class: 'rl-pb' }, E.prev, E.per, E.next), B('dots', 'Mais opções', (e) => this.menu(e.currentTarget))), E.sc, E.bar);
     this.swipe(E.sc); setInterval(() => { if (this.shown() && !document.hidden && !this._sw && !this._hd) this.refresh(); }, 60000);
     return this.el;
@@ -130,12 +130,12 @@ const Report = {
         const x = e.clientX - w.x, y = e.clientY - w.y; if (Math.abs(x) < 12 || Math.abs(x) < Math.abs(y) * 1.5) return; w.on = 1; w.n = x > 0 ? -1 : 1; w.x += -w.n * 12; w.can = w.n < 0 ? this.nav.prev : this.nav.next; try { box.setPointerCapture(e.pointerId); } catch (_) {} /* a vizinha é pintada agora: o nó tocado pode sair da tela */
         if (w.can) { const was = {}; for (const k of K) was[k] = this[k]; this._hold = 1; w.sl = Slide.begin(E.mv, null, () => { this._hold = 0; Object.assign(this, was); this.paint(); }); if (w.sl) this.step(w.n, true); else this._hold = 0; }
       }
-      w.d = w.n < 0 ? Math.max(0, e.clientX - w.x) : Math.min(0, e.clientX - w.x); if (w.sl) Slide.place(w.n, w.d); else E.mv.style.transform = `translateX(${w.d * 0.12}px)`;
+      w.d = w.n < 0 ? Math.max(0, e.clientX - w.x) : Math.min(0, e.clientX - w.x); if (w.sl) Slide.follow(w.n, w.d); else { E.mv.style.willChange = 'transform'; E.mv.style.transform = `translateX(${w.d * 0.12}px)`; }
     });
     const end = (e) => {
       const w = this._sw; if (!w || e.pointerId !== w.id) return; this._sw = null; if (!w.on) return; this._swT = Date.now(); const v = e.timeStamp - w.t > 80 ? 0 : w.v, fast = Math.abs(v) > 0.35, go = e.type === 'pointerup' && w.can && (fast ? v * -w.n > 0 && Math.abs(w.d) > 16 : Math.abs(w.d) >= 90);
       if (w.sl) { if (go) { this._hold = 0; this.head(); } Slide.run(w.n, w.d || -w.n, !go); return; }
-      const t = E.mv.style.transform; E.mv.style.transform = ''; if (go) this.step(w.n); else if (t && !Today.calm()) E.mv.animate([{ transform: t }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
+      const t = E.mv.style.transform; E.mv.style.transform = E.mv.style.willChange = ''; if (go) this.step(w.n); else if (t && !Today.calm()) E.mv.animate([{ transform: t }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
     };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
     box.addEventListener('click', (e) => { if (Date.now() - this._swT < 90) { e.stopPropagation(); e.preventDefault(); } }, true); /* um arrasto não vira toque */

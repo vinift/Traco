@@ -516,7 +516,7 @@ const UI = {
 
   /* ---------- painel de ajustes da ferramenta ---------- */
   togglePanel() { this.panelOpen ? this.closePanel() : this.openPanel(); },
-  openPanel() { this.panelOpen = true; this.buildPanel(); this.renderOptions(); },
+  openPanel() { this.panelOpen = true; this.buildPanel(); const b = $('#subrail [title="Ajustes da ferramenta"]'); if (b) b.classList.add('soft-on'); /* v2.37.2: só acende o botão (refazer as barras inteiras atrasava a abertura) */ },
   closePanel() { this.panelOpen = false; this.tableEdit = null; if (this.clipsOpen) { this.clipsOpen = false; this.buildToolbar(); } $('#toolPanel').classList.add('hidden'); this.renderOptions(); },
   openTableEdit(id) { this.tableEdit = id; this.panelOpen = true; this.buildPanel(); },
   buildPanel() {

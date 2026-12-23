@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.37.2
+
+- **Animações do app inteiro revistas.** Trocar de aba, entrar numa pasta, abrir e fechar o cronômetro, iniciar uma matéria no Hoje, arrastar flashcards, abrir o painel da caneta e a folha de páginas ficaram mais leves. Relatório e IA agora entram deslizando como as outras abas; antes apareciam de repente.
+- **Relatório:** arrastar devagar acompanha o dedo sem pular.
+- **Folha de páginas:** o X não fica mais cortado. Para escolher páginas, segure uma delas ou toque em "Selecionar"; depois é só tocar nas outras. Embaixo aparecem Duplicar, Mover, Marcar, Exportar e Apagar, e no alto "Todas" e o X para sair. O "null" sumiu.
+
 ## Novidades da v2.37.1
 - **Barra de ferramentas:** o destaque desliza até a ferramenta e fica; antes ele apagava e reacendia na chegada, parecendo um clique.
 - **Relatório:** ao arrastar, a semana (ou o mês) vizinha já aparece ao lado e acompanha o dedo. Um arrasto curto e rápido também troca; se você desistir no meio, a página volta. As setas e os nomes Ritmo, Acertos e Dias usam o mesmo movimento, e a aba de IA também.

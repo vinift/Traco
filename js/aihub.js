@@ -43,7 +43,7 @@ const AIHub = {
     E.tabs = el('nav', { class: 'shf-tabs', 'aria-label': 'Partes' }); for (const [k, n] of [['ori', 'Orientação'], ['car', 'Cartões'], ['ped', 'Pedidos']]) E.tabs.append(el('button', { class: 'shf-tab', 'data-v': k, onclick: () => this.go(k) }, n));
     E.back = el('button', { class: 'td-more td-p', title: 'Voltar aos cartões', 'aria-label': 'Voltar aos cartões', html: rlSvg('left'), onclick: () => this.back() }); E.dot = el('i', { class: 'td-dot' }); E.h1 = el('h1', {}); E.tit = el('div', { class: 'shf-title hidden' }, E.back, E.dot, E.h1);
     E.find = el('input', { type: 'search', class: 'ia-find hidden', placeholder: 'Buscar nos cartões', oninput: debounce(() => { this.q = E.find.value; this.card = null; this.paint(); }, 200) }); E.main = el('button', { class: 'rl-btn td-p ia-main' });
-    E.mv = el('div', { class: 'rl-mv' }); E.sc = el('div', { class: 'rl-sc' }, E.mv); E.bar = el('div', { class: 'shf-sel', role: 'toolbar', 'aria-label': 'Cartão' });
+    E.mv = el('div', { class: 'rl-mv' }); E.sc = el('div', { class: 'rl-sc' }, el('div', { class: 'rl-cl' }, E.mv)); E.bar = el('div', { class: 'shf-sel', role: 'toolbar', 'aria-label': 'Cartão' });
     this.el = el('div', { id: 'iaRoot', class: 'rl ia' }, el('header', { class: 'rl-head' }, E.tabs, E.tit, E.find, E.main, el('button', { class: 'td-more td-p', title: 'Mais opções', 'aria-label': 'Mais opções', html: tdSvg('dots'), onclick: (e) => this.menu(e.currentTarget) })), E.sc, E.bar);
     return this.el;
   },
@@ -57,7 +57,7 @@ const AIHub = {
   /* chamado pelo Library.render */
   render() {
     if (this._page) { if (App._held) App._held = App._held.filter((x) => x !== this._page); this._page.remove(); this._page = null; }
-    const h = $('#ai'), r = this.root(); if (r.parentNode !== h) h.append(r); if (this._ld) this.paint(); this.refresh();
+    const h = $('#ai'), r = this.root(); if (r.parentNode !== h) h.append(r); clearTimeout(this._rf); if (!this._ld) return this.refresh(); this.paint(); this._rf = setTimeout(() => this.refresh(), 340); /* relê depois da entrada: repintar no meio dela travava */
   },
   async refresh() {
     if (!this.el || !this.el.isConnected) return; const g = async (k, d) => { try { return (await DB.get('meta', k)) || d; } catch (_) { return d; } };
