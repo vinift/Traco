@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.40.8
+
+- **Flashcards: arrastar ficou fluido.** O cartão agora anda junto do dedo do mesmo jeito que o Relatório: quem move é o próprio navegador, então ele não dá mais travadas quando o tablet está ocupado. Os gestos são os mesmos (direita lembrei, esquerda não lembrei, para cima pula, para baixo volta).
+- **O cartão vira para mostrar a resposta**, com a frente e o verso de verdade.
+- A etiqueta "Pular" aparece embaixo do cartão (em cima ela saía da tela), e encostar um segundo dedo desiste do arrasto.
+
 ## Novidades da v2.40.7
 
 - **Progresso dos cadernos de questões virou uma pílula fina** embaixo do título, com uma barrinha. Mostra o resultado e some sozinha, sem atrapalhar o toque. A janela grande continua para o que pede atenção (Drive, restauração, exportar) e quando algo dá errado.

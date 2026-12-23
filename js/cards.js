@@ -382,7 +382,7 @@ const Cards = {
     if (chain) { q = []; if (!nextSubj(true) && !wait.length) return toast('Nenhum flashcard ainda', 2000); } else { const now = Date.now(); q = q.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco (sessão anterior) esperam o resto do tempo */
     /* v2.33.0 (protótipo R): a pergunta sobe e continua à vista com a resposta; faixa, verso e próximos cartões na cor da matéria (não tirar) */
     let res = new Map(), spent = 0, markT = Date.now(); /* id → 1ª resposta: 1 lembrou, 0 não, 2 pulou (barra e tela do fim) */
-    const stack = el('div', { class: 'fc-stack' }), stage = el('div', { class: 'fc-stage' }, stack);
+    const stack = el('div', { class: 'fc-stack' }), tilt = el('div', { class: 'fc-tilt' }), dz = el('div', { class: 'fc-dz' }, el('div', { class: 'fc-fld' }, el('div', { class: 'fc-cell' }, tilt))), stage = el('div', { class: 'fc-stage' }, stack, dz);
     const close = () => { clearTimeout(wt); clearTimeout(st); held = 0; try { mo.disconnect(); } catch (_) {} if (this._study && this._study.close === close) this._study = null; document.removeEventListener('keydown', key); wrap.remove(); this.refresh(); };
     const pull = (all) => { const now = Date.now(); wait.sort((a, b) => a.at - b.at); const back = []; while (wait.length && (all || wait[0].at <= now)) { back.push(wait.shift().c); if (all === 1) break; } if (back.length) q.splice(i, 0, ...back); };
     const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? Math.ceil(s / 60) + ' min' : s + ' s'; };
@@ -396,9 +396,10 @@ const Cards = {
     const after = () => { const c = q[i]; if (c && (c.sus || !this.D.list.includes(c))) q.splice(i, 1); paint(); }; /* editado; excluído ou suspenso na edição sai da fila */
     const days = (n) => (n <= 1 ? 'volta amanhã' : n === 2 ? 'volta em 2 dias' : n < 60 ? `volta em uns ${n} dias` : `volta em uns ${Math.round(n / 30)} meses`);
     const still = (c) => opt.free && c.r + c.l > 0 && c.due >= this.d0(Date.now()) + 864e5; /* estudo livre: "Lembrei" antes da hora não mexe na data */
-    let card = null, face = null, qe = null, ae = null, stamp = null;
+    let card = null, inn = null, front = null, back = null, qe = null, q2 = null, ae = null, stamps = [];
     /* a letra diminui até caber (cartões antigos podem ser longos) */
-    const fit = () => { const F = flip ? [[20, 30], [20, 26], [19, 23], [18, 20], [16, 18], [15, 16], [14, 14], [12.5, 12.5]] : [[32, 0], [28, 0], [24, 0], [21, 0], [18, 0], [16, 0], [14, 0], [12.5, 0]]; for (const [a, b] of F) { qe.style.fontSize = a + 'px'; if (b) ae.style.fontSize = b + 'px'; if (face.scrollHeight <= face.clientHeight + 1) break; } };
+    const fit = () => { const go = (box, F, a, b) => { for (const [x, y] of F) { a.style.fontSize = x + 'px'; if (b) b.style.fontSize = y + 'px'; if (box.scrollHeight <= box.clientHeight + 1) break; } };
+      go(front, [32, 28, 24, 21, 18, 16, 14, 12.5].map((x) => [x]), qe); go(back, [[20, 30], [20, 26], [19, 23], [18, 20], [16, 18], [15, 16], [14, 14], [12.5, 12.5]], q2, ae); };
     const keys = () => { ctr.innerHTML = ''; const c = q[i]; if (!c) return; const B = (cls, t, sm, fn) => el('button', { class: 'fc-kb td-p ' + cls, onclick: fn }, el('span', {}, t), sm ? el('small', {}, sm) : null);
       ctr.append(...(flip ? [B('no', 'Não lembrei', `volta em ${this.againMin()} min`, () => out(0)), B('yes', 'Lembrei', still(c) ? 'a data dele não muda' : days(this.next(c, 2).iv), () => out(2))] : [B('', 'Mostrar resposta', '', () => turn())])); };
     const head = () => { const c = q[i], rest = c ? q.slice(i).filter((x) => !res.has(x.id)).length : 0, R = [...res], n = R.length + rest, at = c ? (res.has(c.id) ? R.findIndex((x) => x[0] === c.id) : R.length) : -1, K = ['no', 'ok', 'sk'];
@@ -406,14 +407,15 @@ const Cards = {
       if (n <= 60) for (let k = 0; k < n; k++) segs.append(el('i', { class: k === at ? 'at' : k < R.length ? K[R[k][1]] : '' })); /* muitos cartões (estudo livre): três faixas em vez de uma marca por cartão */
       else for (const [k, v] of [['ok', R.filter((x) => x[1] === 1).length], ['no', R.filter((x) => x[1] === 0).length], ['sk', R.filter((x) => x[1] === 2).length], ['', rest]]) if (v) segs.append(el('i', { class: k, style: { flexGrow: v } })); };
     const paint = () => {
-      clearTimeout(wt); pull(); stack.innerHTML = ''; stage.querySelectorAll('.fc-end').forEach((x) => x.remove()); card = null; const c = q[i]; markT = Date.now(); undoB.classList.toggle('off', !hist.length);
+      clearTimeout(wt); pull(); thaw(); stack.innerHTML = tilt.innerHTML = ''; stage.querySelectorAll('.fc-end').forEach((x) => x.remove()); card = null; const c = q[i]; markT = Date.now(); undoB.classList.toggle('off', !hist.length);
       const capped = () => !!opt.rev && !opt.free && this.quotaLeft(chain ? null : sb) <= 0; /* v2.28.0: cota feita → não puxa mais sozinho */
       if (!c && !capped() && (moreSame() || (chain && nextSubj()))) return paint(); /* a matéria acabou (os errados esperam o tempo e voltam no meio da próxima) */
       wrap.classList.toggle('end', !c); who.innerHTML = ''; ctr.innerHTML = ''; if (!c) return fim(capped()); head();
       const sbj = this.subj(c), tag = res.has(c.id) ? 'de novo' : c.r + c.l === 0 ? 'cartão novo' : opt.free ? 'estudo livre' : ''; who.append(el('i', { class: 'td-dot', style: { background: sbj.color } }), el('b', {}, sbj.name), tag ? el('small', {}, tag) : '');
       for (let k = Math.min(q.length - 1, i + 2); k > i; k--) { const b = el('div', { class: 'fc-sc behind' }); b.style.setProperty('--d', k - i); b.style.setProperty('--sc', this.subj(q[k]).color); stack.append(b); }
-      flip = false; qe = el('div', { class: 'fc-qx' }, c.f); ae = el('div', { class: 'fc-ax' }, c.b); face = el('div', { class: 'fc-face' }, qe, ae); stamp = el('div', { class: 'fc-stamp' });
-      card = el('div', { class: 'fc-sc cur' + (hist.length ? ' in' : ''), 'aria-label': 'Toque para ver a resposta' }, face, stamp); card.style.setProperty('--sc', sbj.color); stack.append(card); drag(card); fit(); keys();
+      flip = false; qe = el('div', { class: 'fc-qx' }, c.f); q2 = el('div', { class: 'fc-qx' }, c.f); ae = el('div', { class: 'fc-ax' }, c.b); front = el('div', { class: 'fc-face' }, qe); back = el('div', { class: 'fc-face back', 'aria-hidden': 'true' }, q2, ae); inn = el('div', { class: 'fc-in' }, front, back);
+      stamps = ['Não lembrei', 'Voltar', 'Lembrei', 'Pular'].map((t, k) => el('div', { class: 'fc-stamp s' + k + (k === 1 && !hist.length ? ' hidden' : '') }, t));
+      card = el('div', { class: 'fc-sc cur' + (hist.length ? ' in' : ''), 'aria-label': 'Toque para ver a resposta' }, inn, ...stamps); card.style.setProperty('--sc', sbj.color); tilt.append(card); drag(card); center(); fit(); keys();
     };
     const fim = (cap) => {
       const W = wait.map((x) => x.c), miss = W.length ? W : [...res].filter((x) => x[1] === 0).map((x) => this.D.list.find((c) => c.id === x[0])).filter(Boolean), n = [...res.values()].filter((v) => v !== 2).length, t1 = this.d0(Date.now()) + 864e5, am = this.D.list.filter((c) => !c.sus && c.r + c.l > 0 && c.due >= t1 && c.due < t1 + 864e5).length, h = el('p', { class: 'fc-et' }), p = el('p', { class: 'fc-es' });
@@ -425,8 +427,8 @@ const Cards = {
         el('div', { class: 'fc-ebs' }, W.length ? B('go', 'Rever agora', () => { pull(true); paint(); }) : opt.after ? B('go', opt.afterLabel || 'Continuar', () => { close(); opt.after(); }) : B('go', 'Concluir', close), W.length ? B('', 'Sair', close) : opt.after ? B('', 'Concluir', close) : null, !W.length && cap ? B('', 'Mais 10 cartões', more10) : null, hist.length ? IB(iaSvg('undo'), 'Voltar ao último cartão', () => undo()) : null)),
         miss.length ? el('section', { class: 'fc-ms' }, el('h2', {}, 'Os que escaparam'), ...miss.slice(0, 30).map((c) => el('div', {}, el('i', { class: 'td-dot', style: { background: this.subj(c).color } }), el('span', {}, el('b', {}, c.f), el('small', {}, c.b))))) : null));
     };
-    const turn = () => { if (!card) return; const y0 = qe.getBoundingClientRect(), z0 = parseFloat(qe.style.fontSize); flip = !flip; face.classList.toggle('back', flip); fit(); keys(); if (Today.calm() || !qe.animate) return;
-      const y1 = qe.getBoundingClientRect(), dy = y0.top + y0.height / 2 - y1.top - y1.height / 2, o = { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' }; qe.animate([{ transform: `translateY(${dy}px) scale(${z0 / parseFloat(qe.style.fontSize)})` }, { transform: 'none' }], o); if (flip) ae.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], o); };
+    /* v2.40.8: vira de verdade (frente e verso, giro 3D por CSS); a pergunta continua à vista no verso (protótipo R) */
+    const turn = () => { if (!card) return; flip = !flip; inn.classList.toggle('flip', flip); front.setAttribute('aria-hidden', flip); back.setAttribute('aria-hidden', !flip); keys(); };
     let flyTok = 0; /* v2.28.4: o voltar cancela a saída que ainda está animando (antes ela avançava depois do voltar: o cartão não voltava e o voltar seguinte pulava um) */
     const fly = (dx, dy, done0) => { hush(); const tk = ++flyTok, done = () => { if (tk === flyTok) done0(); }; if (!card) return done(); const c = card; card = null; const m = (c.style.transform.match(/rotate\((-?[\d.]+)deg\)/) || [])[1] || dx / 25; c.style.animation = 'none'; c.style.transition = 'transform .3s cubic-bezier(.4,0,1,1), opacity .3s'; void c.offsetWidth; c.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${m * 1.6}deg)`; c.style.opacity = '0'; setTimeout(done, 230); };
     /* tudo o que o voltar devolve: o cartão (s), a fila, os que esperam, a barra e o registro do dia */
@@ -450,29 +452,42 @@ const Cards = {
       if (q.length <= i && !nextSubj()) { q = q0; wait = w0; hist.pop(); return toast('É a última matéria', 1500); } paint(); };
     const undo = () => { hush(); const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); flyTok++; const D = this.D; if (h.del) { if (!D.list.includes(h.del)) D.list.splice(Math.max(0, Math.min(h.at, D.list.length)), 0, h.del); this.save(); }
       if (h.c) { Object.assign(h.c, h.s); for (const k of ['sk', 'sus']) if (h.c[k] == null) delete h.c[k]; D.day = h.day; if (D.log) { if (h.lg[1]) D.log[h.lg[0]] = h.lg[1]; else delete D.log[h.lg[0]]; } this.save(); } q = h.q; wait = h.w; done = h.d; res = h.rs; spent = h.sp; i = h.i; ok = h.ok; paint(); };
-    /* v2.0.4: o cartão segue o dedo 1:1 (pedido: "segurar e levar pro lado e ele acompanha"): touch-action:none no cartão inteiro, posição
-       aplicada a cada quadro (rAF), giro conforme o ponto pego, o cartão de trás cresce enquanto arrasta, e soltar rápido arremessa. */
-    const drag = (el0) => { let p = null, raf = 0;
-      const nx = () => { const L = stack.querySelectorAll('.fc-sc.behind'); return L[L.length - 1]; }; /* o mais perto (anexado por último) */
-      const apply = () => { raf = 0; if (!p) return; const { dx, dy } = p, rot = (dx / 24) * p.sgn;
-        el0.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${rot}deg)`;
-        const ax = Math.abs(dx), ay = Math.abs(dy), k = ay <= ax * 1.3 ? (dx > 0 ? 2 : 0) : (dy < 0 ? 3 : 1), a = Math.min(1, (Math.max(ax, ay) - 14) / 96);
-        if (stamp._k !== k) { stamp._k = k; stamp.className = 'fc-stamp s' + k; stamp.textContent = ['Não lembrei', 'Voltar', 'Lembrei', 'Pular'][k]; } stamp.style.opacity = k === 1 && !hist.length ? 0 : Math.max(0, a);
-        const b = nx(), e1 = 1 - Math.min(1, Math.max(ax, ay) / 160); if (b) { b.style.transition = 'none'; b.style.transform = `translateY(${e1 * 13}px) scaleX(${1 - e1 * 0.044})`; } };
-      el0.addEventListener('pointerdown', (e) => { if (p) return; e.preventDefault(); const r = el0.getBoundingClientRect();
-        p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, dy: 0, sgn: e.clientY < r.top + r.height / 2 ? 1 : -1, hist: [[e.clientX, e.clientY, performance.now()]] };
+    /* v2.0.4: o cartão segue o dedo 1:1 (pedido: "segurar e levar pro lado e ele acompanha"), gira conforme o ponto pego, o de trás cresce e soltar
+       rápido arremessa. v2.40.8 (relato: "vai dando travadas"): com o dedo/caneta é ROLAGEM NATIVA nas duas direções (.fc-dz, campo 3×3 com o cartão
+       no meio), como no Relatório — no tablet o pointermove chega aos saltos. Giro e etiquetas = animações ligadas à rolagem (CSS, sem esperar a
+       página). Soltou → drop: .go corta o embalo e o transform assume da mesma posição. Mouse: pointermove, como antes. */
+    let W = 0, H = 0, tc = 0, mv = 0, going = 0, hs = [], fe = null, two = 0, sgn = 1, st2 = 0; /* hs = caminho do dedo [x, y, hora do toque]; fe = onde soltou */
+    const tl = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('animation-timeline: scroll()');
+    const center = () => { W = dz.clientWidth; H = dz.clientHeight; if (!W) return; dz.style.setProperty('--fr', (W / 24) + 'deg'); dz.scrollLeft = W; dz.scrollTop = H; mv = 0; };
+    const thaw = () => { if (!going) return; going = 0; dz.classList.remove('go'); center(); };
+    const nx = () => { const L = stack.querySelectorAll('.fc-sc.behind'); return L[L.length - 1]; }; /* o mais perto (anexado por último) */
+    const grow = (d, on) => { const b = nx(); if (!b) return; if (!on) { b.style.transition = b.style.transform = ''; return; } const e1 = 1 - Math.min(1, d / 160); b.style.transition = 'none'; b.style.transform = `translateY(${e1 * 13}px) scaleX(${1 - e1 * 0.044})`; };
+    const axis = (dx, dy) => { if (card) card.classList.toggle('ay', Math.abs(dy) > Math.abs(dx) * 1.3); };
+    const hand = (dx, dy) => { const ax = Math.abs(dx), ay = Math.abs(dy), v = ay > ax * 1.3, k = v ? (dy < 0 ? 3 : 1) : dx > 0 ? 2 : 0, a = clamp((Math.max(ax, ay) - 14) / 96, 0, 1); stamps.forEach((x, n) => { x.style.opacity = n === k ? a : 0; }); };
+    dz.addEventListener('scroll', () => { if (going || !card || !W) return; if (!hs.length || dz.clientWidth !== W || dz.clientHeight !== H) { if (mv) grow(0); return center(); } /* rolou sem o dedo (girar o tablet, foco): volta ao meio, nunca responde */ const dx = W - dz.scrollLeft, dy = H - dz.scrollTop;
+      const d = Math.max(Math.abs(dx), Math.abs(dy)); if (d <= 1) { if (mv) grow(0); return; } mv = 1; if (!tc && (fe || two)) return drop(); /* arremesso: o dedo saiu antes da 1ª rolagem */ axis(dx, dy); grow(d, 1); if (!tl) { hand(dx, dy); tilt.style.rotate = (dx / 24) * sgn + 'deg'; } if (!tc) wait2(); }, { passive: true });
+    const wait2 = () => { clearTimeout(st2); st2 = setTimeout(() => { if (!tc && mv && !going) drop(); }, 120); }; /* rede de segurança: rolou e parou sem o fim do toque chegar */
+    /* decide pelo dedo, não pela rolagem (que começa uns 15 px depois), e com a hora do próprio toque: vale mesmo se os eventos chegarem atrasados */
+    const drop = () => { clearTimeout(st2); if (going || !card || !W) return; const dx = W - dz.scrollLeft, dy = H - dz.scrollTop; let G = [dx, dy, 0, 0]; if (two) G = [0, 0, 0, 0]; else if (fe && hs.length) { const a = hs.filter((h) => fe[2] - h[2] >= 40).pop() || hs[0], dt = Math.max(1, fe[2] - a[2]); G = [fe[0] - hs[0][0], fe[1] - hs[0][1], (fe[0] - a[0]) / dt, (fe[1] - a[1]) / dt]; } if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { mv = 0; return grow(0); }
+      going = 1; mv = 0; dz.classList.add('go'); card.style.animation = card.style.transition = 'none'; card.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${(dx / 24) * sgn}deg)`; if (!tl) { hand(0, 0); tilt.style.rotate = ''; } grow(0); void card.offsetWidth;
+      hs = []; decide(card, ...G); requestAnimationFrame(() => requestAnimationFrame(thaw)); }; /* rolagem pronta para o próximo arrasto já durante a volta */
+    dz.addEventListener('touchstart', (e) => { tc = touchIn(e, dz); two = tc > 1; /* segundo dedo = desistiu: o cartão volta */ if (tc === 1) { thaw(); const p0 = e.targetTouches[0]; hs = [[p0.clientX, p0.clientY, e.timeStamp]]; fe = null; if (card) { const r = card.getBoundingClientRect(), s2 = p0.clientY < r.top + r.height / 2 ? 1 : -1; if (s2 !== sgn) { sgn = s2; dz.style.setProperty('--sg', sgn); } } }
+      const off = (x, n) => { tc = n; if (n) return; const c = x.changedTouches[0]; if (x.type === 'touchend') { if (c) fe = [c.clientX, c.clientY, x.timeStamp]; } else if (Math.max(Math.abs(W - dz.scrollLeft), Math.abs(H - dz.scrollTop)) > 40) two = 1; /* o sistema tirou o toque (palma): volta */ if (mv) drop(); }; touchOff(e.target, dz, off); }, { passive: true });
+    dz.addEventListener('touchmove', (e) => { const p1 = e.targetTouches[0]; if (p1 && !two) { hs.push([p1.clientX, p1.clientY, e.timeStamp]); if (hs.length > 40) hs.splice(1, 1); } }, { passive: true });
+    dz.addEventListener('wheel', (e) => e.preventDefault(), { passive: false }); /* a roda do mouse não arrasta o cartão */
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (going) return; if (mv) grow(0); center(); if (card) fit(); }).observe(dz);
+    /* o que fazer ao soltar: ←/→ responde, ↑ pula, ↓ volta ao anterior; pouco = o cartão volta ao lugar */
+    const decide = (c, dx, dy, vx, vy) => { const ax = Math.abs(dx), ay = Math.abs(dy), back0 = () => { c.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; c.style.transform = ''; };
+      if (ay <= ax * 1.3 && (ax > 110 || (Math.abs(vx) > 0.5 && ax > 30))) return out((ax > 110 ? dx : vx) > 0 ? 2 : 0);
+      if (ay > ax * 1.3 && (ay > 110 || (Math.abs(vy) > 0.5 && ay > 30))) { if ((ay > 110 ? dy : vy) < 0) return skip(); back0(); return undo(); } back0(); };
+    const drag = (el0) => { let p = null, raf = 0, drg = 0; el0.addEventListener('click', () => { if (drg) { drg = 0; return; } turn(); });
+      el0.addEventListener('pointerdown', (e) => { if (p || e.pointerType !== 'mouse' || e.button) return; e.preventDefault(); drg = 0; const r = el0.getBoundingClientRect(); p = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, sgn: e.clientY < r.top + r.height / 2 ? 1 : -1, hist: [[e.clientX, e.clientY, performance.now()]] };
         try { el0.setPointerCapture(e.pointerId); } catch (_) {} el0.style.transition = el0.style.animation = 'none'; el0.classList.add('grab'); });
-      el0.addEventListener('pointermove', (e) => { if (!p || e.pointerId !== p.id) return; e.preventDefault(); p.dx = e.clientX - p.x; p.dy = e.clientY - p.y;
-        p.hist.push([e.clientX, e.clientY, performance.now()]); if (p.hist.length > 6) p.hist.shift(); if (!raf) raf = requestAnimationFrame(apply); });
-      const end = (e) => { if (!p || e.pointerId !== p.id) return; const { dx, dy, t, hist } = p, ax = Math.abs(dx), ay = Math.abs(dy); p = null; el0.classList.remove('grab'); stamp.style.opacity = 0;
-        const h0 = hist[0], h1 = hist[hist.length - 1], dt = Math.max(1, h1[2] - h0[2]), vx = (h1[0] - h0[0]) / dt, vy = (h1[1] - h0[1]) / dt; /* px por ms */
-        const b = nx(); if (b) b.style.transition = b.style.transform = '';
-        if (e.type !== 'pointercancel' && ax < 8 && ay < 8 && Date.now() - t < 400) { el0.style.transform = ''; return turn(); }
-        if (e.type !== 'pointercancel' && ay <= ax * 1.3 && (ax > 110 || (Math.abs(vx) > 0.6 && ax > 30))) return out((ax > 110 ? dx : vx) > 0 ? 2 : 0);
-        if (e.type !== 'pointercancel' && ay > ax * 1.3 && (ay > 110 || (Math.abs(vy) > 0.6 && ay > 30))) { const up = (ay > 110 ? dy : vy) < 0; if (!up) { el0.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; el0.style.transform = ''; } return up ? skip() : undo(); } /* v2.0.4: ↑ pula, ↓ volta ao anterior */
-        el0.style.transition = 'transform .32s cubic-bezier(.2,1.3,.4,1)'; el0.style.transform = ''; };
+      el0.addEventListener('pointermove', (e) => { if (!p || e.pointerId !== p.id) return; p.dx = e.clientX - p.x; p.dy = e.clientY - p.y; p.hist.push([e.clientX, e.clientY, performance.now()]); if (p.hist.length > 6) p.hist.shift();
+        if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (!p) return; el0.style.transform = `translate3d(${p.dx}px, ${p.dy}px, 0) rotate(${(p.dx / 24) * p.sgn}deg)`; hand(p.dx, p.dy); grow(Math.max(Math.abs(p.dx), Math.abs(p.dy)), 1); }); });
+      const end = (e) => { if (!p || e.pointerId !== p.id) return; const { dx, dy, hist: h } = p, a = h[0], b = h[h.length - 1], dt = Math.max(1, b[2] - a[2]); p = null; el0.classList.remove('grab'); hand(0, 0); grow(0); if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { el0.style.transform = ''; return; } drg = 1; if (e.type === 'pointercancel') { el0.style.transform = ''; return; } decide(el0, dx, dy, (b[0] - a[0]) / dt, (b[1] - a[1]) / dt); };
       el0.addEventListener('pointerup', end); el0.addEventListener('pointercancel', end); };
-    const key = (e) => { if (!wrap.isConnected || $('.modal-back')) return; const k = e.key; if (k === ' ' || k === 'Enter') { e.preventDefault(); turn(); } else if (k === 'ArrowRight') out(2); else if (k === 'ArrowLeft') out(0); else if (k === 'ArrowUp') skip(); else if (k === 'ArrowDown') undo(); else if (k === 'Backspace') undo(); };
+    const key = (e) => { if (!wrap.isConnected || $('.modal-back')) return; const k = e.key; if (k.startsWith('Arrow')) e.preventDefault(); if (k === ' ' || k === 'Enter') { e.preventDefault(); turn(); } else if (k === 'ArrowRight') out(2); else if (k === 'ArrowLeft') out(0); else if (k === 'ArrowUp') skip(); else if (k === 'ArrowDown') undo(); else if (k === 'Backspace') undo(); };
     document.addEventListener('keydown', key);
     /* v2.3.12: ir para a questão/nota do cartão ou abrir outra tela (O que revisar, Ontem e hoje, Orientação…) GUARDA os flashcards
        (sai do DOM, com a fila e a posição); ao voltar (fechar a nota ou a outra tela), eles reaparecem onde estavam. */

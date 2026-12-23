@@ -389,6 +389,10 @@ const HL_PALETTE = ['#fde047', '#fdba74', '#f9a8d4', '#86efac', '#7dd3fc', '#c4b
    mini (v2.40.7, pedido: "fazer um caderno é rápido, só uma barrinha"): pílula fina sob o título, sem tocar; ok = resultado por 2,6 s; erro = janela completa.
    h.set({ phase, done, total, frac, bytes, totalBytes, cur, fail, info: {rótulo: valor} }); h.step(k, 'run'|'ok'|'bad'|'', sub);
    h.ok(resumo); h.fail(msg); h.close(); h.say('Lendo: página 3 de 10'); h.ask([[valor, rótulo, primary?]]) → Promise (botões na janela); h.stopped. */
+/* dedos dentro de uma área (a palma apoiada fora dela não conta) */
+const touchIn = (e, box) => { let n = 0; for (const t of e.touches) if (box.contains(t.target)) n++; return n; };
+/* fim do toque ouvido no próprio alvo (vale mesmo se ele sair da tela): fn(e, dedos que restam na área). Chame a cada touchstart: dois dedos podem cair em elementos diferentes, e o fim de cada um só chega no dele */
+const touchOff = (t, box, fn) => { const K = ['touchend', 'touchcancel'], h = (e) => { const n = touchIn(e, box); if (!e.targetTouches.length) for (const k of K) t.removeEventListener(k, h); fn(e, n); }; for (const k of K) t.addEventListener(k, h, { passive: true }); };
 const Progress = {
   list: new Set(),
   stack() { let s = document.getElementById('prgStack'); if (!s) { s = el('div', { id: 'prgStack' }); document.body.append(s); } return s; },

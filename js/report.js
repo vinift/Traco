@@ -132,7 +132,7 @@ const Report = {
      [data-ns] = áreas em que o arrasto é outra coisa (touch-action: pan-y). */
   swipe(h) {
     const off = () => { this._tc = 0; if (this._mv) this.release(); };
-    h.addEventListener('touchstart', (e) => { this._tc = e.touches.length; for (const t of ['touchend', 'touchcancel']) e.target.addEventListener(t, (x) => { if (!x.touches.length) off(); }, { once: true, passive: true }); if (this._go) this.finish(); }, { passive: true }); /* ouvido no próprio alvo: se ele sair da tela no meio, o fim do toque ainda chega */
+    h.addEventListener('touchstart', (e) => { this._tc = touchIn(e, h); touchOff(e.target, h, (x, n) => { if (!n) off(); }); if (this._go) this.finish(); }, { passive: true }); /* ouvido no próprio alvo: se ele sair da tela no meio, o fim do toque ainda chega */
     h.addEventListener('scroll', () => {
       if (this._go) return; const d = this.shiftX(), t = performance.now(), dt = t - this._vt; if (dt > 4) { this._v = dt > 200 ? 0 : this._v * 0.4 + ((d - this._vx) / dt) * 0.6; this._vt = t; this._vx = d; } if (Math.abs(d) <= 1) { if (!this._tc && this._mv) this.wait(); return; }
       this._mv = true; this._swT = Date.now(); if (Slide.s) Slide.end(); const n = Math.sign(d); if (!this._rd[n]) this.fill(n); if (!this._tc) this.wait();
