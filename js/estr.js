@@ -22,7 +22,8 @@ const Estr = {
     const raw = L.join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\([^()]{0,60}(?:per[ií]odo|par[aá]grafo|linhas?|\bl\.)[^()]{0,60}\)/gi, ' ').replace(/([)\]A-Z]\s?)[vV](?=\s?[(~∼¬[])/g, '$1∨');
     const ops = (x) => x.replace(/[⇒→]/g, '>').replace(/[⇔↔]/g, '=').replace(/[∧˄Λ^]/g, '&').replace(/[∨˅]/g, '|').replace(/[∼¬]/g, '~').replace(/[^>=&|~]/g, '');
     const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/PQR[VF]{24}/g, '').replace(/PQ[VF]{8}(?![VF])/g, ''), it = s.replace(this.CMD, ''), b = this.N(q.banca), y = b.match(/20\d{2}(?!.*20\d{2})/);
-    return { id: q.id, est: !!q.est, md: q.md || 'ce', g: /^[A-E]$/.test(g || '') ? g : null, s, it, y: y ? y[0] : null, b: b.replace(/[^A-Z0-9]/g, ''), org: q.est ? (b.split(' - ')[1] || '').split('/')[0].replace(/[^A-Z0-9]/g, '') : null, op: ops(raw), key: q.est || q.c ? this.key((q.ln || []).map((l) => (typeof l === 'string' ? l : l[3]))) : null };
+    const fr = raw.trim().split(/[.!?]['"”’]?\s+(?=['"“‘]?[A-Z])/).pop().toUpperCase().replace(/[^A-Z0-9]/g, ''); /* última frase */
+    return { id: q.id, fr, est: !!q.est, md: q.md || 'ce', g: /^[A-E]$/.test(g || '') ? g : null, s, it, y: y ? y[0] : null, b: b.replace(/[^A-Z0-9]/g, ''), org: q.est ? (b.split(' - ')[1] || '').split('/')[0].replace(/[^A-Z0-9]/g, '') : null, op: ops(raw), key: q.est || q.c ? this.key((q.ln || []).map((l) => (typeof l === 'string' ? l : l[3]))) : null };
   },
   twSame(a, b) {
     if (a.md !== b.md || (a.g && b.g && a.g !== b.g)) return false;
@@ -219,10 +220,16 @@ const Estr = {
   /* v1.80: questões que o usuário já fez no próprio PDF da aula (escrita em cima do enunciado na lista ou na comentada) */
   async doneIn(lessonId, blobId, R) {
     const out = new Set(), n = await Store.getNote(lessonId); if (!n) return out; const byPg = new Map();
-    for (const p of n.pages || []) { if (!p.pdf || p.pdf.blobId !== blobId) continue; const L = byPg.get(p.pdf.index) || []; byPg.set(p.pdf.index, L);
+    const xt = []; /* páginas com escrita de OUTRO PDF juntado à mesma nota */
+    for (const p of n.pages || []) { if (!p.pdf) continue; let L; if (p.pdf.blobId === blobId) { L = byPg.get(p.pdf.index) || []; byPg.set(p.pdf.index, L); } else xt.push({ b: p.pdf.blobId, pg: p.pdf.index, ys: (L = []) });
       for (const e of p.elements || []) { if (e.type !== 'stroke' && e.type !== 'shape' && e.type !== 'text') continue; let b; try { b = elBBox(e); } catch (_) { continue; } if (!b || Math.max(b.w, b.h) < 4) continue; L.push(b.y + b.h / 2); } }
-    if (!byPg.size) return out;
-    for (const q of Object.values(R.q)) if ((q.rg || []).some(([pg, a, b]) => (byPg.get(pg) || []).some((y) => y >= a && y <= b))) out.add(q.id);
+    if (!byPg.size) return out; let last = -1;
+    for (const q of Object.values(R.q)) { for (const [pg] of q.rg || []) last = Math.max(last, pg); if ((q.rg || []).some(([pg, a, b]) => (byPg.get(pg) || []).some((y) => y >= a && y <= b))) out.add(q.id); }
+    /* v2.40.2: páginas com as mesmas questões de novo (caderninho com espaço para resolver, no fim do PDF ou em outro PDF juntado à nota): a escrita entre o enunciado e a questão seguinte também conta */
+    const U = last < 0 ? [] : Object.values(R.q).filter((q) => !out.has(q.id)).map((q) => { const w = this.twOf(q); return { q, S: [w.it.length >= 30 ? w.it.slice(-70) : '', w.fr.length >= 45 ? w.fr : ''].filter(Boolean) }; }).filter((u) => u.S.length);
+    if (U.length) for (const { b, pg, ys } of [...[...byPg].filter(([pg]) => pg > last).map(([pg, ys]) => ({ b: blobId, pg, ys })), ...xt]) { if (!ys.length) continue; let L; try { L = await PdfFind.readPage({ blobId: b, index: pg }); } catch (_) { L = []; }
+      let t = ''; const at = [], qs = []; for (const l of L) { const x = this.N(l[0].normalize('NFKD')); if (/^\s*QUESTAO\s*\d+/.test(x) || this.startOf(l[0])) qs.push(l[1]); const c = x.replace(/[^A-Z0-9]/g, ''); for (let i = 0; i < c.length; i++) at.push(l[1]); t += c; }
+      for (const u of U) { const c = u.S.find((x) => t.includes(x)); if (!c) continue; const k = t.indexOf(c), y0 = at[k], y1 = Math.min(...qs.filter((y) => y > at[k + c.length - 1] + 2), 1e9); if (ys.some((y) => y >= y0 - 4 && y < y1 - 2)) out.add(u.q.id); } }
     return out;
   },
   async add(note, ids, f, withDone) {
@@ -237,7 +244,7 @@ const Estr = {
       const have = new Set(Object.values(T.q || {}).map((q) => q.id)), fora = [...lessonDone].filter((x) => !have.has(x) && !done.has(x)).length;
       for (const x of lessonDone) if (!have.has(x)) done.add(x); /* feita na aula: não entra (a que já está no caderno fica) */
       let resp = 0; if (!withDone) for (const x of Tec.seen().keys()) if (!have.has(x) && !done.has(x)) { done.add(x); resp++; } /* v1.81: só as que ainda não fiz — respondidas em qualquer caderno ficam de fora */
-      const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, order: Tec.ordOf(T), ex: withDone ? null : await this.doneAll(note, H.say) });
+      const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, order: Tec.ordOf(T), ex: withDone ? null : await this.doneAll(note, H.say) }, withDone ? (T2) => { T2.hd = 1; } : null);
       const fz = (fora ? ` · ${fora} já ${fora > 1 ? 'feitas' : 'feita'} na aula ficaram de fora` : '') + (resp ? ` · ${resp} já ${resp > 1 ? 'respondidas' : 'respondida'} não ${resp > 1 ? 'vieram' : 'veio'}` : '');
       if (r.empty) { H.close(); toast('Nenhuma questão nova: as dessas aulas já estão no caderno, já foram respondidas' + (fora || resp ? ' ou você já fez' : ''), 4000); return; }
       H.ok(`${r.novas} questões das aulas · ${r.R.n} no caderno${fz}${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`);

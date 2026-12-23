@@ -791,7 +791,7 @@ null);
     const done = new Set(Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean)), oldIds = new Set(Object.values(T.q).map((q) => q.id));
     const { byId: ink, loose } = this.inkPack(note), out = { ...(note.tecOut || {}) };
     for (const id of done) if (ink[id]) { out[id] = ink[id]; delete ink[id]; } /* v1.31.1: a escrita das que saem vai junto com elas */
-    if (!bopts.ex && !note.bank && (T.dv || 0) < this.DV && typeof Estr !== 'undefined') bopts = { ...bopts, ex: await Estr.doneAll(note, (m) => this._H && this._H.set({ phase: m, total: 0 })) };
+    if (bopts.ex === undefined && !note.bank && (T.dv || 0) < this.DV && typeof Estr !== 'undefined') bopts = { ...bopts, ex: await Estr.doneAll(note, (m) => this._H && this._H.set({ phase: m, total: 0 })) };
     const P = this.prog(this._H), R = await this.build(srcs, { sp: this.spOf(T), group: this.grpOf(T), bank: !!note.bank, pref: new Set(Object.keys(ink)), cur: oldIds, ...bopts }, (m, f) => (this._H ? P.step(m, f) : toast(m, 60000))); /* v2.7.0: janela de quem chamou; v2.18.2: barra da tarefa inteira */
     if (!R || R.empty) return { empty: true };
     const novas = Object.values(R.tec.q).filter((q) => !oldIds.has(q.id)).length; this.twKeep(note, R, ink, out);
@@ -905,9 +905,8 @@ null);
   /* v1.69.2: cadernos agrupados na v1.68 (cartões) viram páginas de grupo */
   EV: 7, /* v2.10.2: largura do cartão pela maior origem (TEC misturado com aula cortava o fim das linhas; remonta uma vez) */ /* v2.9.1: caso "julgue o próximo item" com vão maior passa para a questão seguinte (remonta os cadernos com aula) */ /* v1.82: enunciados iguais das aulas agrupados, comando antes do número e sem vão na troca de página */ /* v1.81.2: de novo (aula com alternativas "C) Certo / E) Errado" virava A–E sem gabarito); */ /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados); v1.81.1: de novo (questão de banca com minúsculas grudada na anterior) */
   DV: 1, /* v2.40.0: conferência de repetidas (uma vez por caderno; ver Estr.twins) */
-  /* v2.40.1: matérias em que ele mandou tirar as da aula feitas à mão que já estavam no caderno (nas outras ficam, regra da v1.80); uma vez por caderno (T.hd); T.bh = caderno de erros */
-  HAND: /^racioc[ií]nio l[oó]gico$/i,
-  handOf(T) { return !!T && !T.hd && !T.bh && Object.keys(T.q || {}).length > 1 && (T.srcs || []).some((x) => x.kind === 'estr' && this.HAND.test((x.mat || '').trim())); },
+  /* v2.40.2: as da própria aula feitas à mão no PDF dela saem do caderno, uma vez por caderno (T.hd; trazidas de propósito com "Trazer também as que já fiz" ficam: Estr.add marca T.hd); T.bh = caderno de erros */
+  handOf(T) { return !!T && !T.hd && !T.bh && Object.keys(T.q || {}).length > 1 && (T.srcs || []).some((x) => x.kind === 'estr'); },
   needsRebuild(T) { return !!(T && T.built && (this.handOf(T) || ((T.dv || 0) < this.DV && Object.keys(T.q || {}).length > 1) || (T.hv || 1) < this.HV || ((T.ev || 1) < this.EV && (T.srcs || []).some((x) => x.kind === 'estr') && Object.keys(T.q || {}).length) || (T.grp && (!T.gbx || T.gv !== 2) && Object.keys(T.q || {}).length))); },
   async rebuild(note) {
     const T = note && note.tec; if (!T || this._mounting || !this.needsRebuild(T)) return;
