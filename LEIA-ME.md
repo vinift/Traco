@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.40.4
+
+- **Precisa instalar o app nativo novo:** a escrita dos botões ("Aa", Dúvida, Rascunho) não fica mais grossa e borrada por um instante depois do zoom. O mesmo vale para a sua escrita em cima de PDF.
+- **Questões em grupo:** as etiquetas dos itens ficaram menores e mais leves que o número da questão.
+- **Correção:** um risco seu em cima de Certo ou Errado não é coberto pelo botão.
+
 ## Novidades da v2.40.3
 
 - **Fixar o enunciado virou um botão.** Com o rascunho aberto, o alfinete aparece ao lado de "Aa", Dúvida e Rascunho. Aceso, o enunciado fica preso no alto quando você desce. Saiu dos três pontinhos.

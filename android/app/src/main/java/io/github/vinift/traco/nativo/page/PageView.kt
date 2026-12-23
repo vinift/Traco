@@ -337,19 +337,23 @@ class PageView(ctx: Context) : View(ctx) {
                     c.restore()
                 }
                 if (!missing || android.os.SystemClock.uptimeMillis() - lingerT > LINGER_MS) linger = emptyList()
-                else for (L in linger) drawLevel(c, L, (s.z * d / L).toFloat(), d)
+                else for (L in linger) drawLevel(c, L, (s.z * d / L).toFloat(), d, if (pdfVis.isNotEmpty()) k else 0f)
             }
-            val top = s.lv.lastIndex
-            for ((i, t) in s.lv.withIndex()) drawLevel(c, t.first, t.second, d, if (i == top && pdfVis.isNotEmpty()) k else 0f)
+            for (t in s.lv) drawLevel(c, t.first, t.second, d, if (pdfVis.isNotEmpty()) k else 0f)
             c.restore()
         }
     }
     /* v2.22.7: com PDF nativo os blocos deixam a área do PDF transparente; a miniatura e os blocos de outros níveis (reserva, afastado,
-       linger) apareciam por baixo da escrita nítida = "sombreado"/traço mais grosso que mudava ao soltar a caneta. Antes de cada bloco do
-       nível de cima, papel + PDF de novo só no retângulo do bloco (onde ainda falta bloco, a reserva continua aparecendo). */
+       linger) apareciam por baixo da escrita nítida = "sombreado"/traço mais grosso que mudava ao soltar a caneta. Antes de cada bloco,
+       papel + PDF de novo só no retângulo do bloco (onde ainda falta bloco, a reserva continua aparecendo).
+       v2.40.4 (vídeo de 23/12: "Dúvida" e "Rascunho" grossos por um instante depois do zoom): vale para TODOS os níveis — antes só o de cima, e
+       a reserva esticada saía por cima da miniatura borrada. E só na página do próprio bloco (a do canto de cima dele): o bloco tem 512 px e
+       passa, transparente, por cima da folha seguinte (questões curtas), onde apagaria o que já foi desenhado. */
     private val pdfVis = ArrayList<Frame>()
     private fun coverPdf(c: Canvas, k: Float, sc: Float) {
+        val px = (dst.left + 1.2f / sc) * sc / k; val py = (dst.top + 1.2f / sc) * sc / k // canto do bloco, em unidades do mundo
         for (f in pdfVis) {
+            if (px < f.x || px >= f.x + f.w || py < f.y || py >= f.y + f.h) continue
             val im = pimgs[f.pid] ?: continue
             if (!same(im, f)) continue
             val il = maxOf(dst.left, f.x * k / sc); val it2 = maxOf(dst.top, f.y * k / sc)

@@ -40,7 +40,7 @@ const TecUI = {
     if (p.s === 'dh') { this.rrect(ctx, p.x + 6, cy - 8, p.w - 12, 16, 8, '#cfe3e8'); ctx.strokeStyle = C.teal; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x + p.w / 2 - 7, cy - 2); ctx.lineTo(p.x + p.w / 2 + 7, cy - 2); ctx.moveTo(p.x + p.w / 2 - 7, cy + 2); ctx.lineTo(p.x + p.w / 2 + 7, cy + 2); ctx.stroke(); return; }
     if (p.s === 'pb') { this.rrect(ctx, p.x, p.y, p.w, p.h, p.h / 2, C.hair); if (p.f > 0) this.rrect(ctx, p.x, p.y, Math.max(p.h, p.w * p.f), p.h, p.h / 2, C.teal); return; }
     if (p.wh) this.rrect(ctx, p.x - 1.5, p.y - 1.5, p.w + 3, p.h + 3, 0, '#fff');
-    if (p.b) this.rrect(ctx, p.x, p.y, p.w, p.h, p.r != null ? p.r : 12, C[p.b] || p.b);
+    if (p.b) { const n = p.in || 0; this.rrect(ctx, p.x, p.y + n, p.w, p.h - 2 * n, p.r != null ? p.r : 12, C[p.b] || p.b); } /* in = o fundo é menor que a área de toque */
     const s = p.z || 11.5, wt = p.wt || 600, tw = p.t ? this.mw(p.t, s, wt) : 0, iz = p.i ? p.iz || 15 : 0, g = p.i && p.t ? 6 : 0; let x = p.l ? p.x : p.x + (p.w - tw - iz - g) / 2;
     if (p.i && !p.ir) { this.ic(ctx, p.i, x, cy - iz / 2, iz, col, p.lw); x += iz + g; }
     if (p.t) { this.txt(ctx, p.t, x, cy, s, col, wt); x += tw + g; }
@@ -49,7 +49,8 @@ const TecUI = {
 
   /* ---------- resposta por cima dos botões do PDF ---------- */
   /* botões de resposta antes de responder: os mesmos do PDF, pintados pelo app (mesma letra de depois de responder e sem pular no zoom) */
-  idle(q) { return this.btns(q).map(([, r, t]) => ({ s: 'an', x: r[1], y: r[2], w: r[3], h: r[4], r: r[4] / 2, wh: 1, z: 14.2, t, c: 'ink', b: 'btn' })); },
+  idle(q, page) { const hit = (r) => page.elements.some((e) => { if (Tec.isTag(e)) return false; const b = elBBox(e); return !!b && rectsHit(b, { x: r[1], y: r[2], w: r[3], h: r[4] }); }); /* escrita em cima do botão: fica o do PDF (o cartão é o último da folha e a cobriria) */
+    return this.btns(q).filter(([, r]) => !hit(r)).map(([, r, t]) => ({ s: 'an', x: r[1], y: r[2], w: r[3], h: r[4], r: r[4] / 2, wh: 1, z: 14.2, t, c: 'ink', b: 'btn' })); },
   btns(q) { return q.alts ? Object.entries(q.alts).map(([L, r]) => [L, r, L]) : q.c && q.e ? [['C', q.c, 'Certo'], ['E', q.e, 'Errado']] : []; },
   ansEl(note, num, tqa) {
     const T = note.tec, q = T.q[num], g = T.gab[num], B = this.btns(q), x0 = Math.min(...B.map((b) => b[1][1])), y0 = Math.min(...B.map((b) => b[1][2])), x1 = Math.max(...B.map((b) => b[1][1] + b[1][3])), y1 = Math.max(...B.map((b) => b[1][2] + b[1][4]));
@@ -83,12 +84,12 @@ const TecUI = {
     const hy = q.hy != null ? q.hy : q.nr ? q.nr[2] + q.nr[4] / 2 : 40; add({ a: 'more', s: 'mo', x: X.r - 24, y: hy - H / 2, w: 34, h: H });
     if (typeof PFoco !== 'undefined' && PFoco.on()) { const f = PFoco.of(q); if (f.off) { const w = this.mw('Fora do foco', 10, 500); add({ a: 'pf', x: X.r - 32 - w - 8, y: hy - H / 2, w: w + 8, h: H, t: 'Fora do foco', z: 10, wt: 500, c: 'dim' }); } else add({ a: 'pf', s: 'st', n: f.st, x: X.r - 82, y: hy - H / 2, w: 50, h: H }); }
     /* abas dos itens (enunciado igual) */
-    if (g) { const per = g.per || 12, M = Tec.seen(), y0 = g.ty != null ? g.ty : g.box[2] + 2; g.items.forEach((n, i) => { const a = T.ans[n], me = n === num, sn = !a && M.get(T.q[n].id), was = sn && sn.n !== note.id, ic = a ? (a.ok === false ? 'x' : a.ok ? (a.d ? 'ask' : 'check') : null) : T.d[n] ? 'ask' : was ? 'hist' : null, col = me ? '#ffffff' : a ? (a.ok === false ? 'no' : a.ok ? (a.d ? 'warn' : 'ok') : 'sub') : T.d[n] ? 'warn' : 'sub'; add({ a: 'tab', v: n, x: X.l + (i % per) * 57, y: y0 + Math.floor(i / per) * 48 + 3, w: 52, h: H, r: H / 2, t: n, z: 13, wt: 700, c: col, b: me ? 'teal' : null, i: ic, ir: 1, iz: 11, lw: 2.6 }); }); }
+    if (g) { const per = g.per || 12, M = Tec.seen(), y0 = g.ty != null ? g.ty : g.box[2] + 2; g.items.forEach((n, i) => { const a = T.ans[n], me = n === num, sn = !a && M.get(T.q[n].id), was = sn && sn.n !== note.id, ic = a ? (a.ok === false ? 'x' : a.ok ? (a.d ? 'ask' : 'check') : null) : T.d[n] ? 'ask' : was ? 'hist' : null, col = a ? (a.ok === false ? 'no' : a.ok ? (a.d ? 'warn' : 'ok') : 'sub') : T.d[n] ? 'warn' : me ? 'teal' : 'sub'; add({ a: 'tab', v: n, x: X.l + (i % per) * 47, y: y0 + Math.floor(i / per) * 48 + 3, w: 43, h: H, in: 5.5, r: 12, t: n, z: 11.5, wt: me ? 700 : 500, c: col, b: me ? 'pale' : null, i: ic, ir: 1, iz: 9.5, lw: 2.6 }); /* v2.40.4: item menor e mais leve que o número da questão (o grupo manda) */ }); }
     /* linha dos botões */
     const by = q.rw != null ? q.rw + this.BH / 2 : B.length ? (Math.min(...B.map((b) => b[1][2])) + Math.max(...B.map((b) => b[1][2] + b[1][4]))) / 2 : page.pdfH - 22, inked = !page.xs && Tec.rollInk(page).length > 0; let xr = X.r;
     const btn = (a, i, t, on, col = 'teal', bg = 'pale') => { const w = t ? 20 + 15 + 6 + this.mw(t, 11.5, 600) : H; xr -= w; add({ a, i, t, x: xr, y: by - H / 2, w, h: H, c: on ? col : 'sub', b: on ? bg : null }); xr -= 4; };
     btn('sp', 'draft', inked ? 'Rascunho guardado' : 'Rascunho', page.xs || inked, 'teal', page.xs ? 'pale' : null); btn('dbt', 'ask', 'Dúvida', d, 'warn', 'warnp'); if (q.qt && q.qt.length) btn('find', 'word', '', Tec.termsOn(page)); if (page.xs) btn('pin', 'pin', '', Store.settings.tecPin !== false); /* v2.40.3: fixar o enunciado (só com o rascunho aberto, onde ele age) */
-    if (!A) for (const p of this.idle(q)) add(p);
+    if (!A) for (const p of this.idle(q, page)) add(p);
     { const s = T.rep && T.rep[num]; if (s && !A) { const t = `Já feita em ${new Date(s.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${s.ok ? (s.d ? 'certa com dúvida' : 'certa') : 'errada'}`, x = B.length ? Math.max(...B.map((b) => b[1][1] + b[1][3])) + 14 : X.l; if (x + this.mw(t, 10.5, 500) < xr - 6) add({ s: 't', l: 1, t, z: 10.5, wt: 500, c: s.ok ? 'sub' : 'no', x, y: by - H / 2, w: 10, h: H }); } }
     /* resultado */
     let y = page.pdfH - 8;
