@@ -8,9 +8,9 @@ description: Escolhe e imprime questões do TEC Concursos na conta do usuário p
 Precisa do **Claude in Chrome** (sessão no computador dele: `claude --chrome` na pasta do Traço) e do conector do Google Drive. Sem o navegador, faça a parte 1 e a 4 (conferir PDFs que ele mesmo imprimiu). Repositório PÚBLICO: dados e PDFs só no scratchpad. Nunca digite a senha dele: se o TEC pedir login, ele entra.
 
 ## 1. O que já foi visto e o que excluir
+**Comece pelo que já está pronto** no Drive, pasta "Traço Notas › IA": `traco-tec-plano.txt` (divisão por matéria, assuntos e o que fica fora), `traco-tec-feitas.json` (questões das aulas e já impressas, para o `conferir`) e `traco-tec-ids.json`. Só junte o que mudou desde a data do plano (aulas e respostas novas). Sem esses arquivos, monte assim:
 - Drive, pasta "_arquivos do app": `biblioteca.json` (pastas e notas), `estudo.json` (`log.qa`: `x[4]` assunto, `x[1]` acertou, `x[8]` id do TEC ou `e:` = questão de aula). Nota "mapeamento de aulas" = datas de início e fim de cada aula. Notas da matéria (sem número no nome) = anotações dele; as numeradas ("03 Informática") são as aulas.
 - Cadernos "Questões — <matéria>.traco" (gzip): `tec.q[].id` (o que está parado lá), `tec.topics` (até onde ele já imprimiu), `tec.srcs`.
-- `traco-tec-plano.txt` (pasta IA do Drive), se existir: a divisão por matéria combinada.
 - PDFs das aulas já vistas e os já impressos do TEC ("Questões <Matéria> - <assunto>.pdf", nas pastas dele no Drive; os > 10 MB não baixam pelo conector): `node .claude/skills/tec/questoes.js ler <pasta> <saida.json> [porta]` (várias pastas em paralelo, uma porta cada).
 
 ## 2. Filtros no TEC
