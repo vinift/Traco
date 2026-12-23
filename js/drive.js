@@ -400,7 +400,7 @@ const Drive = {
       const d = Store.dirty; d.pdfs = d.pdfs || {}; d.folders = d.folders || {};
       // progresso: conta tudo o que vai subir e avança a cada item
       const pg = this.pg = { done: 0, total: Object.keys(d.folders).length + Object.keys(d.blobs).filter((id) => !this.entry('b:' + id)).length + Object.keys(d.notes).length + (this.cfg.pdf === false ? 0 : Object.keys(d.pdfs).length) + Object.keys(d.deleted).length + (d.lib ? 1 : 0), label: '' };
-      const at = (label) => { pg.label = label; pg.sub = null; this.setStatus('busy'); }, done = () => { pg.done = Math.min(pg.total, pg.done + 1); pg.sub = null; this.setStatus('busy'); };
+      const at = (label) => { if (typeof BugRec !== 'undefined') BugRec.push('tar', { o: 'Drive: ' + label.replace(/ “.*/, '') }); pg.label = label; pg.sub = null; this.setStatus('busy'); }, done = () => { pg.done = Math.min(pg.total, pg.done + 1); pg.sub = null; this.setStatus('busy'); };
       const subP = (i, t) => { const v = Math.round((i / t) * 100); if (v !== pg.sub) { pg.sub = v; this.setStatus('busy'); } }; // % dentro da nota atual
       this.setStatus('busy');
       const data = await this.ensureDataFolder();

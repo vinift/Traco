@@ -12,7 +12,15 @@ const LocalBak = {
   async state() { if (!this.st) { this.st = (await DB.get('meta', 'localBak')) || {}; this.st.n = this.st.n || {}; this.st.b = this.st.b || {}; this.st.sig = this.st.sig || {}; } return this.st; },
   save() { return DB.put('meta', this.st, 'localBak').catch(() => {}); },
   list() { try { const r = JSON.parse(TracoNative.bakList()); r.files = r.files || []; return r; } catch (e) { return { files: [], src: 'own' }; } },
-  async put(blob, name) { const id = await Native.put(blob, name); const err = TracoNative.bakWrite(id, name); if (err) throw new Error(err); },
+  /* v2.40.5: o Android grava fora da vez da página (bakWriteA/bakListA/bakDeleteA, APK ≥ 1.0.51); antes a tela esperava o arquivo inteiro ser gravado.
+     No APK antigo, arquivo grande espera a nota fechar ou o app sair da tela (wait). `tar` = o que estava rodando, para o relatório de problema. */
+  A() { return typeof TracoNative.bakWriteA === 'function'; }, BIG: 1.5 * 1048576,
+  wait(size) { return !this.A() && size > this.BIG && typeof Editor !== 'undefined' && !!Editor.note && document.visibilityState === 'visible'; },
+  log(o, t0) { if (typeof BugRec !== 'undefined') BugRec.push('tar', { o, ...(t0 ? { ms: Math.round(performance.now() - t0) } : {}) }); },
+  async listA() { if (!this.A()) return this.list(); const r = await Native.ask('bakListA'); r.files = r.files || []; return r; },
+  async del(name) { try { if (this.A()) await Native.ask('bakDeleteA', name); else TracoNative.bakDelete(name); } catch (_) {} },
+  async put(blob, name) { const t0 = performance.now(), id = await Native.put(blob, name), t1 = performance.now(); this.log('gravando ' + name + ' ' + Math.round(blob.size / 1024) + ' KB');
+    const err = this.A() ? (await Native.ask('bakWriteA', id, name)).err : TracoNative.bakWrite(id, name); this.log('gravou (envio ' + Math.round(t1 - t0) + ' ms)', t1); if (err) throw new Error(err); },
   /* v2.6.9: nome já ocupado por um arquivo que o app não "possui" (sobra de outra instalação: o Android não deixa ver nem apagar) →
      "Failed to build unique file" ao renomear, e a cópia parava ali para sempre. Tenta "<nome>~2.ext", "~3"… (a restauração tira o ~N). */
   /* v2.28.2 (Sentry TRACO-4, 18/12: estudo.json e estudo~2…~5.json todos ocupados por sobras de reinstalações → a cópia falhava a
@@ -37,11 +45,11 @@ const LocalBak = {
     if (!this.on()) return 0;
     if (this.running) { this.again = true; return 0; }
     if (!manual && this.busy()) { this.schedule(30000); return 0; }
-    this.running = true; let n = 0, bad = 0, err1 = null; const H = manual ? Progress.open('Copiando para o tablet', { unit: 'arquivos', phase: 'Conferindo o que mudou' }) : null; /* v2.7.0 */
+    this.log('cópia no tablet: começo'); this.running = true; let n = 0, bad = 0, err1 = null; const H = manual ? Progress.open('Copiando para o tablet', { unit: 'arquivos', phase: 'Conferindo o que mudou' }) : null; /* v2.7.0 */
     if (H) { const o = onProg; onProg = (i, t) => { H.set({ done: i, total: t, phase: 'Copiando anexos e notas', fail: bad }); o && o(i, t); }; } const fail = (e, what) => { bad++; if (!err1) err1 = new Error(what + ': ' + (e.message || e)); };
     try {
       { const d = await Native.ask('diskStat', false); if (d && d.free >= 0 && d.free < this.MIN_FREE) { this.last = 'pouco espaço livre no tablet (' + fmtBytes(d.free) + ')'; if (H) H.fail('Cópia parada: ' + this.last); return 0; } } /* não enche o tablet: falta de espaço é justamente o que derruba o banco */
-      const st = await this.state(), have = new Set(this.list().files.map((f) => f.n));
+      const st = await this.state(), have = new Set((await this.listA()).files.map((f) => f.n));
       /* anexos (PDFs e imagens): não mudam depois de criados — grava uma vez */
       const keys = await DB.keys('blobs'), kset = new Set(keys);
       const todo = keys.filter((id) => !(st.b[id] && have.has(st.b[id])));
@@ -50,19 +58,20 @@ const LocalBak = {
       const total = todo.length + notes.length; let done = 0;
       for (const id of todo) {
         if (!manual && this.busy()) { this.again = true; break; }
-        const blob = await Store.getBlob(id); done++; if (!blob) continue;
+        const blob = await Store.getBlob(id); done++; if (!blob) continue; if (!manual && this.wait(blob.size)) continue;
         try { st.b[id] = await this.putAs(blob, 'arquivo-' + id, blob.type === 'application/pdf' ? '.pdf' : '.img'); n++; await this.save(); } catch (e) { fail(e, 'arquivo-' + id); } /* v2.6.9: um arquivo com erro não para o resto */
         onProg && onProg(done, total);
       }
-      for (const id of Object.keys(st.b)) if (!kset.has(id)) { try { TracoNative.bakDelete(st.b[id]); } catch (_) {} delete st.b[id]; }
+      for (const id of Object.keys(st.b)) if (!kset.has(id)) { await this.del(st.b[id]); delete st.b[id]; }
       /* notas: só as que mudaram desde a última cópia */
       for (const [id, h] of notes) {
         if (!manual && this.busy()) { this.again = true; break; }
+        st.sz = st.sz || {}; if (!manual && this.wait(st.sz[id] || 0)) { done++; continue; }
         const note = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id ? Editor.note : await Store.getNote(id); done++; if (!note) continue;
-        try { const nb = await noteFileBlob(note), nm = await this.putAs(nb.blob, 'nota-' + id, '.traco', st.nf[id]); if (nm !== 'nota-' + id + '.traco') st.nf[id] = nm; else delete st.nf[id]; st.n[id] = h.updated || 0; n++; await this.save(); } catch (e) { fail(e, 'nota ' + ((h && h.title) || id)); }
+        try { const nb = await noteFileBlob(note); st.sz[id] = nb.blob.size; if (!manual && this.wait(nb.blob.size)) { await this.save(); continue; } const nm = await this.putAs(nb.blob, 'nota-' + id, '.traco', st.nf[id]); if (nm !== 'nota-' + id + '.traco') st.nf[id] = nm; else delete st.nf[id]; st.n[id] = h.updated || 0; n++; await this.save(); } catch (e) { fail(e, 'nota ' + ((h && h.title) || id)); }
         onProg && onProg(done, total);
       }
-      for (const id of Object.keys(st.n)) if (!Store.heads[id] && !(Store.trash && Store.trash.notes && Store.trash.notes[id])) { try { TracoNative.bakDelete(nName(id)); } catch (_) {} delete st.n[id]; delete st.nf[id]; } /* apagada de vez (fora da lixeira) */
+      for (const id of Object.keys(st.n)) if (!Store.heads[id] && !(Store.trash && Store.trash.notes && Store.trash.notes[id])) { await this.del(nName(id)); delete st.n[id]; delete st.nf[id]; } /* apagada de vez (fora da lixeira) */
       /* lista de pastas/notas, histórico de estudo e configurações */
       if (Store.folders.length || Object.keys(Store.heads).length) {
         const heads = {}; for (const [k, v] of Object.entries(Store.heads)) heads[k] = { ...v, thumb: undefined, texts: undefined };

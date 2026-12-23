@@ -39,6 +39,7 @@
   - `Drive.native()`, `connect()` e `getToken()` renovam em silêncio (`Native.driveToken(false)`) e marcam `cfg.nativeAuth`.
   - Precisa de um cliente OAuth **Android** no MESMO projeto do Google Cloud do Client ID web, com o pacote + SHA-1. Mesmo projeto = enxerga os arquivos do backup.
 - **Backup completo (v1.90.5):** além de notas/anexos/biblioteca/estudo, vão configuracoes.json (`Drive.configPack`: settings sem tokens, clips, views, trash) e rascunhos-erros.json (`inkPack`). Restauração: `configApply`/`inkApply`, lista de notas/pastas = biblioteca.json mais ANTIGA com heads; fora dela → Lixeira (v1.90.4). Meta nova de dados do usuário? Inclua no `configPack`.
+- **Chamada da ponte é síncrona** (a tela espera): o que demora vai para outra thread e responde por `Native._cb` (ex.: `bakWriteA`, v2.40.5).
 - **Cópia no tablet (v1.90):** `LocalBak.kt` (Documentos/Traço/Backup via MediaStore; seletor de pasta depois de reinstalar; `__native/bak/<nome>`) ↔ `js/localbak.js` (`LocalBak`, carregado logo depois do drive.js). Mesmos arquivos do Drive. Painel "Armazenamento" usa `diskStat`.
 - **Arquivos:**
   - `navigator.share/canShare` e `downloadBlob` são trocados pelo `Native.polyfill`: base64 em pedaços de 768 KB → `fileBegin/fileChunk` → `shareFiles` (FileProvider `cache/out`) ou `saveFile` (MediaStore Downloads/Traço).

@@ -183,6 +183,12 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun bakWrite(id: Int, name: String): String { val o = close(id) ?: return "arquivo não encontrado"; return a.bak.write(o.file, name) }
     @JavascriptInterface fun bakList(): String = a.bak.list()
     @JavascriptInterface fun bakDelete(name: String): String = a.bak.delete(name)
+    /* v2.40.5: as mesmas, fora da vez da página. As chamadas da ponte são síncronas: gravar a cópia de uma nota de 14 MB segurava a tela ~2 s,
+       justo quando o usuário voltava a mexer (relatório de 23/12). Uma por vez, na ordem, com resposta por Native._cb. */
+    private val bakEx = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "traco-bak").apply { priority = Thread.MIN_PRIORITY } }
+    @JavascriptInterface fun bakWriteA(rid: Int, id: Int, name: String) { val o = close(id); bakEx.execute { reply(rid, JSONObject().put("err", if (o == null) "arquivo não encontrado" else a.bak.write(o.file, name))) } }
+    @JavascriptInterface fun bakListA(rid: Int) { bakEx.execute { reply(rid, try { JSONObject(a.bak.list()) } catch (_: Exception) { JSONObject().put("files", JSONArray()) }) } }
+    @JavascriptInterface fun bakDeleteA(rid: Int, name: String) { bakEx.execute { reply(rid, JSONObject().put("err", a.bak.delete(name))) } }
     @JavascriptInterface fun bakPick(id: Int) = a.runOnUiThread {
         a.treeCb = { ok -> reply(id, JSONObject().put("ok", ok)) }
         try { a.treePick.launch(null) } catch (e: Exception) { a.treeCb = null; reply(id, JSONObject().put("ok", false).put("error", e.message ?: "erro")) }

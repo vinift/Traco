@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.40.5
+
+- **O app não trava mais quando você volta depois de um tempo parado.** Era a cópia automática no tablet gravando a nota grande de uma vez, com a tela esperando. Com o app nativo novo ela grava em segundo plano; no antigo, as notas grandes esperam você fechar a nota ou sair do app.
+- O relatório de problema agora diz qual tarefa estava rodando em segundo plano.
+
 ## Novidades da v2.40.4
 
 - **Precisa instalar o app nativo novo:** a escrita dos botões ("Aa", Dúvida, Rascunho) não fica mais grossa e borrada por um instante depois do zoom. O mesmo vale para a sua escrita em cima de PDF.

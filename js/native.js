@@ -96,7 +96,7 @@ const Native = {
   b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); },
   async put(blob, name) {
     const id = TracoNative.fileBegin(name || 'arquivo', blob.type || 'application/octet-stream'), CH = 3 * 256 * 1024;
-    for (let o = 0; o < blob.size; o += CH) TracoNative.fileChunk(id, this.b64(new Uint8Array(await blob.slice(o, o + CH).arrayBuffer())));
+    for (let o = 0; o < blob.size; o += CH) TracoNative.fileChunk(id, this.b64(new Uint8Array(await blob.slice(o, o + CH).arrayBuffer()))), blob.size > CH && await new Promise((r) => setTimeout(r, 0)); /* v2.40.5: entre um pedaço e outro a tela anda */
     return id;
   },
   async share(files, title) { const ids = []; for (const f of files) ids.push(await this.put(f, f.name)); const err = TracoNative.shareFiles(ids.join(','), title || ''); if (err) throw new Error(err); },
