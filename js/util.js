@@ -385,28 +385,35 @@ const HL_PALETTE = ['#fde047', '#fdba74', '#f9a8d4', '#86efac', '#7dd3fc', '#c4b
    "x de y", tempo, quanto falta, velocidade, item atual, falhas, Parar, Minimizar (vira pílula) e Fechar. Várias tarefas ao mesmo
    tempo ficam empilhadas no canto (#prgStack). Só aparece se a tarefa passar de 1 s (opts.delay); terminou sem erro → mostra o
    resumo e fecha sozinha em 5 s (ok); com erro (fail) fica até fechar. Antes da janela aparecer, ok(msg) vira um toast comum.
-   const h = Progress.open('Gerando PDF', { stop?: fn, unit?: 'páginas', steps?: [[k, rótulo]], tip?, delay? });
+   const h = Progress.open('Gerando PDF', { stop?: fn, unit?: 'páginas', steps?: [[k, rótulo]], tip?, delay?, mini? });
+   mini (v2.40.7, pedido: "fazer um caderno é rápido, só uma barrinha"): pílula fina sob o título, sem tocar; ok = resultado por 2,6 s; erro = janela completa.
    h.set({ phase, done, total, frac, bytes, totalBytes, cur, fail, info: {rótulo: valor} }); h.step(k, 'run'|'ok'|'bad'|'', sub);
    h.ok(resumo); h.fail(msg); h.close(); h.say('Lendo: página 3 de 10'); h.ask([[valor, rótulo, primary?]]) → Promise (botões na janela); h.stopped. */
 const Progress = {
   list: new Set(),
   stack() { let s = document.getElementById('prgStack'); if (!s) { s = el('div', { id: 'prgStack' }); document.body.append(s); } return s; },
+  mini(h) { let s = document.getElementById('prgMini'); if (!s) { s = el('div', { id: 'prgMini' }); document.body.append(s); } h.el = el('div', { class: 'prgm', role: 'status' }, el('b', {}), el('span', {}, el('i'))); s.append(h.el); this.list.add(h); h.paint(); },
+  miniPaint(h) {
+    const E = h.el, b = E.querySelector('b'), bar = E.querySelector('span'), f = h.frac(), ok = h.st === 'ok', t = ok ? h.msg : h.title; if (b.textContent !== t) b.textContent = t;
+    if (ok) { if (bar) { bar.remove(); E.prepend(iconEl('check')); E.classList.add('ok'); } } else if (bar) { bar.classList.toggle('ind', f == null); bar.firstChild.style.transform = f == null ? '' : `scaleX(${f.toFixed(3)})`; }
+  },
   dur(ms) { if (!(ms >= 0) || !isFinite(ms)) return '—'; const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}h${String(m).padStart(2, '0')}` : m ? `${m} min ${String(x).padStart(2, '0')} s` : `${x} s`; },
   open(title, opts = {}) {
     const P = this, h = { title, o: opts, t0: Date.now(), d: { phase: opts.phase || '', done: 0, total: 0, fail: 0 }, st: 'run', min: false, el: null, stopped: false, samp: [], steps: null, acts: null };
     if (opts.steps) { h.steps = new Map(opts.steps.map(([k, t]) => [k, { t, s: '', sub: '' }])); }
-    const show = () => { if (h.el || h.st === 'gone') return; h.el = el('div', { class: 'rst prg' }); P.stack().append(h.el); P.list.add(h); h.paint(); h.iv = setInterval(() => h.paint(), 500); };
+    const show = () => { if (h.el || h.st === 'gone') return; if (h.o.mini && h.st !== 'bad') { P.mini(h); return; } h.el = el('div', { class: 'rst prg' }); P.stack().append(h.el); P.list.add(h); h.paint(); h.iv = setInterval(() => h.paint(), 500); };
     h.tShow = setTimeout(show, opts.delay ?? 1000);
     h.frac = () => { const d = h.d; if (h.st === 'ok') return 1; if (d.frac != null) return clamp(d.frac, 0, 1); if (d.totalBytes > 0) return clamp((d.bytes || 0) / d.totalBytes, 0, 1); if (d.total > 0) return clamp(d.done / d.total, 0, 1); return null; };
     h.set = (x) => { Object.assign(h.d, x); const f = h.frac(); if (f != null) { const now = Date.now(); h.samp.push([now, f, h.d.bytes || 0]); while (h.samp.length > 2 && now - h.samp[0][0] > 8000) h.samp.shift(); } if (h.el && !h._raf) h._raf = requestAnimationFrame(() => { h._raf = 0; h.paint(); }); return h; };
     h.step = (k, s, sub) => { const r = h.steps && h.steps.get(k); if (!r) return h; r.s = s; if (sub != null) r.sub = sub; if (s === 'run') h.d.phase = r.t; return h.set({}); };
-    h.end = (st, msg) => { if (h.st === 'gone') return; clearTimeout(h.tShow); h.st = st; h.msg = msg; h.d.end = Date.now(); if (st === 'ok' && h.d.total) h.d.done = h.d.total; if (!h.el && st === 'ok') { if (msg) toast(msg, 2600); h.gone(); return; } if (!h.el) show(); h.min = h.min && st === 'ok'; h.paint(); if (st === 'ok') h.tClose = setTimeout(() => h.close(), 5000); };
+    h.end = (st, msg) => { if (h.st === 'gone') return; clearTimeout(h.tShow); h.st = st; h.msg = msg; h.d.end = Date.now(); if (st === 'ok' && h.d.total) h.d.done = h.d.total; if (!h.el && st === 'ok') { if (msg) toast(msg, 2600); h.gone(); return; } if (h.o.mini && h.el) { if (st === 'ok') { if (!msg) return h.gone(); h.paint(); h.tClose = setTimeout(() => { if (h.el) h.el.classList.add('out'); setTimeout(() => h.gone(), 200); }, 2600); return; } h.el.remove(); h.el = null; h.o.mini = false; } if (!h.el) show(); h.min = h.min && st === 'ok'; h.paint(); if (st === 'ok') h.tClose = setTimeout(() => h.close(), 5000); };
     h.ok = (msg) => h.end('ok', msg); h.fail = (msg) => h.end('bad', msg);
     h.say = (m) => { const r = /(\d+)\s*(?:de|\/)\s*(\d+)/.exec(m || ''); return h.set(r ? { phase: m, done: +r[1], total: +r[2] } : { phase: m }); }; /* texto "… 3 de 10" → etapa + contagem */
     h.gone = () => { h.st = 'gone'; clearTimeout(h.tShow); clearTimeout(h.tClose); clearInterval(h.iv); if (h.el) h.el.remove(); h.el = null; P.list.delete(h); if (h.waitRes) { const r = h.waitRes; h.waitRes = null; r(null); } };
     h.close = () => h.gone();
     h.ask = (btns) => new Promise((res) => { h.waitRes = res; h.acts = btns; h.min = false; if (!h.el) { clearTimeout(h.tShow); show(); } h.paint(); }).then((v) => { h.acts = null; h.paint(); return v; });
     h.paint = () => {
+      if (h.o.mini && h.el) return P.miniPaint(h);
       const E = h.el; if (!E) return; const d = h.d, f = h.frac(), run = h.st === 'run', now = d.end || Date.now();
       let rate = 0, brate = 0; if (h.samp.length > 1) { const a = h.samp[0], b = h.samp[h.samp.length - 1], dt = (b[0] - a[0]) / 1000; if (dt > 0.5) { rate = (b[1] - a[1]) / dt; brate = (b[2] - a[2]) / dt; } }
       const eta = run && f != null && rate > 0 && f > 0.02 ? ((1 - f) / rate) * 1000 : NaN;

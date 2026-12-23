@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.40.7
+
+- **Progresso dos cadernos de questões virou uma pílula fina** embaixo do título, com uma barrinha. Mostra o resultado e some sozinha, sem atrapalhar o toque. A janela grande continua para o que pede atenção (Drive, restauração, exportar) e quando algo dá errado.
+
 ## Novidades da v2.40.6
 
 - **Questões da aula incompletas agora vêm inteiras.** Quando a lista do fim da aula traz a questão sem o final, o app usa a versão comentada, que tem tudo. Os cadernos com aula se atualizam uma vez, ao abrir, com as mesmas questões e respostas.

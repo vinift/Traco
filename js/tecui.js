@@ -281,7 +281,7 @@ const TecUI = {
   async mountQ(note, M) {
     const T = note.tec; if (Tec._mounting) return; const ids = Object.values(T.q).filter((q) => !(M.foc && PFoco.of(q).off)).map((q) => q.id), same = M.ord === Tec.ordOf(T);
     if (M.f === 'keep') { const g = M.grp !== Tec.grpOf(T); let keep = null; if (same && !g) { keep = {}; Tec.reconcile(note); this.nums(T).filter((n) => ids.includes(T.q[n].id)).forEach((n, i) => { keep[T.q[n].id] = i + 1; }); } return Tec._reorder(note, M.ord, false, null, false, { group: M.grp, only: new Set(ids), keep, msg: 'Montando o caderno…', done: (R) => `${R.n} questões no caderno` }); }
-    const srcs = T.srcs || [{ name: note.title, blobId: T.blob }], keep = {}; if (T.built) for (const [n, q] of Object.entries(T.q)) keep[q.id] = +n; Tec._mounting = true; Tec._H = Progress.open('Montando o caderno', { unit: 'passos', phase: 'Lendo as questões' });
+    const srcs = T.srcs || [{ name: note.title, blobId: T.blob }], keep = {}; if (T.built) for (const [n, q] of Object.entries(T.q)) keep[q.id] = +n; Tec._mounting = true; Tec._H = Progress.open('Montando o caderno', { mini: true, unit: 'passos', phase: 'Lendo as questões' });
     try { const r = await Tec.remount(note, srcs, { filter: M.f, focus: M.foc, group: M.grp, order: M.ord, keep: M.f === 'all' || !T.built || !same || M.ord === 'prio' ? null : keep, skip: note.tecDrop && note.tecDrop.length ? new Set(note.tecDrop) : null }); if (r.empty) { Tec._H.close(); toast('Nenhuma questão nesse filtro', 3000); } else Tec._H.ok(`${r.R.n} questões no caderno`); }
     catch (e) { logError(e, 'reorganizar caderno'); Tec._H.fail('Não deu para montar: ' + e.message); } finally { Tec._mounting = false; Tec._H = null; }
   },

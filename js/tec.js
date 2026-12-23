@@ -633,7 +633,7 @@ null);
     const have = await this.bankFind(); if (have) { App.openNote(have); return; }
     const folder = typeof Library !== 'undefined' ? await Library.folderPicker('Onde fica o caderno de erros?', new Set(), Library.folder) : null; if (folder === undefined) return;
     let H = null; try {
-      H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); /* v2.7.0 */ const srcs = await this.bankSources(); if (!srcs.length) { H.close(); toast('Nenhum caderno do TEC ainda — importe ou abra um PDF do TEC primeiro', 4000); return; }
+      H = Progress.open('Montando o caderno de erros', { mini: true, unit: 'passos', phase: 'Juntando os cadernos do TEC' }); /* v2.7.0 */ const srcs = await this.bankSources(); if (!srcs.length) { H.close(); toast('Nenhum caderno do TEC ainda — importe ou abra um PDF do TEC primeiro', 4000); return; }
       const EC = this.errCap(), R = await this.build(srcs, { filter: pick ? 'all' : 'redo', only: pick ? pick.ids : null, cap: pick ? null : EC.cap, skip: srcs.drop, notes: this.noteMap(), order: this.bankOrd(), bank: true }, this.prog(H).step); if (R.empty) { H.close(); toast('Nenhum erro para refazer nos cadernos do TEC', 3500); return; }
       const note = await this.makeNote(R, 'Caderno de erros', folder); this.noteEls(note.tec, note.pages);
       note.bank = { mats: null, st: 'redo', all: pick ? {} : R.matCount, ink: {}, day: StudyTimer.dayKey(Date.now()), ...(pick ? { ass: pick.name } : {}) }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); H.ok(pick ? `${pick.name}: ${R.n} para refazer` : this.errMsg(R.n, EC));
@@ -649,7 +649,7 @@ null);
          fica a escrita das questões ainda NÃO respondidas nesta montagem (rascunho em andamento ao tocar em Atualizar) */
       const answered = new Set(Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean)), pk = this.inkPack(note), loose = pk.loose;
       for (const [id, els] of Object.entries(pk.byId)) if (!answered.has(id)) ink[id] = els;
-      H = Progress.open('Montando o caderno de erros', { unit: 'passos', phase: 'Juntando os cadernos do TEC' }); const srcs = await this.bankSources(); /* v2.7.0 */
+      H = Progress.open('Montando o caderno de erros', { mini: true, unit: 'passos', phase: 'Juntando os cadernos do TEC' }); const srcs = await this.bankSources(); /* v2.7.0 */
       const EC = st === 'redo' ? this.errCap() : { cap: null }, HP = this.prog(H), R = await this.build(srcs, { filter: pick ? 'all' : st, only: pick ? pick.ids : null, cap: pick ? null : EC.cap, mats, skip: srcs.drop, sp: this.spOf(T), notes: this.noteMap(), order: this.bankOrd(), bank: true }, HP.step);
       if (R.empty) { if (!pick) B.all = R.matCount; await Store.putNote(note); H.close(); toast('Nenhuma questão nesse filtro', 3500); return; }
       const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file, HP.pdf), R.tec);
@@ -818,13 +818,13 @@ null);
     setTimeout(async () => { try { await this.autoTrim(note, left); } catch (e) { logError(e, 'refazer caderno ao sair'); } finally { this._bg = null; fin(); } }, 250);
   },
   /* v2.40.6: caderno refeito ao sair abre na 1ª questão por fazer (antes voltava na altura em que estava, já com outras questões ali) */
-  async viewTop(id) { const V = (await DB.get('meta', 'views')) || {}, v = V[id]; if (!v || (Editor.note && Editor.note.id === id)) return; V[id] = { ...v, y: -58 / (v.z || 1), page: 0, at: Date.now() }; await DB.put('meta', V, 'views'); },
+  async viewTop(id) { const V = (await DB.get('meta', 'views')) || {}, v = V[id]; if (!v || (Editor.note && Editor.note.id === id)) return; V[id] = { ...v, y: -58 / (v.z || 1), page: 0, at: Date.now() }; await DB.put('meta', V, 'views'); if (typeof Today !== 'undefined' && Today.E && Today.E.bot) Today.E.bot._ck = null; /* cartão "Continuar de onde parei" */ },
   async autoTrim(note, left) {
     const T = note.tec, only = new Set(left.map((n) => T.q[n].id)), keep = {}; left.forEach((n, i) => { keep[T.q[n].id] = i + 1; }); const gone = Object.keys(T.q).length - left.length;
     const srcs = note.bank ? await this.bankSources() : T.srcs || [{ name: note.title, blobId: T.blob }];
-    this._mounting = true; this._H = Progress.open('Refazendo o caderno', { unit: 'passos', phase: `${note.title}: tirando as ${gone} respondidas` });
+    this._mounting = true; this._H = Progress.open('Refazendo o caderno', { mini: true, unit: 'passos', phase: `${note.title}: tirando as ${gone} respondidas` });
     try { const r = await this.remount(note, srcs, { only, keep, skip: srcs.drop || (note.tecDrop && note.tecDrop.length ? new Set(note.tecDrop) : null), notes: note.bank ? this.noteMap() : null });
-      if (r.empty) this._H.close(); else this._H.ok(`${note.title}: ${gone} respondidas saíram · ${r.R.n} para fazer`); if (!r.empty) await this.viewTop(note.id); if (typeof Library !== 'undefined' && !Editor.note) Library.render(); }
+      if (r.empty) this._H.close(); else this._H.ok(`${gone} ${gone === 1 ? 'respondida saiu' : 'respondidas saíram'} · ${r.R.n} para fazer`); if (!r.empty) await this.viewTop(note.id); if (typeof Library !== 'undefined' && !Editor.note) Library.render(); }
     catch (e) { logError(e, 'refazer caderno'); this._H.fail('Não deu para refazer o caderno: ' + e.message); }
     finally { this._mounting = false; this._H = null; }
   },
@@ -938,7 +938,7 @@ null);
       const idOf = {}; for (const [n, q] of Object.entries(T.q)) idOf[n] = q.id;
       const { byId: ink, loose } = this.inkPack(note, true), srcs = opt.srcs || T.srcs || [{ name: note.title, blobId: T.blob }];
       const keep = opt.keep ? opt.keep : keepNums ? Object.fromEntries(Object.entries(idOf).map(([n, id]) => [id, +n])) : null;
-      H = Progress.open((opt.msg || (keepNums ? (sp && sp !== T.sp && T.sp ? 'Mudando o rascunho embaixo…' : 'Atualizando o caderno…') : ord === 'seq' ? 'Pondo as questões em ordem…' : 'Embaralhando as questões…')).replace(/…$/, ''), { unit: 'passos' }); /* v2.7.0 */
+      H = Progress.open((opt.msg || (keepNums ? (sp && sp !== T.sp && T.sp ? 'Mudando o rascunho embaixo…' : 'Atualizando o caderno…') : ord === 'seq' ? 'Pondo as questões em ordem…' : 'Embaralhando as questões…')).replace(/…$/, ''), { mini: true, unit: 'passos' }); /* v2.7.0 */
       const HP = this.prog(H), ex = (opt.tw || opt.hd) && typeof Estr !== 'undefined' ? await Estr.doneAll(note, (m) => H.set({ phase: m, total: 0 })) : null, R = await this.build(srcs, { ex, hand: opt.hd ? new Set(Object.keys(T.ans).map((n) => idOf[n])) : null, fresh: opt.tw ? new Set(Object.keys(T.ans).map((n) => idOf[n])) : null, pref: new Set(Object.keys(ink)), cur: new Set(Object.values(idOf)), regroup: !!opt.regroup, order: ord, only: opt.only || new Set(Object.values(idOf)), keep, sp: sp || this.spOf(T), group: opt.group != null ? opt.group : this.grpOf(T), notes: note.bank ? this.noteMap() : null, bank: !!note.bank }, HP.step);
       if (!R || R.empty) { T.dv = this.DV; T.hd = 1; H.close(); if (opt.after) toast('Não sobraria nenhuma questão no caderno', 4000); return; }
       const numOf = {}, outK = { ...(note.tecOut || {}) }; for (const [n, q] of Object.entries(R.tec.q)) numOf[q.id] = n; this.twKeep(note, R, ink, outK); note.tecOut = outK;
@@ -1052,7 +1052,7 @@ null);
     const files = await pickPdf(true); if (!files || !files.length) return;
     this._mounting = true;
     try {
-      this._H = Progress.open('Adicionando questões', { unit: 'passos', phase: 'Lendo os PDFs' }); const add = [], at = Date.now(); /* v2.7.0 */
+      this._H = Progress.open('Adicionando questões', { mini: true, unit: 'passos', phase: 'Lendo os PDFs' }); const add = [], at = Date.now(); /* v2.7.0 */
       for (const f of files) add.push({ name: f.name.replace(/\.pdf$/i, ''), at, blobId: await Store.putBlob(new Blob([await f.arrayBuffer()], { type: 'application/pdf' })) });
       const done = new Set([...Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean), ...(note.tecDrop || [])]), have = new Set(Object.values(T.q || {}).map((q) => q.id)), ex = typeof Estr !== 'undefined' ? await Estr.doneAll(note, (m) => this._H.set({ phase: m, total: 0 })) : null;
       /* v2.40.0: as respondidas saem do caderno ao fechar (v2.28), então T.ans não basta — sem isto, cada PDF novo trazia de volta tudo que já tinha sido respondido (e as feitas à mão na aula) */

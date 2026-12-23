@@ -241,7 +241,7 @@ const Estr = {
     return out;
   },
   async add(note, ids, f, withDone) {
-    const T = note.tec; Tec._mounting = true; const H = Tec._H = Progress.open('Trazendo questões das aulas', { unit: 'passos', phase: 'Lendo as aulas' }); /* v2.7.0 */
+    const T = note.tec; Tec._mounting = true; const H = Tec._H = Progress.open('Trazendo questões das aulas', { mini: true, unit: 'passos', phase: 'Lendo as aulas' }); /* v2.7.0 */
     try {
       const at = Date.now(), add = [], none = [], lessonDone = new Set();
       for (const id of ids) { const h = Store.heads[id], blobId = await this.blobOf(id); if (!blobId) continue; const S0 = { name: (h && h.title) || 'Aula', blobId, kind: 'estr', mat: f ? f.name : '', note: id, at };
@@ -306,7 +306,7 @@ const Estr = {
     if (!(T.srcs || [])[q.src]) return toast('A aula desta questão não está mais no caderno', 2500);
     const G0 = this.cmGeom(note, q); if (!G0) return;
     if (typeof Tec !== 'undefined' && Tec.rollPage(note, G0.pg0)) { /* v1.84: rolo contínuo — a folha da questão cresce e o comentário fica logo embaixo dela */
-      this._cmBusy = true; const H = Progress.open('Recortando o comentário da aula', { phase: 'Questão ' + num }); /* v2.7.0 */
+      this._cmBusy = true; const H = Progress.open('Recortando o comentário', { mini: true, phase: 'Questão ' + num }); /* v2.7.0 */
       try { const L = await this.cmPieces(note, q); H.close(); if (Editor.note !== note || !L) return; const P = G0.pg0; let y = P.pdfH + 4; const els = [];
         for (const x of L) { const bid = await Store.putBlob(x.b); els.push({ id: uid(), type: 'image', x: G0.X, y, w: G0.W, h: x.h, blobId: bid, tqk: num, ...(L.length === 1 ? { frame: { color: '#f5b544', w: 1.2, r: 8, pad: 0 } } : {}) }); y += x.h; }
         Tec.rollSet(note, P, Math.ceil(y - P.pdfH + 8), P.xs || 0, els, []);
