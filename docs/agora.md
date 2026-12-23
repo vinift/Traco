@@ -3,8 +3,8 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **Publicado na `main`:** v2.38.2 (23/12/2026).
-- **Em andamento:** v2.39.0 no branch da sessão (balde de tinta: rabisco não apaga e um botão de cor só; alinhamento com ímã novo).
-- **Esperando decisão dele:** nada.
+- **Pronto no branch da sessão, sem publicar:** v2.39.0 (balde de tinta: rabisco não apaga e um botão de cor só; alinhamento com ímã novo). Testada no navegador.
+- **Esperando decisão dele:** publicar a v2.39.0; se quer que a caneta também alinhe (hoje, a pedido dele na v0.25, mover com a caneta é sempre livre).
 
 ## Aberto, sem pressa
 

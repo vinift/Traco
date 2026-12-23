@@ -711,10 +711,10 @@ function scribbleTargets(elements, flat, z = 1, strength = 2) {
   const hull = convexHull(P); if (hull.length < 3) return [];
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity; for (const [x, y] of hull) { x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); }
   const tol = Math.max(0.8, 1.5 / z), sb = { x: x1 - tol, y: y1 - tol, w: x2 - x1 + 2 * tol, h: y2 - y1 + 2 * tol }; /* margem de ~1,5 px de tela: não pega o vizinho (ex.: a haste do "i" ao apagar o pingo) */
-  const out = [], step = Math.max(1, Math.floor(P.length / 120));
+  const out = [], step = Math.max(1, Math.floor(P.length / 120)), soft = []; /* v2.39.0: `soft` = forma preenchida riscada só no miolo: apaga apenas se não havia escrita em cima */
   for (const e of elements) {
     const b = elBBox(e); if (!rectsHit(b, sb)) continue;
-    if (e.type === 'image' || e.type === 'table' || e.type === 'text' || e.lock) continue; // imagens, tabelas, caixas de texto (v0.34.5) e bloqueados ficam
+    if (e.type === 'image' || e.type === 'table' || e.type === 'text' || e.lock || e.bucket) continue; // imagens, tabelas, caixas de texto (v0.34.5), bloqueados e tinta do balde (v2.39.0) ficam
     /* coisa pequena (ponto, acento, letra) com a caixa toda dentro da área do rabisco: apaga */
     if (b.x >= sb.x && b.y >= sb.y && b.x + b.w <= sb.x + sb.w && b.y + b.h <= sb.y + sb.h && (b.w + b.h) < (sb.w + sb.h) * 1.2) { out.push(e); continue; }
     if (strength === 3) { if (e.type === 'stroke' && e.pts && coverIn(e, hull) >= 0.5 && b.h <= 1.4 * (y2 - y1)) out.push(e); continue; } // zigue-zague andando: traços bem cobertos e não muito mais altos que ele
@@ -722,8 +722,10 @@ function scribbleTargets(elements, flat, z = 1, strength = 2) {
     let hits = 0; for (let i = 0; i < P.length && hits < 3; i += step) if (hitElement(e, P[i][0], P[i][1], tol)) hits++;
     /* encostar pela borda não basta: o item precisa ter algum ponto DENTRO da área do rabisco (riscar parte de uma palavra apaga; raspar no vizinho não) */
     if (hits >= 3 && !someInside(e, hull)) hits = 0;
+    if (e.type === 'shape' && e.fill) { const o = { ...e, fill: null }; let q = elInLasso(o, hull) ? 3 : 0; for (let i = 0; i < P.length && q < 3; i += step) if (hitElement(o, P[i][0], P[i][1], tol)) q++; if (q < 3) { if (hits >= 3 || elInLasso(e, hull)) soft.push(e); continue; } }
     if (hits >= 3 || elInLasso(e, hull)) out.push(e);
   }
+  if (!out.length) out.push(...soft);
   if (strength === 3 && out.length) { /* o zigue-zague tem de cruzar a escrita de verdade: vários pontos dele em cima da tinta apagada */
     const t2 = Math.max(1.5, 4 / z); let hit = 0; for (let i = 0; i < P.length; i++) if (out.some((e) => hitElement(e, P[i][0], P[i][1], t2))) { hit++; i += 3; }
     if (hit < 6) return [];

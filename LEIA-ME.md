@@ -153,6 +153,15 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.39.0
+
+- **Alinhamento mais forte e sem "gruda e solta".** As formas grudam de mais longe e continuam presas com o tremido do dedo. Ao soltar, a peça alcança o dedo aos poucos, sem pulo, e basta voltar um pouco para ela grudar de novo.
+- **Arrastar para o lado agora também acerta a altura.** Antes, uma peça vizinha um pouco acima ou abaixo nunca era alcançada. Passando rápido, a altura não muda; indo devagar ou parando perto, encaixa.
+- **Redimensionar no lugar exato.** "Mesma altura", "mesma largura" e as bordas agora ficam certas; antes sobrava a espessura do contorno.
+- Para mover livre, continua valendo o segundo dedo na tela ou a caneta.
+- **Balde de tinta:** rabiscar uma escrita em cima da área pintada apaga só a escrita. O mesmo vale para formas preenchidas. Para tirar a tinta, selecione e toque em Excluir.
+- **Balde de tinta:** na barra da seleção ficou só o botão de cor, que também muda a opacidade.
+
 ## Novidades da v2.38.2
 
 - **Relatório de problema não se perde mais.** O que você escreve na janela fica guardado enquanto digita. Tocar fora ou voltar guarda o relatório; só "Descartar" apaga.

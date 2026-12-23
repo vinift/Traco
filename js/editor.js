@@ -1114,21 +1114,23 @@ const Editor = {
   /* v2.9.0: degradê nos itens selecionados — formas (contorno, Fades.drawShape) e traços da caneta (Fades.draw), no modo "dentro do
      traço" ('len'): começa na 1ª cor e continua de um item para o outro na ordem da página (como letras seguidas). Texto e
      marca-texto ficam como estão. Um passo no desfazer. */
-  fadeable(e) { return !e.lock && ((e.type === 'shape' && Fades.shapeOutline(e)) || (e.type === 'stroke' && e.tool === 'pen' && e.pts && e.pts.length >= 3)); },
+  fadeable(e) { return !e.lock && !e.bucket /* v2.39.0: o balde não tem contorno para o degradê */ && ((e.type === 'shape' && Fades.shapeOutline(e)) || (e.type === 'stroke' && e.tool === 'pen' && e.pts && e.pts.length >= 3)); },
   fadeSel(id) {
     const f = Fades.get(id); if (!f || !f.c || f.c.length < 2) return; const page = this.pageById(this.sel.pageId), p = Math.max(10, f.p || 200), cyc = p * f.c.length; let o = 0, n = 0;
     for (const e of this.selElements()) { if (!this.fadeable(e)) continue; this.recReplace(page, e, { ...e, color: f.c[0], fade: { c: f.c.slice(), p, o: Math.round(o * 10) / 10 } }); o = (o + (e.type === 'shape' ? Fades.shapeLen(e) : Fades.len(e.pts))) % cyc; n++; }
     if (n) { this.opCommit(); this.requestRender(); }
   },
-  recolorSel(color) {
+  /* v2.39.0: `alpha` (0–1) = opacidade escolhida na janela de cor; só a tinta do balde usa à parte (vira `fillA`). Cor tocada na paleta vem sem
+     alpha e mantém a transparência que a tinta já tinha */
+  recolorSel(color, alpha) {
     const page = this.pageById(this.sel.pageId);
-    for (const e of this.selElements()) if (!e.lock && ['stroke', 'shape', 'text'].includes(e.type) && !e.sticky) { /* v1.7: post-it muda pela cor do papel */ const { fade, ...r } = e; this.recReplace(page, e, e.bucket ? { ...r, color, fill: color } : { ...r, color }); } /* v2.26.1: área da lata de tinta troca o preenchimento */ /* v0.38: cor nova tira o degradê */
+    for (const e of this.selElements()) if (!e.lock && ['stroke', 'shape', 'text'].includes(e.type) && !e.sticky) { /* v1.7: post-it muda pela cor do papel */ const { fade, ...r } = e; this.recReplace(page, e, e.bucket ? { ...r, color: color.slice(0, 7), fill: color.slice(0, 7), fillA: alpha ?? r.fillA } : { ...r, color }); } /* v2.26.1: área da lata de tinta troca o preenchimento */ /* v0.38: cor nova tira o degradê */
     this.opCommit();
   },
   /* v1.84: preenchimento das formas selecionadas — patch {fill: cor|null, fillA: 0–1}; entra no desfazer */
   fillSel(patch) {
     const page = this.pageById(this.sel.pageId);
-    for (const e of this.selElements()) { if (e.lock || e.type !== 'shape' || ['line', 'arrow'].includes(e.kind) || (e.kind === 'poly' && !e.closed) || e.kind === 'path') continue; const n = { ...e, ...patch }; if (!n.fill) { n.fill = null; delete n.fillA; } else if (n.fillA == null || n.fillA >= 1) delete n.fillA; this.recReplace(page, e, n); }
+    for (const e of this.selElements()) { if (e.lock || e.bucket || e.type !== 'shape' || ['line', 'arrow'].includes(e.kind) || (e.kind === 'poly' && !e.closed) || e.kind === 'path') continue; const n = { ...e, ...patch }; if (!n.fill) { n.fill = null; delete n.fillA; } else if (n.fillA == null || n.fillA >= 1) delete n.fillA; this.recReplace(page, e, n); }
     this.opCommit();
   },
   /* v0.27: moldura de caixas de texto e imagens — fn(moldura atual ou null) → nova moldura (null = sem); cada mudança entra no desfazer */

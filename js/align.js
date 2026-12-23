@@ -3,13 +3,21 @@
    - Visual: linha fina contínua no azul do app (UI_ACC), só entre o objeto movido e o objeto em que alinhou; o objeto de
      referência ganha um contorno leve; meio da página = linha da página inteira, mesma cor, um pouco mais forte.
    - Alvos: bordas e centros dos objetos VISÍVEIS na tela (formas, imagens, textos, post-its, tabelas; escrita à mão não),
-     bordas e meio da página. Atração de 6 px de tela em qualquer zoom; segura até 9 px (não fica pulando).
+     bordas e meio da página.
+   - Ímã (v2.39.0, ver `pull`): gruda a 10 px de tela, segura até 14 e depois a peça alcança o dedo aos poucos (18 px), sem pulo.
+     Um alvo por eixo fica "preso" (`a.al.eng`): outro só toma o lugar se estiver bem mais perto. Medidas em px de tela, em qualquer zoom.
    - Espaçamento igual (S.alignGap) e tamanho igual ao redimensionar (S.alignSize), com réguas/etiquetas.
    - Pauta/grade do modelo só com S.alignGrid (padrão desligado).
    - Seleção só de escrita à mão: só o meio da página (como na v1.77, a escrita não gruda em objetos).
    Aparece e some com um esmaecer de ~100 ms. Dois dedos ou caneta = livre (a.noSnap / a.penFree), como antes. */
 const Align = {
-  TOL: 6, HOLD: 9,
+  /* T = gruda, H = segura, C = faixa em que a peça alcança o dedo depois de soltar (px de tela). Ideia do "Oh Snap" (Fernquist e outros, 2011:
+     alinhamento para toque) + as medidas do Excalidraw/tldraw (8 px com mouse; o dedo é menos preciso) */
+  FULL: { T: 10, H: 14, C: 18 }, /* arrasto normal */
+  NEAR: { T: 7, H: 10, C: 14 },  /* a menos de 14 px de onde começou (ajuste fino), indo na direção do alvo */
+  START: { T: 5, H: 5, C: 9 },   /* já começou alinhado com esse alvo: solta fácil para ajustes de poucos px */
+  INK: { T: 8, H: 12, C: 14 },   /* só escrita à mão (meio da página) */
+  CELL: { T: 12, H: 14, C: 18 }, /* célula da tabela */
   opt(k) { const S = Store.settings; return k === 'alignGrid' ? !!S.alignGrid : S[k] !== false; }, /* snapTable (v2.6.2): escrita centraliza na célula da tabela, padrão ligado */
   /* prepara os alvos no início do gesto (prepSel) */
   prep(E, a) {
@@ -19,14 +27,14 @@ const Align = {
     const els = E.selElements(), lite = els.every((e) => e.type === 'stroke' && !this.isLine(e));
     const objs = [];
     if (!lite && this.opt('snapObjects')) for (const x of page.elements) {
-      if (E.sel.ids.has(x.id) || (a.attached && a.attached.has(x.id)) || (x.type === 'stroke' && !this.isLine(x))) continue;
+      if (x.bucket || E.sel.ids.has(x.id) || (a.attached && a.attached.has(x.id)) || (x.type === 'stroke' && !this.isLine(x))) continue;
       if (typeof Tec !== 'undefined' && Tec.uiTag && Tec.uiTag(x)) continue;
       const b = elBBox(x); if (!b || !rectsHit(b, view)) continue; objs.push(this.box(x) || b);
     }
     let grid = null;
     if (!lite && this.opt('alignGrid') && !inf) { const tpl = page.template || E.note.template; if (tpl && tpl.type !== 'blank') { try { grid = [E.gridLines(tpl, page, 0), E.gridLines(tpl, page, 1)]; } catch (_) {} } }
     /* v2.4.1: itens de DENTRO da seleção (formas, textos, imagens) também alinham com as bordas/centros deles — ex.: a linha de um "T" com a linha do outro */
-    const inner = lite || els.length < 2 ? [] : els.filter((e) => e.type !== 'stroke' || this.isLine(e)).map((e) => this.box(e)).filter(Boolean).slice(0, 16);
+    const inner = lite || els.length < 2 ? [] : els.filter((e) => !e.bucket && (e.type !== 'stroke' || this.isLine(e))).map((e) => this.box(e)).filter(Boolean).slice(0, 16);
     /* v2.6.2: células das tabelas visíveis — a escrita (e qualquer seleção sem tabela) centraliza na célula e assenta na linha guia */
     const cells = [];
     if (typeof Tables !== 'undefined' && this.opt('snapTable') && !els.some((e) => e.type === 'table')) { const G = Tables.guide();
@@ -42,7 +50,7 @@ const Align = {
       const ink = page.elements.filter((x) => x.type === 'stroke' && x.tool === 'pen' && !E.sel.ids.has(x.id) && !this.isLine(x) && !(typeof Tec !== 'undefined' && Tec.uiTag && Tec.uiTag(x)) && rectsHit(elBBox(x), view));
       if (ink.length <= 1500) for (const L of OCR.groupLines(ink).slice(0, 80)) { if (L.items.length < 2) continue; wb.push({ y: this.baseline(L.items.map((o) => o.e), { y: L.y1, h: L.h }), x1: L.x1, x2: L.x2 }); } /* mesma conta da escrita selecionada */
       const mine = els.filter((e) => e.type === 'stroke' && e.tool === 'pen' && !this.isLine(e)); if (mine.length >= 2 && b0) sbOff = this.baseline(mine, b0) - b0.y; } catch (_) {} }
-    a.al = { objs, inner, lite, inf, pw: page.w, ph: page.h, grid, hold: [null, null], cells, tb, wb, sbOff, bOff: cells.length && b0 ? this.baseline(els, b0) - b0.y : 0 };
+    a.al = { objs, inner, lite, inf, pw: page.w, ph: page.h, grid, eng: {}, em: {}, far: [false, false], cells, tb, wb, sbOff, bOff: cells.length && b0 ? this.baseline(els, b0) - b0.y : 0 };
   },
   /* v2.16: caixa de alinhamento de um item. Caixa de texto comum (sem moldura, post-it ou giro): do topo da letra mais alta até a LINHA DE
      BASE da última linha (as pernas do p/g não contam — a palavra assenta na linha), e da 1ª à última tinta na horizontal. Antes: a caixa
@@ -71,80 +79,109 @@ const Align = {
     L.sort((p, q) => p[0] - q[0]); const tot = L.reduce((t, x) => t + x[1], 0); let acc = 0; for (const [y, w] of L) { acc += w; if (acc >= tot / 2) return y; } return L[L.length - 1][0];
   },
   free(a) { return !!(a && (a.noSnap || a.penFree)); },
-  /* --- um eixo: ax 0 = x, 1 = y. B = caixa {x,y,w,h}; devolve {d, at, kind, refs, gap} ou null --- */
+  /* --- um eixo: ax 0 = x, 1 = y. B = caixa {x,y,w,h} --- */
   pos(b, ax) { return ax ? [b.y, b.y + b.h / 2, b.y + b.h] : [b.x, b.x + b.w / 2, b.x + b.w]; },
-  axisSnap(E, a, B, ax, allow, inner, strict) {
-    const A = a.al, z = E.cam.z, tol = (strict ? 3 : this.TOL) / z, hold = this.HOLD / z, P = this.pos(B, ax);
-    /* v2.16: linha fina (no eixo da espessura) só alinha pelo CENTRO, e o centro dela tem preferência — as bordas de cima/baixo de uma
-       linha de 2 px não servem de referência (pedido de 15/12) */
-    const thin = (b) => (ax ? b.h : b.w) <= Math.max(6, 0.12 * Math.max(b.w, b.h)), Bt = thin(B), cb = 1.5 / z;
+  /* linha fina no eixo da espessura (v2.16): só o centro serve de referência — as bordas de cima/baixo de uma linha de 2 px não (pedido de 15/12) */
+  thin(b, ax) { return (ax ? b.h : b.w) <= Math.max(6, 0.12 * Math.max(b.w, b.h)); },
+  /* posições dos alvos de um eixo, sem repetir (montado 1× por gesto): [valor, 0 topo/1 centro/2 base, linha fina?] */
+  marks(A, ax) {
+    if (A['tg' + ax]) return A['tg' + ax]; const M = new Map();
+    for (const ob of A.objs) { const Q = this.pos(ob, ax), ot = this.thin(ob, ax); for (const k of ot ? [1] : [0, 1, 2]) M.set(Q[k].toFixed(2) + k + ot, [Q[k], k, ot]); }
+    return (A['tg' + ax] = [...M.values()]);
+  },
+  /* v2.39.0: alvos a até `lim` da posição CRUA (a do dedo): {d = quanto falta, at, kind, key, pen, …}. `strict` = só topo↔topo, centro↔centro,
+     base↔base (e linhas finas), sem bordas da página nem grade */
+  cands(E, a, B, ax, lim, { vals: allow, inner, strict } = {}) {
+    const A = a.al, z = E.cam.z, P = this.pos(B, ax), out = [];
+    const Bt = this.thin(B, ax), cb = 1.5 / z; /* cb: o centro de linha fina tem preferência */
     let vals = allow || [0, 1, 2]; if (Bt && vals.includes(1)) vals = [1];
-    let best = null; const take = (d, at, kind, extra, pen = 0) => { const held = A.hold[ax] && Math.abs(A.hold[ax] - at) < 1e-6, lim = held ? hold : tol, sc = Math.abs(d) + pen; if (Math.abs(d) <= lim && (!best || sc < best.sc - 1e-9)) best = { d, at, kind, sc, ...extra }; }, xp = 2.5 / z; /* v2.4.1: topo↔topo, centro↔centro, base↔base têm preferência (linhas finas: não gruda topo na base) */
-    if (!strict && !A.inf && this.opt('snapPage')) {
-      const L = ax ? A.ph : A.pw; take(L / 2 - P[1], L / 2, 'pc', { vi: 1 });
-      if (!A.lite) for (const vi of vals) for (const t of [0, L]) take(t - P[vi], t, 'pe', { vi });
+    const put = (d, at, kind, id, extra, pen = 0) => { if (Math.abs(d) <= lim) out.push({ d, at, kind, key: kind + id + '@' + at.toFixed(2), pen, ...extra }); }, xp = 2.5 / z; /* v2.4.1: topo↔topo, centro↔centro, base↔base têm preferência */
+    if (!A.inf && this.opt('snapPage') && !(strict && A.lite)) {
+      const L = ax ? A.ph : A.pw; put(L / 2 - P[1], L / 2, 'pc', 1, { vi: 1 });
+      if (!A.lite && !strict) for (const vi of vals) for (const t of [0, L]) put(t - P[vi], t, 'pe', vi, { vi });
     }
-    const IN = (inner || []).map((ib) => this.pos(ib, ax));
-    const INt = (inner || []).map((ib) => thin(ib));
-    for (const ob of A.objs) { const Q = this.pos(ob, ax), ot = thin(ob), ks = ot ? [1] : [0, 1, 2];
-      for (const vi of vals) for (const k of ks) if (!strict || k === vi) take(Q[k] - P[vi], Q[k], 'o', { vi }, (k === vi || ot || Bt ? 0 : xp) - (k === 1 && vi === 1 && (ot || Bt) ? cb : 0));
-      IN.forEach((IP, n) => { const js = INt[n] ? [1] : [0, 1, 2]; for (const j of js) for (const k of ks) if (!strict || k === j) take(Q[k] - IP[j], Q[k], 'o', { vi: -1, inr: 1 }, (k === j || ot || INt[n] ? 0 : xp) - (k === 1 && j === 1 && (ot || INt[n]) ? cb : 0)); }); }
-    if (ax && !strict && A.sbCur != null && A.wb) for (const L of A.wb) take(L.y - A.sbCur, L.y, 'wb', { vi: -2, L }, 1.5 / z); /* v2.16.2: escrita na mesma linha de base (mais fraco que as formas) */
-    if (!strict && A.grid && A.grid[ax] && A.grid[ax].s) { const g = A.grid[ax]; for (const vi of vals) { const t = g.o + Math.round((P[vi] - g.o) / g.s) * g.s; take(t - P[vi], t, 'g', { vi }); } }
-    return best;
+    const near = this.marks(A, ax), sc = (P, th, id, ex) => { /* P = posições da peça; th = ela é linha fina */
+      for (const vi of th ? [1] : [0, 1, 2]) { if (!ex.inr && !vals.includes(vi)) continue; for (const [q, k, ot] of near) { const d = q - P[vi]; if (d > lim || d < -lim) continue; const fine = ot || th || Bt && !ex.inr; if (!strict || k === vi || fine) put(d, q, 'o', id + vi, { ...ex, vi: ex.inr ? -1 : vi }, (k === vi || fine ? 0 : xp) - (k === 1 && vi === 1 && fine ? cb : 0)); } } };
+    sc(P, Bt && !allow, '', {}); (inner || []).forEach((ib, n) => sc(this.pos(ib, ax), this.thin(ib, ax), 'i' + n + '.', { inr: 1 }));
+    if (ax && !strict && A.sbCur != null && A.wb) for (const L of A.wb) put(L.y - A.sbCur, L.y, 'wb', 0, { vi: -2, L }, 1.5 / z); /* v2.16.2: escrita na mesma linha de base (mais fraco que as formas) */
+    if (!strict && A.grid && A.grid[ax] && A.grid[ax].s) { const g = A.grid[ax], q = g.s * z, m = { T: Math.min(6, q * 0.2), H: Math.min(9, q * 0.3), C: Math.min(9, q * 0.2) }; for (const vi of vals) { const t = g.o + Math.round((P[vi] - g.o) / g.s) * g.s; put(t - P[vi], t, 'g', vi, { vi, m }, 1 / z); } }
+    return out;
+  },
+  /* v2.39.0: o ímã de um eixo. `L` = alvos (cands), `slot` = nome do eixo no gesto, `m` = {T, H, C} (função do alvo ou objeto), `dist(c)` = distância
+     que vale para grudar. Devolve {d = correção sobre a posição do dedo, on = alvo quando está EXATO nele}.
+     Preso num alvo: até H fica nele; de H a H + C a peça anda mais rápido que o dedo até alcançá-lo (sem pulo, e dá para parar a poucos px do
+     alvo); voltando o dedo, volta para o alvo pelo mesmo caminho. As medidas ficam as de quando grudou (`a.al.em`), senão a peça pularia
+     no meio. `lock` = eixo travado: segura pelo menos 14 px. */
+  pull(a, slot, L, z, m, dist, lock) {
+    const A = a.al, M = (c) => c.m || m(c), px = (c) => Math.abs(c.d) * z, ds = dist || px, was = A.eng[slot];
+    let cur = (was && L.find((c) => c.key === was)) || null, em = A.em[slot]; if (cur && lock && em.H < 14) em = { ...em, H: 14, C: 16 }; if (cur && px(cur) >= em.H + em.C) cur = null;
+    /* alcançando o dedo (H…H + C): correção da peça agora; outro alvo só a puxa quando ela também está perto dele
+       (sem salto grande no meio do movimento) ou quando o dedo para (`A.idle`) */
+    const ramp = (c, q) => c.d - Math.sign(c.d) * (px(c) - q.H) * (q.H + q.C) / q.C / z, dr = cur && px(cur) > em.H ? ramp(cur, em) : null;
+    let best = null, bs = 0; for (const c of L) { if (dr != null && !A.idle && ds(c) > 2 && Math.abs(c.d - dr) * z > M(c).T) continue; if (c === cur || ds(c) > M(c).T || px(c) > M(c).H) continue; const sc = Math.max(0, ds(c) + c.pen * z); if (!best || sc < bs - 1e-6) { best = c; bs = sc; } }
+    if (cur && best && !(px(cur) > em.H ? ds(best) < px(cur) : ds(best) < px(cur) * (A.idle ? 0.6 : 0.25) && px(cur) - ds(best) >= 1.5)) best = null; /* preso num alvo, só troca se o outro estiver quase embaixo do dedo (com o dedo parado, se estiver mais perto): não treme entre dois vizinhos */
+    const c = best || cur; A.eng[slot] = c ? c.key : null; if (!c) return { d: 0, on: null }; if (best) em = A.em[slot] = M(best);
+    return px(c) <= em.H ? { d: c.d, on: c } : { d: ramp(c, em), on: null };
   },
   /* espaçamento igual no eixo ax (só ao mover): vizinhos que se sobrepõem no outro eixo */
-  gapSnap(E, a, B, ax) {
-    const A = a.al; if (A.lite || !this.opt('alignGap')) return null;
-    const z = E.cam.z, tol = this.TOL / z, s0 = ax ? B.y : B.x, s1 = s0 + (ax ? B.h : B.w), o0 = ax ? B.x : B.y, o1 = o0 + (ax ? B.w : B.h);
+  gaps(E, a, B, ax, lim) {
+    const A = a.al; if (A.lite || !this.opt('alignGap')) return [];
+    const z = E.cam.z, tol = lim, out = [], s0 = ax ? B.y : B.x, s1 = s0 + (ax ? B.h : B.w), o0 = ax ? B.x : B.y, o1 = o0 + (ax ? B.w : B.h);
     const row = A.objs.filter((b) => { const p0 = ax ? b.x : b.y, p1 = p0 + (ax ? b.w : b.h); return p1 > o0 && p0 < o1; }).map((b) => { const p0 = ax ? b.y : b.x; return { b, a0: p0, a1: p0 + (ax ? b.h : b.w) }; });
-    if (!row.length) return null;
+    if (!row.length) return out;
     const left = row.filter((r) => r.a1 <= s0 + tol).sort((p, q) => q.a1 - p.a1), right = row.filter((r) => r.a0 >= s1 - tol).sort((p, q) => p.a0 - q.a0);
-    const L = left[0], R = right[0], size = s1 - s0; let best = null;
-    const take = (n0, refs, gap) => { const d = n0 - s0; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, gap, refs }; };
+    const L = left[0], R = right[0], size = s1 - s0; if (!L && !R) return out;
+    const cross = (Math.max(o0, ...row.map((r) => ax ? r.b.x : r.b.y)) + Math.min(o1, ...row.map((r) => (ax ? r.b.x + r.b.w : r.b.y + r.b.h)))) / 2;
+    const take = (n0, refs, gap) => { const d = n0 - s0; if (Math.abs(d) <= lim) out.push({ d, at: n0, kind: 'gap', key: 'gap@' + n0.toFixed(1), pen: 0.5 / z, gap, refs, cross }); };
     if (L && R) { const g = (R.a0 - L.a1 - size) / 2; if (g > 0) take(L.a1 + g, [[L.a1, L.a1 + g], [L.a1 + g + size, R.a0]], g); }
     if (L) { const LL = row.filter((r) => r !== L && r.a1 <= L.a0 + 1e-6).sort((p, q) => q.a1 - p.a1)[0]; if (LL) { const g = L.a0 - LL.a1; if (g > 0) take(L.a1 + g, [[LL.a1, L.a0], [L.a1, L.a1 + g]], g); } }
     if (R) { const RR = row.filter((r) => r !== R && r.a0 >= R.a1 - 1e-6).sort((p, q) => p.a0 - q.a0)[0]; if (RR) { const g = RR.a0 - R.a1; if (g > 0) take(R.a0 - g - size, [[R.a0 - g, R.a0], [R.a1, RR.a0]], g); } }
-    if (best) best.cross = (Math.max(o0, ...row.map((r) => ax ? r.b.x : r.b.y)) + Math.min(o1, ...row.map((r) => (ax ? r.b.x + r.b.w : r.b.y + r.b.h)))) / 2;
-    return best;
+    return out;
   },
-  /* MOVER: b = caixa original da seleção, dx/dy = deslocamento bruto; nearX/nearY = ainda não andou 14 px no eixo */
-  move(E, a, b, dx, dy, nearX, nearY) {
-    if (!a.al || this.free(a)) { this.set(E, a, null); return { dx, dy }; }
-    const res = { lines: [], refs: [], gaps: [], pc: [null, null] };
+  /* MOVER: b = caixa original da seleção, dx/dy = deslocamento CRU do dedo; o.lock = eixo travado (0 = x, 1 = y, null) pelo arrasto reto de
+     tables.js; o.slow = dedo devagar ou parado. v2.39.0: eixo travado não é mais surdo — a peça mantém a altura (ou a coluna) enquanto o dedo
+     desvia até 14 px, mas gruda se houver alvo perto dali quando o dedo vai devagar (antes, alvo de 4 a 19 px de lado nunca era alcançado) */
+  move(E, a, b, dx, dy, o = {}) {
+    if (!a.al || this.free(a)) { if (a.al) a.al.eng = {}; this.set(E, a, null); return { dx, dy }; }
+    const A = a.al, z = E.cam.z, raw = [dx, dy], D = [dx, dy], res = { lines: [], refs: [], gaps: [], pc: [null, null] }, T = A.tb;
+    for (const ax of [0, 1]) if (Math.abs(raw[ax]) * z >= 14) A.far[ax] = true; /* saiu do lugar: voltar para perto do começo já não é "ajuste fino" */
+    A.idle = !!o.idle; A.sbCur = A.sbOff == null ? null : b.y + dy + A.sbOff;
     for (const ax of [0, 1]) {
-      const near = ax ? nearY : nearX; a.al.sbCur = a.al.sbOff == null ? null : b.y + dy + a.al.sbOff;
-      const T = a.al.tb, B = T ? { x: b.x + T.ox + dx, y: b.y + T.oy + dy, w: T.w, h: T.h } : { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h };
-      const inner = (a.al.inner || []).map((ib) => ({ x: ib.x + dx, y: ib.y + dy, w: ib.w, h: ib.h })), s = this.axisSnap(E, a, B, ax, null, inner, near), g = near ? null : this.gapSnap(E, a, B, ax);
-      /* v2.16.2: nos primeiros 14 px (ajuste fino) só gruda no EXATO de outra forma: topo↔topo, centro↔centro, base↔base, até 3 px de tela (vídeo de 15/12: empurrões pequenos nunca alinhavam) */
-      if (near && !s) { a.al.hold[ax] = null; continue; }
-      let pick = s && (!g || Math.abs(s.d) <= Math.abs(g.d) + 0.5 / E.cam.z) ? s : g;
-      if (!near) { /* v2.6.2: célula da tabela sob o centro da seleção — x: meio da célula; y: base da escrita na linha guia (ímã um pouco maior: 10 px, segura 14) */
-        const A = a.al, cx = B.x + B.w / 2, cy = B.y + B.h / 2, c = A.cells.find((q) => cx >= q.x0 && cx <= q.x1 && cy >= q.y0 && cy <= q.y1);
-        if (c) { const at = ax ? c.gy : c.cx, d = at - (ax ? B.y + A.bOff : cx), held = A.hold[ax] != null && Math.abs(A.hold[ax] - at) < 1e-6, z = E.cam.z;
-          if (Math.abs(d) <= (held ? 14 : 10) / z && (!pick || Math.abs(d) <= Math.abs(pick.d) + 1 / z)) pick = { d, at, kind: 'cell', c }; } }
-      if (!pick) { a.al.hold[ax] = null; continue; }
-      if (pick.kind === 'cell') { if (ax) dy += pick.d; else dx += pick.d; a.al.hold[ax] = pick.at; const c = pick.c; res.lines.push(ax ? [c.x0 + 4, c.gy, c.x1 - 4, c.gy] : [c.cx, c.y0 + 4, c.cx, c.y1 - 4]); continue; }
-      if (ax) dy += pick.d; else dx += pick.d;
-      a.al.hold[ax] = pick === s ? s.at : null;
-      const NB = { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h };
-      if (pick === s) this.lineFor(a, res, NB, ax, s); else res.gaps.push({ ax, cross: g.cross, segs: g.refs, gap: g.gap });
+      const r = raw[ax], lock = o.lock === ax, near = !A.far[ax], strict = near || lock, went = A.far[1 - ax], lim = 32 / z;
+      const B = T ? { x: b.x + T.ox + D[0], y: b.y + T.oy + D[1], w: T.w, h: T.h } : { x: b.x + D[0], y: b.y + D[1], w: b.w, h: b.h };
+      const inner = A.inner.map((ib) => ({ x: ib.x + D[0], y: ib.y + D[1], w: ib.w, h: ib.h })), L = this.cands(E, a, B, ax, lim, { inner, strict });
+      if (!strict) L.push(...this.gaps(E, a, B, ax, lim));
+      if (!strict || (went && (o.slow || String(A.eng[ax]).startsWith('cell')))) { /* descer reto para dentro da célula também centraliza (devagar) */
+        /* v2.6.2: célula da tabela sob o centro da seleção — x: meio da célula; y: base da escrita na linha guia */
+        const cx = B.x + B.w / 2, cy = B.y + B.h / 2, c = A.cells.find((q) => cx >= q.x0 && cx <= q.x1 && cy >= q.y0 && cy <= q.y1);
+        if (c) { const at = ax ? c.gy : c.cx, d = at - (ax ? B.y + A.bOff : cx); if (Math.abs(d) <= lim) L.push({ d, at, kind: 'cell', key: 'cell@' + at.toFixed(2), pen: -1 / z, m: this.CELL, c }); } }
+      /* t0 = distância do alvo ao lugar de onde a peça saiu (no eixo travado é onde ela está) */
+      const t0 = (c) => (c.d + r) * z;
+      const m = (c) => near && Math.abs(t0(c)) < 0.5 ? this.START : A.lite ? this.INK : !strict ? this.FULL
+        : went ? { T: o.slow ? 8 : -1, H: 14, C: 18 } /* andando para o lado: só gruda na altura quando o dedo desacelera (não sobe e desce por cima de cada peça) */
+        : { ...this.NEAR, T: Math.abs(r) * z >= 1 && Math.sign(r) === Math.sign(t0(c)) ? this.NEAR.T : 3 }; /* indo na direção do alvo; senão só o quase exato */
+      const p = this.pull(a, ax, L, z, m, lock || (near && went) ? (c) => Math.min(Math.abs(c.d) * z, Math.abs(t0(c))) : null, lock);
+      if (!A.eng[ax] && lock) { const f = Math.abs(r) * z; D[ax] = f <= 14 ? 0 : Math.sign(r) * Math.min(f, (f - 14) * 30 / 16) / z; continue; } /* altura mantida até 14 px; daí a 30 alcança o dedo (tables.js destrava) */
+      D[ax] = r + p.d; const s = p.on; if (!s) continue;
+      if (s.kind === 'cell') { const c = s.c; res.lines.push(ax ? [c.x0 + 4, c.gy, c.x1 - 4, c.gy] : [c.cx, c.y0 + 4, c.cx, c.y1 - 4]); continue; }
+      if (s.kind === 'gap') { res.gaps.push({ ax, cross: s.cross, segs: s.refs, gap: s.gap }); continue; }
+      this.lineFor(a, res, { x: b.x + D[0], y: b.y + D[1], w: b.w, h: b.h }, ax, s);
     }
-    this.set(E, a, res); return { dx, dy };
+    this.set(E, a, res); return { dx: D[0], dy: D[1] };
   },
-  /* REDIMENSIONAR: a borda que anda (valor `edge` no eixo ax) gruda em bordas/centros; ou o tamanho fica igual ao de outro objeto */
-  resize(E, a, ax, edge, fixed, cross) {
-    if (!a.al || this.free(a)) return { edge, res: null };
-    const A = a.al, z = E.cam.z, tol = this.TOL / z, res = { lines: [], refs: [], gaps: [], sizes: [], pc: [null, null] };
+  /* REDIMENSIONAR: a borda que anda (valor `edge` no eixo ax; `start` = onde ela estava) gruda em bordas/centros; ou o tamanho fica igual ao de outro objeto */
+  resize(E, a, ax, edge, fixed, cross, start = edge) {
+    if (!a.al || this.free(a)) { if (a.al) a.al.eng = {}; return { edge, res: null }; }
+    const A = a.al, z = E.cam.z, lim = 32 / z, res = { lines: [], refs: [], gaps: [], sizes: [], pc: [null, null] };
+    if (Math.abs(edge - start) * z >= 14) A.far[ax] = true;
     const B = ax ? { x: cross[0], w: cross[1] - cross[0], y: edge, h: 0 } : { y: cross[0], h: cross[1] - cross[0], x: edge, w: 0 };
-    const s = this.axisSnap(E, a, B, ax, [0]); let best = s ? { d: s.d, s } : null;
+    const L = this.cands(E, a, B, ax, lim, { vals: [0] });
     if (this.opt('alignSize') && !A.lite) { const sz = Math.abs(edge - fixed), dir = Math.sign(edge - fixed) || 1;
-      for (const ob of A.objs) { const os = ax ? ob.h : ob.w, d = (os - sz) * dir; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, size: ob, os }; } }
-    if (!best) return { edge, res: null };
-    const ne = edge + best.d;
-    if (best.s) { const NB = ax ? { x: cross[0], w: cross[1] - cross[0], y: Math.min(ne, fixed), h: Math.abs(ne - fixed) } : { y: cross[0], h: cross[1] - cross[0], x: Math.min(ne, fixed), w: Math.abs(ne - fixed) }; this.lineFor(a, res, NB, ax, best.s); }
-    else { const mine = ax ? { x: cross[0], w: cross[1] - cross[0], y: Math.min(ne, fixed), h: Math.abs(ne - fixed) } : { y: cross[0], h: cross[1] - cross[0], x: Math.min(ne, fixed), w: Math.abs(ne - fixed) };
-      res.sizes.push({ ax, boxes: [mine, best.size], lab: ax ? 'mesma altura' : 'mesma largura' }); res.refs.push(best.size); }
+      for (const ob of A.objs) { const os = ax ? ob.h : ob.w, d = (os - sz) * dir; if (Math.abs(d) <= lim) L.push({ d, at: os, kind: 'size', key: 'size@' + os.toFixed(2), pen: 0.5 / z, size: ob }); } }
+    const p = this.pull(a, 'r' + ax, L, z, (c) => (!A.far[ax] && Math.abs(c.d + edge - start) * z < 0.5 ? this.START : A.far[ax] ? this.FULL : this.NEAR)), s = p.on, ne = edge + p.d;
+    if (!s) return { edge: ne, res: null };
+    const mine = ax ? { x: cross[0], w: cross[1] - cross[0], y: Math.min(ne, fixed), h: Math.abs(ne - fixed) } : { y: cross[0], h: cross[1] - cross[0], x: Math.min(ne, fixed), w: Math.abs(ne - fixed) };
+    if (s.size) { res.sizes.push({ ax, boxes: [mine, s.size], lab: ax ? 'mesma altura' : 'mesma largura' }); res.refs.push(s.size); } else this.lineFor(a, res, mine, ax, s);
     return { edge: ne, res };
   },
   join(p, q) { if (!p) return q; if (!q) return p; return { lines: [...p.lines, ...q.lines], refs: [...p.refs, ...q.refs], gaps: [], sizes: [...(p.sizes || []), ...(q.sizes || [])], pc: [p.pc[0] ?? q.pc[0], p.pc[1] ?? q.pc[1]] }; },

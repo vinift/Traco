@@ -39,7 +39,7 @@ function colorPop(anchor, current, onPick, palette = PALETTE, opts = {}) {
   const rgba = hexToRgba(current) || { r: 0, g: 0, b: 0, a: 1 };
   const st = { ...rgbToHsv(rgba), a: opts.alpha ? rgba.a : 1 };
   const hex = () => rgbaToHex({ ...hsvToRgb(st), a: st.a });
-  const pick = (c, close = true) => { pushRecentColor(c); onPick(c); if (close) closePop(); };
+  const pick = (c, close = true, a) => { pushRecentColor(c); onPick(c, a); if (close) closePop(); }; /* v2.39.0: `a` = opacidade, só pelo botão Usar */
   const root = el('div', { class: 'cpk' });
   // topo: prévia, hex, conta-gotas
   const prev = el('div', { class: 'cpk-prev' }, el('i'));
@@ -48,7 +48,7 @@ function colorPop(anchor, current, onPick, palette = PALETTE, opts = {}) {
   const canDrop = typeof Editor !== 'undefined' && Editor.note && !$('#editor').classList.contains('hidden');
   const drop = canDrop ? el('button', { class: 'icon-btn', title: 'Conta-gotas: toque na página para pegar uma cor', onclick: () => { closePop(); Editor.startEyedrop((c) => pick(c, false)); } }) : null;
   if (drop) drop.innerHTML = icon('eyedrop');
-  const use = el('button', { class: 'btn primary cpk-use', onclick: () => pick(hex()) }, 'Usar');
+  const use = el('button', { class: 'btn primary cpk-use', onclick: () => pick(hex(), true, st.a) }, 'Usar');
   root.append(el('div', { class: 'cpk-top' }, prev, hexIn, drop, use));
   // abas
   const tabs = el('div', { class: 'seg cpk-tabs' }), body = el('div', { class: 'cpk-body' });

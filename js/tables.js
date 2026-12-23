@@ -313,16 +313,18 @@ Object.assign(Editor, {
     if (a.kind === 'move') {
       let dx = (p.x - a.start.x) / z, dy = (p.y - a.start.y) / z;
       /* v0.53.2: trava de eixo (dedo, com ajustes ligados) — arrasto que sai quase reto na horizontal mantém a altura exata (e vice-versa);
-         solta de vez ao passar 20 px de tela no outro eixo. Decide depois de 8 px; a caneta e o 2º dedo (livre) não travam. */
+         v2.39.0: até 14 px de desvio fica na altura, de 14 a 30 alcança o dedo aos poucos (Align.move) e aí solta de vez. Decide depois de 8 px; a caneta e o 2º dedo (livre) não travam. */
       if (!a.noSnap && !a.penFree && a.axis !== 'free') {
         const ax = Math.abs(dx) * z, ay = Math.abs(dy) * z;
         if (!a.axis && Math.max(ax, ay) >= 8) a.axis = ay <= 0.35 * ax ? 'x' : ax <= 0.35 * ay ? 'y' : 'free';
-        if (a.axis === 'x') { if (ay > 20) a.axis = 'free'; else dy = 0; }
-        else if (a.axis === 'y') { if (ax > 20) a.axis = 'free'; else dx = 0; }
+        if ((a.axis === 'x' && ay > 30) || (a.axis === 'y' && ax > 30)) a.axis = 'free';
       }
-      /* v0.25.1/v0.53.1: movimento pequeno não gruda — por eixo, só depois de 14 px de tela naquele eixo */
-      const nearX = Math.abs(dx) * z < 14, nearY = Math.abs(dy) * z < 14;
-      ({ dx, dy } = Align.move(this, a, b, dx, dy, nearX, nearY)); /* v2.4.0 */
+      /* v2.39.0: velocidade do dedo (px/ms, suavizada) — no eixo travado só gruda devagar; ou parado */
+      { const now = performance.now(), q = a._vp; if (q && now > q.t) { const v = Math.hypot(p.x - q.x, p.y - q.y) / (now - q.t); a._v = (a._v || 0) * 0.6 + v * 0.4; } a._vp = { x: p.x, y: p.y, t: now }; }
+      const lock = a.noSnap || a.penFree ? null : a.axis === 'x' ? 1 : a.axis === 'y' ? 0 : null, slow = !!a._idle || (a._v || 0) < 0.35;
+      /* dedo parado há 90 ms (tremido de até 1,5 px não conta): confere de novo com a peça já solta do último alvo — "parou perto, encaixa" */
+      if (!a._idle && !a.noSnap && !a.penFree && (!a._ia || Math.hypot(p.x - a._ia.x, p.y - a._ia.y) > 1.5)) { a._ia = p; clearTimeout(a._idT); a._idT = setTimeout(() => { if (this.action === a && a.kind === 'move' && !a.noSnap) { a._idle = 1; a._v = 0; this.moveSel(a._lp); a._idle = 0; } }, 90); } a._lp = p;
+      ({ dx, dy } = Align.move(this, a, b, dx, dy, { lock, slow, idle: a._idle })); /* v2.4.0 */
       const t1 = a.el1;
       if (t1 && t1.type === 'text' && t1.ruled && !a.noSnap && !a.penFree) { const g = this.ruledFor(a.page); if (g) { const k = Math.round((b.y + dy - g.o) / g.s); dy = g.o + k * g.s - b.y; } } /* texto "alinhar às linhas": sempre sobre a pauta */
       this.ratioLabel = a.noSnap ? 'livre' : null;
@@ -338,8 +340,8 @@ Object.assign(Editor, {
       const ex = dX < 0 ? rb.x + rb.w - w : rb.x + w, ey = dY < 0 ? rb.y + rb.h - h : rb.y + h; /* borda que está andando */
       /* v2.4.0: a borda que anda gruda em bordas/centros visíveis ou deixa o tamanho igual ao de outro objeto */
       const fxE = dX < 0 ? rb.x + rb.w : rb.x, fyE = dY < 0 ? rb.y + rb.h : rb.y; let rsX = null, rsY = null;
-      if (dX) { const r = Align.resize(this, a, 0, ex, fxE, [rb.y, rb.y + h]); w = Math.abs(r.edge - fxE); rsX = r.res; }
-      if (dY) { const r = Align.resize(this, a, 1, ey, fyE, [rb.x, rb.x + w]); h = Math.abs(r.edge - fyE); rsY = r.res; }
+      if (dX) { const r = Align.resize(this, a, 0, ex, fxE, [rb.y, rb.y + h], dX < 0 ? rb.x : rb.x + rb.w); w = Math.abs(r.edge - fxE); rsX = r.res; }
+      if (dY) { const r = Align.resize(this, a, 1, ey, fyE, [rb.x, rb.x + w], dY < 0 ? rb.y : rb.y + rb.h); h = Math.abs(r.edge - fyE); rsY = r.res; }
       let label = null;
       if (dX && dY && this.snapOn('snapRatio') && !a.noSnap && !a.penFree) {
         for (const [r, lab] of [[1, '1:1'], [a.ratio, 'proporção original']]) { if (Math.abs(w / h - r) / r < 0.06) { h = w / r; label = lab; break; } }
@@ -355,16 +357,19 @@ Object.assign(Editor, {
       else this.selTf = t;
     } else { /* v0.22: cantos mantêm a proporção (ancorados no canto oposto); lados esticam só a largura ou só a altura */
       const hh = a.hh || 'se', dX = hh.includes('e') ? 1 : hh.includes('w') ? -1 : 0, dY = hh.includes('s') ? 1 : hh.includes('n') ? -1 : 0;
-      const bw = Math.max(b.w, 1), bh = Math.max(b.h, 1), fx = (bw + dX * (p.x - a.start.x) / z) / bw, fy = (bh + dY * (p.y - a.start.y) / z) / bh;
+      /* v2.39.0: numa forma sozinha a conta é pela geometria, sem a espessura do contorno (que não escala) — antes "mesma altura" e a borda
+         grudada ficavam ~1 espessura fora do lugar. m = meia espessura; Align continua vendo a borda de fora */
+      const m = a.free && a.el.type === 'shape' ? Math.max(0, Math.min((a.el.width || 0) / 2, (b.w - 1) / 2, (b.h - 1) / 2)) : 0, q = { x: b.x + m, y: b.y + m, w: b.w - 2 * m, h: b.h - 2 * m };
+      const bw = Math.max(q.w, 1), bh = Math.max(q.h, 1), fx = (bw + dX * (p.x - a.start.x) / z) / bw, fy = (bh + dY * (p.y - a.start.y) / z) / bh;
       let sx, sy, rs = null;
       if (dX && dY) sx = sy = Math.max(0.05, Math.max(fx, fy));
       else if (dX) { sx = Math.max(0.05, fx); sy = 1; } else { sy = Math.max(0.05, fy); sx = 1; }
       { /* v2.4.0: a borda que anda (ou a borda de lado, no canto) gruda / fica com o tamanho de outro objeto */
-        const ax = dX ? 0 : 1, fixed = ax ? (dY < 0 ? b.y + b.h : b.y) : (dX < 0 ? b.x + b.w : b.x), sz = (ax ? bh : bw) * (ax ? sy : sx), dir = ax ? dY : dX;
-        const cross = ax ? [b.x, b.x + bw * sx] : [b.y, b.y + bh * sy], r = Align.resize(this, a, ax, fixed + dir * sz, fixed, cross);
-        if (r.res) { const k = Math.max(0.05, Math.abs(r.edge - fixed) / (ax ? bh : bw)); if (dX && dY) sx = sy = k; else if (ax) sy = k; else sx = k; rs = r.res; } }
+        const ax = dX ? 0 : 1, dir = ax ? dY : dX, fixed = ax ? (dY < 0 ? q.y + q.h : q.y) : (dX < 0 ? q.x + q.w : q.x), out = (v) => fixed + dir * (v + m), sz = (ax ? bh : bw) * (ax ? sy : sx);
+        const cross = ax ? [b.x, b.x + bw * sx + 2 * m] : [b.y, b.y + bh * sy + 2 * m], raw = out(sz), r = Align.resize(this, a, ax, raw, fixed - dir * m, cross, out(ax ? bh : bw));
+        if (Math.abs(r.edge - raw) > 1e-9) { const k = Math.max(0.05, (Math.abs(r.edge - fixed) - m) / (ax ? bh : bw)); if (dX && dY) sx = sy = k; else if (ax) sy = k; else sx = k; } rs = r.res; }
       Align.set(this, a, rs);
-      this.selTf = { ox: dX < 0 ? b.x + b.w : b.x, oy: dY < 0 ? b.y + b.h : b.y, sx, sy, dx: 0, dy: 0, free: !!a.free };
+      this.selTf = { ox: dX < 0 ? q.x + q.w : q.x, oy: dY < 0 ? q.y + q.h : q.y, sx, sy, dx: 0, dy: 0, free: !!a.free };
       this.ratioLabel = dX && dY ? null : `${Math.round(sx * 100)}% × ${Math.round(sy * 100)}%`;
     }
     this.requestRender();
