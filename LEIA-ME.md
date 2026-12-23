@@ -153,6 +153,15 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.38.0
+
+- **Tela Pastas nova: as pastas abertas na mesa.** Saiu a linha de nomes no alto. Agora PF, Direito, Outros e as demais aparecem abertas, com as pastas e notas soltas de cada uma à mostra. Toque numa matéria para ir direto a ela, ou na aba da pasta para ver só ela; a seta volta um nível.
+- **Quantas notas tem:** embaixo de cada pasta aparece a contagem ("1 pasta, 9 notas"). Quando a pasta tem notas demais para a mesa, ficam as mexidas por último e um "Ver todas".
+- **Sem pasta** virou mais uma pasta da mesa; "Conferir repetidas" fica dentro dela.
+- **Abertas por último** ficou numa fila embaixo, que rola de lado.
+- **Cadernos com desenho próprio:** lápis nos de questões, na cor da matéria, e seta de refazer no caderno de erros, em laranja. Vale também no Hoje. Se quiser um emoji, escolha de novo em Capa.
+- A aba Pastas abre sempre na mesa, e não mais na última pasta usada.
+
 ## Novidades da v2.37.2
 
 - **Animações do app inteiro revistas.** Trocar de aba, entrar numa pasta, abrir e fechar o cronômetro, iniciar uma matéria no Hoje, arrastar flashcards, abrir o painel da caneta e a folha de páginas ficaram mais leves. Relatório e IA agora entram deslizando como as outras abas; antes apareciam de repente.

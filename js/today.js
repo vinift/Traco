@@ -34,7 +34,7 @@ const Today = {
   go(n) {
     if (n === 'rel') return Report.open();
     if (n === 'ia') return AIHub.open();
-    const L = Library, top = !this.on() && L.folder ? (Store.folderChain(L.folder)[0] || {}).id || null : null; /* v2.30: já em Pastas → a pasta principal; vindo do Hoje → a última aberta (Shelf.place) */ L.selecting = false; L.selected.clear(); if (this.on()) L.atRoot = false; L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); L.view = 'home'; L.folder = n === 'pastas' ? top : null; L.today = n === 'hoje'; L.render();
+    const L = Library; L._ft = null; L.selecting = false; L.selected.clear(); L.atRoot = false; L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); L.view = 'home'; L.folder = null; /* v2.38: Pastas abre sempre na mesa */ L.today = n === 'hoje'; L.render();
   },
   nav(i) {
     /* v2.37.2: larguras e posições mudam de uma vez; o que se mexe é só transform (antes a largura animada refazia o layout da tela a cada quadro) */

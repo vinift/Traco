@@ -1,7 +1,9 @@
 'use strict';
 /* ===== Biblioteca de notas e pastas ===== */
 const FOLDER_COLORS = ['#7c3aed', '#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#0891b2', '#db2777', '#92400e', '#65a30d', '#4b5563', '#0f766e', '#9333ea'];
-const folderSvg = (c) => `<svg viewBox="0 0 52 42" aria-hidden="true"><path d="M4 0h14a4 4 0 0 1 3 1.4L25 6h23a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" fill="${c}" style="filter:brightness(.8)"/><path d="M0 14a4 4 0 0 1 4-4h44a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4z" fill="${c}"/></svg>`;
+const folderSvg = (c) => `<svg viewBox="0 0 52 42" aria-hidden="true"><path d="M4 0h14a4 4 0 0 1 3 1.4L25 6h23a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" style="fill:color-mix(in srgb,${c} 80%,#000)"/><path d="M0 14a4 4 0 0 1 4-4h44a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4z" fill="${c}"/></svg>`;
+/* v2.38: desenho grande da capa dos cadernos (lápis = questões, volta = erros) */
+const qbSvg = (k) => `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="${k === 'redo' ? 'M54 30a24 24 0 1 1-7-17M54 5v15H39' : 'M5 56l4-15L44 5a7 7 0 0 1 10 10L19 51zM37 12l10 10'}"/></svg>`;
 const Library = {
   folder: null, atRoot: false, query: '', view: 'home', today: true, selecting: false, selected: new Set(),
   show() {
@@ -39,23 +41,23 @@ const Library = {
   coverInfo(h) {
     const C = h && h.cover; if (!h || (C && C.page) || (!h.qb && !C)) return null;
     const chain = Store.folderChain(h.folderId), sub = [...chain].reverse().find((f) => f.subject) || chain[chain.length - 1];
-    const def = h.qb && h.qb.bank ? '#f59e0b' : (sub && sub.color) || FOLDER_COLORS[0];
+    const def = h.qb && h.qb.bank ? '#f0a53a' : (sub && sub.color) || FOLDER_COLORS[0];
     const name = h.qb ? (h.qb.bank ? 'Caderno de erros' : h.title.replace(/^Questões — /, '')) : h.title;
     const sub2 = h.qb ? (h.qb.bank ? `${h.qb.n} para refazer` : h.qb.n ? `${h.qb.n} questões` : 'vazio') : '';
-    return { color: (C && C.color) || def, def, icon: (C && C.icon) || null, svg: h.qb ? (h.qb.bank ? 'redo' : 'pen') : 'book', name, sub: sub2 };
+    return { color: (C && C.color) || def, def, icon: (C && C.icon && (!h.qb || C.v === 2) && C.icon) || null, /* v2.38: caderno de questões/erros usa o desenho do app; emoji só se escolhido em Capa a partir desta versão (v: 2) */ svg: h.qb ? (h.qb.bank ? 'redo' : 'pen') : 'book', name, sub: sub2 };
   },
   coverEl(h, small) {
     const I = this.coverInfo(h); if (!I) return null;
-    const d = el('div', { class: 'qcover' + (small ? ' sm' : '') }, el('span', { class: 'qc-spine' }), I.icon ? el('span', { class: 'qc-ico' }, I.icon) : el('span', { class: 'qc-ico', html: tdSvg(I.svg) }), small ? null : el('span', { class: 'qc-name' }, I.name), small || !I.sub ? null : el('span', { class: 'qc-n' }, I.sub));
+    const dw = h.qb && !I.icon, d = el('div', { class: 'qcover' + (small ? ' sm' : '') + (dw ? ' dw' : '') }, dw ? null : el('span', { class: 'qc-spine' }), I.icon ? el('span', { class: 'qc-ico' }, I.icon) : el('span', { class: 'qc-ico', html: dw ? qbSvg(I.svg) : tdSvg(I.svg) }), small ? null : el('span', { class: 'qc-name' }, I.name), small || !I.sub ? null : el('span', { class: 'qc-n' }, I.sub));
     d.style.setProperty('--c', I.color); const m = /^#(..)(..)(..)$/.exec(I.color); if (m && (parseInt(m[1], 16) * 299 + parseInt(m[2], 16) * 587 + parseInt(m[3], 16) * 114) / 1000 > 165) d.classList.add('lt'); /* cor clara: desenho escuro */ return d;
   },
   async coverDialog(h) {
     const note = await Store.getNote(h.id); if (!note) return; const base = this.coverInfo({ ...h, cover: null }) || this.coverInfo({ ...h, cover: {} });
-    let cur = { ...(note.cover || (h.qb ? {} : { page: true })) };
+    let cur = { ...(note.cover || (h.qb ? {} : { page: true })) }; if (h.qb && cur.v !== 2) cur.icon = null;
     const ICONS = ['✍️', '📕', '📘', '📗', '📙', '📓', '🧠', '⚖️', '💻', '🔢', '📊', '🗣️', '🧮', '🌎', '🧪', '📜', '💡', '⭐'];
     const prev = el('div', { class: 'nthumb cv-prev' }), body = el('div', { class: 'cv-dlg' });
     const paint = () => {
-      prev.innerHTML = ''; const cv = this.coverEl({ ...h, cover: cur.page ? { page: true } : { color: cur.color || null, icon: cur.icon || null } }); prev.classList.toggle('has-cover', !!cv); prev.append(cv || (h.thumb ? el('img', { src: h.thumb, alt: '' }) : ''));
+      prev.innerHTML = ''; const cv = this.coverEl({ ...h, cover: cur.page ? { page: true } : { color: cur.color || null, icon: cur.icon || null, v: 2 } }); prev.classList.toggle('has-cover', !!cv); prev.append(cv || (h.thumb ? el('img', { src: h.thumb, alt: '' }) : ''));
       kind.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === (cur.page ? 0 : 1))); opts.classList.toggle('hidden', !!cur.page);
       cols.querySelectorAll('.cv-c').forEach((b) => b.classList.toggle('on', (b.dataset.c || null) === (cur.color || null))); icons.querySelectorAll('.cv-i').forEach((b) => b.classList.toggle('on', b.textContent === (cur.icon || '')));
     };
@@ -66,7 +68,7 @@ const Library = {
     const opts = el('div', { class: 'cv-opts' }, el('small', {}, 'Cor'), cols, el('small', {}, 'Ícone'), icons);
     body.append(el('div', { class: 'cv-top' }, prev, kind), opts); paint();
     const ok = await openModal({ title: 'Capa — ' + h.title, body, buttons: [{ label: 'Cancelar', value: false }, { label: 'Salvar', cls: 'primary', value: true }] });
-    if (!ok) return; note.cover = cur.page && !h.qb ? null : cur.page ? { page: true } : { color: cur.color || null, icon: cur.icon || null }; await Store.putNote(note); this.render();
+    if (!ok) return; note.cover = cur.page && !h.qb ? null : cur.page ? { page: true } : { color: cur.color || null, icon: cur.icon || null, v: 2 }; await Store.putNote(note); this.render();
   },
   openFolder(id) { this._ft = this.today && Today.on() ? id : null; this.today = false; /* v2.29: pasta aberta pelo Hoje → o voltar retorna ao Hoje */ this.folder = id; this.atRoot = false; this.view = 'home'; this.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); this.selecting = false; this.selected.clear(); this.render(); },
   /* ---- seleção múltipla ---- */
@@ -188,7 +190,7 @@ const Library = {
     const color = FOLDER_COLORS[Store.folders.length % FOLDER_COLORS.length];
     const f = { id: uid(), name: n, parentId: parentId || null, color, created: Date.now(), ...(subject ? { subject: true } : {}) }; Store.folders.push(f); await Store.saveFolders(); Drive.schedule();
     if (subject && typeof Tec !== 'undefined') await Tec.qbook(f); /* v1.32: a matéria já nasce com o caderno de questões */
-    if (!parentId) return this.openFolder(f.id); this.render(); /* pasta principal nova: abre nela (não há mais a tela com todas) */
+    if (!parentId) { this.folder = null; this.atRoot = false; this.view = 'home'; } this.render(); /* v2.38: pasta principal nova aparece na mesa */
   },
   /* v0.35: pasta-matéria (f.subject) — o tempo de estudo das notas dela e das subpastas soma para ela */
   async setSubject(list, on) { for (const f of list) { if (on) f.subject = true; else delete f.subject; } await Store.saveFolders(); Drive.schedule();

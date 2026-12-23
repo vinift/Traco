@@ -141,8 +141,8 @@ const Nav = {
     if (L.query || $('.lib-top .search.open')) { L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); $('#libSearch').blur(); L.render(); return true; }
     if (L.view === 'rel' || L.view === 'ia') { if ((L.view === 'ia' ? AIHub : Report).back()) return true; L.view = 'home'; L.folder = null; L.today = true; L.render(); return true; } /* v2.31: Relatório → fecha o que está escolhido, depois Hoje */
     if (L.view !== 'home') { L.view = 'home'; L.render(); return true; }
-    const up = L.folder && L.folder !== L._ft && (Store.folders.find((x) => x.id === L.folder) || {}).parentId; if (up) { L.folder = up; L.render(); return true; } /* v2.30: subpasta → a de cima */
-    if (!L.today || L.folder) { L._ft = null; L.folder = null; L.today = true; L.render(); return true; } /* v2.29: Pastas → Hoje */
+    if (!L.today && !(L.folder && L.folder === L._ft) && Shelf.up()) return true; /* v2.38: pasta → a de cima → a mesa; aberta pelo Hoje → Hoje */
+    if (!L.today || L.folder) { L._ft = null; L.folder = null; L.today = true; L.render(); return true; } /* a mesa → Hoje */
     return false;
   },
 };

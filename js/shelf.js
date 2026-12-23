@@ -1,12 +1,11 @@
 'use strict';
-/* ===== v2.30.0: aba "Pastas" = estante (protótipo L, escolhido pelo usuário em 22/12/2026) =====
-   Em cima, os nomes das pastas principais (#shfTabs, tocáveis; "Sem pasta" só aparece se houver nota solta no Início). Dentro de uma
-   delas, a 2ª fileira (#shfMats) mostra as pastas-irmãs para trocar com um toque. Embaixo (#shfBody): pastas, "Abertas por último" e notas.
-   Não existe mais a tela "raiz": Library.folder nulo = a última pasta aberta (place) ou, com Library.atRoot, as notas sem pasta.
-   Segurar uma nota, pasta ou nome → seleção (Library.selecting/selected) com a barra #shfSel. As ações (menus, mover, lixeira) são da Library. */
-const LAST_FOLDER = 'traco-lib-last';
+/* ===== v2.38.0: aba "Pastas" = pastas abertas na mesa (protótipo B do quadro novo, escolhido pelo usuário em 23/12/2026) =====
+   A mesa (Library.folder nulo): cada pasta principal é uma pasta grande já aberta (.shf-pn: aba com o nome + folha), com as pastas e as
+   notas soltas dela dentro; embaixo, "Abertas por último". Tocar na aba ou numa pasta entra nela; a seta volta um nível.
+   As notas sem pasta são mais uma pasta aberta ("Sem pasta"; por dentro = Library.atRoot). Não há mais nomes em cima nem pastas-irmãs.
+   Segurar uma nota ou pasta → seleção (Library.selecting/selected) com a barra #shfSel. As ações (menus, mover, lixeira) são da Library. */
 const Shelf = {
-  _sc: {}, _key: null, _chain: [],
+  _sc: {}, _key: null, _deep: 0, _at: null,
   /* pastas de um nível na ordem dos nomes de cima: "Colocar em primeiro" (f.ord), depois as que têm matéria, depois o nome */
   order(list) {
     const L = Library, sj = new Map(list.map((f) => [f.id, f.subject || L.descendants(f.id).some((x) => x.subject) ? 0 : 1]));
@@ -14,35 +13,24 @@ const Shelf = {
     return list.sort((a, b) => (a.ord || 0) - (b.ord || 0) || sj.get(a.id) - sj.get(b.id) || nm(a).localeCompare(nm(b), 'pt-BR', { numeric: true, sensitivity: 'base' }));
   },
   loose() { const ids = new Set(Store.folders.map((f) => f.id)); return Object.values(Store.heads).filter((h) => !h.folderId || !ids.has(h.folderId)); },
-  /* onde a aba abre: a última pasta usada; sem ela, a primeira */
-  place() {
-    const L = Library; if (L.folder && !Store.folders.some((f) => f.id === L.folder)) L.folder = null;
-    if (!L.folder && L.atRoot && !this.loose().length) L.atRoot = false;
-    if (!L.folder && !L.atRoot) { let id = null; try { id = localStorage.getItem(LAST_FOLDER); } catch (_) {} if (!Store.folders.some((f) => f.id === id)) { const t = this.order(L.children(null))[0]; id = t ? t.id : null; } L.folder = id; }
-    if (L.folder) { L.atRoot = false; try { localStorage.setItem(LAST_FOLDER, L.folder); } catch (_) {} }
-  },
+  place() { const L = Library; if (L.folder && !Store.folders.some((f) => f.id === L.folder)) L.folder = null; if (L.folder || !this.loose().length) L.atRoot = false; },
+  /* um nível acima: pasta → a de cima → a mesa. false = já está na mesa */
+  up() { const L = Library; if (!L.folder && !L.atRoot) return false; const f = Store.folders.find((x) => x.id === L.folder); L.folder = (f && f.parentId) || null; L.atRoot = false; L.render(); return true; },
   leave() { this._key = null; this.save(); },
   save() { const s = $('.lib-scroll'); if (s && this._key) this._sc[this._key] = s.scrollTop; },
-  back(to) { const L = Library; if (L.query) { L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); } else if (L.view !== 'home') L.view = 'home'; else L.folder = to; L.render(); },
+  back() { const L = Library; if (L.query) { L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); } else if (L.view !== 'home') L.view = 'home'; else return this.up(); L.render(); },
 
   render(q) {
     this.wire(); const L = Library, home = L.view === 'home' && !q; if (home) this.place();
-    const chain = home && L.folder ? Store.folderChain(L.folder) : [], c = chain[chain.length - 1] || null, key = q ? '?' : home ? (c ? c.id : '~') : L.view;
-    /* muda de lugar: a folha desliza para o lado certo; volta de onde veio = na mesma altura da rolagem */
-    const was = this._key, sc = $('.lib-scroll'), top = sc.scrollTop, dir = was && was !== key ? this.dir(was, key, chain) : 0; if (dir) this.save();
-    this.tabs(home, chain); this.mats(chain); this.tools(home, c, q);
+    const chain = home && L.folder ? Store.folderChain(L.folder) : [], c = chain[chain.length - 1] || null, table = home && !c && !L.atRoot, key = q ? '?' : home ? (c ? c.id : table ? '/' : '~') : L.view, deep = table ? 0 : c ? chain.length : 1;
+    /* entrar = a folha cresce a partir do que foi tocado; voltar = recua, na mesma altura da rolagem */
+    const was = this._key, sc = $('.lib-scroll'), top = sc.scrollTop, dir = was && was !== key ? (deep < this._deep ? -1 : 1) : 0; if (dir) this.save();
+    this.head(home, table, chain, c); this.tools(home, c, q);
     const B = $('#shfBody'); B.innerHTML = '';
-    if (q) this.found(B, q); else if (L.view === 'trash') this.trash(B); else if (L.view === 'marked') this.marked(B); else this.fill(B, chain, c);
-    this._key = key; this._chain = chain; sc.scrollTop = was === key ? top : dir < 0 || !was ? this._sc[key] || 0 : 0;
-    if (dir && !Today.calm()) { B.classList.remove('fw', 'bk'); void B.offsetWidth; B.classList.add(dir > 0 ? 'fw' : 'bk'); }
-    this.paint();
-  },
-  /* 1 = entra pela direita (mais fundo ou nome seguinte); -1 = pela esquerda (voltando) */
-  dir(was, key, chain) {
-    const view = (k) => k === '?' || k === 'trash' || k === 'marked', o = this._chain; if (view(key)) return 1; if (view(was)) return -1;
-    if (key === '~') return 1; if (was === '~') return -1; if (o.some((f) => f.id === key)) return -1; if (chain.some((f) => f.id === was)) return 1;
-    const i = chain.findIndex((f, k) => !o[k] || o[k].id !== f.id); if (i < 0 || !o[i]) return 1;
-    const S = this.order(Library.children(chain[i].parentId)).map((f) => f.id); return S.indexOf(o[i].id) < S.indexOf(chain[i].id) ? 1 : -1;
+    if (q) this.found(B, q); else if (L.view === 'trash') this.trash(B); else if (L.view === 'marked') this.marked(B); else if (table) this.table(B); else this.fill(B, c);
+    this._key = key; this._deep = deep; sc.scrollTop = was === key ? top : dir < 0 || !was ? this._sc[key] || 0 : 0;
+    if (dir && !Today.calm()) { const r = sc.getBoundingClientRect(), p = this._at || [r.left + r.width / 2, r.top + r.height / 3], z = uiScale(); B.style.transformOrigin = `${(p[0] - r.left) / z}px ${(p[1] - r.top) / z + sc.scrollTop}px`; B.classList.remove('fw', 'bk'); void B.offsetWidth; B.classList.add(dir > 0 ? 'fw' : 'bk'); }
+    this._at = null; this.paint();
   },
 
   /* ---------- cabeçalho ---------- */
@@ -51,24 +39,13 @@ const Shelf = {
     const B = (id, ic, txt, fn, cls) => { const b = el('button', { id, class: 'shf-btn td-p ' + (cls || ''), title: txt, onclick: (e) => fn(e.currentTarget) }); b.innerHTML = tdSvg(ic) + `<span>${txt}</span>`; return b; };
     h.append(B('shfQ', 'pen', 'Questões', (b) => L.questMenu(b)), B('shfNew', 'plus', 'Novo', (b) => L.fabMenu(b), 'new'), B('shfEmpty', 'bin', 'Esvaziar', () => L.emptyTrash()),
       el('button', { id: 'shfMore', class: 'td-more td-p', title: 'Mais opções', html: tdSvg('dots'), onclick: (e) => this.more(e.currentTarget) }));
-    $('#shfBack').onclick = () => this.back(L.folder); $('#shfBack').innerHTML = tdSvg('back');
+    $('#shfBack').onclick = () => this.back(); $('#shfBack').innerHTML = tdSvg('back'); let t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (this._key === '/') Library.render(); }, 180); }); /* girou ou dividiu a tela: refaz a mesa */
   },
-  tabs(home, chain) {
-    const L = Library, T = $('#shfTabs'), tt = $('#shfTitle'), tops = this.order(L.children(null)), list = tops.map((f) => ({ key: f.id, f, name: f.name })); if (home && tops.length && this.loose().length) list.push({ key: '~', name: 'Sem pasta' });
-    const show = home && list.length > 0, cur = chain[0] ? chain[0].id : '~'; T.classList.toggle('hidden', !show); tt.classList.toggle('hidden', show);
-    if (!show) { $('#shfBack').classList.toggle('hidden', home); $('#shfH').textContent = home ? 'Pastas' : L.query.trim() ? 'Resultados da busca' : L.view === 'trash' ? 'Lixeira' : 'Com marcadores'; return; }
-    Today.sync(T, list, (x) => { const b = el('button', { class: 'shf-tab' }); if (x.f) this.hold(b, 'f:' + x.key, () => this.open(x.key, chain)); else b.onclick = () => { if (L.selecting) return; L.folder = null; L.atRoot = true; L.render(); }; return b; }, (b, x) => { Today.set(b, x.name); this.cur(b, x.key === cur); });
-    this.center(T);
+  head(home, table, chain, c) {
+    const L = Library, up = chain[chain.length - 2]; $('#shfBack').classList.toggle('hidden', table); $('#shfH').textContent = c ? c.name : table ? 'Pastas' : home ? 'Sem pasta' : L.query.trim() ? 'Resultados da busca' : L.view === 'trash' ? 'Lixeira' : 'Com marcadores';
+    const i = $('#shfIc'); i.classList.toggle('hidden', !c); i.innerHTML = c ? folderSvg(c.color || FOLDER_COLORS[0]) : ''; $('#shfIn').textContent = up ? 'em ' + up.name : '';
   },
-  mats(chain) {
-    const M = $('#shfMats'), fold = M.closest('.td-fold'), c = chain[1]; fold.classList.toggle('out', !c); if (!c) return; /* fechada: guarda os nomes até sumir */
-    if (M._p !== c.parentId) { M._p = c.parentId; M.innerHTML = ''; }
-    Today.sync(M, this.order(Library.children(c.parentId)).map((f) => ({ key: f.id, f })), (x) => { const b = el('button', { class: 'shf-mat td-p' }, el('i', { class: 'td-dot' }), el('span', {})); this.hold(b, 'f:' + x.key, () => this.open(x.key)); return b; },
-      (b, x) => { b.firstChild.style.background = x.f.color || FOLDER_COLORS[0]; Today.set(b.lastChild, x.f.name); this.cur(b, x.key === c.id); });
-    this.center(M);
-  },
-  cur(b, on) { b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); },
-  center(box) { const b = box.querySelector('.on'); if (b && box.scrollWidth > box.clientWidth) box.scrollLeft = b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2; },
+  cur(b, on) { b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }, /* também usado nos nomes do Relatório e da IA */
   open(id) { if (Library.folder !== id) Library.openFolder(id); },
   tools(home, c, q) {
     const L = Library, tr = !home && !q && L.view === 'trash'; $('#shfQ').classList.toggle('hidden', !(c && c.subject)); $('#shfNew').classList.toggle('hidden', !home);
@@ -83,16 +60,26 @@ const Shelf = {
   },
 
   /* ---------- conteúdo ---------- */
-  fill(B, chain, c) {
-    const L = Library, so = L.S.libSort || { by: 'name', dir: 1 }, kids = c ? L.children(c.id) : [], fs = so.by === 'name' && so.dir > 0 ? this.order(kids) : L.sortItems(kids, (x) => x.name, (x) => L.folderStats(x).latest);
-    const ns = L.sortItems(c ? Object.values(Store.heads).filter((h) => h.folderId === c.id) : this.loose(), (x) => x.title, (x) => x.updated);
-    if (chain.length > 2) { const up = el('button', { class: 'shf-up td-p', title: 'Voltar para ' + chain[chain.length - 2].name, onclick: () => this.back(c.parentId) }); up.innerHTML = tdSvg('back'); up.append(c.name); B.append(up); }
-    const inside = chain.length > 1 && fs.length <= 3 && ns.length > 0, rec = c && chain.length < 2 && fs.length ? (L.S.recent || []).map((id) => Store.heads[id]).filter((h) => h && Store.folderChain(h.folderId).some((f) => f.id === c.id)).slice(0, 8) : [];
+  kids(c) { const L = Library, so = L.S.libSort || { by: 'name', dir: 1 }, k = L.children(c ? c.id : null); return so.by === 'name' && so.dir > 0 ? this.order(k) : L.sortItems(k, (x) => x.name, (x) => L.folderStats(x).latest); },
+  notes(c) { return Library.sortItems(c ? Object.values(Store.heads).filter((h) => h.folderId === c.id) : this.loose(), (x) => x.title, (x) => x.updated); },
+  /* a mesa: duas colunas (a larga e a estreita); cada pasta vai para a coluna mais baixa, na ordem de sempre */
+  table(B) {
+    const L = Library, W = B.clientWidth - 2 * parseFloat(getComputedStyle(B).paddingLeft), CELL = 146, two = W >= 960, tops = this.kids(null).map((f) => ({ f, fs: this.kids(f), ns: this.notes(f) })), lo = this.loose(); if (lo.length) tops.push({ f: null, fs: [], ns: this.notes(null) });
+    if (!tops.length) return void B.append(el('p', { class: 'shf-none' }, 'Nada aqui ainda. Toque em Novo para criar a primeira pasta ou nota.'));
+    const side = two && tops.length > 1 ? 340 : 0, C = [{ w: side ? W - side - 20 : W, h: 0, max: 4 }, ...(side ? [{ w: side, h: 0, max: 2 }] : [])].map((c) => ({ ...c, n: c.w === side ? 2 : Math.max(2, Math.floor((c.w - 44 + 16) / (CELL + 16))), el: el('div', { class: 'shf-col' }) }));
+    for (const t of tops) {
+      const c = C.reduce((a, b) => (b.h < a.h ? b : a)), all = t.fs.length + t.ns.length, room = Math.max(c.n * (t.f ? c.max : 1), t.fs.length + 1), cut = all > room, ns = cut ? [...t.ns].sort((a, b) => b.updated - a.updated).slice(0, room - 1 - t.fs.length) : t.ns; /* não coube tudo: ficam as mexidas por último */
+      const open = () => { if (t.f) return this.open(t.f.id); if (L.selecting) return; L.atRoot = true; L.render(); }, tab = el('button', { class: 'shf-pt td-p', title: 'Abrir ' + (t.f ? t.f.name : 'Sem pasta') }, el('i', { class: 'td-dot' }), el('span', {}, t.f ? t.f.name : 'Sem pasta')); if (t.f) this.hold(tab, 'f:' + t.f.id, open); else tab.onclick = open;
+      const items = [...t.fs.map((f) => this.folder(f)), ...ns.map((h) => this.note(h, {}))]; if (cut) { const n = all - t.fs.length - ns.length, m = el('button', { class: 'shf-it shf-mo td-p', 'aria-label': `Ver mais ${n} notas` }, el('span', { class: 'shf-th no' }, '+' + n), el('b', {}, 'Ver todas')); m.onclick = open; items.push(m); }
+      const pn = el('section', { class: 'shf-pn', 'aria-label': t.f ? t.f.name : 'Sem pasta' }, tab, el('div', { class: 'shf-pb' }, ...(items.length ? items : [el('p', { class: 'shf-info' }, 'Vazia')]))); pn.style.setProperty('--n', c.n); pn.style.setProperty('--c', t.f ? t.f.color || FOLDER_COLORS[0] : '#8a8378'); c.el.append(pn); c.h += 90 + 150 * Math.ceil(Math.max(1, items.length) / c.n);
+    }
+    B.append(el('div', { class: 'shf-tb' + (side ? ' two' : '') }, ...C.map((c) => c.el)));
+    const rec = (L.S.recent || []).map((id) => Store.heads[id]).filter(Boolean).slice(0, 10); if (rec.length) B.append(el('h2', {}, 'Abertas por último'), el('div', { class: 'shf-rc' }, ...rec.map((h) => { const b = this.note(h, { rec: 1 }), t = el('span', { class: 'shf-rt' }, ...[...b.children].slice(1)); b.append(t); return b; })));
+  },
+  fill(B, c) {
+    const fs = c ? this.kids(c) : [], ns = this.notes(c);
     if (!c) { const n = Tidy.loose().length; if (n) B.append(el('div', { class: 'shf-tidy' }, el('p', { class: 'shf-info' }, n === 1 ? '1 nota daqui parece cópia de outra ou perdeu a pasta.' : `${n} notas daqui parecem cópias de outras ou perderam a pasta.`), el('button', { class: 'shf-btn td-p', onclick: () => Tidy.open(), html: tdSvg('cards') + '<span>Conferir repetidas</span>' }))); } /* v2.32 */
-    /* v2.37.1: atalho primeiro, depois a pasta inteira junta (pastas e soltas); antes as últimas abertas ficavam no meio */
-    if (rec.length) B.append(el('h2', {}, 'Abertas por último'), this.grid(rec.map((h) => this.note(h, { rec: 1 })), 'rec'), el('h2', {}, 'Pastas em ' + c.name));
-    if (fs.length && !inside) B.append(this.grid(fs.map((f) => this.folder(f)))); if (rec.length && ns.length) B.append(el('h2', {}, 'Soltas em ' + c.name));
-    if (ns.length || inside) B.append(this.grid([...(inside ? fs.map((f) => this.folder(f, 1)) : []), ...ns.map((h) => this.note(h, { c }))]));
+    if (fs.length) B.append(this.grid(fs.map((f) => this.folder(f)))); if (ns.length) B.append(this.grid(ns.map((h) => this.note(h, { c }))));
     if (!fs.length && !ns.length) B.append(el('p', { class: 'shf-none' }, 'Nada aqui ainda. Toque em Novo para criar a primeira nota.'));
   },
   found(B, q) {
@@ -105,13 +92,15 @@ const Shelf = {
   trash(B) {
     const L = Library, list = L.trashGroups(), days = (at) => Math.max(0, Math.ceil((at + Store.TRASH_DAYS * 864e5 - Date.now()) / 864e5)); if (!list.length) return void B.append(el('p', { class: 'shf-none' }, 'A Lixeira está vazia.'));
     B.append(el('p', { class: 'shf-info' }, `O que você exclui fica aqui por ${Store.TRASH_DAYS} dias. Toque num item para restaurar.`), this.grid(list.map((x) => {
-      const d = days(x.at), b = this.tile(x.folder ? this.fth(x.folder.color, 1) : this.nth(x.head), x.name, [x.sub, d === 1 ? 'some amanhã' : `some em ${d} dias`]); b.classList.add('tr'); b.onclick = () => L.trashMenu(b, x); return b; })));
+      const d = days(x.at), b = this.tile(x.folder ? this.fth(x.folder.color) : this.nth(x.head), x.name, [x.sub, d === 1 ? 'some amanhã' : `some em ${d} dias`]); b.classList.add('tr'); b.onclick = () => L.trashMenu(b, x); return b; })));
   },
   grid(items, cls) { return el('div', { class: 'shf-grid ' + (cls || '') }, ...items); },
   tile(th, name, meta) { th.append(el('span', { class: 'shf-ck', html: tdSvg('check') })); return el('button', { class: 'shf-it td-p' }, th, el('b', {}, name || 'Sem título'), ...(meta || []).filter(Boolean).map((m) => el('small', {}, m))); },
-  fth(color, tall) { return el('span', { class: 'shf-th fo' + (tall ? ' tall' : ''), html: folderSvg(color || FOLDER_COLORS[0]) }); },
+  fth(color) { return el('span', { class: 'shf-th fo', html: folderSvg(color || FOLDER_COLORS[0]) }); },
   nth(h) { const cv = Library.coverEl(h, true); return el('span', { class: 'shf-th no' }, cv || (h.thumb ? el('img', { src: h.thumb, alt: '', draggable: 'false' }) : null)); },
-  folder(f, tall) { const b = this.tile(this.fth(f.color, tall), f.name); this.hold(b, 'f:' + f.id, () => Library.openFolder(f.id)); return b; },
+  /* notas de todas as pastas, com as de dentro (uma passada só por desenho) */
+  count(id) { if (!this._ct) { const m = (this._ct = new Map()), up = new Map(Store.folders.map((f) => [f.id, f.parentId])); for (const h of Object.values(Store.heads)) for (let k = h.folderId, g = 0; k && up.has(k) && g++ < 50; k = up.get(k)) m.set(k, (m.get(k) || 0) + 1); queueMicrotask(() => (this._ct = null)); } return this._ct.get(id) || 0; },
+  folder(f) { const k = Library.children(f.id).length, n = this.count(f.id), b = this.tile(this.fth(f.color), f.name, [[k ? (k === 1 ? '1 pasta' : k + ' pastas') : '', n ? (n === 1 ? '1 nota' : n + ' notas') : k ? '' : 'vazia'].filter(Boolean).join(', ')]); this.hold(b, 'f:' + f.id, () => this.open(f.id)); return b; },
   note(h, o) {
     const Q = h.qb, inS = o.c && o.c.subject, pg = h.mode === 'infinite' ? 'Tela infinita' : h.hasPdf ? `PDF, ${h.pages} pág.` : h.pages === 1 ? '1 página' : `${h.pages} páginas`;
     const info = Q ? (Q.bank ? `${Q.n} para refazer` : Q.n ? `${Q.n} questões` : 'vazio') : o.bm ? `${h.bm} marcador${h.bm > 1 ? 'es' : ''}` : pg;
@@ -126,7 +115,7 @@ const Shelf = {
     b.addEventListener('pointerdown', (e) => { stop(); held = false; if (e.button > 0) return; x = e.clientX; y = e.clientY; t = setTimeout(() => { t = 0; held = true; try { navigator.vibrate && navigator.vibrate(12); } catch (_) {} Library.selecting = true; this.toggle(k); }, 450); });
     b.addEventListener('pointermove', (e) => { if (t && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); }); for (const n of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(n, stop);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
-    b.addEventListener('click', () => { if (held) { held = false; return; } if (Library.selecting) this.toggle(k); else open(); });
+    b.addEventListener('click', (e) => { this._at = e.clientX || e.clientY ? [e.clientX, e.clientY] : null; if (held) { held = false; return; } if (Library.selecting) this.toggle(k); else open(); });
   },
   toggle(k) { const s = Library.selected; if (!s.delete(k)) s.add(k); this.paint(); },
   done() { Library.selecting = false; Library.selected.clear(); this.paint(); },
