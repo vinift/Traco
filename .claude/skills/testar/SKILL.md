@@ -20,7 +20,7 @@ const K = require('/home/user/Traco/.claude/skills/testar/kit.js');
   await t.tool('pen');
   await t.pen([[500, 400], [600, 430]]);           // traço (2 pontos viram 12); espera 600 ms (palma) no fim
   await t.tap(1150, 30);                           // toque de dedo
-  await t.drag(400, 650, 400, 150);                // arrasto de dedo (opções: steps, hold, beforeUp, after)
+  await t.drag(400, 650, 400, 150);                // arrasto de dedo (opções: pre = segura ANTES de arrastar, steps, hold = segura no fim, beforeUp, after)
   await t.pinch(640, 400, 200, 400);               // pinça
   console.log(await t.ev(() => Editor.note.pages.length), t.errs);
   await t.shot(process.cwd() + '/a.png');
@@ -40,3 +40,8 @@ const K = require('/home/user/Traco/.claude/skills/testar/kit.js');
 - Os erros de rede para google.com/inputtools no fim do teste são a leitura da escrita (OCR) sem internet: ignore.
 - Ao mudar `Editor.cam.z`, recentralize `cam.x`.
 - Comparar com a versão publicada: `git worktree add <scratchpad>/old origin/main` e `K.open({ port: 8766, root: '<scratchpad>/old' })`; remova o worktree depois.
+- Segurar e arrastar (plano, listas): `t.drag(x0, y0, x1, y1, { pre: 350 })`; `hold` segura só no fim e não levanta nada.
+- Meça a tela com `getBoundingClientRect` dentro de `t.ev` (já vem na escala da interface) e teste em 70% e 120% (`Store.settings.uiScale`, `--ui`) nas telas iniciais, no claro e no escuro, em 1164×777 (o Pad 7).
+- Dois toques seguidos no mesmo lugar viram toque duplo: espere ~420 ms. `UI.setTool('pen')` com a caneta já ativa abre o painel dela.
+- Telas de estudo precisam de dados: crie pastas com `subject: true`, `StudyPlan.ensure()` com itens nos dias, `StudyTimer.log.sessions` (`{id, s, e, f, m: 1}`) e `log.qa` antes de abrir.
+- Rode os scripts em paralelo, cada um numa porta (`K.open({ port })`), com menos de 1 minuto cada.
