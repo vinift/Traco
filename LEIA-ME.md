@@ -153,6 +153,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.40.0
+
+- **Questões repetidas saem dos cadernos.** Na primeira vez que você abrir cada caderno de questões, o app confere e tira as repetidas, e avisa quantas saíram. Respostas, escrita e estatísticas ficam.
+- **A mesma questão na aula e no TEC agora é reconhecida**, mesmo quando a aula traz só a frase final ou usa outros símbolos. Se você já respondeu uma, ou já a fez à mão no PDF da aula, a do TEC não aparece de novo.
+- **Corrigido: adicionar um PDF do TEC trazia de volta questões já respondidas.** Agora só entram as que você ainda não fez.
+
 ## Novidades da v2.39.0
 
 - **Alinhamento mais forte e sem "gruda e solta".** As formas grudam de mais longe e continuam presas com o tremido do dedo. Ao soltar, a peça alcança o dedo aos poucos, sem pulo, e basta voltar um pouco para ela grudar de novo.

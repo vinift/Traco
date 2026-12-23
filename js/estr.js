@@ -12,6 +12,47 @@ const Estr = {
   /* chave de texto: últimas 120 letras/números do enunciado (sem a banca e sem as alternativas) */
   key(lines) { const L = []; for (const t of lines || []) { if (/^\s*[a-eA-E]\s?\)\s/.test(t)) break; L.push(t); } const s = this.N(L.join(' ')).replace(/[^A-Z0-9]/g, ''); return s.length >= 30 ? s.slice(-120) : null; },
   keyShort(x) { const s = this.N((x.ln || []).slice(x.cmd || 0).join(' ')).replace(/[^A-Z0-9]/g, ''); return s.length >= 8 ? s + '#' + this.N(x.banca).replace(/[^A-Z0-9]/g, '') : null; },
+  /* ===== v2.40.0: a MESMA questão com textos diferentes (TEC × aula, dois cadernos do TEC, duas aulas) =====
+     O TEC imprime o enunciado inteiro; a aula às vezes traz só o item, com outros símbolos (⇒/→) ou sem a tabela. Vale o FINAL do
+     enunciado: o item inteiro igual (depois do "julgue o item…"), mesma prova (ano), mesmo tipo e mesmo gabarito. "Parecido" não
+     serve: itens diferentes da mesma prova têm 90% do texto igual. */
+  CMD: /^.*JULGUE[A-Z0-9]{0,90}?(?:ITEMSEGUINTE|ITENSSEGUINTES|QUESESEGUEM?|QUESEGUEM?|SUBSEQUENTES?|SUBSECUTIVOS?|PROXIMOITEM|PROXIMOSITENS|ASEGUIR)/,
+  twOf(q, g) {
+    const L = []; for (const l of q.ln || []) { const t = typeof l === 'string' ? l : l[3]; if (q.est && q.md === 'ae' && /^\s*[a-eA-E]\s?\)\s/.test(t)) break; L.push(t); }
+    const raw = L.join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\([^()]{0,60}(?:per[ií]odo|par[aá]grafo|linhas?|\bl\.)[^()]{0,60}\)/gi, ' ').replace(/([)\]A-Z]\s?)[vV](?=\s?[(~∼¬[])/g, '$1∨');
+    const ops = (x) => x.replace(/[⇒→]/g, '>').replace(/[⇔↔]/g, '=').replace(/[∧˄Λ^]/g, '&').replace(/[∨˅]/g, '|').replace(/[∼¬]/g, '~').replace(/[^>=&|~]/g, '');
+    const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/PQR[VF]{24}/g, '').replace(/PQ[VF]{8}(?![VF])/g, ''), it = s.replace(this.CMD, ''), b = this.N(q.banca), y = b.match(/20\d{2}(?!.*20\d{2})/);
+    return { id: q.id, est: !!q.est, md: q.md || 'ce', g: /^[A-E]$/.test(g || '') ? g : null, s, it, y: y ? y[0] : null, b: b.replace(/[^A-Z0-9]/g, ''), org: q.est ? (b.split(' - ')[1] || '').split('/')[0].replace(/[^A-Z0-9]/g, '') : null, op: ops(raw), key: q.est || q.c ? this.key((q.ln || []).map((l) => (typeof l === 'string' ? l : l[3]))) : null };
+  },
+  twSame(a, b) {
+    if (a.md !== b.md || (a.g && b.g && a.g !== b.g)) return false;
+    if (a.est !== b.est && a.key && a.key === b.key) return true; /* regra da v1.79 */
+    const n = Math.min(a.s.length, b.s.length), L = Math.min(a.it.length, b.it.length); if (L < 25) return false;
+    let k = 0; while (k < n && a.s[a.s.length - 1 - k] === b.s[b.s.length - 1 - k]) k++;
+    if (a.op.length === b.op.length && a.op !== b.op && k < 200) return false; /* mesma frase, outra fórmula */
+    const yr = !a.y || !b.y || a.y === b.y;
+    if (a.est === b.est) return n >= 40 && ((k >= 0.95 * n && (yr || n >= 120)) || (a.est && yr && k >= 90 && k >= 0.85 * n));
+    if (k >= 0.95 * L) { if (L >= 120) return true; if (!yr) return false; const e = a.est ? a : b, t = a.est ? b : a; return L >= 45 || (!!e.org && t.b.includes(e.org)); }
+    return yr && !!a.g && !!b.g && k >= 55 && k >= 0.75 * L;
+  },
+  /* L = [{q, g}] → Map id → [ids da mesma questão] (só quem tem gêmea). As iguais terminam igual: compara só dentro do mesmo final. */
+  twins(L) {
+    const by = new Map(), up = new Map(), root = (x) => { while (up.get(x) !== x) x = up.get(x); return x; }, seen = new Set();
+    for (const { q, g } of L) { if (seen.has(q.id)) continue; seen.add(q.id); const w = this.twOf(q, g); up.set(q.id, q.id); if (w.s.length < 25) continue; const k = w.s.slice(-24); (by.get(k) || by.set(k, []).get(k)).push(w); }
+    for (const G of by.values()) for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) if (root(G[i].id) !== root(G[j].id) && this.twSame(G[i], G[j])) up.set(root(G[j].id), root(G[i].id));
+    const m = new Map(), out = new Map(); for (const id of up.keys()) { const r = root(id); (m.get(r) || m.set(r, []).get(r)).push(id); }
+    for (const ids of m.values()) if (ids.length > 1) for (const id of ids) out.set(id, ids); return out;
+  },
+  /* questões que ele já fez À MÃO no PDF das aulas da matéria ([{q, g}]): a gêmea do TEC não volta ao caderno. Aula sem escrita nem é lida. */
+  async doneAll(note, onStep = () => {}) {
+    const f = this.subjOf(note.id), out = []; if (!f) return out;
+    for (const h of this.lessons(f)) { try {
+      const n = await Store.getNote(h.id); if (!n || n.tec) continue; const c = {}; let ink = 0; for (const p of n.pages || []) { if (!p.pdf || !p.pdf.blobId) continue; c[p.pdf.blobId] = (c[p.pdf.blobId] || 0) + 1; ink += (p.elements || []).length; } if (!ink) continue;
+      const blobId = Object.entries(c).sort((a, b) => b[1] - a[1])[0][0], R = await this.read({ name: h.title || 'Aula', blobId, mat: f.name }, onStep), D = await this.doneIn(h.id, blobId, R);
+      for (const [num, q] of Object.entries(R.q)) if (D.has(q.id)) out.push({ q, g: R.gab[num] || null });
+    } catch (e) { logError(e, 'feitas na aula'); } }
+    return out;
+  },
   hash(s) { let h1 = 0x811c9dc5, h2 = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 31) + c) | 0; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); },
   ans(s) { const t = this.N(s); if (/ANULAD|DESATUALIZAD/.test(t)) return 'X'; if (/\b(CERTO|CERTA|CORRETO|CORRETA|VERDADEIRO)\b/.test(t)) return 'C'; if (/\b(ERRADO|ERRADA|INCORRETO|INCORRETA|FALSO)\b/.test(t)) return 'E';
     const m = t.match(/\b(?:LETRA|ITEM|ALTERNATIVA|OPCAO)\s*["“'(]?\s*([A-E])\b/) || t.match(/^\s*([A-E])\s*[.)]?\s*$/); return m ? m[1].toLowerCase() : null; }, /* letra = minúscula (C/E = Certo/Errado) */
@@ -196,7 +237,7 @@ const Estr = {
       const have = new Set(Object.values(T.q || {}).map((q) => q.id)), fora = [...lessonDone].filter((x) => !have.has(x) && !done.has(x)).length;
       for (const x of lessonDone) if (!have.has(x)) done.add(x); /* feita na aula: não entra (a que já está no caderno fica) */
       let resp = 0; if (!withDone) for (const x of Tec.seen().keys()) if (!have.has(x) && !done.has(x)) { done.add(x); resp++; } /* v1.81: só as que ainda não fiz — respondidas em qualquer caderno ficam de fora */
-      const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, order: Tec.ordOf(T) });
+      const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, order: Tec.ordOf(T), ex: withDone ? null : await this.doneAll(note, H.say) });
       const fz = (fora ? ` · ${fora} já ${fora > 1 ? 'feitas' : 'feita'} na aula ficaram de fora` : '') + (resp ? ` · ${resp} já ${resp > 1 ? 'respondidas' : 'respondida'} não ${resp > 1 ? 'vieram' : 'veio'}` : '');
       if (r.empty) { H.close(); toast('Nenhuma questão nova: as dessas aulas já estão no caderno, já foram respondidas' + (fora || resp ? ' ou você já fez' : ''), 4000); return; }
       H.ok(`${r.novas} questões das aulas · ${r.R.n} no caderno${fz}${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`);
