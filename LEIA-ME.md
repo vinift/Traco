@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.38.1
+
+- **Relatório, arrastar entre semanas e meses:** a página agora rola com o mesmo mecanismo da rolagem para cima e para baixo. Antes ela dependia de avisos do toque que chegavam poucas vezes por segundo, e por isso andava aos saltos no arrasto lento. A semana de antes e a de depois já ficam prontas ao lado.
+- **Pasta "Testes do Claude" invisível:** ela continua existindo para o Claude testar o app no tablet, mas não aparece mais nas Pastas, na busca, em "Abertas por último", no Hoje, ao mover notas nem na Lixeira.
+
 ## Novidades da v2.38.0
 
 - **Tela Pastas nova: as pastas abertas na mesa.** Saiu a linha de nomes no alto. Agora PF, Direito, Outros e as demais aparecem abertas, com as pastas e notas soltas de cada uma à mostra. Toque numa matéria para ir direto a ela, ou na aba da pasta para ver só ela; a seta volta um nível.

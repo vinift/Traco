@@ -2,7 +2,7 @@
 /* ===== v2.31.0: aba "Relatório" (protótipo O, escolhido pelo usuário em 22/12/2026) =====
    Três partes com os nomes grandes em cima: Ritmo (tempo × plano, avisos, matérias), Acertos (últimas 8 semanas) e Dias (calendário,
    sessões do dia, melhor horário). As contas e as listas longas do ⋮ continuam no StudyReport (js/studyreport.js).
-   Um gesto = um significado: arrastar a tela de lado troca o período (swipe); arrastar nas barras lê o dia (scrub); as pontas da sessão
+   Um gesto = um significado: arrastar a tela de lado troca o período (rolagem nativa, swipe); arrastar nas barras lê o dia (scrub); as pontas da sessão
    escolhida ajustam o horário (handle). Tocar numa matéria destaca (hl). Nada é animado ao abrir o app.
    #rlRoot é um só: mora em #report (aba) ou numa página por cima da nota (open com a nota aberta). O DOM é reaproveitado (Today.sync). */
 const RL_IC = { left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', minus: '<path d="M5 12h14"/>', note: '<path d="M7 3h7l5 5v13H7zM14 3v5h5"/>', eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM15 12a3 3 0 1 1-6 0a3 3 0 0 1 6 0"/>' };
@@ -12,7 +12,7 @@ const RL_MO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 const RL_KIND = { e: ['Estudo', 'book'], q: ['Questões', 'pen'], r: ['Erros', 'redo'], v: ['Revisão', 'hist'] };
 const Report = {
   view: 'ritmo', unit: 'week', anchor: 0, month: 0, sel: null, day: 0, hl: null, ses: null, wi: null, more: null, offs: false,
-  _d: new Map(), _swT: 0,
+  _d: new Map(), _swT: 0, _mv: false, _tc: 0, _rd: {}, _v: 0, _vt: 0, _vx: 0, _go: null,
 
   /* ---------- números ---------- */
   /* 460 min → "7h40"; 45 → "45 min" */
@@ -74,9 +74,9 @@ const Report = {
     if (this.el) return this.el; const E = (this.E = {}), B = (ic, title, fn, cls = '') => el('button', { class: 'td-more td-p ' + cls, title, 'aria-label': title, html: rlSvg(ic), onclick: fn });
     E.tabs = el('nav', { class: 'shf-tabs', 'aria-label': 'Partes do relatório' }); for (const [k, n] of [['ritmo', 'Ritmo'], ['acertos', 'Acertos'], ['dias', 'Dias']]) E.tabs.append(el('button', { class: 'shf-tab', 'data-v': k, onclick: () => this.go(k) }, n));
     E.prev = B('left', 'Período anterior', () => this.step(-1)); E.next = B('right', 'Próximo período', () => this.step(1)); E.per = el('button', { class: 'rl-per td-p', title: 'Trocar o período', onclick: () => this.perMenu() });
-    E.mv = el('div', { class: 'rl-mv' }); E.sc = el('div', { class: 'rl-sc' }, el('div', { class: 'rl-cl' }, E.mv)); E.bar = el('div', { class: 'shf-sel', role: 'toolbar', 'aria-label': 'Ajustar' });
+    E.mv = el('div', { class: 'rl-mv' }); E.pv = el('div', { class: 'rl-pg hidden', 'aria-hidden': 'true', inert: '' }); E.nx = el('div', { class: 'rl-pg hidden', 'aria-hidden': 'true', inert: '' }); E.strip = el('div', { class: 'rl-strip' }, E.pv, el('div', { class: 'rl-cl' }, E.mv), E.nx); E.hs = el('div', { class: 'rl-hs' }, E.strip); E.sc = el('div', { class: 'rl-sc sw' }, E.hs); E.bar = el('div', { class: 'shf-sel', role: 'toolbar', 'aria-label': 'Ajustar' });
     this.el = el('div', { id: 'rlRoot', class: 'rl' }, el('header', { class: 'rl-head' }, E.tabs, el('span', { class: 'rl-pb' }, E.prev, E.per, E.next), B('dots', 'Mais opções', (e) => this.menu(e.currentTarget))), E.sc, E.bar);
-    this.swipe(E.sc); setInterval(() => { if (this.shown() && !document.hidden && !this._sw && !this._hd) this.refresh(); }, 60000);
+    this.swipe(E.hs); setInterval(() => { if (this.shown() && !document.hidden && !this._mv && !this._tc && !this._hd) this.refresh(); }, 60000);
     return this.el;
   },
   shown() { return !!this.el && this.el.isConnected && this.el.offsetParent !== null; },
@@ -98,47 +98,72 @@ const Report = {
     try { StudyPlan.freezePast(); } catch (_) {} { const t = this.today(); if (!this.anchor || this._td !== t) this.start(); this._td = t; } /* 1ª vez ou virou o dia */ this._d.clear(); this._stk = null; this.paint();
     if (typeof RevPlan !== 'undefined' && !RevPlan.qiReady()) RevPlan.loadQ().then((ch) => { if (ch && this.shown()) { this._acc = null; this.paint(); } }).catch(() => {});
   },
-  /* nome do período e setas (no arrasto, só mudam ao soltar) */
-  head() { const E = this.E, N = this.nav; if (!N || this._hold) return; Today.set(E.per, N.label); E.prev.disabled = !N.prev; E.next.disabled = !N.next; },
+  /* período que a parte mostra: {a, b, label, prev, next…} */
+  calc() {
+    const V = this.view, N = V === 'ritmo' ? this.range() : V === 'dias' ? { ...StudyReport.range('month', this.month) } : null; if (!N) return null; N.prev = N.a > this.first(); N.next = N.b <= Date.now();
+    if (V === 'dias') { const d = new Date(N.a); N.label = this.cap(RL_MO[d.getMonth()]) + (d.getFullYear() !== new Date().getFullYear() ? ' de ' + d.getFullYear() : ''); } return N;
+  },
+  /* nome do período e setas */
+  head() { const E = this.E, N = this.nav; if (!N) return; Today.set(E.per, N.label); E.prev.disabled = !N.prev; E.next.disabled = !N.next; },
   /* dir = troca de página com movimento; top = altura da rolagem da que entra */
   paint(dir, top) {
     const E = this.E, V = this.view, S = this, sl = dir && Slide.begin(E.mv, top); try {
       for (const b of E.tabs.children) Shelf.cur(b, b.dataset.v === V); const pb = E.per.parentNode; pb.classList.toggle('hidden', V === 'acertos');
-      this.nav = V === 'ritmo' ? this.range() : V === 'dias' ? { ...StudyReport.range('month', this.month) } : null;
-      if (this.nav) { const N = this.nav; N.prev = N.a > this.first(); N.next = N.b <= Date.now(); if (V === 'dias') { const d = new Date(N.a); N.label = this.cap(RL_MO[d.getMonth()]) + (d.getFullYear() !== new Date().getFullYear() ? ' de ' + d.getFullYear() : ''); } this.head(); }
+      this.nav = this.calc(); this.head();
       for (const k of ['ritmo', 'acertos', 'dias']) { if (E[k]) E[k].root.classList.toggle('hidden', k !== V); if (k === V) { if (!E[k]) { E[k] = this['mk_' + k](); E.mv.append(E[k].root); } this['up_' + k](E[k]); } }
-      this.paintBar();
+      this.paintBar(); this.sides();
     } catch (e) { logError(e, 'relatório'); } if (sl) Slide.run(dir);
   },
   go(v, key) { Slide.end(); const o = ['ritmo', 'acertos', 'dias'], d = o.indexOf(v) - o.indexOf(this.view); if (!d) return; this.view = v; this.ses = null; this.pop = null; if (v !== 'ritmo') this.hl = null; this.paint(d, 0); if (key) { const r = this.E.acertos.list.querySelector(`[data-k="${CSS.escape(key)}"]`), sc = this.E.sc; if (r) { const a = r.getBoundingClientRect(), b = sc.getBoundingClientRect(); sc.scrollTop += (a.top + a.height / 2 - b.top - b.height / 2) / uiScale(); Slide.fix(); } } }, /* sem scrollIntoView: no meio da troca ele rolaria também de lado */
-  step(n, quiet) {
-    if (!quiet) Slide.end(); const N = this.nav; if (!N || !(n < 0 ? N.prev : N.next)) return; const R = StudyReport; this.pop = null;
+  step(n) { if (this._mv) return; Slide.end(); const N = this.nav; if (!N || !(n < 0 ? N.prev : N.next)) return; this.shift(n); this.paint(n); },
+  /* só o estado: um período para trás ou para a frente */
+  shift(n) {
+    const N = this.nav, R = StudyReport; this.pop = null;
     if (this.view === 'dias') { const d = new Date(N.a); d.setMonth(d.getMonth() + n, 1); this.month = d.getTime(); const M = R.range('month', this.month); this.day = Math.min(this.today(), R.addDays(M.b, -1)); this.ses = null; this.offs = false; }
     else { const d = new Date(N.a); if (this.unit === 'week') d.setDate(d.getDate() + 7 * n); else if (this.unit === 'month') d.setMonth(d.getMonth() + n, 1); else d.setFullYear(d.getFullYear() + n); this.anchor = d.getTime(); this.sel = null; }
-    this.paint(quiet ? 0 : n);
   },
   back() { if (!this.ses && !this.tp && !this.hl) return false; this.ses = this.tp = this.hl = null; this.paint(); return true; },
   tap(f) { return (e) => { if (Date.now() - this._swT > 90) f(e); }; },
 
-  /* arrastar de lado: a página acompanha o dedo com a vizinha do lado; mais de 90 px, ou um arrasto rápido, troca o período. [data-ns] = áreas em que o arrasto é outra coisa */
-  swipe(box) {
-    const E = this.E, K = ['anchor', 'month', 'day', 'sel', 'ses', 'offs', 'pop'];
-    box.addEventListener('pointerdown', (e) => { if (!e.isPrimary) return; this._sw = null; Slide.end(); if (!this.nav || e.target.closest('[data-ns]')) return; this._sw = { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0, v: 0, t: e.timeStamp, lx: e.clientX }; });
-    box.addEventListener('pointermove', (e) => {
-      const w = this._sw; if (!w || e.pointerId !== w.id || !e.buttons) return; const dt = e.timeStamp - w.t; if (dt > 0) { w.v = w.v * 0.4 + ((e.clientX - w.lx) / dt) * 0.6; w.t = e.timeStamp; w.lx = e.clientX; }
-      if (!w.on) {
-        const x = e.clientX - w.x, y = e.clientY - w.y; if (Math.abs(x) < 12 || Math.abs(x) < Math.abs(y) * 1.5) return; w.on = 1; w.n = x > 0 ? -1 : 1; w.x += -w.n * 12; w.can = w.n < 0 ? this.nav.prev : this.nav.next; try { box.setPointerCapture(e.pointerId); } catch (_) {} /* a vizinha é pintada agora: o nó tocado pode sair da tela */
-        if (w.can) { const was = {}; for (const k of K) was[k] = this[k]; this._hold = 1; w.sl = Slide.begin(E.mv, null, () => { this._hold = 0; Object.assign(this, was); this.paint(); }); if (w.sl) this.step(w.n, true); else this._hold = 0; }
-      }
-      w.d = w.n < 0 ? Math.max(0, e.clientX - w.x) : Math.min(0, e.clientX - w.x); if (w.sl) Slide.follow(w.n, w.d); else { E.mv.style.willChange = 'transform'; E.mv.style.transform = `translateX(${w.d * 0.12}px)`; }
-    });
-    const end = (e) => {
-      const w = this._sw; if (!w || e.pointerId !== w.id) return; this._sw = null; if (!w.on) return; this._swT = Date.now(); const v = e.timeStamp - w.t > 80 ? 0 : w.v, fast = Math.abs(v) > 0.35, go = e.type === 'pointerup' && w.can && (fast ? v * -w.n > 0 && Math.abs(w.d) > 16 : Math.abs(w.d) >= 90);
-      if (w.sl) { if (go) { this._hold = 0; this.head(); } Slide.run(w.n, w.d || -w.n, !go); return; }
-      const t = E.mv.style.transform; E.mv.style.transform = E.mv.style.willChange = ''; if (go) this.step(w.n); else if (t && !Today.calm()) E.mv.animate([{ transform: t }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
-    };
-    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
-    box.addEventListener('click', (e) => { if (Date.now() - this._swT < 90) { e.stopPropagation(); e.preventDefault(); } }, true); /* um arrasto não vira toque */
+  /* v2.38.1: arrastar de lado = rolagem nativa (.rl-hs). Antes a página seguia o pointermove, e no tablet ele só chega umas 8 vezes por segundo
+     dentro de uma área que rola: a página andava aos saltos. Agora quem acompanha o dedo é o navegador; o período de antes (.pv) e o de depois (.nx)
+     ficam prontos ao lado, pintados com calma em outra cópia das peças (fill). Soltou → release: a faixa termina o caminho por transform
+     (mais de 8% da largura, ou um arrasto rápido, troca) e finish repinta a do meio e recentraliza na mesma tarefa (não se vê).
+     [data-ns] = áreas em que o arrasto é outra coisa (touch-action: pan-y). */
+  swipe(h) {
+    const off = () => { this._tc = 0; if (this._mv) this.release(); };
+    h.addEventListener('touchstart', (e) => { this._tc = e.touches.length; for (const t of ['touchend', 'touchcancel']) e.target.addEventListener(t, (x) => { if (!x.touches.length) off(); }, { once: true, passive: true }); if (this._go) this.finish(); }, { passive: true }); /* ouvido no próprio alvo: se ele sair da tela no meio, o fim do toque ainda chega */
+    h.addEventListener('scroll', () => {
+      if (this._go) return; const d = this.shiftX(), t = performance.now(), dt = t - this._vt; if (dt > 4) { this._v = dt > 200 ? 0 : this._v * 0.4 + ((d - this._vx) / dt) * 0.6; this._vt = t; this._vx = d; } if (Math.abs(d) <= 1) { if (!this._tc && this._mv) this.wait(); return; }
+      this._mv = true; this._swT = Date.now(); if (Slide.s) Slide.end(); const n = Math.sign(d); if (!this._rd[n]) this.fill(n); if (!this._tc) this.wait();
+    }, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (this._go) this.finish(); if (!this._mv) this.center(); }).observe(h);
+  },
+  mid() { return this.E.pv.classList.contains('hidden') ? 0 : this.E.hs.clientWidth; },
+  shiftX() { return this.E.hs.scrollLeft - this.mid(); },
+  center() { const h = this.E.hs, m = this.mid(); if (h.clientWidth && Math.abs(h.scrollLeft - m) > 0.5) h.scrollLeft = m; },
+  wait() { clearTimeout(this._st); this._st = setTimeout(() => { if (!this._tc && this._mv && !this._go) this.release(); }, 120); }, /* rede de segurança: rolou e parou sem o fim do toque chegar */
+  /* .go tira a rolagem da faixa (corta o embalo do navegador) e o transform assume da mesma posição */
+  release() {
+    const E = this.E, h = E.hs, W = h.clientWidth, m = this.mid(), d = this.shiftX(), n = Math.sign(d), N = this.nav; if (this._go) return; if (!W || !N) { this._mv = false; return this.center(); }
+    const v = performance.now() - this._vt > 100 ? 0 : this._v * n, can = n < 0 ? N.prev : n > 0 && N.next, k = can && (Math.abs(v) > 0.35 ? v > 0 && Math.abs(d) > 16 : Math.abs(d) > W * 0.08) ? n : 0, left = Math.abs(k * W - d); clearTimeout(this._st); this._go = { k, a: null };
+    if (k) Today.set(E.per, (k < 0 ? E.pv : E.nx)._lab || N.label); if (Today.calm() || left < 1) return this.finish(); const tx = (x) => `translate3d(${-x}px,0,0)`, ms = clamp(140 + (left / W) * 180, 160, 300); h.classList.add('go'); E.strip.style.translate = -m + 'px';
+    const a = (this._go.a = E.strip.animate([{ transform: tx(d) }, { transform: tx(k * W) }], { duration: ms, easing: 'cubic-bezier(.25,.7,.3,1)', fill: 'both' })), g = this._go, fim = () => { if (this._go === g) this.finish(); }; a.onfinish = fim; setTimeout(fim, ms + 150); requestAnimationFrame(() => requestAnimationFrame(() => { if (this._go === g) this.thaw(); }));
+  },
+  /* embalo cortado: a faixa volta a rolar (parada no meio) já durante a animação, para o próximo arrasto pegar */
+  thaw() { const h = this.E.hs; if (!h.classList.contains('go')) return; h.classList.remove('go'); this.E.strip.style.translate = ''; h.scrollLeft = this.mid(); },
+  finish() {
+    const g = this._go, mv = this.E.mv; if (!g) return; this._go = null; if (g.a) { g.a.onfinish = null; g.a.cancel(); } this.thaw(); this._mv = false; this._v = 0; if (!g.k) { this.center(); return this.head(); }
+    mv.classList.add('q'); this.shift(g.k); this.paint(); void mv.offsetWidth; mv.classList.remove('q'); this.wait2(80);
+  },
+  /* depois de cada pintura: mostra só os vizinhos que existem e marca para refazer */
+  sides() { const E = this.E, N = this.nav; this._rd = {}; if (this._mv) return; E.pv.classList.toggle('hidden', !(N && N.prev)); E.nx.classList.toggle('hidden', !(N && N.next)); this.center(); this.wait2(420); },
+  wait2(ms) { clearTimeout(this._pt); this._pt = setTimeout(() => { if (!this.nav || !this.shown()) return; if (this._mv || this._tc || this._hd || Slide.s) return this.wait2(300); const n = [1, -1].find((n) => !this._rd[n] && (n < 0 ? this.nav.prev : this.nav.next)); if (n) { this.fill(n); this.wait2(30); } }, ms); },
+  /* pinta o vizinho n sem mexer no que está na tela: muda o estado, desenha em outra cópia das peças e devolve o estado */
+  fill(n) {
+    const V = this.view, P = n < 0 ? this.E.pv : this.E.nx, K = ['anchor', 'month', 'day', 'sel', 'ses', 'offs', 'pop', 'hl', 'nav', 'A', 'B', '_si', '_win'], was = K.map((k) => this[k]); this._rd[n] = 1; if (!this.nav) return;
+    try { this.shift(n); this.nav = this.calc(); P._lab = this.nav.label; const S = P._v || (P._v = {}); if (!S[V]) { S[V] = this['mk_' + V](); if (!P.firstChild) P.append(el('div', { class: 'rl-mv' })); P.firstChild.append(S[V].root); } for (const k in S) S[k].root.classList.toggle('hidden', k !== V); this['up_' + V](S[V]); }
+    catch (e) { logError(e, 'relatório: vizinho'); } finally { K.forEach((k, i) => (this[k] = was[i])); }
   },
   perMenu() {
     const b = this.E.per; if (this.view === 'ritmo') return menu(b, [['week', 'Semana'], ['month', 'Mês'], ['year', 'Ano']].map(([u, label]) => ({ label: (u === this.unit ? '✓ ' : '') + label, run: () => { this.unit = u; this.anchor = Date.now(); this.sel = null; this.paint(1); } })));

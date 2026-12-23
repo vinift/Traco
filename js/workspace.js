@@ -4,9 +4,9 @@
 /* ---------- Alternar rapidamente (fixadas + recentes) ---------- */
 const QuickSwitch = {
   get S() { return Store.settings; },
-  pinned() { return (this.S.pinned || []).filter((id) => Store.heads[id]); },
-  recent() { const p = new Set(this.pinned()); return (this.S.recent || []).filter((id) => Store.heads[id] && !p.has(id)).slice(0, 12); },
-  touch(id) { const r = (this.S.recent || []).filter((x) => x !== id); r.unshift(id); this.S.recent = r.slice(0, 20); Store.saveSettings(); },
+  pinned() { return (this.S.pinned || []).filter((id) => Store.heads[id] && !Library.hid(Store.heads[id])); },
+  recent() { const p = new Set(this.pinned()); return (this.S.recent || []).filter((id) => Store.heads[id] && !p.has(id) && !Library.hid(Store.heads[id])).slice(0, 12); },
+  touch(id) { if (Library.hid(Store.heads[id])) return; const r = (this.S.recent || []).filter((x) => x !== id); r.unshift(id); this.S.recent = r.slice(0, 20); Store.saveSettings(); },
   isPinned(id) { return (this.S.pinned || []).includes(id); },
   pin(id, on = !this.isPinned(id)) {
     const p = (this.S.pinned || []).filter((x) => x !== id); if (on) p.push(id); this.S.pinned = p; Store.saveSettings();

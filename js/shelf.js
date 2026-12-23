@@ -49,10 +49,10 @@ const Shelf = {
   open(id) { if (Library.folder !== id) Library.openFolder(id); },
   tools(home, c, q) {
     const L = Library, tr = !home && !q && L.view === 'trash'; $('#shfQ').classList.toggle('hidden', !(c && c.subject)); $('#shfNew').classList.toggle('hidden', !home);
-    $('#shfEmpty').classList.toggle('hidden', !(tr && Store.trashCount())); $('#shfMore').classList.toggle('hidden', tr);
+    $('#shfEmpty').classList.toggle('hidden', !(tr && L.trashGroups().length)); $('#shfMore').classList.toggle('hidden', tr);
   },
   more(b) {
-    const L = Library, S = Store.settings, so = S.libSort || { by: 'name', dir: 1 }, n = Store.trashCount(), set = (by, dir) => { S.libSort = { by, dir }; Store.saveSettings(); L.render(); };
+    const L = Library, S = Store.settings, so = S.libSort || { by: 'name', dir: 1 }, n = L.trashGroups().length, set = (by, dir) => { S.libSort = { by, dir }; Store.saveSettings(); L.render(); };
     const go = (v) => { L.query = ''; $('#libSearch').value = ''; L.selecting = false; L.selected.clear(); L.view = v; L.render(); }, a = (by) => (so.by === by ? (so.dir > 0 ? '✓ ' : '✓ (invertida) ') : '');
     menu(b, [{ label: a('name') + 'Ordenar por nome', icon: 'text', run: () => set('name', so.by === 'name' ? -so.dir : 1) }, { label: a('date') + 'Ordenar por data', icon: 'clock', run: () => set('date', so.by === 'date' ? -so.dir : 1) }, '-',
       { label: 'Selecionar', icon: 'checkSq', run: () => { L.selecting = true; L.selected.clear(); this.paint(); } }, '-',
@@ -74,7 +74,7 @@ const Shelf = {
       const pn = el('section', { class: 'shf-pn', 'aria-label': t.f ? t.f.name : 'Sem pasta' }, tab, el('div', { class: 'shf-pb' }, ...(items.length ? items : [el('p', { class: 'shf-info' }, 'Vazia')]))); pn.style.setProperty('--n', c.n); pn.style.setProperty('--c', t.f ? t.f.color || FOLDER_COLORS[0] : '#8a8378'); c.el.append(pn); c.h += 90 + 150 * Math.ceil(Math.max(1, items.length) / c.n);
     }
     B.append(el('div', { class: 'shf-tb' + (side ? ' two' : '') }, ...C.map((c) => c.el)));
-    const rec = (L.S.recent || []).map((id) => Store.heads[id]).filter(Boolean).slice(0, 10); if (rec.length) B.append(el('h2', {}, 'Abertas por último'), el('div', { class: 'shf-rc' }, ...rec.map((h) => { const b = this.note(h, { rec: 1 }), t = el('span', { class: 'shf-rt' }, ...[...b.children].slice(1)); b.append(t); return b; })));
+    const rec = (L.S.recent || []).map((id) => Store.heads[id]).filter((h) => h && !L.hid(h)).slice(0, 10); if (rec.length) B.append(el('h2', {}, 'Abertas por último'), el('div', { class: 'shf-rc' }, ...rec.map((h) => { const b = this.note(h, { rec: 1 }), t = el('span', { class: 'shf-rt' }, ...[...b.children].slice(1)); b.append(t); return b; })));
   },
   fill(B, c) {
     const fs = c ? this.kids(c) : [], ns = this.notes(c);
@@ -83,12 +83,12 @@ const Shelf = {
     if (!fs.length && !ns.length) B.append(el('p', { class: 'shf-none' }, 'Nada aqui ainda. Toque em Novo para criar a primeira nota.'));
   },
   found(B, q) {
-    const L = Library, nq = norm(q), hits = {}, fs = L.sortItems(Store.folders.filter((f) => norm(f.name).includes(nq)), (x) => x.name, (x) => L.folderStats(x).latest);
-    const ns = L.sortItems(Object.values(Store.heads).filter((h) => { if (norm(h.title).includes(nq)) return true; const t = (h.texts || []).find((x) => norm(x[2]).includes(nq)); if (t) hits[h.id] = t; return !!t; }), (x) => x.title, (x) => x.updated);
+    const L = Library, nq = norm(q), hits = {}, fs = L.sortItems(Store.folders.filter((f) => norm(f.name).includes(nq) && !Store.folderChain(f.id).some(L.hidF)), (x) => x.name, (x) => L.folderStats(x).latest);
+    const ns = L.sortItems(Object.values(Store.heads).filter((h) => { if (L.hid(h)) return false; if (norm(h.title).includes(nq)) return true; const t = (h.texts || []).find((x) => norm(x[2]).includes(nq)); if (t) hits[h.id] = t; return !!t; }), (x) => x.title, (x) => x.updated);
     if (fs.length) B.append(this.grid(fs.map((f) => this.folder(f)))); if (ns.length) B.append(this.grid(ns.map((h) => this.note(h, { where: 1, hit: hits[h.id], q }))));
     if (!fs.length && !ns.length) B.append(el('p', { class: 'shf-none' }, `Nada encontrado para "${q}".`));
   },
-  marked(B) { const L = Library, ns = L.sortItems(Object.values(Store.heads).filter((h) => h.bm), (x) => x.title, (x) => x.updated); if (ns.length) B.append(this.grid(ns.map((h) => this.note(h, { where: 1, bm: 1 })))); else B.append(el('p', { class: 'shf-none' }, 'Nenhuma nota com página marcada.')); },
+  marked(B) { const L = Library, ns = L.sortItems(Object.values(Store.heads).filter((h) => h.bm && !L.hid(h)), (x) => x.title, (x) => x.updated); if (ns.length) B.append(this.grid(ns.map((h) => this.note(h, { where: 1, bm: 1 })))); else B.append(el('p', { class: 'shf-none' }, 'Nenhuma nota com página marcada.')); },
   trash(B) {
     const L = Library, list = L.trashGroups(), days = (at) => Math.max(0, Math.ceil((at + Store.TRASH_DAYS * 864e5 - Date.now()) / 864e5)); if (!list.length) return void B.append(el('p', { class: 'shf-none' }, 'A Lixeira está vazia.'));
     B.append(el('p', { class: 'shf-info' }, `O que você exclui fica aqui por ${Store.TRASH_DAYS} dias. Toque num item para restaurar.`), this.grid(list.map((x) => {

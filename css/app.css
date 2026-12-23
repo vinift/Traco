@@ -1930,6 +1930,14 @@ html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-t
 .rl-per{height:48px;min-width:132px;padding:0 10px;border:0;border-radius:18px;background:transparent;color:var(--text);font-size:17px;font-weight:600;cursor:pointer;white-space:nowrap}
 .rl-cl{position:relative;overflow-x:clip} /* a página vizinha fora da tela não muda a largura rolável (redesenhava tudo a cada quadro) */
 .rl-sc{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.rl-sc.sw{touch-action:pan-x pan-y;display:flex;flex-direction:column}
+.rl-hs{flex:1 0 auto;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:none;scrollbar-width:none;touch-action:pan-x pan-y} /* o período de antes, o atual e o de depois, lado a lado (js/report.js, swipe) */
+.rl-hs::-webkit-scrollbar{display:none}
+.rl-hs.go{overflow:clip}
+.rl-strip{display:flex;align-items:flex-start}
+.rl-strip>*{flex:0 0 100%;min-width:0}
+.rl-pg{height:0;pointer-events:none} /* sem altura: o vizinho mais comprido não estica a página atual */
+.rl-pg *{transition:none!important;animation:none!important}
 .rl-mv{padding:24px var(--pr) max(40px,var(--sab,0px)) var(--px)}
 .rl-mv.q,.rl-gh{will-change:transform} /* trocando de página (Slide, today.js): barras já no tamanho certo */
 .rl-mv.q *{transition:none!important}

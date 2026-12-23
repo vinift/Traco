@@ -10,7 +10,10 @@ const Library = {
     $('#editor').classList.add('hidden'); $('#library').classList.remove('hidden'); if (typeof SplitView !== 'undefined') SplitView.visible(false); this.render(); Drive.refreshStatus();
   },
   get S() { return Store.settings; },
-  children(fid) { return Store.folders.filter((f) => (f.parentId || null) === (fid || null)); },
+  /* v2.38.1: a pasta "Testes do Claude" (ou qualquer uma com f.hid) existe, entra no backup e abre por código (App.openNote, Library.openFolder), mas não aparece em lugar nenhum do app */
+  hidF: (f) => !!f && (f.hid === 1 || /^[^\p{L}\p{N}]*testes do claude\s*$/iu.test(f.name || '')),
+  hid(h) { return !!h && !!h.folderId && Store.folderChain(h.folderId).some(this.hidF); },
+  children(fid) { return Store.folders.filter((f) => (f.parentId || null) === (fid || null) && !this.hidF(f)); },
   descendants(fid) { const out = [], walk = (id) => { for (const c of this.children(id)) { out.push(c); walk(c.id); } }; walk(fid); return out; },
   /* v0.34: estatísticas de TODAS as pastas numa passada só (antes cada pasta varria todas as notas, e a ordenação por data
      chamava isso a cada comparação: ~45% do tempo de desenhar a biblioteca). Vale até o fim da tarefa atual (microtask). */
@@ -127,8 +130,8 @@ const Library = {
     for (const [id, x] of Object.entries(T.folders)) G(x).folders.push({ id, ...x }); for (const [id, x] of Object.entries(T.notes)) G(x).notes.push({ id, ...x });
     for (const [g, it] of Object.entries(groups).sort((a, b) => b[1].at - a[1].at)) {
       const inF = new Set(it.folders.map((f) => f.id)), nN = it.notes.length, nS = it.folders.length - 1;
-      for (const f of it.folders) if (!inF.has(f.folder.parentId)) out.push({ g, at: f.at, folder: f.folder, name: f.folder.name, sub: [nN ? `${nN} nota(s)` : 'pasta vazia', nS > 0 ? `${nS} subpasta(s)` : null].filter(Boolean).join(' · ') });
-      for (const n of it.notes) if (!inF.has(n.head.folderId)) out.push({ g, at: n.at, head: n.head, name: n.head.title, sub: n.head.pages === 1 ? '1 página' : `${n.head.pages} páginas` });
+      for (const f of it.folders) if (!inF.has(f.folder.parentId) && !this.hidF(f.folder)) out.push({ g, at: f.at, folder: f.folder, name: f.folder.name, sub: [nN ? `${nN} nota(s)` : 'pasta vazia', nS > 0 ? `${nS} subpasta(s)` : null].filter(Boolean).join(' · ') });
+      for (const n of it.notes) if (!inF.has(n.head.folderId) && !this.hid(n.head)) out.push({ g, at: n.at, head: n.head, name: n.head.title, sub: n.head.pages === 1 ? '1 página' : `${n.head.pages} páginas` });
     }
     return out;
   },

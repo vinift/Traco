@@ -32,7 +32,7 @@ Este arquivo é o caderno de bordo: só o essencial. O detalhe de cada parte fic
 - Ele **não quer** suíte de testes no repositório (o kit `.claude/skills/testar` é apoio, não suíte; os scripts ficam no scratchpad).
 - Use `vinift` em URLs de exemplo. **Repositório PÚBLICO:** nada de IP, porta, ids de aparelho/sessão ou dados do usuário em arquivos commitados.
 - Nunca apague arquivos que só existem no repositório (ex.: `.well-known/assetlinks.json`). Exceção: lixo comprovadamente seu.
-- **As notas do usuário são reais:** em testes no tablet, só numa pasta própria ("🧪 Testes do Claude"); nunca editar/mover/apagar notas dele nem mexer no backup do Drive sem ele pedir.
+- **As notas do usuário são reais:** em testes no tablet, só numa pasta própria ("🧪 Testes do Claude"; desde a v2.38.1 ela é invisível no app a pedido dele: manter o nome, criar e abrir as notas por código, sem marcar matéria nela); nunca editar/mover/apagar notas dele nem mexer no backup do Drive sem ele pedir.
 - **Vídeos e prints dele:** ficam na raiz do Drive ("Screenshot_…", "VID_…", "Screenrecorder-…"): `search_files` com `mimeType contains 'video/'` (ou `'image/'`) e `orderBy: 'modifiedTime desc'`; `download_file_content` salva o arquivo; `ffmpeg` em quadros (tile com o tempo escrito) e leia as imagens. Também podem vir anexados na conversa.
 
 ### Decisões dele que não se desfazem (sem perguntar)

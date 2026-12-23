@@ -40,7 +40,7 @@ const PdfOpen = {
         const tree = el('div', { class: 'po-list' });
         const row = (id, label, depth) => el('button', { class: 'po-row' + (folder === id ? ' on' : ''), style: { paddingLeft: 10 + depth * 18 + 'px' }, onclick: () => { folder = id; render(); } }, iconEl(id ? 'folder' : 'home'), el('span', {}, label));
         tree.append(row(null, 'Início (sem pasta)', 0));
-        const walk = (pid, d) => { for (const f of Store.folders.filter((x) => (x.parentId || null) === pid && !x.deleted).sort((a, b) => a.name.localeCompare(b.name))) { tree.append(row(f.id, f.name, d)); walk(f.id, d + 1); } };
+        const walk = (pid, d) => { for (const f of Store.folders.filter((x) => (x.parentId || null) === pid && !x.deleted && !Library.hidF(x)).sort((a, b) => a.name.localeCompare(b.name))) { tree.append(row(f.id, f.name, d)); walk(f.id, d + 1); } };
         walk(null, 1);
         const addF = el('button', { class: 'btn ghost', onclick: async () => { const n = await askText('Nova pasta' + (folder ? ' dentro de "' + ((Store.folders.find((f) => f.id === folder) || {}).name || '') + '"' : ''), ''); if (!n) return; const f = { id: uid(), name: n, parentId: folder, color: FOLDER_COLORS[Store.folders.length % FOLDER_COLORS.length], created: Date.now() }; Store.folders.push(f); await Store.saveFolders(); Drive.schedule(); folder = f.id; render(); } }, '+ Nova pasta aqui');
         box.append(el('label', { class: 'lbl-sm' }, 'Nome da nota'), name, el('label', { class: 'lbl-sm' }, 'Pasta'), tree, addF);
@@ -49,7 +49,7 @@ const PdfOpen = {
         const list = el('div', { class: 'po-list' });
         const fill = () => {
           list.innerHTML = ''; const nq = q.trim().toLowerCase();
-          const heads = Object.values(Store.heads).filter((h) => !h.deleted && h.mode !== 'infinite' && (!nq || (h.title || '').toLowerCase().includes(nq))).sort((a, b) => b.updated - a.updated).slice(0, 80);
+          const heads = Object.values(Store.heads).filter((h) => !h.deleted && !Library.hid(h) && h.mode !== 'infinite' && (!nq || (h.title || '').toLowerCase().includes(nq))).sort((a, b) => b.updated - a.updated).slice(0, 80);
           for (const h of heads) { const fname = h.folderId ? (Store.folders.find((f) => f.id === h.folderId) || {}).name : ''; const b = el('button', { class: 'po-row' + (target === h.id ? ' on' : '') }, iconEl('file'), el('span', {}, h.title || 'Sem título'), el('small', {}, (fname ? fname + ' · ' : '') + (h.pages || 0) + ' pág.')); b.onclick = () => { target = h.id; [...list.children].forEach((x) => x.classList.toggle('on', x === b)); }; list.append(b); }
           if (!heads.length) list.append(el('p', { class: 'lbl-sm' }, 'Nenhuma nota encontrada.'));
         };

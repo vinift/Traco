@@ -201,7 +201,7 @@ const Today = {
 
   /* ---------- parte de baixo: continuar, pastas, nova nota ---------- */
   bottom() {
-    const B = this.E.bot, id = (Store.settings.recent || []).find((x) => Store.heads[x]), h = id && Store.heads[id], key = h ? id + '|' + (h.updated || 0) + '|' + h.title : ''; let c = B._cont; if (!c || B._ck !== key) { B._ck = key; c = B._cont = h ? this.cont(id, h) : null; }
+    const B = this.E.bot, id = (Store.settings.recent || []).find((x) => Store.heads[x] && !Library.hid(Store.heads[x])), h = id && Store.heads[id], key = h ? id + '|' + (h.updated || 0) + '|' + h.title : ''; let c = B._cont; if (!c || B._ck !== key) { B._ck = key; c = B._cont = h ? this.cont(id, h) : null; }
     const last = (f) => Library.folderStats(f).latest || 0, F = Library.children(null).sort((a, b) => last(b) - last(a)).slice(0, 3).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true })); /* as 3 usadas por último; todas ficam em Pastas */
     B.innerHTML = ''; if (c) B.append(c);
     for (const f of F) { const t = el('button', { class: 'td-tile td-p', onclick: () => this.grow(t, () => Library.openFolder(f.id)) }, el('span', { class: 'td-fi', html: folderSvg(f.color || FOLDER_COLORS[0]) }), el('span', { class: 'td-tn' }, f.name)); B.append(t); }
@@ -227,28 +227,19 @@ const Today = {
 };
 
 /* v2.37.1: troca de página lado a lado (Relatório e IA): a que sai (cópia parada, .rl-gh) e a que entra andam juntas, só com transform.
-   begin() ANTES de repintar; depois run(). No arrasto: begin, follow a cada movimento e run ao soltar (back = desistiu; undo repinta a de antes).
-   n = 1 entra pela direita, -1 pela esquerda; x em px da tela. */
+   begin() ANTES de repintar; depois run(). n = 1 entra pela direita, -1 pela esquerda. O arrasto do Relatório não passa por aqui: é rolagem nativa (Report.swipe). */
 const Slide = {
   s: null,
-  begin(mv, top, undo) {
+  begin(mv, top) {
     this.end(); const sc = mv.closest('.rl-sc'), y = sc.scrollTop; if (Today.calm() || !mv.offsetWidth) { if (top != null) sc.scrollTop = top; return false; }
-    const g = mv.cloneNode(true); g.classList.add('rl-gh'); g.setAttribute('aria-hidden', 'true'); g.inert = true; mv.parentNode.append(g); mv.classList.add('q'); if (top != null) sc.scrollTop = top; this.s = { mv, sc, g, y, undo, a: [] }; this.fix(); return true;
+    const g = mv.cloneNode(true); g.classList.add('rl-gh'); g.setAttribute('aria-hidden', 'true'); g.inert = true; mv.parentNode.append(g); mv.classList.add('q'); if (top != null) sc.scrollTop = top; this.s = { mv, sc, g, y, a: [] }; this.fix(); return true;
   },
   /* a rolagem mudou depois do begin: a cópia continua na altura em que estava */
   fix() { const s = this.s; if (s) s.g.style.top = s.sc.scrollTop - s.y + 'px'; },
-  at: (pc, x) => `translate3d(calc(${pc}% + ${x}px),0,0)`,
-  place(n, x) { const s = this.s; if (!s) return; n = Math.sign(n); x = Math.round(x * devicePixelRatio) / devicePixelRatio / uiScale(); s.g.style.transform = this.at(0, x); s.mv.style.transform = this.at(n * 100, x); },
-  /* v2.37.2: persegue o dedo a cada quadro (atraso de ~25 ms): no arrasto lento os pontos do toque chegam aos saltos e a página andava aos saltos junto */
-  follow(n, x) {
-    const s = this.s; if (!s) return; s.tx = x; if (s.raf) return; let t = 0;
-    const f = (now) => { if (this.s !== s) return; s.raf = 0; const dt = t ? Math.min(50, now - t) : 16; t = now; s.cx = (s.cx || 0) + (s.tx - (s.cx || 0)) * (1 - Math.exp(-dt / 25)); if (Math.abs(s.tx - s.cx) < 0.2) s.cx = s.tx; this.place(n, s.cx); if (s.cx !== s.tx) s.raf = requestAnimationFrame(f); };
-    s.raf = requestAnimationFrame(f);
-  },
-  run(n, x = 0, back) {
-    const s = this.s; if (!s) return; n = Math.sign(n); cancelAnimationFrame(s.raf); if (s.cx) x = s.cx; if (!back) s.undo = null; const W = s.sc.clientWidth || 1, k = x / uiScale(), left = back ? Math.abs(k) : W - Math.abs(k), o = { duration: x ? clamp(140 + (left / W) * 180, 160, 300) : 300, easing: x ? 'cubic-bezier(.25,.7,.3,1)' : 'cubic-bezier(.35,.1,.15,1)', fill: 'both' };
-    s.a = [s.g.animate([{ transform: this.at(0, k) }, { transform: this.at(back ? 0 : -n * 100, 0) }], o), s.mv.animate([{ transform: this.at(n * 100, k) }, { transform: this.at(back ? n * 100 : 0, 0) }], o)];
+  run(n) {
+    const s = this.s; if (!s) return; n = Math.sign(n); const o = { duration: 300, easing: 'cubic-bezier(.35,.1,.15,1)', fill: 'both' }, at = (pc) => `translate3d(${pc}%,0,0)`;
+    s.a = [s.g.animate([{ transform: at(0) }, { transform: at(-n * 100) }], o), s.mv.animate([{ transform: at(n * 100) }, { transform: at(0) }], o)];
     const fim = () => { if (this.s === s) this.end(); }; s.a[1].onfinish = fim; setTimeout(fim, o.duration + 150);
   },
-  end() { const s = this.s; if (!s) return; this.s = null; if (s.undo) s.undo(); for (const a of s.a) { a.onfinish = null; a.cancel(); } s.mv.style.transform = ''; s.g.remove(); void s.mv.offsetWidth; s.mv.classList.remove('q'); },
+  end() { const s = this.s; if (!s) return; this.s = null; for (const a of s.a) { a.onfinish = null; a.cancel(); } s.mv.style.transform = ''; s.g.remove(); void s.mv.offsetWidth; s.mv.classList.remove('q'); },
 };
