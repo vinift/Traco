@@ -16,8 +16,11 @@ Precisa do **Claude in Chrome** (sessão no computador dele: `claude --chrome` n
 ## 2. Filtros no TEC
 Banca CEBRASPE (CESPE); tipo Certo/Errado; ano 2018 em diante (2015 em diante só para PF); sem anuladas e desatualizadas; só assuntos já vistos (nomes do TEC em `log.qa`). Ordem: PF → PRF, polícias civis e penais, ABIN → demais órgãos, mais novas primeiro. Assunto com menos de 80% de acerto entra primeiro. Antes de gastar o limite do dia, compare os ids e enunciados do caderno com as exclusões (parte 4) e tire as repetidas: cerca de 1 em cada 4 questões do TEC está nas aulas (medido em 23/12/2026: 360 de 1562).
 
+Assunto já impresso com estes filtros volta quase todo repetido: peça só assuntos novos (em 23/12/2026, "Atos e Fatos Contábeis" não tinha nenhuma questão nova).
+
 ## 3. Imprimir
+Sem o Claude Code no computador (Windows antigo): ele usa só a extensão do Chrome com um pedido pronto, imprime com Ctrl+P e sobe o PDF; a conferência é feita na nuvem.
 Um caderno por matéria, em partes de até 200, com cabeçalho "Com matéria e assunto" e gabarito no fim (o app não lê sem isso). Limite do TEC: 1000 questões por dia. Nome: `Questões <Matéria> - <até qual assunto>.pdf`.
 
 ## 4. Conferir e entregar
-`node .claude/skills/tec/questoes.js conferir novo.json feitas.json ids.json` lista as repetidas por PDF, assuntos, anos e o que fugiu do filtro. Só entregue com 0 repetidas (tire do caderno e imprima de novo, ou diga quais são). Suba os PDFs para a pasta da matéria no Drive. No app: Pastas → matéria → "Do TEC (PDF)" → Do Drive. O app descarta sozinho o que já está no caderno da matéria, mas NÃO compara com as aulas que não estão nele.
+`node .claude/skills/tec/questoes.js conferir novo.json feitas.json ids.json` lista as repetidas por PDF, assuntos, anos e o que fugiu do filtro. Só entregue com 0 repetidas: `limpa.py` (mesma pasta) tira questões do PDF já impresso, sem gastar o limite. Leia as novas: o assunto do TEC é largo e traz temas ainda não estudados (vão num PDF à parte, "(depois)"). Suba os PDFs para a pasta da matéria no Drive. No app: Pastas → matéria → "Do TEC (PDF)" → Do Drive. O app descarta sozinho o que já está no caderno da matéria, mas NÃO compara com as aulas que não estão nele.

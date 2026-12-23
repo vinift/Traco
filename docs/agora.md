@@ -3,8 +3,8 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **Publicado na `main`:** v2.39.0 (23/12/2026).
-- **Em andamento:** questões do TEC para a PF (pedido de 23/12). Pronto: skill `tec`, plano e listas de exclusão no Drive dele (Traço Notas › IA). Falta só o navegador, que funciona numa sessão no computador dele (`claude --chrome`, depois `/tec`): filtrar, imprimir e subir ao Drive.
-- **Esperando dele:** abrir essa sessão no computador.
+- **Em andamento:** questões do TEC para a PF (skill `tec`; plano e listas no Drive dele, Traço Notas › IA). Ele imprime pela extensão do Chrome (o computador não roda o Claude Code) e sobe ao Drive; a nuvem confere, limpa e devolve na pasta da matéria. Contabilidade/escrituração feita em 23/12: 78 impressas, 39 repetidas, 23 prontas e 16 separadas para depois. O assunto se esgotou com esses filtros; a sobra vai para Português.
+- **Esperando dele:** o PDF de Português (conjunções).
 
 ## Aberto, sem pressa
 
