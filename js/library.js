@@ -310,7 +310,7 @@ const HomeTop = {
   /* v1.59: abre a nota do item do plano — questões → caderno da matéria; caderno de erros → o do TEC (senão a lista);
      estudo/revisão → a última nota aberta da matéria; sem certeza → lista as notas da matéria para escolher */
   notesOf(f) {
-    const S = Store.settings, rec = S.recent || [], qb = (Store.folders.find((x) => x.id === f) || {}).qNote, out = [];
+    const S = Store.settings, qb = (Store.folders.find((x) => x.id === f) || {}).qNote, out = [];
     for (const id of Object.keys(Store.heads)) { if (id === qb || id === S.tecErrNote) continue; if (subjectOfNote(id).key === f) out.push(Store.heads[id]); }
     const nm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(), fn = nm((Store.folders.find((x) => x.id === f) || {}).name);
     for (const h of out) h._same = !!fn && nm(h.title) === fn; /* v1.59.1: a nota de estudo tem o mesmo nome da pasta */
@@ -322,7 +322,7 @@ const HomeTop = {
     if (!o.f) return; /* revisão geral: qualquer nota */
     const F = Store.folders.find((x) => x.id === o.f);
     if (o.k === 'q') { const id = typeof Tec !== 'undefined' ? Tec.qbookOf(F) : null; if (id) return open(id); }
-    const list = this.notesOf(o.f), rec = S.recent || [];
+    const list = this.notesOf(o.f);
     if (list.length && list[0]._same) return open(list[0].id); /* v1.59.1: nota com o nome da matéria (não a última aberta: o PDF da aula também é aberto só para consultar) */
     if (list.length === 1) return open(list[0].id);
     if (!list.length) { toast('Nenhuma nota nesta matéria — o cronômetro já está contando.', 2600); return; }

@@ -234,7 +234,7 @@ Object.assign(Editor, {
     const rg = this.ruledFor(page);
     /* colchete embaixo de [x1, x2] × [y1, y2] (reta no meio, ponta até x2) */
     const under = (x1, x2, y1, y2, e, kind) => {
-      const s = rg && rg.s > 0 ? rg.s : (x2 - x1) * 4, hy = (y1 + y2) / 2, o = rg && rg.s > 0 ? rg.o : hy - s * 0.6, gm = this.bracketGeom(x1, x2, y1, y2, s, o), pen = Store.settings.tools.pen || {}, bs = this.brStyle(kind || 'hyphen');
+      const s = rg && rg.s > 0 ? rg.s : (x2 - x1) * 4, hy = (y1 + y2) / 2, o = rg && rg.s > 0 ? rg.o : hy - s * 0.6, gm = this.bracketGeom(x1, x2, y1, y2, s, o), pen = Store.settings.tools.pen || {};
       const sty = this.qkStyle(kind || 'hyphen'), bc = sty.b.c === 'atalho' ? e.color : sty.b.c, bw = sty.b.w === 'atalho' ? e.width : sty.b.w; /* v1.91: estilo do colchete (todas as notas ou só esta) */
       const n = { id: uid(), type: 'shape', kind: 'path', pts: gm.pts.map(r2), rr: gm.rr.map(r2), color: bc || pen.color || e.color, width: bw > 0 ? bw : pen.width || e.width, fill: null };
       if (e.dash && e.dash !== 'solid') n.dash = e.dash;
@@ -345,7 +345,7 @@ Object.assign(Editor, {
   qkPen(kind = 'hyphen') { const n = this.note, q = n && n.qkPen, K = this.QKP[kind]; return K && q && q[K[0]] ? { on: true, w: q[K[1]], br: q[K[2]], after: q[K[3]], pen: q.pen } : null; },
   setQkPen(patch) { if (!this.note) return; this.note.qkPen = { on: false, hy: null, br: null, pen: true, ...(this.note.qkPen || {}), ...patch }; this.markChanged(); },
   quickEls(kind, c, n) {
-    const o = this.quickOpt(), st = { ...Store.settings.tools.pen }, els = [], s = c.s || 40;
+    const o = this.quickOpt(), st = { ...Store.settings.tools.pen }, s = c.s || 40;
     const sty = this.qkStyle(kind); { if (sty.a.c) { st.color = sty.a.c; st.fade = null; } if (sty.a.w > 0) st.width = sty.a.w; } /* v1.91: estilo do atalho (todas as notas ou só esta) */ /* v1.41: padrão da nota (v1.52: hífen e tópico) */ /* v0.55: espessura por tipo (null = a da caneta) */ /* v0.47: cor só do atalho (null = cor da caneta); v0.53: uma por tipo */
     const lw = st.width || 2, sc = (sty.s && sty.s.c) || st.color; /* v0.47.1: cor só do sinal (ponto/hífen/parêntese) */
     if (kind === 'arrow') { /* v0.47: seta → centralizada no quadrado */
@@ -409,7 +409,7 @@ Object.assign(Editor, {
     const c = this.quickCell(p); if (!c) return false; const seq = !!this.SEQ[kind], els = this.quickEls(kind, c, seq ? this.seqNext(kind) : 0);
     const g = uid(), gr = seq && els.length > 1; for (const e of els) { e.qg = g; e.qk = kind; if (gr) e.grp = g; /* v1.83: número = um grupo só */ this.recAdd(c.page, e); } this.opCommit(); if (seq) this.setSeqNext(kind, this.seqNext(kind) + 1); if ((Store.settings.qkToc || {})[kind] && typeof Outline !== 'undefined') Outline.syncQk(this.note); /* v1.87: atalho ligado ao sumário */
     if (this.tool !== 'pen' && typeof UI !== 'undefined' && UI.setTool) UI.setTool('pen'); /* v1.76: depois do atalho, já na caneta para escrever */
-    { const sty = this.qkStyle(kind); if (sty.follow) { const st0 = Store.settings.tools.pen || {}; this.penStyle(sty.d.c, sty.d.w > 0 ? sty.d.w : (sty.a.w > 0 ? sty.a.w : 0)); } } /* v1.41/v1.91: a caneta acompanha — cor e espessura da "escrita depois" (sem espessura própria: a do atalho) */
+    { const sty = this.qkStyle(kind); if (sty.follow) { this.penStyle(sty.d.c, sty.d.w > 0 ? sty.d.w : (sty.a.w > 0 ? sty.a.w : 0)); } } /* v1.41/v1.91: a caneta acompanha — cor e espessura da "escrita depois" (sem espessura própria: a do atalho) */
     return true;
   },
   /* ===== v1.83: números do atalho como uma forma só e troca do estilo dos romanos da nota =====
@@ -506,7 +506,6 @@ Object.assign(Editor, {
     if (p.suf) { S.romanSufSize = cl(p.sufK, 10, 250); if (p.sg != null) S.romanSufGap = cl(p.sg, 0, 400); } if (p.align) S.seqAlign = p.align; Store.saveSettings();
     this.setQkPart('roman', 'a', 'c', p.color || null); this.setQkPart('roman', 'a', 'w', p.lw > 0 ? p.lw : null); this.setQkPart('roman', 's', 'c', p.sc && p.sc !== p.color ? p.sc : null);
   },
-  romanLearnAsk(after) { return this.qkLearnAsk('roman', after); },
 
   /* v2.12.0: recuperar o padrão dos OUTROS atalhos (hífen, bolinha, seta, caixa, número, letra) — mesma ideia do romano: lê os atalhos
      já colocados nesta nota (e.qk), mede pelo quadrado da pauta e agrupa os iguais. Número e letra: o texto é achado comparando os

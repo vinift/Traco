@@ -106,10 +106,8 @@ const ICONS = {
   filterX: '<path d="M3 4h18l-7 8.5V19l-4 2v-8.5Z"/><path d="m16 16 5 5"/><path d="m21 16-5 5"/>',
   listPlus: '<path d="M4 6h12"/><path d="M4 12h12"/><path d="M4 18h7"/><path d="M18 15v6"/><path d="M15 18h6"/>',
   dup: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/><path d="M14.5 11.5v6"/><path d="M11.5 14.5h6"/>',
-  belowDraft: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 11h16" stroke-dasharray="2 2"/><path d="M8 14.5h8"/><path d="M8 17.5h5"/>',
   bug: '<rect x="8" y="7" width="8" height="12" rx="4"/><path d="M12 7V4"/><path d="M8 11H4"/><path d="M16 11h4"/><path d="M8 15H4"/><path d="M16 15h4"/><path d="m9 5-1.5-1.5"/><path d="m15 5 1.5-1.5"/>',
   noColor: '<circle cx="12" cy="12" r="8"/><path d="m6.5 17.5 11-11"/>',
-  reorg: '<path d="M4 6h9"/><path d="M4 12h9"/><path d="M4 18h9"/><path d="M18 4v16"/><path d="m15 7 3-3 3 3"/><path d="m15 17 3 3 3-3"/>',
   sideDraft: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16" stroke-dasharray="2 2"/><path d="M15 9h3"/><path d="M15 12.5h3"/><path d="M15 16h2"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   plug: '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
@@ -118,7 +116,7 @@ const ICONS = {
   spaceIns: '<path d="M3 4h18M3 20h18"/><path d="M12 8v8M9 13l3 3 3-3"/>', /* v1.76: abrir espaço */
   cellTitle: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="3" y="3" width="18" height="6" fill="currentColor" opacity=".35"/><path d="M3 9.5h18" stroke-width="3"/><path d="M3 15h18M9 9v12M15 9v12"/>', /* v2.6: célula de título */
   cellDel: '<path d="M3 3h18v18H3z" stroke-dasharray="3 3"/><path d="M9 9l6 6M15 9l-6 6"/>', /* v2.6: remover célula */
-  cellEdit: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><rect x="9" y="9" width="6" height="6" fill="currentColor"/>', /* v1.5: editar células (célula marcada) */
+  /* v1.5: editar células (célula marcada) */
   tableSet: '<rect x="2" y="3" width="14" height="12" rx="1.5"/><path d="M2 7h14M2 11h14M7 3v12M11.5 3v12"/><circle cx="18.5" cy="18.5" r="2.2"/><path d="M18.5 14.5v1.3M18.5 21.2v1.3M14.5 18.5h1.3M21.2 18.5h1.3M15.7 15.7l.9.9M20.4 20.4l.9.9M15.7 21.3l.9-.9M20.4 16.6l.9-.9"/>', /* v1.5: ajustes da tabela (tabela + engrenagem) */
   line: '<path d="M5 19 19 5"/>',
   arrow: '<path d="M5 19 19 5M9 5h10v10"/>',
@@ -133,7 +131,6 @@ const ICONS = {
   refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
   group: '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 2.5"/><rect x="6.5" y="6.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/>',
   ungroup: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M14 4h6v6M4 14v6h6" stroke-dasharray="2 2"/>',
-  shuffle: '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/>',
   arrowLeft: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
   pages: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   addPage: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>',
@@ -156,7 +153,6 @@ const ICONS = {
   ocr: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 16l2.5-8L13 16M9 13h3M15 9h3M15 13h3"/>',
   align: '<path d="M3 6c4-2 8 2 12 0M3 12h18M3 18h14"/><path d="m18 4 3 2-3 2"/>',
   table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M9 4v16M15 4v16"/>',
-  folderFill: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   sparkle: '<path d="M12 3.5l1.6 4.4 4.4 1.6-4.4 1.6L12 15.5l-1.6-4.4L6 9.5l4.4-1.6z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/><path d="M5.5 15.5l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z"/>',
@@ -167,7 +163,6 @@ const ICONS = {
   timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.6M9.5 2.5h5M12 2.5V6M18.4 6.6l1.3-1.3"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   fill: '<path d="M19 11 11 3 3.5 10.5a2 2 0 0 0 0 2.8l5.2 5.2a2 2 0 0 0 2.8 0Z"/><path d="M5 2l3 3"/><path d="M2 13h17"/><path d="M21 16.5s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3Z"/>', /* v1.84: balde (preenchimento) */
-  sortUp: '<path d="M12 19V5M5 12l7-7 7 7"/>', sortDown: '<path d="M12 5v14M5 12l7 7 7-7"/>',
   sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
   external: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   library: '<path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/>',

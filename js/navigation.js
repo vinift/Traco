@@ -77,7 +77,6 @@ Object.assign(Editor, {
     this.cam.z = z; this.cam.x = o.x + p.w / 2 - this.W / (2 * z); this.cam.y = o.y + p.h / 2 - this.H / (2 * z); this.clampCam(); this.requestRender();
   },
 });
-const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8, 12, 16];
 
 /* ===== Botão/gesto "voltar" do Android dentro do app =====
    Mantém uma entrada extra no histórico: cada "voltar" do sistema cai aqui, fecha a camada de cima
@@ -133,7 +132,7 @@ const Nav = {
       if (Editor.editingId) { Editor.commitText(); Editor.requestRender(); return true; }
       if (UI.panelOpen) { UI.closePanel(); return true; }
       if (Editor._qk) { Editor.closeQuick(); return true; } /* v2.36: atalhos rápidos */
-      if (Editor.sel) { Editor.sel = null; Editor.updateSelBar && Editor.updateSelBar(); Editor.requestRender(); return true; }
+      if (Editor.sel) { Editor.sel = null; Editor.requestRender(); return true; }
       App.closeNote(); return true;
     }
     const L = Library;
@@ -275,7 +274,7 @@ const Palm = {
      (o gesto anda tudo, sem perder o começo) e os próximos eventos passam. Parado (palma apoiada) continua ignorado. */
   BURST_MS: 150, okDown: new Set(), okT: -1e9, /* v1.46.13: dedos "ok" encostados agora e a hora do último */
   PROMOTE: false, /* v1.46.10: "arrastou = dedo" desligado (a palma escorregando mexia a tela); toque na zona da mão fica barrado como até a v1.45.7 */
-  HOLD_PX: 22, HOLD_LONG: 70, LONG_MS: 30000, hold: new Map(), pass: new Set(), /* v1.46.8: zona longa (até 30 s do último contato) só vira dedo com 70 px de arrasto */
+  HOLD_PX: 22, HOLD_LONG: 70, hold: new Map(), pass: new Set(), /* v1.46.8: zona longa (até 30 s do último contato) só vira dedo com 70 px de arrasto */
   promote(id, hd) {
     this.hold.delete(id); this.pass.add(id);
     if (typeof BugRec !== 'undefined') BugRec.push('tch', { why: 'zona→dedo' });

@@ -1,5 +1,5 @@
 /* Service worker: deixa o app funcionando offline */
-const VERSION = 'traco-v2.40.8';
+const VERSION = 'traco-v2.40.9';
 /* backup em segundo plano: o mesmo código do app, rodando sem tela */
 self.window = self;
 self.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, createElement: () => ({ getContext: () => ({}) }), visibilityState: 'hidden' };
@@ -7,8 +7,17 @@ try { importScripts('js/util.js', 'js/store.js', 'js/drive.js', 'js/bg-sync.js')
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/util.js', 'js/native.js', 'js/store.js', 'js/geom.js', 'js/render.js', 'js/pdf.js', 'js/tpl-import.js', 'js/drive.js', 'js/localbak.js', 'js/editor.js', 'js/toolbar.js', 'js/tables.js', 'js/align.js', 'js/tiles.js', 'js/natpage.js', 'js/navigation.js', 'js/richtext.js', 'js/crop.js', 'js/shapeedit.js', 'js/bucket.js', 'js/colorpicker.js', 'js/fade.js', 'js/ui.js', 'js/ocr.js', 'js/spell.js', 'js/beautify.js', 'js/library.js', 'js/today.js', 'js/shelf.js', 'js/tidy.js', 'js/plugins.js', 'js/workspace.js', 'js/autotoc.js', 'js/split.js', 'js/timer.js', 'js/studyreport.js', 'js/report.js', 'js/studyplan.js', 'js/planui.js', 'js/tec.js', 'js/estr.js', 'js/revplan.js', 'js/revui.js', 'js/pfoco.js', 'js/ai.js', 'js/cards.js', 'js/coach.js', 'js/aitools.js', 'js/aihub.js', 'js/pdfopen.js', 'js/notemenu.js', 'js/pane.js', 'js/conf.js', 'js/tecui.js', 'js/quick.js', 'js/bugreport.js', 'js/palmcal.js', 'js/bg-sync.js', 'js/app.js', 'vendor/palavras-pt.txt', 'vendor/palavras-en.txt',
   'vendor/pdf.min.mjs', 'vendor/pdf-lib.min.js', 'vendor/pdf.worker.min.mjs', 'icons/icon-192.png', 'icons/icon-512.png', 'privacidade.html'];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== 'traco-fonts' && k !== 'traco-inbox' && k !== 'traco-recent-pdf').map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+/* v2.40.9: guarda cada arquivo com o MESMO endereço que a página pede (?v=) e confirmando com o servidor: sem isso o cache do navegador podia
+   entregar o arquivo da versão anterior (vale 10 min no GitHub Pages) e misturar versões quando saíam duas seguidas */
+const V = VERSION.slice(7), PIN = /\/(vendor|icons)\//;
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(/^(js|css)\//.test(f) ? f + '?v=' + V : f, { cache: 'no-cache' })))).then(() => self.skipWaiting())); });
+self.addEventListener('activate', (e) => { e.waitUntil((async () => {
+  const c = await caches.open(VERSION);
+  for (const k of await caches.keys()) { if (k === VERSION || k === 'traco-fonts' || k === 'traco-inbox' || k === 'traco-recent-pdf') continue;
+    try { const o = await caches.open(k); for (const q of await o.keys()) if (/\/vendor\/palavras/.test(q.url) && !(await c.match(q))) await c.put(q, await o.match(q)); } catch (_) {} /* v2.40.9: o dicionário (5 MB) passa para a versão nova em vez de baixar de novo */
+    await caches.delete(k); }
+  await self.clients.claim();
+})()); });
 /* v0.24: notificações do cronômetro — tocar abre o app; Pausar/Continuar/Iniciar foco são repassados para a página */
 self.addEventListener('notificationclick', (e) => {
   const act = e.action || 'open', d = e.notification.data || {}; if (!d.timer) return;
@@ -45,7 +54,18 @@ self.addEventListener('fetch', (e) => {
   /* v1.90.2: relato "o app não abre" no acesso pessoal do celular: com internet lenta (não ausente) o fetch ficava pendurado
      e o app parava na tela de abertura. Agora, se a rede não responde em 2 s e há a MESMA versão do arquivo guardada
      (mesmo endereço, com o ?v=), usa a guardada; a da rede atualiza o cache quando chegar. Página inicial: qualquer cópia. */
-  const nav = e.request.mode === 'navigate', net = fetch(new Request(e.request, { cache: 'no-cache' })).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); } return r; });
+  const nav = e.request.mode === 'navigate';
+  /* v2.40.9: arquivo desta versão já guardado → entrega na hora, sem esperar a rede (antes cada um dos ~60 esperava a resposta do servidor, até 2 s com
+     internet ruim). Confere depois de abrir e só regrava se mudou. */
+  if (!nav && (u.searchParams.get('v') === V || PIN.test(u.pathname))) {
+    e.respondWith((async () => {
+      const c = await caches.open(VERSION), hit = await c.match(e.request);
+      if (hit) { e.waitUntil(new Promise((r) => setTimeout(r, 6000)).then(() => fetch(new Request(e.request, { cache: 'no-cache' }))).then((r) => { if (r.ok && r.headers.get('etag') !== hit.headers.get('etag')) return c.put(e.request, r); }).catch(() => {})); return hit; }
+      try { const r = await fetch(new Request(e.request, { cache: 'no-cache' })); if (r.ok) { c.put(e.request, r.clone()).catch(() => {}); return r; } return (await caches.match(e.request, { ignoreSearch: true })) || r; }
+      catch (_) { return (await caches.match(e.request, { ignoreSearch: true })) || Response.error(); }
+    })()); return;
+  }
+  const net = fetch(new Request(e.request, { cache: 'no-cache' })).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); } return r; });
   const fallback = () => caches.match(e.request, { ignoreSearch: true }).then((r) => r || (nav ? caches.match('index.html') : Response.error()));
   /* v2.12.2: durante a publicação do site o servidor responde 404 por alguns minutos para arquivos novos; aceitar essa resposta fazia o
      app abrir sem um script ("Plugins/Store is not defined"). Resposta de erro → qualquer cópia guardada do arquivo; script nunca vira index.html */
@@ -53,6 +73,6 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const hit = nav ? await fallback() : (await caches.match(e.request)) || (await caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true }))); /* cache desta versão do sw = mesma versão dos arquivos */
     if (!hit) return netOk.catch(fallback);
-    return Promise.race([netOk.catch(() => hit), new Promise((res) => setTimeout(() => res(hit), 2000))]);
+    return Promise.race([netOk.catch(() => hit), new Promise((res) => setTimeout(() => res(hit), nav ? 1200 : 2000))]);
   })());
 });

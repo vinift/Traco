@@ -57,7 +57,7 @@ const StudyReport = {
   /* v1.13.3: meta de questões compacta, na mesma linha das metas de estudo (Visão geral): um valor para cada matéria
      estudada no dia + "Por matéria" abre uma janelinha com um campo por matéria (vazio = igual, 0 = sem meta) */
   qGoalEl(render) {
-    const S = Store.settings, G = (S.qGoal = S.qGoal || {}), T = StudyTimer;
+    const S = Store.settings, G = (S.qGoal = S.qGoal || {});
     const each = el('input', { type: 'number', min: 0, max: 600, step: 5, value: G.each > 0 ? G.each : '', placeholder: '—', class: 'sr-goalin', onchange: () => { const v = Math.round(+each.value || 0); G.each = v > 0 ? clamp(v, 1, 600) : 0; Store.saveSettings(); render(); } });
     const subs = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), nOwn = Object.keys(G.subj || {}).length;
     const btn = el('button', { class: 'btn ghost rp-qsub', onclick: () => {

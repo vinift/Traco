@@ -61,7 +61,7 @@ const Editor = {
     // atalhos dos botões da caneta (capturados antes de tudo)
     for (const t of ['pointerdown', 'pointermove', 'pointerup']) window.addEventListener(t, (e) => this.penButtons(e), true);
     window.addEventListener('contextmenu', (e) => { if (e.pointerType === 'pen' && (this.note || PenCapture.active)) { e.preventDefault(); this.firePenSig('pen:ctx'); } }, true);
-    this.saveDebounced = debounce(() => this.saveNow(), 900);
+    this.saveDebounced = debounce(() => this.saveNow().then(() => { this._sf = 0; }, (e) => this.saveFail(e)), 900);
     this.thumbDebounced = debounce(() => this.updateThumb(), 8000);
     this.viewDebounced = debounce(() => this.saveView(), 1500);
     this.ocrDebounced = debounce(() => OCR.scheduleNote(this.note), 12000);
@@ -128,6 +128,8 @@ const Editor = {
     this._chgN = (this._chgN || 0) + 1; /* v1.42.13: invalida caches por página (palavras do wordsOf) */
     this.note.updated = Date.now(); this.saveDebounced(); this.thumbDebounced(); this.ocrDebounced(); this.updateUndoBtns();
   },
+  /* v2.40.9: não gravou (banco indisponível, tablet sem espaço): avisa e tenta de novo; antes falhava calado e o traço sumia ao reabrir */
+  saveFail(e) { const n = (this._sf = (this._sf || 0) + 1); if (n === 1 || n % 6 === 0) { logError(e, 'salvar nota'); toast('Não consegui salvar a nota agora. Vou tentar de novo; não feche o app.', 5000); } setTimeout(() => { if (this.note) this.saveDebounced(); }, Math.min(30000, 3000 * n)); },
   async saveNow() {
     if (!this.note) return; this.saveDebounced.cancel();
     this.note.view = { ...this.cam }; this.note.title = $('#noteTitle').value.trim() || 'Nota sem título';
@@ -336,7 +338,6 @@ const Editor = {
       for (const e of page.elements) if (this.sel.ids.has(e.id) || (att && att.has(e.id))) drawElement(ctx, e);
       ctx.restore();
     }
-    const a = this.action;
     /* v0.23: a tinta ao vivo (tela rápida ou camada de prévia) só some quando os blocos já mostram o traço inteiro — antes sumia um quadro antes (ou vários, se a área precisava ser redesenhada) e a tela piscava */
     const drawing = this.action && this.action.kind === 'draw';
     if (!drawing && (this._inkHide || this._liveClear || this._natPend) && (allDone || performance.now() - (this._liveT || 0) > 600)) {
@@ -363,7 +364,7 @@ const Editor = {
   selElements() { if (!this.sel) return []; const p = this.pageById(this.sel.pageId); return p ? p.elements.filter((e) => this.sel.ids.has(e.id)) : []; },
   selScreenBox() {
     const els = this.selElements(); if (!els.length) return null;
-    const t = this.selTf, b = t && t.node ? elBBox(t.node) : bboxUnion(els), pi = this.pageIdx(this.pageById(this.sel.pageId)), o = this.layout[pi];
+    const t = this.selTf, b = t && t.node ? elBBox(t.node) : bboxUnion(els), pi = this.pageIdx(this.pageById(this.sel.pageId)), o = this.layout[pi]; if (!b || !o) return null;
     let x1 = b.x, y1 = b.y, x2 = b.x + b.w, y2 = b.y + b.h;
     if (t && t.rot == null) { const f = (x, y) => [t.ox + (x - t.ox) * t.sx + t.dx, t.oy + (y - t.oy) * t.sy + t.dy]; [x1, y1] = f(x1, y1); [x2, y2] = f(x2, y2); }
     const a = this.toScreen(x1 + o.x, y1 + o.y), c = this.toScreen(x2 + o.x, y2 + o.y);
@@ -1195,7 +1196,7 @@ const Editor = {
   /* --- Tabela --- */
   startTable(base, w) {
     const pi = this.pageIndexAt(w.x, w.y, this.note.mode === 'infinite'); if (pi < 0) return;
-    const st = Store.settings.tools.table, l = this.local(pi, w.x, w.y);
+    const l = this.local(pi, w.x, w.y);
     this.action = { ...base, kind: 'table', pi, l0: l, el: null };
   },
   tableFrom(st, x1, y1, x2, y2) { const { _w, _h, ...sp } = Tables.spec(st); return Tables.up({ id: uid(), type: 'table', x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1), ...sp }); }, /* v1.44: estrutura do painel ou modelo salvo */

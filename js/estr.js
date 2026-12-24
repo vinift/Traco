@@ -77,7 +77,7 @@ const Estr = {
   /* v1.80.2: fim da linha (x + largura do último pedaço) */
   rx(L) { const s = L[3][L[3].length - 1]; return s ? s[1] + s[2] : 0; },
   parse(pages, { name = '', mat = '' } = {}) {
-    const pm = {}, blocks = { com: [], list: [], gab: [] }; let mode = null, B = null, topic = '', hl = null;
+    const pm = {}, blocks = { com: [], list: [], gab: [] }; let B = null, topic = '', hl = null;
     const rect = (pg, L, k0 = 0, k1) => { const [t, y, h, segs] = L, at = (i) => { let sg = segs[0]; for (const s of segs) if (s[0] <= i) sg = s; const f = Math.min(1, Math.max(0, (i - sg[0]) / Math.max(1, sg[3]))); return sg[1] + sg[2] * f; }; const x1 = at(k0), x2 = at(k1 == null ? t.length : k1); return [pg, Math.round(x1 * 10) / 10, Math.round(y * 10) / 10, Math.round((x2 - x1) * 10) / 10, Math.round(h * 10) / 10]; };
     for (const { pg, lines, h: PH } of pages) {
       const H = PH || Math.max(1100, ...lines.map((L) => L[1] + L[2])), M = pm[pg] = { hb: 0, ft: H };
@@ -93,9 +93,9 @@ const Estr = {
       for (let li = 0, skip = false; li < lines.length; li++) { const L = lines[li]; if (skip) { skip = false; continue; }
         const t = L[0].trim(); if (!t || L[2] < 2 || L[1] < M.hb || L[1] >= M.ft) continue;
         if (this.isHdr(L)) { const k = this.kind(t);
-          if (k) { M.hx = L[1] + L[2]; hl = [pg, L[1] + L[2]]; mode = k; topic = ''; B = { k, qs: [], pre: null, rows: [], pg }; blocks[k].push(B); continue; }
+          if (k) { M.hx = L[1] + L[2]; hl = [pg, L[1] + L[2]]; topic = ''; B = { k, qs: [], pre: null, rows: [], pg }; blocks[k].push(B); continue; }
           if (hl && hl[0] === pg && L[1] - hl[1] < 20) { M.hx = hl[1] = L[1] + L[2]; continue; } /* v1.80.1: 2ª linha do título ("… – CEBRASPE") */
-          if (!B || B.k === 'gab') { M.hx = L[1] + L[2]; mode = null; topic = ''; B = null; continue; } /* capítulo de teoria */
+          if (!B || B.k === 'gab') { M.hx = L[1] + L[2]; topic = ''; B = null; continue; } /* capítulo de teoria */
         } /* letra grande dentro das questões (tabela no comentário): texto comum */
         if (!B) continue;
         if (L[2] >= 21 && L[2] < 25) { M.hx = L[1] + L[2]; topic = t; if (B.k === 'gab') B.rows.push({ sub: t }); B.pre = null; continue; } /* subtítulo do tema */

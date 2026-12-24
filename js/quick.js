@@ -125,7 +125,7 @@ const QuickUI = {
   /* ----- abas ----- */
   nextRow() {
     const E = Editor, k = this.k(), seq = E.SEQ[k], on = !!seq && this.tab() === 'size'; this.next.innerHTML = ''; this.next.classList.toggle('hidden', !on); if (!on) return; const n = E.seqNext(k), go = (v) => { E.setSeqNext(k, v); this.placed(); };
-    this.next.append(el('span', {}, 'Próximo'), n > 1 ? el('button', { class: 'td-p', onclick: () => { go(1); Today.snack('Contagem recomeçada', () => { E.setSeqNext(k, n); this.placed(); }); } }, 'Recomeçar') : null || '', Pane.btn('minus', 'Anterior', () => go(n - 1)), el('b', {}, E.seqStr(k, n)), Pane.btn('plus', 'Seguinte', () => go(n + 1)));
+    this.next.append(el('span', {}, 'Próximo'), n > 1 ? el('button', { class: 'td-p', onclick: () => { go(1); Today.snack('Contagem recomeçada', () => { E.setSeqNext(k, n); this.placed(); }); } }, 'Recomeçar') : '', Pane.btn('minus', 'Anterior', () => go(n - 1)), el('b', {}, E.seqStr(k, n)), Pane.btn('plus', 'Seguinte', () => go(n + 1)));
   },
   render(keep) {
     if (!this.live()) return; const E = Editor, S = this.S(), k = this.k(), tab = this.tab(), seq = !!E.SEQ[k], b = this.body, sc = b.scrollTop, sx = keep ? [...b.querySelectorAll('.qu-cl,.qu-ws,.qu-sg')].map((x) => x.scrollLeft) : null, kd = S.hyphenDrop ?? 10; this.rows = []; this.keys = [];

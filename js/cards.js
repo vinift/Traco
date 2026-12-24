@@ -76,7 +76,7 @@ const Cards = {
   quotaLeft(sb) {
     const now = Date.now(), t0 = this.d0(now); let it = []; try { it = ((typeof StudyPlan !== 'undefined' && StudyPlan.dayItems0(now)) || []).filter((x) => x.k === 'v'); } catch (_) {}
     const one = sb != null && !Array.isArray(sb) ? sb : null, mine = one ? it.filter((x) => x.f === one) : [], sum = (L) => L.reduce((n, x) => n + (+x.min || 0), 0);
-    const min = mine.length ? sum(mine) : it.length ? sum(it) : 15, done = this.D ? this.D.list.filter((c) => (c.u || 0) >= t0 && (!mine.length || (c.sb || '~') === one)).length : 0;
+    const min = mine.length ? sum(mine) : it.length ? sum(it) : 15, done = this.D ? this.D.list.filter((c) => c.r + c.l > 0 && (c.u || 0) >= t0 && /* v2.40.9: cartão criado hoje e ainda não visto não gasta a cota */ (!mine.length || (c.sb || '~') === one)).length : 0;
     return Math.max(0, Math.floor((min * 60 * this.FC_SHARE) / this.pace()) - done);
   },
   /* v2.33.0: quantos cartões cabem no tempo de revisão daquele dia (gráfico da aba Cartões) */
@@ -378,7 +378,7 @@ const Cards = {
         { const now = Date.now(); L = L.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { if (!wait.some((x) => x.c === c)) wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco esperam o tempo */
         if (L.length) { q.push(...this.shuf(L)); curK = k; if (quiet) return true; toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
     if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && !Array.isArray(sb) && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
-    let i = 0, flip = false, ok = 0, wait = [], wt = 0; const tot = q.length, hist = [], seen = new Set(); /* wait = [{c, at}]: cartões de "Não lembrei" esperando o tempo */
+    let i = 0, flip = false, ok = 0, wait = [], wt = 0; const hist = [], seen = new Set(); /* wait = [{c, at}]: cartões de "Não lembrei" esperando o tempo */
     if (chain) { q = []; if (!nextSubj(true) && !wait.length) return toast('Nenhum flashcard ainda', 2000); } else { const now = Date.now(); q = q.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco (sessão anterior) esperam o resto do tempo */
     /* v2.33.0 (protótipo R): a pergunta sobe e continua à vista com a resposta; faixa, verso e próximos cartões na cor da matéria (não tirar) */
     let res = new Map(), spent = 0, markT = Date.now(); /* id → 1ª resposta: 1 lembrou, 0 não, 2 pulou (barra e tela do fim) */
@@ -543,6 +543,6 @@ const Cards = {
         el('div', { class: 'fc-krow' }, el('span', {}, '"Não lembrei" volta depois de'), aIn, el('span', {}, 'min'), el('small', { class: 'muted' }, 'enquanto isso, seguem os outros cartões')));
       nIn.onchange = () => { S.fcNew = clamp(Math.round(+nIn.value || 0), 0, 200); Store.saveSettings(); }; aIn.onchange = () => { S.fcAgain = clamp(Math.round(+aIn.value || 10), 1, 240); aIn.value = S.fcAgain; Store.saveSettings(); };
     };
-    paint(); sec.append(box); sec._sum = () => (AI.hasKey() ? 'Chave salva' : 'Sem chave') + (AI.balance() != null ? ' · saldo estimado ' + AI.usd(AI.balance()) : ''); return sec;
+    paint(); sec.append(box); return sec;
   },
 };

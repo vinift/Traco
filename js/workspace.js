@@ -485,9 +485,8 @@ const PdfFind = {
 const Focus = {
   on: false,
   ed() { return $('#editor'); },
-  setIcon() { const b = $('#btnFull'); if (b) { b.innerHTML = icon(this.on ? 'unfull' : 'full'); b.title = this.on ? 'Sair da tela cheia' : 'Tela cheia (esconde as barras)'; } },
   toggle(v = !this.on) {
-    this.on = v; const e = this.ed(); e.classList.toggle('immersive', v); e.classList.toggle('noglass', Store.settings.glassBars === false); /* v1.36: barras em vidro na tela cheia */ e.classList.remove('peek'); this.setIcon(); if (typeof StudyTimer !== 'undefined' && StudyTimer.placePP) requestAnimationFrame(() => StudyTimer.placePP());
+    this.on = v; const e = this.ed(); e.classList.toggle('immersive', v); e.classList.toggle('noglass', Store.settings.glassBars === false); /* v1.36: barras em vidro na tela cheia */ e.classList.remove('peek'); if (typeof StudyTimer !== 'undefined' && StudyTimer.placePP) requestAnimationFrame(() => StudyTimer.placePP());
     // v0.15.1: no app instalado (APK/PWA) a tela já é cheia pelo sistema — mexer na "tela cheia do navegador" fazia a barra de
     // horário/bateria voltar ao sair e bagunçava o layout. Só usa esse recurso quando aberto numa aba comum do Chrome.
     const inTab = window.matchMedia && matchMedia('(display-mode: browser)').matches && !Native.on; /* v1.0: o app nativo já é tela cheia */
@@ -521,7 +520,7 @@ const Focus = {
   restore() {
     this.initTopTap();
     /* v2.24.0: sem botão de tela cheia nem botão de sair; a nota abre sempre com as barras (a tela cheia entra sozinha ao escrever) */
-    this.ed().classList.toggle('noglass', Store.settings.glassBars === false); glassTone(); this.on = false; this.ed().classList.remove('immersive', 'writing'); this.setIcon();
+    this.ed().classList.toggle('noglass', Store.settings.glassBars === false); glassTone(); this.on = false; this.ed().classList.remove('immersive', 'writing');
   },
   peek(ms = 4000) { const e = this.ed(); e.classList.add('peek'); clearTimeout(this._pT); this._pT = setTimeout(() => e.classList.remove('peek'), ms); },
   /* caneta encostou: esconde as barras (se a opção estiver ligada); voltam ~1,5 s depois de parar */

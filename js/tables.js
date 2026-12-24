@@ -433,7 +433,6 @@ Object.assign(Editor, {
     const o = this._tg; if (o && tg && o.pi === tg.pi && o.id === tg.id && o.k === tg.k) return; /* mesma célula: nada muda */
     if (!o && !tg) return; this._tg = tg; this.requestRender();
   },
-  tgEnd() { if (this._tg) { this._tg = null; this.requestRender(); } },
   drawTgHi(ctx) {
     const T = this._tg, page = this.note && this.note.pages[T.pi], o = this.layout[T.pi], t = page && page.elements.find((e) => e.id === T.id), G = Tables.guide();
     if (!t || !o || !G.on) { this._tg = null; return; }
@@ -475,7 +474,6 @@ Object.assign(Editor, {
      (faixas de linhas/colunas, células, cores, mesclar — barra das células). tEdit liga pelo botão da barra ou toque (duplo, com a caneta) na tabela */
   /* v2.6: um modo só (estilo Notewise) — tabela selecionada já mostra as faixas, os "+" e as células (antes: "mover" × "editar células") */
   tableCells() { const e = this.selTable(); return e && !e.lock ? e : null; },
-  toggleTableCells() { this.tsel = null; UI.buildSelBar(); this.requestRender(); },
   /* v2.6: botãozinho no canto de cima à esquerda (fora da tabela): toque com dedo ou caneta seleciona a tabela, em qualquer ferramenta */
   tableGripDown(p) {
     if (this.readOnly || !this.note) return false; const w = this.toWorld(p.x, p.y), pi = this.pageIndexAt(w.x, w.y, true); if (pi < 0) return false;

@@ -28,7 +28,7 @@ const Align = {
     const objs = [];
     if (!lite && this.opt('snapObjects')) for (const x of page.elements) {
       if (x.bucket || E.sel.ids.has(x.id) || (a.attached && a.attached.has(x.id)) || (x.type === 'stroke' && !this.isLine(x))) continue;
-      if (typeof Tec !== 'undefined' && Tec.uiTag && Tec.uiTag(x)) continue;
+      if (uiTag(x)) continue;
       const b = elBBox(x); if (!b || !rectsHit(b, view)) continue; objs.push(this.box(x) || b);
     }
     let grid = null;
@@ -47,7 +47,7 @@ const Align = {
     /* v2.16.2: linha de base da escrita vizinha (alvo leve) e da escrita selecionada */
     const wb = []; let sbOff = null;
     if (!lite && this.opt('snapObjects') && typeof OCR !== 'undefined') { try {
-      const ink = page.elements.filter((x) => x.type === 'stroke' && x.tool === 'pen' && !E.sel.ids.has(x.id) && !this.isLine(x) && !(typeof Tec !== 'undefined' && Tec.uiTag && Tec.uiTag(x)) && rectsHit(elBBox(x), view));
+      const ink = page.elements.filter((x) => x.type === 'stroke' && x.tool === 'pen' && !E.sel.ids.has(x.id) && !this.isLine(x) && !uiTag(x) && rectsHit(elBBox(x), view));
       if (ink.length <= 1500) for (const L of OCR.groupLines(ink).slice(0, 80)) { if (L.items.length < 2) continue; wb.push({ y: this.baseline(L.items.map((o) => o.e), { y: L.y1, h: L.h }), x1: L.x1, x2: L.x2 }); } /* mesma conta da escrita selecionada */
       const mine = els.filter((e) => e.type === 'stroke' && e.tool === 'pen' && !this.isLine(e)); if (mine.length >= 2 && b0) sbOff = this.baseline(mine, b0) - b0.y; } catch (_) {} }
     a.al = { objs, inner, lite, inf, pw: page.w, ph: page.h, grid, eng: {}, em: {}, far: [false, false], cells, tb, wb, sbOff, bOff: cells.length && b0 ? this.baseline(els, b0) - b0.y : 0 };

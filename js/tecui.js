@@ -266,7 +266,7 @@ const TecUI = {
   sw(t, sub, get, set) { return el('div', { class: 'tq-sw' }, el('div', {}, el('b', {}, t), sub ? el('small', {}, sub) : null), Conf.sw(t, get, set)); },
   opt(on, t, k, fn) { return el('button', { class: 'tq-opt' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: fn }, el('span', {}, t), k != null ? el('em', {}, String(k)) : null); },
   tabM(b, f) {
-    const n = this.note, T = n.tec, S = Store.settings, has = Object.keys(T.q).length, pf = typeof PFoco !== 'undefined' && PFoco.on(), built = !!T.built, M = this.M || (this.M = { f: built ? 'keep' : 'new', ord: Tec.ordOf(T), grp: Tec.grpOf(T), foc: false });
+    const n = this.note, T = n.tec, has = Object.keys(T.q).length, pf = typeof PFoco !== 'undefined' && PFoco.on(), built = !!T.built, M = this.M || (this.M = { f: built ? 'keep' : 'new', ord: Tec.ordOf(T), grp: Tec.grpOf(T), foc: false });
     if (has) {
       const Q = Object.values(T.q).filter((q) => !(M.foc && PFoco.of(q).off)), seen = Tec.seen(), nN = Q.filter((q) => !seen.get(q.id)).length, nW = Q.filter((q) => { const s = seen.get(q.id); return s && (!s.ok || s.d); }).length, off = pf ? Object.values(T.q).filter((q) => PFoco.of(q).off).length : 0, set = (k, v) => { M[k] = v; this.render(); }, num = { keep: Q.length, new: nN, newwrong: nN + nW, all: Q.length }[M.f];
       const O = (k, t, c) => this.opt(M.f === k, t, c, () => set('f', k)); b.append(el('div', { class: 'tq-opts' }, built ? O('keep', 'As de agora, com as respostas', Q.length) : null, O('new', 'As que não fiz', nN), O('newwrong', 'Não fiz e errei', nN + nW), O('all', 'Todas de novo', Q.length)));

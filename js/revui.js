@@ -87,7 +87,7 @@ const RevUI = {
   },
   h(t, sub) { return el('h3', { class: 'cf-h ru-h' }, t, sub ? el('small', {}, sub) : null); },
   detail(o, t) {
-    const RP = RevPlan, sk = o.sb.key, M = this.main, I = this.I, nE = t.items.filter((x) => x.st === 'err').length, nD = t.items.length - nE;
+    const sk = o.sb.key, M = this.main, I = this.I, nE = t.items.filter((x) => x.st === 'err').length, nD = t.items.length - nE;
     M.append(el('h2', { class: 'cf-t ru-tt' }, t.n), el('p', { class: 'ru-sub' }, [t.nq ? `Acertou ${t.ok} de ${this.n(t.nq, 'questão', 'questões')}` : '', nE ? this.n(nE, 'errada', 'erradas') : '', nD ? nD + ' com dúvida' : ''].filter(Boolean).join(', ')));
     M.append(this.h('Reler no caderno')); if (t.pages.length) for (const pg of t.pages) M.append(this.pageRow(I, pg)); else M.append(el('p', { class: 'np-p' }, !this.has ? `Não achei o seu caderno de ${o.sb.name}: crie, na pasta da matéria, uma nota com o nome "${o.sb.name}".` : I ? 'Não achei este tema no seu caderno. Vale anotar nele o que você errou.' : 'Procurando no seu caderno…'));
     M.append(el('div', { class: 'np-links ru-act' }, el('button', { class: 'ru-go td-p' + (t.done ? ' on' : ''), onclick: () => this.done(t, !t.done) }, iconEl(t.done ? 'undo' : 'check'), t.done ? 'Reler de novo' : 'Já reli este tema'), this.th.length > 1 ? el('button', { class: 'td-p', onclick: (e) => this.move(e.currentTarget, sk, [...t.ass.keys()], t) }, iconEl('merge'), 'Juntar com outro tema') : null));

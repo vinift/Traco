@@ -120,7 +120,7 @@ const Tec = {
        do editor mantém tudo em sincronia (Tec.reconcile) */
     let x = null, er = null;
     if (ok != null && typeof StudyTimer !== 'undefined' && StudyTimer.log) {
-      const L = StudyTimer.log, QA = L.qa || (L.qa = []); x = [t, ok ? 1 : 0, note.id, this.subjFor(note), q.ass || q.mat || null, d ? 1 : 0, 'tec', num, q.id]; this._seen = null; QA.push(x); if (QA.length > 30000) QA.splice(0, QA.length - 30000);
+      const L = StudyTimer.log, QA = L.qa || (L.qa = []); x = [t, ok ? 1 : 0, note.id, this.subjFor(note), q.ass || q.mat || null, d ? 1 : 0, 'tec', num, q.id]; this._seen = this._rev = null; QA.push(x); if (QA.length > 30000) QA.splice(0, QA.length - 30000);
       if (!ok || d) er = this.addErr(note, num, x);
       StudyTimer.saveLog(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true);
     }
@@ -222,7 +222,7 @@ const Tec = {
   },
   /* tira a resposta dos dados (sem mexer nas marcas): T.ans, log.qa e o caderno de erros */
   forget(note, num, A) {
-    const T = note.tec; delete T.ans[num]; Editor.markChanged(); this._seen = null; if (!A || typeof StudyTimer === 'undefined' || !StudyTimer.log) return;
+    const T = note.tec; delete T.ans[num]; Editor.markChanged(); this._seen = this._rev = null; if (!A || typeof StudyTimer === 'undefined' || !StudyTimer.log) return;
     const L = StudyTimer.log; if (L.qa) L.qa = L.qa.filter((x) => !(x[0] === A.t && x[6] === 'tec')); if (L.errs) L.errs = L.errs.filter((x) => !(x.t === A.t && x.tec)); StudyTimer.saveLog(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true);
   },
   /* v1.24: deixa os dados iguais às marcas da página — o desfazer tira o círculo → a resposta some do relatório e do caderno de
@@ -234,17 +234,17 @@ const Tec = {
     for (const num of Object.keys(T.ans)) { if (HID.has(num)) continue; const r = seen.get(num); if (!r || r.t !== T.ans[num].t) { if (r) continue; this.forget(note, num, T.ans[num]); ch++; } }
     for (const [num, r] of seen) if (!T.ans[num]) { T.ans[num] = { a: r.a, ok: r.ok, d: r.d, t: r.t }; ch++;
       if (typeof StudyTimer !== 'undefined' && StudyTimer.log) { const L = StudyTimer.log; if (r.x && !(L.qa || []).some((y) => y[0] === r.t && y[6] === 'tec')) (L.qa = L.qa || []).push(r.x); if (r.er && !(L.errs || []).some((y) => y.id === r.er.id)) (L.errs = L.errs || []).push(r.er); StudyTimer.saveLog(); } }
-    if (ch) { this._seen = null; Editor.markChanged(); if (T.roll && Editor.note === note) { this.rollSync(note); TecUI.view(true); } if (typeof QuizPad !== 'undefined') QuizPad.sync(true); }
+    if (ch) { this._seen = this._rev = null; Editor.markChanged(); if (T.roll && Editor.note === note) { this.rollSync(note); TecUI.view(true); } if (typeof QuizPad !== 'undefined') QuizPad.sync(true); }
   },
   pillW(t, sz) { try { return layoutText(this.pill(0, 0, t, 'gray', sz ? { size: sz } : {})).w + 6; } catch (_) { return [...t].length * 6.2 * (sz ? sz / 10.5 : 1); } },
   /* dúvida: elipse laranja no número; vale para a resposta já dada também (acerto com dúvida vai para a revisão) */
   doubt(note, page, num) {
-    const T = note.tec, q = T.q[num], on = !T.d[num], ms = this.marks(page, num, 'tqd');
+    const T = note.tec, on = !T.d[num], ms = this.marks(page, num, 'tqd');
     if (on) { T.d[num] = 1; Editor.recAdd(page, this.dMark(note, num)); } else { delete T.d[num]; for (const e of ms) Editor.recRemove(page, e); }
     Editor.opCommit(); Editor.markChanged();
     const A = T.ans[num];
     if (A && A.ok != null && typeof StudyTimer !== 'undefined' && StudyTimer.log) {
-      A.d = on ? 1 : 0; const L = StudyTimer.log, x = (L.qa || []).find((y) => y[0] === A.t && y[6] === 'tec'); if (x) x[5] = A.d;
+      A.d = on ? 1 : 0; const L = StudyTimer.log, x = (L.qa || []).find((y) => y[0] === A.t && y[6] === 'tec'); if (x) x[5] = A.d; this._seen = this._rev = null; /* v2.40.9: a dúvida entra na revisão na hora */
       if (A.ok) { if (on && x) this.addErr(note, num, x); else if (!on && L.errs) L.errs = L.errs.filter((y) => !(y.t === A.t && y.tec)); }
       const ring = this.marks(page, num).find((e) => e.tqa); if (ring) { ring.tqa.d = A.d; ring.tqa.er = (L.errs || []).find((y) => y.t === A.t && y.tec) || null; } /* v1.24: o círculo guarda o estado atual */
       StudyTimer.saveLog();
@@ -321,8 +321,7 @@ null);
   revDue(id) { const R = this.rev().get(id); return !!R && !R.out && R.due <= Date.now(); },
   /* v2.28.0: cota do caderno de erros pelo tempo do plano ("o quanto tenho que revisar deve condizer com o tempo").
      errPace = tempo no cronômetro em "erros" ÷ questões respondidas dentro desses trechos (últimos 21 dias; com menos de 8, 5 min).
-     errQuota = (minutos de erros do plano hoje − o que já fez) ÷ ritmo; sem item de erros no plano, conta 30 min.
-     errDue = pendentes vencidas, as mais antigas primeiro. */
+     errQuota = (minutos de erros do plano hoje − o que já fez) ÷ ritmo; sem item de erros no plano, conta 30 min. */
   errPace() {
     const now = Date.now(); if (this._pace && now - this._pace.t < 6e5) return this._pace.v; const a = now - 21 * 864e5, iv = []; let ms = 0, n = 0;
     try { for (const [x, d] of StudyReport.within(a, now)) if (x.r) { ms += d; iv.push([x.s, x.e]); } } catch (_) {}
@@ -334,7 +333,6 @@ null);
   /* cap para o build: a cota; cota já cumprida e ainda há pendentes → 5 a mais (Atualizar é um pedido explícito) */
   errCap() { const q = this.errQuota(); return { cap: q > 0 ? q : 5, extra: q <= 0 }; },
   errMsg(n, c) { return c.extra ? `Tempo de erros de hoje já cumprido: vieram ${n} a mais` : `${n} ${n === 1 ? 'questão' : 'questões'} para hoje (~${Math.round((n * this.errPace()) / 60000)} min)`; },
-  errDue() { const now = Date.now(); return [...this.rev().values()].filter((x) => !x.out && x.due <= now).sort((a, b) => a.due - b.due); },
   /* abre a nota na questão (pelo id; o caderno pode ter sido remontado) */
   async openQ(noteId, qid) {
     if (!Store.heads[noteId]) return toast('A nota dessa questão não existe mais', 2200); if (!Editor.note || Editor.note.id !== noteId) { closePop(); await App.openNote(noteId); Editor.peek(); }
@@ -348,7 +346,7 @@ null);
   /* v1.21 → v1.22: lê de novo para guardar o topo de cada questão (top) e põe o id do TEC nas respostas já dadas */
   async upgrade(note) {
     try { const T2 = await this.scan(note), T = note.tec; for (const [k, q] of Object.entries(T.q)) if (T2.q[k]) q.top = T2.q[k].top; T.v = 2;
-      const QA = (StudyTimer.log && StudyTimer.log.qa) || []; for (const x of QA) if (x[6] === 'tec' && x[2] === note.id && !x[8] && T.q[x[7]]) x[8] = T.q[x[7]].id; this._seen = null; StudyTimer.saveLog(); Editor.markChanged();
+      const QA = (StudyTimer.log && StudyTimer.log.qa) || []; for (const x of QA) if (x[6] === 'tec' && x[2] === note.id && !x[8] && T.q[x[7]]) x[8] = T.q[x[7]].id; this._seen = this._rev = null; StudyTimer.saveLog(); Editor.markChanged();
     } catch (e) { logError(e, 'caderno do TEC'); }
   },
   /* v1.22: repetidas — questões deste caderno que já foram respondidas em OUTRO caderno: etiqueta "já feita em …" ao lado de
@@ -434,7 +432,7 @@ null);
     if (!list.length) return { matCount, n: 0, empty: true };
     const ansi = (t) => String(t || '').replace(/[–—]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x20-\x7e\xa0-\xff]/g, '?');
     const fit = (t, f, sz, w) => { t = ansi(t); if (f.widthOfTextAtSize(t, sz) <= w) return t; while (t.length > 3 && f.widthOfTextAtSize(t + '...', sz) > w) t = t.slice(0, -1); return t + '...'; };
-    const roll = true, K = 0.75, M = 26, HB = 24, GAP = 14, TOP = roll ? 6 : 24; /* v1.84: rolo contínuo — uma folha por questão, da altura do cartão */
+    const roll = true, K = 0.75, M = 26, TOP = roll ? 6 : 24; /* v1.84: rolo contínuo — uma folha por questão, da altura do cartão */
     /* v2.35.0: folha contínua (protótipo W) — sem caixa: linha fina entre as questões, número em pastilha, assunto em negrito, fonte embaixo,
        botões altos. As partes vivas (estrelas, ⋮, Dúvida, Rascunho, resultado…) são o cartão da TecUI por cima. HDB = altura do cabeçalho
        do caderno de erros na 1ª folha. */
@@ -456,7 +454,6 @@ null);
     /* largura útil: a do original (margem esquerda do número espelhada) */
     const lxOf = (q) => (q.est ? q.x : q.nr[1]), wOf = new Map(), cwPt = Math.max(...list.map((it) => { /* v2.10.2: largura pela MAIOR entre as origens (antes só a 1ª questão: com a prioridade, uma aula do Estratégia na frente cortava o fim das linhas do TEC) */ const k = it.pdl, lf = Math.max(8, lxOf(it.q) - 8), ky = lf; let m = wOf.get(k); if (!m) wOf.set(k, (m = new Map())); if (!m.has(ky)) m.set(ky, it.pdl.getPage((it.q.pre || it.q.nr || it.q.top)[0]).getSize().width - 2 * lf * K); return m.get(ky); }), ...list.map((it) => (it.q.est && it.q.rx ? Math.ceil((it.q.rx - it.q.x + 18) * K) : 0))) /* v1.80.2: a aula do Estratégia não perde o fim das linhas */, W = cwPt + 2 * M, H0 = Math.round(W * 1.414); let H = H0;
     /* v1.39: rascunho embaixo de cada questão — espaço quadriculado fixo (pt) logo depois do cartão */
-    const spPt = this.SPACE[sp] || 0;
     /* v1.79: só as páginas usadas de cada PDF entram (a aula do Estratégia tem 100–200 páginas; embutir todas pesava o caderno) */
     const need = new Map(); for (const it of list) { const a0 = it.q.est ? Math.min(...[it.q.pre, it.q.top, it.q.nr].filter(Boolean).map((v) => v[0])) : (it.q.pre || it.q.nr)[0], z0 = (it.q.e || it.q.end || it.q.nr)[0], S = need.get(it.pdl) || need.set(it.pdl, new Set()).get(it.pdl); for (let p = a0; p <= z0; p++) S.add(p); }
     const embOf = async (pdl, pg) => { let C = embC.get(pdl); if (!C) { const L = [...(need.get(pdl) || [])].sort((a, b) => a - b); for (const p of L) this.pruneRes(PL, pdl.getPage(p)); const E2 = await out.embedPages(L.map((p) => pdl.getPage(p))); C = new Map(L.map((p, i) => [p, E2[i]])); embC.set(pdl, C); } if (!C.has(pg)) C.set(pg, (await out.embedPages([pdl.getPage(pg)]))[0]); return C.get(pg); };
@@ -509,7 +506,7 @@ null);
       if (gOf(k)) { const r = await grpPage(k); if (r) { k = r - 1; continue; } } /* v1.69.2: página do grupo (v1.70.1: PDF, uma página por item) */
       const { q, num, g, R, pdl } = list[k], n = keep ? String(keep[q.id] || k + 1) : String(k + 1); if (k % 10 === 0) onStep(`Montando a questão ${k + 1} de ${list.length}`, 0.5 + (0.5 * k) / list.length); /* montar = 50–100% */
       const PH = (pg) => pdl.getPage(pg).getSize().height / K, pm = (pg) => R.pm[pg] || { hb: 0, ft: PH(pg) }, { ft: ftOf, hb: hbOf } = tight(q, PH, pm);
-      const gr = gOf(k), gIn = !!gr && gOf(k - 1) === gr, gLast = !!gr && gOf(k + 1) !== gr, cutL = gIn ? cutOf(gr, list[k]) : null; /* v1.68: no meio do grupo, o recorte começa no item */
+      const gr = gOf(k), gIn = !!gr && gOf(k - 1) === gr, cutL = gIn ? cutOf(gr, list[k]) : null; /* v1.68: no meio do grupo, o recorte começa no item */
       if (gr && !gIn) gr.n0 = keep ? String(keep[q.id] || k + 1) : String(k + 1);
       const a = cutL ? [cutL[0], 0, cutL[2] + 6] : startOf(q), z = q.e || q.end || a, y0 = a[2] - 6, y1 = (q.e ? z[2] + z[4] : z[1]) + 7, parts = [];
       if (a[0] === z[0]) parts.push([a[0], y0, y1]); else { parts.push([a[0], y0, ftOf(a[0])]); for (let pg = a[0] + 1; pg < z[0]; pg++) parts.push([pg, hbOf(pg), ftOf(pg)]); parts.push([z[0], hbOf(z[0]), y1]); } if (q.est) for (let i = parts.length - 1; i >= 0; i--) if (parts.length > 1 && parts[i][2] - parts[i][1] <= 0.5) parts.splice(i, 1); /* v1.82: pedaço vazio (sobra da troca de página) */
@@ -577,7 +574,6 @@ null);
     Editor.recReplace(page, e, m); const op = Editor.curOp; Editor.opCommit(); const U = Editor.undoStack; if (op && U[U.length - 1] === op) U.pop(); Editor.markChanged();
   },
   /* v1.39: tamanhos do rascunho embaixo (pt do PDF; página ~842 pt de altura) */
-  SPACE: { none: 0, s: 110, m: 200, l: 320 },
   spOf(T) { return (T && T.sp) || 'none'; }, /* v1.39.1: padrão sem rascunho; cada caderno guarda o seu (T.sp) */
   /* cria a nota com o PDF montado (pasta: a pasta-matéria com o nome da matéria, senão a pasta aberta) */
   async makeNote(R, title, folderId) {
@@ -891,7 +887,6 @@ null);
     for (const [g, m] of mem) g.m = m; return res;
   },
   /* um rascunho só por grupo, depois do último item: maior (médio se o caderno não tem rascunho) e crescendo com o nº de itens */
-  groupSpace(spPt, m) { return Math.round(Math.max(spPt, this.SPACE.m) * (1 + 0.5 * (m - 1))); },
   grpOf(T) { return T && T.grp != null ? !!T.grp : !Object.keys((T && T.q) || {}).length; },
   isPF(s) { s = String(s || ''); const i = s.indexOf(' - '), segs = (i > 0 ? s.slice(i + 3) : s).split('/').map((x) => x.trim());
     if (segs.some((x) => /^(PRF|DPRF|Pol[ií]cia Rodovi[aá]ria Federal.*)$/i.test(x)) || /pol[ií]cia rodovi[aá]ria federal|\(PRF\)|\bDPRF\b/i.test(s)) return 'PRF';
@@ -924,7 +919,7 @@ null);
       if (!/^[CE]$/.test(A.a)) { delete T.ans[num]; ch++; continue; }
       const g = T.gab[num]; if (g !== 'C' && g !== 'E') continue;
       A.ok = A.a === g; ch++;
-      if (typeof StudyTimer !== 'undefined' && StudyTimer.log) { const Lg = StudyTimer.log, QA = Lg.qa || (Lg.qa = []), x = [A.t || Date.now(), A.ok ? 1 : 0, note.id, this.subjFor(note), q.ass || q.mat || null, A.d ? 1 : 0, 'tec', num, q.id]; QA.push(x); this._seen = null;
+      if (typeof StudyTimer !== 'undefined' && StudyTimer.log) { const Lg = StudyTimer.log, QA = Lg.qa || (Lg.qa = []), x = [A.t || Date.now(), A.ok ? 1 : 0, note.id, this.subjFor(note), q.ass || q.mat || null, A.d ? 1 : 0, 'tec', num, q.id]; QA.push(x); this._seen = this._rev = null;
         Object.defineProperty(A, '_x', { value: x, configurable: true }); if (!A.ok || A.d) Object.defineProperty(A, '_er', { value: this.addErr(note, num, x), configurable: true }); }
     }
     if (ch && typeof StudyTimer !== 'undefined' && StudyTimer.log) StudyTimer.saveLog();
@@ -1030,7 +1025,7 @@ null);
     await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { only, keep, msg: 'Tirando as questões…', fail: 'Não deu para remover: ', after: () => {}, done: (R) => `${gone.size} questões removidas · ${R.n} no caderno` });
     if (hist && typeof StudyTimer !== 'undefined' && StudyTimer.log) { const left = new Set(Object.values((note.tec && note.tec.q) || {}).map((x) => x.id)), out = new Set([...gone].filter((id) => !left.has(id))), L = StudyTimer.log;
       if (out.size) { if (L.qa) L.qa = L.qa.filter((x) => !(x[6] === 'tec' && out.has(x[8]))); if (L.errs) L.errs = L.errs.filter((x) => !(x.tec && out.has(x.tec.id)));
-        this._seen = null; StudyTimer.saveLog(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); } }
+        this._seen = this._rev = null; StudyTimer.saveLog(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); } }
   },
   /* v1.58.1: remover uma questão anulada — botão na telinha da dúvida (tocar no número). O id vai para note.tecDrop: não volta no
      "Adicionar questões", no "Reorganizar" nem no caderno de erros; respostas/erros dela saem do histórico; os números são refeitos */
@@ -1044,7 +1039,7 @@ null);
     /* depois da remontagem (o reconcile do _reorder devolveria a resposta a partir da marca): tira do histórico */
     if (!Object.values((note.tec && note.tec.q) || {}).some((x) => x.id === id) && typeof StudyTimer !== 'undefined' && StudyTimer.log) { const L = StudyTimer.log;
       if (L.qa) L.qa = L.qa.filter((x) => !(x[6] === 'tec' && x[8] === id)); if (L.errs) L.errs = L.errs.filter((x) => !(x.tec && x.tec.id === id));
-      this._seen = null; StudyTimer.saveLog(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); }
+      this._seen = this._rev = null; StudyTimer.saveLog(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); }
   },
   async addFlow(note) {
     const T = note && note.tec; if (!T || !T.built || this._mounting) return;
@@ -1127,7 +1122,7 @@ null);
     page.xc = xc; page.xs = xs; page.h = Math.round((P0 + xc + xs) * 10) / 10; if (!xc) delete page.xc; if (!xs) delete page.xs;
     for (const e of page.elements.filter((x) => x.tqs != null)) rm(e); const c = TecUI.on(note.tec) ? TecUI.card(note, page) : null; if (c) add(c);
     if (open && !this._rsync) { const o = Editor.layout && Editor.layout[note.pages.indexOf(page)], cy = Editor.cam.y; /* mudou acima do que está na tela: a tela não pula */
-      if (o && !Editor._natTop) { if (cy >= o.y + h0 - 1) Editor.cam.y += page.h - h0; else if (cy >= o.y + P0 + oc - 1) Editor.cam.y += dy; } this.rollDone(); }
+      if (o) { if (cy >= o.y + h0 - 1) Editor.cam.y += page.h - h0; else if (cy >= o.y + P0 + oc - 1) Editor.cam.y += dy; } this.rollDone(); }
   },
   rollDone() { const op = Editor.curOp, R = Editor.redoStack; Editor.opCommit(); const U = Editor.undoStack; if (op && U[U.length - 1] === op) U.pop(); Editor.redoStack = R; Editor.updateUndoBtns && Editor.updateUndoBtns(); /* não conta como ação nem apaga o refazer */ Editor.computeLayout(); Editor.clampCam(); Editor.markChanged(); Editor.requestRender(); },
   /* cartão certo numa folha (e no alto do caderno de erros, que conta as feitas) */

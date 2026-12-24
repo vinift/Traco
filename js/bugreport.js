@@ -5,8 +5,8 @@
    e erros. Ao relatar (⋯ da nota → "Relatar problema visual" ou toque com 4 dedos) congela os últimos 30 s + o estado atual, pede uma frase
    e guarda em meta 'bugReports' (até 20). Lista em Configurações → Avançado → Diagnóstico com Compartilhar (.json) / Copiar / Excluir. */
 const BugRec = {
-  ev: [], KEEP: 40000, MAX: 900, _fr: null, _t0: performance.now(),
-  BARS: [['topL', '.ch-topleft'], ['topR', '.ch-topright'], ['title', '.ch-title'], ['rail', '#rail'], ['sub', '#subrail'], ['hbar', '#hbar'], ['exit', '#btnFullExit']],
+  ev: [], KEEP: 40000, MAX: 900, _fr: null,
+  BARS: [['topL', '.ch-topleft'], ['topR', '.ch-topright'], ['title', '.ch-title'], ['rail', '#rail'], ['sub', '#subrail'], ['hbar', '#hbar']],
   push(k, d) {
     const t = Date.now(); this.ev.push(Object.assign({ t, k }, d || {}));
     if (this.ev.length > this.MAX || (this.ev.length && t - this.ev[0].t > this.KEEP)) { const lim = t - this.KEEP; let i = 0; while (i < this.ev.length - 1 && (this.ev[i].t < lim || this.ev.length - i > this.MAX)) i++; this.ev.splice(0, i); }

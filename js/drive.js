@@ -403,18 +403,21 @@ const Drive = {
       const at = (label) => { if (typeof BugRec !== 'undefined') BugRec.push('tar', { o: 'Drive: ' + label.replace(/ “.*/, '') }); pg.label = label; pg.sub = null; this.setStatus('busy'); }, done = () => { pg.done = Math.min(pg.total, pg.done + 1); pg.sub = null; this.setStatus('busy'); };
       const subP = (i, t) => { const v = Math.round((i / t) * 100); if (v !== pg.sub) { pg.sub = v; this.setStatus('busy'); } }; // % dentro da nota atual
       this.setStatus('busy');
+      /* v2.40.9: só tira a pendência se nada mudou enquanto enviava (antes, editar a nota durante o envio apagava a marca e a última edição não subia) */
+      const ok = async (c, id, t0) => { for (const D of new Set([d, Store.dirty])) if (D[c] && D[c][id] === t0) delete D[c][id]; await Store.saveDirty(); };
       const data = await this.ensureDataFolder();
-      for (const id of Object.keys(d.folders)) { at('Pasta'); if (Store.folders.find((f) => f.id === id)) await this.ensureNoteFolder(id); delete d.folders[id]; await Store.saveDirty(); done(); }
+      for (const [id, t0] of Object.entries(d.folders)) { at('Pasta'); if (Store.folders.find((f) => f.id === id)) await this.ensureNoteFolder(id); await ok('folders', id, t0); done(); }
       for (const key of Object.keys(Store.driveMap)) if (key.startsWith('f:') && !Store.folders.find((f) => f.id === key.slice(2))) { /* pasta apagada no app: as notas já foram movidas */ await this.trash(key); }
-      for (const id of Object.keys(d.blobs)) {
+      for (const [id, t0] of Object.entries(d.blobs)) {
         if (!this.entry('b:' + id)) { at('Imagem/PDF anexado'); const blob = await Store.getBlob(id); if (blob) await this.uploadResumable('b:' + id, 'arquivo-' + id + (blob.type === 'application/pdf' ? '.pdf' : '.img'), blob, data, { traco: 'blob', blobId: id }); }
-        const wasNew = pg.label === 'Imagem/PDF anexado'; delete d.blobs[id]; await Store.saveDirty(); if (wasNew) { pg.label = ''; done(); }
+        const wasNew = pg.label === 'Imagem/PDF anexado'; await ok('blobs', id, t0); if (wasNew) { pg.label = ''; done(); }
       }
       for (const id of Object.keys(d.notes)) {
         if (!manual && !background && this.userBusy()) { this.again = false; this.later(); throw Object.assign(new Error('adiado'), { deferred: true }); } // voltou a escrever: continua depois
+        const t0 = d.notes[id];
         const note = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id ? Editor.note : await Store.getNote(id); at('Nota “' + (note ? note.title : '') + '”'); // nota aberta: usa a da tela (já é a mais nova; ler do banco de novo pesa)
         if (note) { this.heavyStart({ kind: 'note', id, title: note.title, pages: note.pages.length }); const nb = await noteFileBlob(note, subP); this.heavyEnd(); await this.upsert('n:' + id, { name: safeName(note.title) + '.traco', mime: nb.mime, data: nb.blob, parent: await this.ensureNoteDir(note), props: { traco: 'nota', noteId: id } }); }
-        delete d.notes[id]; await Store.saveDirty(); done();
+        await ok('notes', id, t0); done();
       }
       let pdfWait = false;
       for (const id of Object.keys(d.pdfs)) {
@@ -422,22 +425,22 @@ const Drive = {
         if (noPdf) { pdfWait = !sw; continue; } // segundo plano: PDF fica para quando o app estiver aberto
         if (!manual && !this.pdfAllowed()) { pdfWait = true; continue; } // com nota aberta e em uso: PDF fica para depois (pesa muito)
         const note = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id ? Editor.note : await Store.getNote(id);
-        const dpi = this.pdfDpi(id);
+        const dpi = this.pdfDpi(id), t0 = d.pdfs[id];
         if (note && dpi) { at('PDF “' + note.title + '”'); let pdf;
           this.heavyStart({ kind: 'pdf', id, title: note.title, pages: note.pages.length, dpi });
           try { pdf = await exportNotePdf(note, subP, { dpi, shouldStop: () => !manual && !this.pdfAllowed() && this.userBusy() }); }
           catch (er) { this.heavyEnd(); if (er.deferred) { pdfWait = true; continue; } throw er; }
           this.heavyEnd(); await this.upsert('p:' + id, { name: safeName(note.title) + '.pdf', mime: 'application/pdf', data: pdf, parent: await this.ensureNoteDir(note), props: { traco: 'pdf', noteId: id } }); }
-        delete d.pdfs[id]; await Store.saveDirty(); done();
+        await ok('pdfs', id, t0); done();
       }
       for (const id of Object.keys(d.deleted)) { at('Removendo nota apagada'); await this.trash('n:' + id); await this.trash('p:' + id); await this.trash('d:' + id); delete d.deleted[id]; await Store.saveDirty(); done(); }
       try { await this.repairFades(manual); } catch (e) { console.warn('degradês', e); }
       if (this.fadesSig() !== this.cfg.fadesSig) d.lib = true; /* v1.11.4: degradê novo/alterado também sobe a lista */
       if (d.lib && !(Store.folders.length || Object.keys(Store.heads).length)) { d.lib = false; await Store.saveDirty(); } /* v1.0.3: app recém-instalado (vazio) não manda uma lista vazia por cima da do backup */
       if (d.lib) {
-        at('Lista de pastas e notas'); const heads = {}; for (const [k, v] of Object.entries(Store.heads)) heads[k] = { ...v, thumb: undefined, texts: undefined };
+        const l0 = Store.dirty.lib; at('Lista de pastas e notas'); const heads = {}; for (const [k, v] of Object.entries(Store.heads)) heads[k] = { ...v, thumb: undefined, texts: undefined };
         await this.upsert('lib', { name: 'biblioteca.json', mime: 'application/json', data: JSON.stringify({ v: 1, folders: Store.folders, heads, groups: Store.settings.presetGroups, fades: Store.settings.fades || {}, saved: Date.now() }), parent: data, props: { traco: 'lib' } });
-        this.cfg.fadesSig = this.fadesSig(); d.lib = false; await Store.saveDirty(); done();
+        this.cfg.fadesSig = this.fadesSig(); if (Store.dirty.lib === l0) Store.dirty.lib = false; if (d !== Store.dirty) d.lib = false; await Store.saveDirty(); done();
       }
       try { /* v1.0.4: histórico de estudo também no backup (estudo.json na pasta de dados), só quando mudou */
         const L = await DB.get('meta', 'studyLog');

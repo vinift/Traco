@@ -10,7 +10,7 @@
 const Native = {
   on: !!window.TracoNative,
   info: {},
-  _n: 0, _wait: new Map(), _late: [],
+  _n: 0, _wait: new Map(),
   init() {
     if (!this.on) return;
     try { this.info = JSON.parse(TracoNative.info()) || {}; } catch (_) { this.info = {}; }

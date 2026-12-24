@@ -796,7 +796,7 @@ const UI = {
       box.append(d);
     });
     makeSortable(box, '.cdot', list, () => { this.save(); this.renderOptions(); }, {
-      tap: (i) => { if (this.editMode) return; st.bg = list[i]; this.save(); this.applyStickyBg(list[i]); box.querySelectorAll('.cdot').forEach((x) => x.classList.toggle('sel', +x.dataset.i === i)); if (this.panelOpen) this.buildPanel(); this.strokePrev(t); },
+      tap: (i) => { if (this.editMode) return; st.bg = list[i]; this.save(); this.applyStickyBg(list[i]); box.querySelectorAll('.cdot').forEach((x) => x.classList.toggle('sel', +x.dataset.i === i)); if (this.panelOpen) this.buildPanel(); },
       long: () => { this.editMode = !this.editMode; this.renderOptions(); if (this.editMode) hint('editx', 'Toque no × para remover', 1500); },
     });
     const add = el('button', { class: 'cbtn addb', title: 'Adicionar cor de post-it' }); add.innerHTML = icon('plus');

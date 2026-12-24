@@ -107,7 +107,7 @@ const Report = {
   head() { const E = this.E, N = this.nav; if (!N) return; Today.set(E.per, N.label); E.prev.disabled = !N.prev; E.next.disabled = !N.next; },
   /* dir = troca de página com movimento; top = altura da rolagem da que entra */
   paint(dir, top) {
-    const E = this.E, V = this.view, S = this, sl = dir && Slide.begin(E.mv, top); try {
+    const E = this.E, V = this.view, sl = dir && Slide.begin(E.mv, top); try {
       for (const b of E.tabs.children) Shelf.cur(b, b.dataset.v === V); const pb = E.per.parentNode; pb.classList.toggle('hidden', V === 'acertos');
       this.nav = this.calc(); this.head();
       for (const k of ['ritmo', 'acertos', 'dias']) { if (E[k]) E[k].root.classList.toggle('hidden', k !== V); if (k === V) { if (!E[k]) { E[k] = this['mk_' + k](); E.mv.append(E[k].root); } this['up_' + k](E[k]); } }
@@ -233,7 +233,7 @@ const Report = {
   later() { try { const o = JSON.parse(localStorage.getItem('traco-rel-later') || '{}'); return o.k === StudyTimer.dayKey(Date.now()) ? o.t : []; } catch (_) { return []; } },
   setLater(t) { try { localStorage.setItem('traco-rel-later', JSON.stringify({ k: StudyTimer.dayKey(Date.now()), t })); } catch (_) {} },
   tipList() {
-    const A = this.acc(), out = [], fm = this.fm.bind(this), R = StudyReport, w = StudyReport.range('week', Date.now()), W = this.agg(w.a, w.b), until = this.agg(w.a, this.today()), cai = (s) => (s.w == null ? '' : ', ' + RL_CAI[clamp(Math.round(s.w), 0, 3)]);
+    const A = this.acc(), out = [], fm = this.fm.bind(this), w = StudyReport.range('week', Date.now()), W = this.agg(w.a, w.b), until = this.agg(w.a, this.today()), cai = (s) => (s.w == null ? '' : ', ' + RL_CAI[clamp(Math.round(s.w), 0, 3)]);
     const hot = A.all.filter((t) => t.n >= 4 && t.no > 0 && t.i > 0 && this.pend(t).length), t1 = hot[0], err = (t, i) => ({ key: 'a:' + t.key + t.name, t: `${t.name}: você erra ${100 - t.p}%`, s: `${t.sb.name}${cai(t.sb)}. ${i ? `São ${this.pend(t).length} para refazer.` : 'É o assunto que mais tira ponto hoje.'}`, ic: 'redo', act: 'Refazer erros', run: () => this.redo(t) });
     if (t1) out.push(err(t1, 0));
     const lag = W.rows.filter((r) => r.gt && r.key[0] !== '_').map((r) => { const u = until.rows.find((x) => x.key === r.key); return { r, miss: (u ? u.gt : 0) - r.d }; }).filter((x) => x.miss >= 6e5).sort((a, b) => b.miss - a.miss)[0]; /* atrasada = menos do que o plano pedia até ontem */

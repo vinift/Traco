@@ -16,24 +16,24 @@ const DB = {
     this.mem = { notes: new Map(), blobs: new Map(), meta: new Map(), pages: new Map() };
   },
   async _open() {
-    {
-      this.db = await new Promise((res, rej) => {
-        const r = indexedDB.open('traco-notas', 2);
-        r.onupgradeneeded = () => { // v2: a escrita de cada página fica num registro separado (salvar só o que mudou)
-          const d = r.result, has = (n) => d.objectStoreNames.contains(n);
-          if (!has('notes')) d.createObjectStore('notes', { keyPath: 'id' }); if (!has('blobs')) d.createObjectStore('blobs'); if (!has('meta')) d.createObjectStore('meta'); if (!has('pages')) d.createObjectStore('pages');
-        };
-        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('erro ao abrir')); r.onblocked = () => rej(new Error('banco ocupado por outra aba/processo'));
-      });
-    }
-  },
-  _req(store, mode, fn) {
-    if (this.mem) return Promise.resolve(fn(null));
-    return new Promise((res, rej) => {
-      const t = this.db.transaction(store, mode); const s = t.objectStore(store); const r = fn(s);
-      t.oncomplete = () => res(r && 'result' in r ? r.result : undefined); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    const db = await new Promise((res, rej) => {
+      const r = indexedDB.open('traco-notas', 2);
+      r.onupgradeneeded = () => { // v2: a escrita de cada página fica num registro separado (salvar só o que mudou)
+        const d = r.result, has = (n) => d.objectStoreNames.contains(n);
+        if (!has('notes')) d.createObjectStore('notes', { keyPath: 'id' }); if (!has('blobs')) d.createObjectStore('blobs'); if (!has('meta')) d.createObjectStore('meta'); if (!has('pages')) d.createObjectStore('pages');
+      };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('erro ao abrir')); r.onblocked = () => rej(new Error('banco ocupado por outra aba/processo'));
     });
+    db.onclose = () => { if (this.db === db) this._lost = true; }; this.db = db; this._lost = false;
   },
+  /* v2.40.9: o Android pode fechar a conexão com o banco com o app aberto (pouca memória, armazenamento do WebView reiniciado). Antes toda gravação
+     falhava calada até reabrir o app; agora reabre a conexão e repete a transação. body(t) devolve a função que lê o resultado no fim */
+  _run(stores, mode, body) {
+    const go = () => new Promise((res, rej) => { const t = this.db.transaction(stores, mode), out = body(t); t.oncomplete = () => res(out ? out() : undefined); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('gravação interrompida')); });
+    return go().catch(async (e) => { if (!this._lost && !/^(InvalidStateError|UnknownError)$/.test((e && e.name) || '')) throw e; await this.reopen(); return go(); });
+  },
+  reopen() { return (this._re = this._re || (async () => { for (let i = 0; ; i++) { try { await this._open(); console.info('banco: conexão refeita'); return; } catch (e) { if (i >= 3) throw e; await sleep(200 + 300 * i); } } })().finally(() => { this._re = null; })); },
+  _req(store, mode, fn) { return this.mem ? Promise.resolve(fn(null)) : this._run(store, mode, (t) => { const r = fn(t.objectStore(store)); return () => (r && 'result' in r ? r.result : undefined); }); },
   get(store, key) { return this.mem ? Promise.resolve(this.mem[store].get(key)) : this._req(store, 'readonly', (s) => s.get(key)); },
   put(store, val, key) {
     if (this.mem) { this.mem[store].set(key ?? val.id, val); return Promise.resolve(); }
@@ -43,11 +43,7 @@ const DB = {
   all(store) { return this.mem ? Promise.resolve([...this.mem[store].values()]) : this._req(store, 'readonly', (s) => s.getAll()); },
   getMany(store, keys) { // várias chaves numa transação só
     if (this.mem) return Promise.resolve(keys.map((k) => this.mem[store].get(k)));
-    return new Promise((res, rej) => {
-      const t = this.db.transaction(store, 'readonly'), s = t.objectStore(store), out = new Array(keys.length);
-      keys.forEach((k, i) => { const r = s.get(k); r.onsuccess = () => { out[i] = r.result; }; });
-      t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
-    });
+    return this._run(store, 'readonly', (t) => { const s = t.objectStore(store), out = new Array(keys.length); keys.forEach((k, i) => { const r = s.get(k); r.onsuccess = () => { out[i] = r.result; }; }); return () => out; });
   },
   /* grava a nota (sem a escrita) e só as páginas indicadas, tudo numa transação */
   writeNote(meta, pages, removeKeys, wipePrefix) {
@@ -55,20 +51,15 @@ const DB = {
       if (wipePrefix) for (const k of [...this.mem.pages.keys()]) if (k.startsWith(wipePrefix)) this.mem.pages.delete(k);
       this.mem.notes.set(meta.id, meta); for (const [k, v] of pages) this.mem.pages.set(k, v); for (const k of removeKeys) this.mem.pages.delete(k); return Promise.resolve();
     }
-    return new Promise((res, rej) => {
-      const t = this.db.transaction(['notes', 'pages'], 'readwrite'), P = t.objectStore('pages');
-      if (wipePrefix) P.delete(IDBKeyRange.bound(wipePrefix, wipePrefix + '\uffff'));
+    return this._run(['notes', 'pages'], 'readwrite', (t) => {
+      const P = t.objectStore('pages'); if (wipePrefix) P.delete(IDBKeyRange.bound(wipePrefix, wipePrefix + '\uffff'));
       t.objectStore('notes').put(meta); for (const [k, v] of pages) P.put(v, k); for (const k of removeKeys) P.delete(k);
-      t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
     });
   },
   delNote(id) {
     const pre = id + '/';
     if (this.mem) { this.mem.notes.delete(id); for (const k of [...this.mem.pages.keys()]) if (k.startsWith(pre)) this.mem.pages.delete(k); return Promise.resolve(); }
-    return new Promise((res, rej) => {
-      const t = this.db.transaction(['notes', 'pages'], 'readwrite'); t.objectStore('notes').delete(id); t.objectStore('pages').delete(IDBKeyRange.bound(pre, pre + '\uffff'));
-      t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
-    });
+    return this._run(['notes', 'pages'], 'readwrite', (t) => { t.objectStore('notes').delete(id); t.objectStore('pages').delete(IDBKeyRange.bound(pre, pre + '\uffff')); });
   },
   keys(store) { return this.mem ? Promise.resolve([...this.mem[store].keys()]) : this._req(store, 'readonly', (s) => s.getAllKeys()); },
 };
@@ -108,7 +99,7 @@ const DEFAULT_SETTINGS = {
     table: { cols: 3, rows: 6, hRow: true, hCol: true, bw: 2, bc: '#1c6b80', fill: null }, /* v2.6: petróleo (era roxo) */
   },
   angleSnap: true, straightAlways: false, hlHold: true, hlStraight: false, barSize: 'compact',
-  snapPage: true, snapObjects: true, snapAngle: true, snapRatio: true, userName: 'Vinicius', libSort: { by: 'name', dir: 1 }, libView: 'grid', sideClosed: false,
+  snapPage: true, snapObjects: true, snapAngle: true, snapRatio: true, libSort: { by: 'name', dir: 1 },
   penMap: { 'pen:2': 'eraser', 'pen:32': 'eraser' },
   presetGroups: null,
   presets: {
@@ -167,7 +158,6 @@ const Store = {
     for (const f of list) this.trash.folders[f.id] = { folder: clone(f), at: Date.now(), group };
     this.folders = this.folders.filter((x) => !ids.has(x.id)); await this.saveFolders(); await this.saveTrash();
   },
-  trashCount() { return Object.keys(this.trash.notes).length + Object.keys(this.trash.folders).length; },
   async restoreTrash(group) { // restaura tudo o que foi excluído junto
     const F = Object.entries(this.trash.folders).filter(([, x]) => x.group === group), N = Object.entries(this.trash.notes).filter(([, x]) => x.group === group);
     const back = new Set(F.map(([id]) => id));
@@ -175,9 +165,9 @@ const Store = {
     for (const [id, x] of N) {
       const h = x.head; const exists = !h.folderId || back.has(h.folderId) || this.folders.some((y) => y.id === h.folderId);
       if (!exists) { h.folderId = null; const n = await DB.get('notes', id); if (n) { n.folderId = null; await DB.put('notes', n); } }
-      this.heads[id] = h; delete this.trash.notes[id];
+      this.heads[id] = h; delete this.trash.notes[id]; this.dirty.notes[id] = this.dirty.pdfs[id] = Date.now(); /* v2.40.9: no Drive ela pode estar dentro da pasta que foi para a lixeira de lá */
     }
-    await this.saveFolders(); await this.saveHeads(); await this.saveTrash(); this.dirty.lib = Date.now(); await this.saveDirty();
+    await this.saveFolders(); await this.saveHeads(); await this.saveTrash(); this.dirty.lib = Date.now(); await this.saveDirty(); Drive.schedule();
     return { folders: F.length, notes: N.length };
   },
   async purgeTrash(filter = () => true) { // exclui de vez (no Drive, vai para a lixeira do Drive)
@@ -203,9 +193,13 @@ const Store = {
   markLib() { this.dirty.lib = Date.now(); this.saveDirty(); },
   /* relê o estado do backup gravado pelo segundo plano (o que já foi enviado e onde está no Drive) */
   async reloadSyncState() {
+    if (typeof Drive !== 'undefined' && Drive.running) return; /* v2.40.9: o próprio app está enviando: a memória é o estado mais novo */
+    const was = clone(this.dirty);
     try {
       this.driveMap = (await DB.get('meta', 'driveMap')) || {};
-      const d = await DB.get('meta', 'dirty'); if (d) this.dirty = mergeDeep({ notes: {}, blobs: {}, deleted: {}, pdfs: {}, folders: {} }, d);
+      const d = await DB.get('meta', 'dirty');
+      if (d) { const n = mergeDeep({ notes: {}, blobs: {}, deleted: {}, pdfs: {}, folders: {} }, d), M = this.dirty; /* v2.40.9: o que foi marcado enquanto o banco respondia continua marcado */
+        for (const c of ['notes', 'blobs', 'deleted', 'pdfs', 'folders']) for (const k in M[c]) if (M[c][k] !== was[c][k]) n[c][k] = M[c][k]; if (M.lib !== was.lib) n.lib = M.lib; this.dirty = n; }
       const s = await DB.get('meta', 'settings'); if (s && s.drive) { const D = this.settings.drive; for (const k of ['lastSync', 'lastBgSync', 'folderId', 'layoutV']) if (s.drive[k] !== undefined) D[k] = s.drive[k]; }
     } catch (e) { console.warn(e); }
   },

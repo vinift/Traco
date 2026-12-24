@@ -332,7 +332,7 @@ Object.assign(Editor, {
        Se a página pedir blocos demais (zoom muito alto), cai para 50% do zoom, para não pesar */
     const d = this.dpr, s = this.cam.z * d, inf = this.note.mode === 'infinite';
     const z = this.cam.z, vw = this.W / z, vh = this.H / z, view2 = { x: this.cam.x - vw / 2, y: this.cam.y - vh / 2, w: vw * 2, h: vh * 2 };
-    const ci = inf ? -1 : this.currentPageIndex(), cp = ci >= 0 ? this.note.pages[ci] : null, co = cp ? this.layout[ci] : null;
+    const ci = inf ? -1 : this.currentPageIndex(), cp = ci >= 0 ? this.note.pages[ci] : null;
     const tilesFor = (L) => (cp ? Math.ceil((cp.w * L) / TILE) * Math.ceil((cp.h * L) / TILE) : 0);
     /* orçamento de memória: o que sobra do limite depois dos blocos do zoom atual (tela + margem de pré-carga) */
     const tiles = (L, a) => Math.max(0, Math.ceil((a.w * L) / TILE) + 1) * Math.max(0, Math.ceil((a.h * L) / TILE) + 1);

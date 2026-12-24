@@ -40,7 +40,7 @@ const LocalBak = {
     try { await this.put(blob, cur); } catch (e) { if (!/unique|exists|UNIQUE/i.test(e.message || '')) throw e; used = await this.putAs(blob, name.replace(/\.json$/, ''), '.json'); }
     jn[key] = used; this.st.sig[key] = sig; return 1; },
   schedule(ms = 90000) { if (!this.on()) return; clearTimeout(this._t); this._t = setTimeout(() => this.run(), ms); },
-  busy() { return typeof Drive !== 'undefined' && Drive.userBusy && Drive.userBusy(); },
+  busy() { return document.visibilityState === 'visible' && typeof Drive !== 'undefined' && Drive.userBusy && Drive.userBusy(); },
   async run(manual = false, onProg) {
     if (!this.on()) return 0;
     if (this.running) { this.again = true; return 0; }

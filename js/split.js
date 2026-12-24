@@ -135,7 +135,7 @@ function svPane(note) {
     },
     gEnd() {
       const g = this.g; this.g = null; if (!g) return;
-      if (g.n > 1) { const z = this.cam.z, vw = this.W / z; this.clamp(); this.apply(); this.schedule(160); return; }
+      if (g.n > 1) { this.clamp(); this.apply(); this.schedule(160); return; }
       const a = g.s[0], b = g.s[g.s.length - 1], dt = Math.max(8, b[0] - a[0]);
       if (performance.now() - b[0] > 80 || g.s.length < 3) { this.schedule(160); return; }
       let vx = (b[1] - a[1]) / dt, vy = (b[2] - a[2]) / dt; /* unidades da folha por ms */

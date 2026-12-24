@@ -153,6 +153,25 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.40.9
+
+Revisão geral do app: falhas corrigidas, abertura mais rápida e limpeza de código sem uso.
+
+**Suas notas mais seguras**
+- Se o Android fechar o banco de dados do app no meio do uso, ele se reconecta sozinho e grava. Antes, o que você escrevia depois disso se perdia sem aviso. Se mesmo assim não conseguir gravar, o app avisa e continua tentando.
+- Backup no Drive: editar uma nota enquanto ela está subindo não deixa mais a última edição de fora, e nota restaurada da Lixeira junto com a pasta volta a ser enviada.
+
+**Estudo**
+- Importar flashcards não gasta mais a cota do dia (antes o app podia dizer que não havia nada para hoje).
+- Marcar dúvida ou trocar a resposta de uma questão aparece na revisão na hora.
+- O atalho "Orientação" do cronômetro, no modo Revisão, voltou a abrir.
+
+**Abertura**
+- O app abre sem esperar a internet responder por cada arquivo, e duas atualizações seguidas não misturam mais arquivos de versões diferentes.
+
+**Notas**
+- Trocar a cor do post-it na barra não gera mais erro, e o alinhamento automático ignora as marcas dos cadernos de questões, como deveria.
+
 ## Novidades da v2.40.8
 
 - **Flashcards: arrastar ficou fluido.** O cartão agora anda junto do dedo do mesmo jeito que o Relatório: quem move é o próprio navegador, então ele não dá mais travadas quando o tablet está ocupado. Os gestos são os mesmos (direita lembrei, esquerda não lembrei, para cima pula, para baixo volta).

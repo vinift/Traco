@@ -195,7 +195,7 @@ const NoteMenu = {
     const [a, b] = Editor.zoomLimits(), la = Math.log(a), lb = Math.log(b), zt = el('span', {}, ''), frac = () => (Math.log(clamp(Editor.cam.z, a, b)) - la) / (lb - la); let raf = 0, want = 0;
     const show = () => { zt.textContent = Math.round(Editor.cam.z * 100) + '%'; tr.set(frac()); }, set = (z) => { want = clamp(z, a, b); if (!raf) raf = requestAnimationFrame(() => { raf = 0; Editor.zoomTo(want); show(); }); };
     const tr = Pane.track('Zoom', frac(), (f) => { const z = Math.exp(la + f * (lb - la)), st = z < 2 ? 0.05 : z < 5 ? 0.1 : 0.5; set(Math.round(z / st) * st); }), step = (d) => { const z = Editor.cam.z, st = z + d * 0.01 < 2 ? 0.1 : z < 5 ? 0.25 : 1; set((d > 0 ? Math.floor(z / st + 1.001) : Math.ceil(z / st - 1.001)) * st); }; show();
-    const T = n.tec, built = T && T.built && !n.bank, tpl = pg.template || n.template || {}, sw = (ic, name, on, L, fn) => row(ic, name, go(fn), L[on ? 1 : 0]), srcs = built ? T.srcs || [] : [], cards = !T && typeof Cards !== 'undefined';
+    const T = n.tec, built = T && T.built && !n.bank, tpl = pg.template || n.template || {}, srcs = built ? T.srcs || [] : [], cards = !T && typeof Cards !== 'undefined';
     const rows = [
       cards ? row('sparkle', 'Gerar flashcards', go(() => AIHub.ask('fc', [n.id]))) : null,
       row('pageTpl', 'Modelo da página', go(() => templateModal()), pg.pdf ? 'PDF' : ((TPL_TYPES.find((x) => x[0] === tpl.type) || [])[1] || '')),

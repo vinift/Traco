@@ -11,7 +11,6 @@ const AI = {
   PRICE: { in: 2, out: 10, cr: 0.10, cw: 2.5 },
   EFFORT: 'low', /* cartões são um trabalho de extração: pensar pouco gasta menos (o pensamento conta como saída) */
   BILLING: 'https://platform.claude.com/settings/billing',
-  KEYS: 'https://platform.claude.com/settings/keys',
   _key: null, _cli: null, _lib: null, led: null,
 
   async init() { try { this._key = (await DB.get('meta', 'aiKey')) || null; this.led = (await DB.get('meta', 'aiLedger')) || null; } catch (_) {} },

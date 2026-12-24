@@ -530,7 +530,7 @@ function fitArc(P, diag, z) {
   const cx = (a2 * (B[1] - C[1]) + b2 * (C[1] - A[1]) + c2 * (A[1] - B[1])) / d, cy = (a2 * (C[0] - B[0]) + b2 * (A[0] - C[0]) + c2 * (B[0] - A[0])) / d, R = Math.hypot(A[0] - cx, A[1] - cy);
   if (R > diag * 4) return null; /* quase reta */
   const tol = Math.max(2.2 / z, diag * 0.035); for (const p of P) if (Math.abs(Math.hypot(p[0] - cx, p[1] - cy) - R) > tol) return null;
-  const ang = (p) => Math.atan2(p[1] - cy, p[0] - cx), dir = Math.sign((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])) || 1;
+  const ang = (p) => Math.atan2(p[1] - cy, p[0] - cx);
   let sw = 0; for (let i = 1; i < n; i++) { let da = ang(P[i]) - ang(P[i - 1]); while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; sw += da; }
   if (Math.abs(sw) < 0.45 || Math.abs(sw) > 5.6) return null;
   const k = Math.ceil(Math.abs(sw) / 1.75), a0 = ang(A), h = sw / (2 * k), pts = [], rr = [];
@@ -862,7 +862,6 @@ function connectShape(sh, els, z) {
       if (dx < bd && gap <= Math.max(sl * 2, 220 / z)) { bd = dx; best = s[0]; src = s[4]; }
     }
     if (best !== null && best !== sx) { const dx = best - sx; for (let i = 0; i < n; i++) P[i * 2] = r2(P[i * 2] + dx); changed = true; }
-    const X = P[si * 2];
     for (const k of [0, n - 1]) {
       const nb = k === 0 ? 1 : n - 2, onSpine = Math.abs(P[k * 2] - P[nb * 2]) < 0.01;
       if (onSpine) { const q = nearPtR(P[k * 2], P[k * 2 + 1], 34 / z, (p) => Math.abs(p[0] - P[k * 2]) < 1.5 / z) || nearPt(P[k * 2], P[k * 2 + 1]); if (q && q[2] && !src) src = q[2]; /* v0.34.1: continuar um colchete — a ponta da reta gruda no canto/ponta do outro na mesma vertical até ~34 px */ if (q) {
