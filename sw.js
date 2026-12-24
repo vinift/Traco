@@ -1,5 +1,5 @@
 /* Service worker: deixa o app funcionando offline */
-const VERSION = 'traco-v2.41.0';
+const VERSION = 'traco-v2.41.1';
 /* backup em segundo plano: o mesmo código do app, rodando sem tela */
 self.window = self;
 self.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, createElement: () => ({ getContext: () => ({}) }), visibilityState: 'hidden' };
@@ -50,6 +50,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; // Google APIs passam direto
+  if (u.searchParams.has('check')) return; /* v2.41.1: "Verificar atualização" vai direto à internet; com a rede lenta (> 2 s) vinha a cópia guardada e o app dizia que já estava em dia */
   // rede primeiro, sempre confirmando com o servidor (no-cache), cache só sem internet
   /* v1.90.2: relato "o app não abre" no acesso pessoal do celular: com internet lenta (não ausente) o fetch ficava pendurado
      e o app parava na tela de abertura. Agora, se a rede não responde em 2 s e há a MESMA versão do arquivo guardada

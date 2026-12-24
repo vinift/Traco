@@ -153,6 +153,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.41.1
+
+- **"Verificar atualização" não erra mais com internet lenta:** se a resposta demorava mais de 2 segundos, o app comparava com a cópia guardada nele mesmo e dizia que já estava na versão mais recente.
+
 ## Novidades da v2.41.0
 
 - **Limpeza de PDFs e imagens sem uso:** em Configurações, Backup e dados, "PDFs e imagens sem uso". O app confere todas as notas, a Lixeira e os itens copiados e mostra a lista do que sobrou, com figura, tamanho e data. Você marca o que sai; nada é apagado antes disso. No Drive vai para a lixeira, com 30 dias para recuperar.
