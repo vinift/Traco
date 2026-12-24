@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.43.1
+
+- **Aviso nas questões sem o texto:** em Português, quando a aula traz só o enunciado de uma questão que fala "do texto", o cartão mostra "O texto não veio no PDF da aula" ao lado dos botões. Os cadernos que têm questões de Português das aulas se atualizam sozinhos uma vez, ao abrir.
+
 ## Novidades da v2.43.0
 
 - **Degradê nos textos:** selecione o texto e toque no botão novo "Degradê" da barrinha. Ele também está na barra de baixo, enquanto você edita o texto.

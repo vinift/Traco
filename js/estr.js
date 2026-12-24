@@ -57,6 +57,16 @@ const Estr = {
   hash(s) { let h1 = 0x811c9dc5, h2 = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 31) + c) | 0; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); },
   ans(s) { const t = this.N(s); if (/ANULAD|DESATUALIZAD/.test(t)) return 'X'; if (/\b(CERTO|CERTA|CORRETO|CORRETA|VERDADEIRO)\b/.test(t)) return 'C'; if (/\b(ERRADO|ERRADA|INCORRETO|INCORRETA|FALSO)\b/.test(t)) return 'E';
     const m = t.match(/\b(?:LETRA|ITEM|ALTERNATIVA|OPCAO)\s*["“'(]?\s*([A-E])\b/) || t.match(/^\s*([A-E])\s*[.)]?\s*$/); return m ? m[1].toLowerCase() : null; }, /* letra = minúscula (C/E = Certo/Errado) */
+  /* v2.43.1: questão de Português que fala do texto ("no texto", "terceiro período") e a aula trouxe só o enunciado → aviso no cartão. Vale quando a
+     primeira frase que cita o texto já é o começo do enunciado (não há trecho antes dela) */
+  noText(q) {
+    if (!q || !q.est || q.pre || !/PORTUG|GRAMATIC/.test(this.N(q.mat + ' ' + q.ass))) return false;
+    const L = []; for (const l of q.ln || []) { if (/^\s*[a-eA-E]\s?\)\s/.test(l)) break; if (/^\s*Coment[áa]rios?\b/i.test(l)) break; L.push(l); } const s = L.join(' ').replace(/[\s\u200b]+/g, ' ').trim();
+    const m = s.match(/\b(?:(?:d|n|pel|a)?o (?:primeiro |segundo |terceiro |último )?texto\b(?! (?:constitucional|legal|da lei|da constitui))|(?:primeir|segund|terceir|quart|quint|sext|sétim|últim|penúltim)[oa]s? (?:par[áa]grafo|per[íi]odo|linha)|\bl(?:inhas?|\.) ?\d)/i); if (!m) return false;
+    const z = s.slice(0, m.index).replace(/[“"][^”"]*(?:[”"]|$)|‘[^’]*’/g, (x) => '¤'.repeat(x.length)); /* citação não conta como começo de frase */
+    let i = z.search(/[^.!?…]*$/); const k = [...z.matchAll(/[a-zà-ÿ”"](?= (?:Os?|As?|Em|N[oa]s?|Seriam?|Estariam?|Sem|Julgue|Considerando) )/g)].pop(); if (k) i = Math.max(i, k.index + 1); /* trecho sem ponto final antes do comando */
+    return s.slice(0, i).replace(/(?:^|[.!?] )[^.!?]*\b[Jj]ulgue\b[^.!?]*[.!?]/g, ' ').trim().length < 25;
+  },
   /* início de questão: "12. (CEBRASPE / PF - 2025) …", "3.​ CEBRASPE/ANM/2025 …", "(CEBRASPE/ANM/2025) …" (sem número) */
   START: /^(?:(\d{1,3})\s*\.[\s\u200b]*)?(\()?\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9.]{1,14})(?=[^\n]{0,70}?(?:\/|\s[-–]\s))/,
   START2: /^(\d{1,3})\s*\.[\s\u200b]*(\()\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÀ-ÿ0-9.]{1,14}(?:\s[A-Za-zÀ-ÿ0-9.]{1,14}){0,3})(?=\s*(?:\/|[-–]\s))/,
