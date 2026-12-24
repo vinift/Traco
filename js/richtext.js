@@ -90,7 +90,7 @@ function rtMeasure(font, t) {
   const k = font + '\u0001' + t; let w = _mw.get(k); if (w !== undefined) return w;
   measureCtx.font = font; w = measureCtx.measureText(t).width; if (_mw.size > 6000) _mw.clear(); _mw.set(k, w); return w;
 }
-function rtLineHeight(e) { if (e.ruled) { const s = e.ruled; return s * Math.max(1, Math.ceil((e.size * 1.15) / s - 0.05)); } return e.size * 1.3; }
+function rtLineHeight(e) { if (e.ruled) { const s = e.ruled; return s * Math.max(1, Math.ceil((e.size * 1.15) / s - 0.05)); } return e.size * (e.lh || 1.3); }
 function rtMetrics(e) {
   const d = rtDefault(e), f = rtFont({ ...d, b: false, i: false }, e.size); Fonts.need(f, d.f);
   measureCtx.font = f; const m = measureCtx.measureText('Hg');
@@ -99,6 +99,11 @@ function rtMetrics(e) {
   const base = e.ruled ? LH - Math.max(0.5, e.ruled * 0.05) : normal;
   return { A, D, LH, base, shift: base - normal, rootFont: f };
 }
+/* v2.42.0: caixa antiga de largura fixa (texto à esquerda, sem moldura, fundo nem giro): mostra e toca só onde há escrita (txW) e, ao mexer nela, passa a
+   abraçar o texto quebrando no mesmo lugar (txAuto) */
+const txLoose = (e) => !e.auto && !e.sticky && !e.rot && !e.frame && !e.bg && !e.pbox && (e.align || 'left') === 'left';
+const txW = (e, L) => (e.auto ? L.w : txLoose(e) && L.maxLineW > 0 ? Math.min(e.w, Math.max(8, L.maxLineW)) : e.w);
+const txAuto = (e) => { if (e.type !== 'text' || !txLoose(e)) return e; const n = { ...e, auto: true, maxW: e.w }; n.w = Math.max(8, Math.ceil(layoutText({ ...n }).w * 10) / 10); return n; };
 function layoutText(e) {
   let L = _textCache.get(e); if (L && L.ver === Fonts.ver) return L;
   const pad = e.sticky ? STICKY_PAD : 0, size = e.size, M = rtMetrics(e), LH = M.LH;
@@ -114,6 +119,8 @@ function layoutText(e) {
       const f = rtFont(r.st, size); Fonts.need(f, r.st.f);
       for (const t of r.t.split(/(\s+)/)) if (t) toks.push({ t, st: r.st, f, w: rtMeasure(f, t), sp: /^\s/.test(t) });
     }
+    /* v2.42.0: pedaços colados (metade da palavra em negrito) são UMA palavra: `gw` = largura dela inteira, `mid` = não é o começo. Antes a folha partia a palavra na troca de estilo e a caixa de digitar não */
+    for (let i = 0; i < toks.length; i++) { if (toks[i].sp) continue; let j = i, w = 0; while (j < toks.length && !toks[j].sp) w += toks[j++].w; for (let k = i; k < j; k++) { toks[k].gw = w; toks[k].mid = k > i; } i = j - 1; }
     let line = { items: [], x: 0, indent: 0, first: true };
     const flush = (last) => {
       let w = line.x; for (let i = line.items.length - 1; i >= 0 && line.items[i].sp; i--) w -= line.items[i].w;
@@ -122,7 +129,7 @@ function layoutText(e) {
     };
     for (let tok of toks) {
       const lim = avail - line.indent;
-      if (!tok.sp && line.x + tok.w > lim + 0.5 && line.items.some((it) => !it.sp)) flush(false);
+      if (!tok.sp && !(tok.mid && tok.gw <= lim + 0.5) && line.x + (tok.mid ? tok.w : tok.gw) > lim + 0.5 && line.items.some((it) => !it.sp)) flush(false);
       if (!tok.sp && tok.w > avail - line.indent + 0.5 && line.x === 0) { // palavra maior que a caixa: quebra por letra
         let cur = '';
         for (const ch of tok.t) { if (cur && rtMeasure(tok.f, cur + ch) > avail - line.indent) { line.items.push({ ...tok, t: cur, w: rtMeasure(tok.f, cur), x: 0 }); line.x = rtMeasure(tok.f, cur); flush(false); cur = ch; } else cur += ch; }
@@ -229,7 +236,7 @@ function rtFromDom(root, e) {
   return { text, spans: rtCompress(e, runs) };
 }
 
-/* ===== Editor: caixa de texto com formatação (contenteditable) ===== */
+/* a caixa de texto (abrir, digitar, redimensionar, barra) fica em textbox.js */
 const TB_ICONS = {
   alignL: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>', alignC: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
   alignR: '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>', alignJ: '<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>',
@@ -240,209 +247,6 @@ const TB_ICONS = {
   hl: '<path d="m9 11 6-6 4 4-6 6"/><path d="m9 11-3 3 4 4 3-3"/><path d="M4 21h8" stroke-width="3" opacity=".55"/>',
 };
 function tbIcon(k) { return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TB_ICONS[k]}</svg>`; }
-
-Object.assign(Editor, {
-  textAt(w) {
-    const pi = this.pageIndexAt(w.x, w.y, this.note.mode === 'infinite'); if (pi < 0) return;
-    const page = this.note.pages[pi], l = this.local(pi, w.x, w.y);
-    if (this.tapFolded(page, l.x, l.y)) return; /* v1.8 */
-    const hit = [...page.elements].reverse().find((e) => e.type === 'text' && !e.lock && hitElement(e, l.x, l.y, 4));
-    if (hit) return this.openTextEditor(page, hit, false);
-    const st = Store.settings.tools.text, sk = Store.settings.tools.sticky, inf = this.note.mode === 'infinite';
-    let el;
-    if (this.tool === 'sticky') { /* v1.7: cola o post-it vazio e volta para a caneta (escrever por cima); para digitar, toque duas vezes nele */
-      el = { id: uid(), type: 'text', sticky: true, bg: sk.bg, x: l.x - 20, y: l.y - 20, w: 220, minH: 200, text: '', size: sk.size, color: sk.color, bold: false, font: st.font || 'sys' };
-      this.recAdd(page, el); this.opCommit(); UI.setTool('pen'); hint('sticky', 'Post-it colado — escreva com a caneta · toque duas vezes para digitar', 2200); return;
-    }
-    else {
-      el = { id: uid(), type: 'text', x: l.x, y: l.y - st.size * 0.6, auto: true, maxW: inf ? 600 : Math.max(60, page.w - l.x - 16), w: 20, text: '', size: st.size, color: st.color, bold: !!st.bold, font: st.font || 'sys', align: st.align || 'left' };
-      if (st.ruled) this.applyRuled(page, el, true, l.y);
-    }
-    this.openTextEditor(page, el, true);
-  },
-  ruledFor(page) { const tpl = page.template || this.note.template; if (!tpl || tpl.type === 'blank' || this.note.mode === 'infinite') return null; return this.gridLines(tpl, page, 1); },
-  /* liga/desliga "alinhar às linhas do modelo": entrelinha = espaçamento do modelo e base das letras sobre as linhas */
-  applyRuled(page, el, on, nearY) {
-    if (!on) { delete el.ruled; return true; }
-    const g = this.ruledFor(page); if (!g) { toast('Esta página não tem pauta, grade ou pontos'); return false; }
-    const was = nearY ?? el.y + rtMetrics(el).base;
-    el.ruled = g.s; const LH = rtLineHeight(el);
-    const k = Math.round((was - g.o) / g.s); el.y = g.o + k * g.s - LH; // a 1ª linha de texto fica sobre a linha mais próxima
-    return true;
-  },
-  openTextEditor(page, el, isNew) {
-    this.commitText();
-    const work = { ...el }, ed = document.createElement('div');
-    ed.className = 'text-edit'; ed.contentEditable = 'true'; ed.spellcheck = true;
-    ed.innerHTML = rtToHtml(work);
-    this.textEl = ed; this.textCtx = { page, el: work, orig: isNew ? null : el, isNew }; this.editingId = isNew ? null : el.id;
-    this.overlay.append(ed); this.styleTextEditor(); this.normalizeParas(); this.positionText();
-    ed.addEventListener('input', (ev) => this.onTextInput(ev));
-    ed.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ed.blur(); this.commitText(); } });
-    ed.addEventListener('blur', () => setTimeout(() => {
-      if (this.textEl !== ed || this._rtHold) return;
-      const a = document.activeElement; if (a === ed || (a && a.closest && a.closest('#textBar,#popRoot'))) return;
-      this.commitText();
-    }, 0));
-    document.addEventListener('selectionchange', this._rtSelFn || (this._rtSelFn = () => this.onTextSel()));
-    setTimeout(() => {
-      if (this.textEl !== ed) return; ed.focus();
-      try { document.execCommand('styleWithCSS', false, true); document.execCommand('defaultParagraphSeparator', false, 'div'); } catch (_) {}
-      const r = document.createRange(), last = ed.lastElementChild || ed; r.selectNodeContents(last); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-    }, 30);
-    this.buildTextBar(); this.requestRender();
-  },
-  styleTextEditor() {
-    const ed = this.textEl, e = this.textCtx.el, M = rtMetrics(e), pad = e.sticky ? STICKY_PAD : 0;
-    ed.style.font = textFont(e); ed.style.lineHeight = M.LH + 'px'; ed.style.color = e.color; ed.style.textAlign = e.align || 'left';
-    if (e.auto) { ed.style.width = 'max-content'; ed.style.maxWidth = (e.maxW || 600) - 2 * pad + 'px'; }
-    else { ed.style.width = e.w - 2 * pad + 'px'; ed.style.maxWidth = ''; }
-    ed.style.background = 'transparent';
-    ed.classList.toggle('ruled', !!e.ruled);
-  },
-  positionText() {
-    const ed = this.textEl; if (!ed) return;
-    const { page, el } = this.textCtx; const pi = this.pageIdx(page), o = this.layout[pi], z = this.cam.z;
-    const pad = el.sticky ? STICKY_PAD : 0, M = rtMetrics(el);
-    const s = this.toScreen(el.x + pad + o.x, el.y + pad + M.shift + o.y);
-    ed.style.left = s.x + 'px'; ed.style.top = s.y + 'px'; ed.style.transform = `scale(${z})`;
-    this.placeTextBar();
-  },
-  /* recuo pendurado das listas (igual ao desenho no canvas) */
-  normalizeParas() {
-    const ed = this.textEl; if (!ed) return; const M = rtMetrics(this.textCtx.el);
-    // texto solto na raiz vai para dentro de um parágrafo (mantendo o cursor)
-    if ([...ed.childNodes].some((n) => n.nodeType === 3 || (n.nodeType === 1 && !/^(DIV|P)$/.test(n.nodeName)))) {
-      const s = getSelection(), an = s.anchorNode, ao = s.anchorOffset;
-      const blocks = []; let cur = null;
-      for (const n of [...ed.childNodes]) { if (n.nodeType === 1 && /^(DIV|P)$/.test(n.nodeName)) { cur = null; blocks.push(n); } else { if (!cur) { cur = document.createElement('div'); ed.insertBefore(cur, n); blocks.push(cur); } cur.append(n); } }
-      if (an && ed.contains(an)) try { s.collapse(an, ao); } catch (_) {}
-    }
-    for (const d of ed.children) {
-      const m = d.textContent.replace(/ /g, ' ').match(LIST_RE);
-      if (m) { const w = rtMeasure(M.rootFont, m[1]); d.style.paddingLeft = w + 'px'; d.style.textIndent = -w + 'px'; }
-      else { d.style.paddingLeft = ''; d.style.textIndent = ''; }
-    }
-  },
-  curPara() { const s = getSelection(); let n = s.anchorNode; if (!n || !this.textEl || !this.textEl.contains(n)) return null; while (n && n.parentNode !== this.textEl) n = n.parentNode; return n && n.nodeType === 1 ? n : null; },
-  onTextInput(ev) {
-    const ed = this.textEl; if (!ed) return;
-    if (ev && ev.inputType === 'insertParagraph') { // Enter numa lista continua a lista
-      const p = this.curPara(), prev = p && p.previousElementSibling;
-      const m = prev && prev.textContent.replace(/ /g, ' ').match(LIST_RE);
-      if (m) {
-        if (prev.textContent.replace(/ /g, ' ').trim() === m[1].trim()) { prev.innerHTML = '<br>'; p.remove(); const r = document.createRange(); r.setStart(prev, 0); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r); }
-        else { const nm = /^\d/.test(m[1]) ? (parseInt(m[1], 10) + 1) + m[1].replace(/^\d+/, '') : m[1] === '☑ ' ? '☐ ' : m[1]; document.execCommand('insertText', false, nm); }
-      }
-    }
-    this.normalizeParas();
-    const e = this.textCtx.el;
-    if (e.sticky) { const r = rtFromDom(ed, e); e.text = r.text; e.spans = r.spans; this.requestRender(); }
-    this.positionText();
-  },
-  onTextSel() { if (!this.textEl) return; const s = getSelection(); if (s.rangeCount && this.textEl.contains(s.anchorNode)) { this._rtRange = s.getRangeAt(0).cloneRange(); this.updateTextBar(); } },
-  restoreTextSel() { const ed = this.textEl; if (!ed) return; ed.focus(); if (this._rtRange && ed.contains(this._rtRange.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(this._rtRange); } },
-  textCmd(cmd, val) { this.restoreTextSel(); try { document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, val); } catch (_) {} this.onTextInput(); this.updateTextBar(); },
-  /* listas: põe ou tira o prefixo nos parágrafos selecionados */
-  toggleList(kind) {
-    this.restoreTextSel(); const ed = this.textEl, s = getSelection(); if (!s.rangeCount) return;
-    const r = s.getRangeAt(0); let paras;
-    if (r.collapsed) { let n = r.startContainer; if (n === ed) n = ed.children[Math.max(0, r.startOffset - 1)]; else while (n && n.parentNode !== ed) n = n.parentNode; paras = n && n.nodeType === 1 ? [n] : []; }
-    else paras = [...ed.children].filter((d) => r.intersectsNode(d));
-    if (!paras.length) return;
-    const pre = (i) => (kind === 'b' ? '• ' : kind === 'c' ? '☐ ' : i + 1 + '. ');
-    const isK = (m) => m && (kind === 'b' ? m[1] === '• ' : kind === 'c' ? /^[☐☑] $/.test(m[1]) : /^\d/.test(m[1]));
-    const all = paras.every((d) => isK(d.textContent.replace(/ /g, ' ').match(LIST_RE)));
-    paras.forEach((d, i) => {
-      const m = d.textContent.replace(/ /g, ' ').match(LIST_RE);
-      const tw = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let tn = tw.nextNode();
-      if (m && tn) { let left = m[1].length; while (tn && left > 0) { const k = Math.min(left, tn.data.length); tn.data = tn.data.slice(k); left -= k; tn = tw.nextNode(); } }
-      if (!all) { const first = document.createTreeWalker(d, NodeFilter.SHOW_TEXT).nextNode(); if (first) first.data = pre(i) + first.data; else d.innerHTML = rtEsc(pre(i)); }
-    });
-    const last = paras[paras.length - 1], rr = document.createRange(); rr.selectNodeContents(last); rr.collapse(false); s.removeAllRanges(); s.addRange(rr);
-    this.onTextInput();
-  },
-  setBoxStyle(patch) { // propriedades da caixa toda (alinhamento, tamanho, linhas do modelo)
-    const e = this.textCtx.el; Object.assign(e, patch); _textCache.delete(e);
-    this.styleTextEditor(); this.normalizeParas(); this.positionText(); this.updateTextBar(); this.requestRender();
-    this.restoreTextSel();
-  },
-  commitText() {
-    const ed = this.textEl; if (!ed) return; this.textEl = null; this.editingId = null;
-    document.removeEventListener('selectionchange', this._rtSelFn);
-    const tb = $('#textBar'); if (tb) tb.remove();
-    const { page, el, orig, isNew } = this.textCtx; const r = rtFromDom(ed, el); ed.remove();
-    const n = { ...el, text: r.text }; if (r.spans) n.spans = r.spans; else delete n.spans;
-    if (n.auto) { _textCache.delete(n); n.w = Math.max(8, Math.ceil(layoutText(n).w * 10) / 10); }
-    if (isNew) { if (n.text || n.sticky) this.recAdd(page, n); }
-    else if (!n.text && !n.sticky) this.recRemove(page, orig);
-    else if (JSON.stringify(n) !== JSON.stringify(orig)) this.recReplace(page, orig, n);
-    this.opCommit(); this.requestRender();
-  },
-
-  /* ---------- barra de formatação ---------- */
-  buildTextBar() {
-    let bar = $('#textBar'); if (bar) bar.remove();
-    bar = el('div', { id: 'textBar', class: 'sel-bar text-bar' }); this.stage.append(bar);
-    bar.addEventListener('mousedown', (ev) => { if (ev.target.closest('button')) ev.preventDefault(); }); // mantém o cursor no texto
-    bar.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-    const B = (html, title, fn, cls = '') => { const b = el('button', { class: 'icon-btn ' + cls, title, onclick: (ev) => { ev.preventDefault(); fn(b); } }); b.innerHTML = html; bar.append(b); return b; };
-    const sep = () => bar.append(el('span', { class: 'tb-sep' }));
-    const hold = (fn) => { this._rtHold = true; fn(() => { this._rtHold = false; setTimeout(() => this.restoreTextSel(), 0); }); };
-    this._tb = {};
-    // alternar para "seleção da caixa": mover, redimensionar, mudar cor da caixa inteira
-    B(icon('lassoRect'), 'Selecionar a caixa (mover/redimensionar)', () => { const id = this.textCtx && (this.textCtx.isNew ? this.textCtx.el.id : this.textCtx.orig.id), pg = this.textCtx && this.textCtx.page; this.commitText(); if (pg && pg.elements.some((x) => x.id === id)) { this.sel = { pageId: pg.id, ids: new Set([id]) }; this._lastTap = null; } this.requestRender(); });
-    sep();
-    this._tb.font = B('<span class="tb-font">Aa</span>', 'Fonte', (b) => hold((done) => this.fontPop(b, done)), 'wide');
-    sep();
-    this._tb.b = B('<b>B</b>', 'Negrito', () => this.textCmd('bold'));
-    this._tb.i = B('<i style="font-family:Georgia,serif">I</i>', 'Itálico', () => this.textCmd('italic'));
-    this._tb.u = B('<u>U</u>', 'Sublinhado', () => this.textCmd('underline'));
-    this._tb.s = B('<s>S</s>', 'Tachado', () => this.textCmd('strikeThrough'));
-    this._tb.c = B('<span class="tb-a">A<i></i></span>', 'Cor do texto', (b) => hold((done) => { colorPop(b, '#111827', (c) => { this._rtHold = false; this.restoreTextSel(); this.textCmd('foreColor', c); }); openPop._close = done; }));
-    this._tb.hl = B(tbIcon('hl'), 'Realce (marca-texto)', (b) => hold((done) => { const box = el('div', { class: 'hl-pop' }); for (const c of HL_PALETTE) box.append(el('button', { class: 'cdot', style: { background: c }, onclick: () => { closePop(); this.textCmd('hiliteColor', c); } })); box.append(el('button', { class: 'btn', onclick: () => { closePop(); this.textCmd('hiliteColor', 'transparent'); } }, 'Sem realce')); openPop(b, box, { onClose: done }); }));
-    sep();
-    const AL = [['left', 'alignL', 'Alinhar à esquerda'], ['center', 'alignC', 'Centralizar'], ['right', 'alignR', 'Alinhar à direita'], ['justify', 'alignJ', 'Justificar']];
-    this._tb.al = B(tbIcon('alignL'), 'Alinhamento', (b) => { const e = this.textCtx.el; const i = AL.findIndex((a) => a[0] === (e.align || 'left')); const nx = AL[(i + 1) % AL.length]; this.setBoxStyle({ align: nx[0] }); toast(nx[2], 800); });
-    this._tb.lb = B(tbIcon('listB'), 'Lista com marcadores', () => this.toggleList('b'));
-    this._tb.lc = B(tbIcon('listC'), 'Lista de tarefas (☐)', () => this.toggleList('c'));
-    this._tb.ln = B(tbIcon('listN'), 'Lista numerada', () => this.toggleList('n'));
-    sep();
-    this._tb.ru = B(tbIcon('ruled'), 'Alinhar às linhas do modelo', () => { const e = this.textCtx.el; const on = !e.ruled; const tmp = { ...e }; if (this.applyRuled(this.textCtx.page, tmp, on)) this.setBoxStyle({ ruled: tmp.ruled, y: tmp.y }); if (!on) { delete this.textCtx.el.ruled; this.setBoxStyle({}); } });
-    B(icon('minus'), 'Diminuir letra', () => this.setBoxStyle({ size: Math.max(6, Math.round((this.textCtx.el.size - 1) * 2) / 2) }));
-    this._tb.sz = el('span', { class: 'tb-size' }); bar.append(this._tb.sz);
-    B(icon('plus'), 'Aumentar letra', () => this.setBoxStyle({ size: Math.min(200, Math.round((this.textCtx.el.size + 1) * 2) / 2) }));
-    sep();
-    B(icon('check'), 'Concluir', () => { this.textEl && this.textEl.blur(); this.commitText(); });
-    this.updateTextBar(); this.placeTextBar();
-  },
-  fontPop(anchor, done) {
-    const box = el('div', { class: 'font-pop' }); let g = null;
-    for (const f of FONTS) {
-      if (f[3] !== g) { g = f[3]; box.append(el('div', { class: 'fp-g' }, g)); }
-      Fonts.link(f[0]);
-      box.append(el('button', { class: 'fp-i', style: { fontFamily: f[2] }, onclick: () => { closePop(); this._rtHold = false; this.textCmd('fontName', f[2].replace(/"/g, "'")); } }, f[1]));
-    }
-    openPop(anchor, box, { onClose: done });
-  },
-  updateTextBar() {
-    const t = this._tb; if (!t || !this.textEl) return; const e = this.textCtx.el;
-    const q = (c) => { try { return document.queryCommandState(c); } catch (_) { return false; } };
-    t.b.classList.toggle('on', q('bold')); t.i.classList.toggle('on', q('italic')); t.u.classList.toggle('on', q('underline')); t.s.classList.toggle('on', q('strikeThrough'));
-    let fam = e.font || 'sys', col = e.color; const s = getSelection();
-    if (s.anchorNode && this.textEl.contains(s.anchorNode)) { const n = s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement; const cs = getComputedStyle(n); fam = Fonts.keyFromFamily(cs.fontFamily); col = rtHex(cs.color) || col; }
-    const fs = t.font.querySelector('.tb-font'); fs.style.fontFamily = Fonts.css(fam); fs.textContent = (FONT_MAP[fam] || FONT_MAP.sys)[1];
-    t.c.querySelector('i').style.background = col;
-    const al = { left: 'alignL', center: 'alignC', right: 'alignR', justify: 'alignJ' }[e.align || 'left']; t.al.innerHTML = tbIcon(al);
-    t.ru.classList.toggle('on', !!e.ruled); t.sz.textContent = fmtW(e.size);
-  },
-  placeTextBar() {
-    const bar = $('#textBar'), ed = this.textEl; if (!bar || !ed) return;
-    const r = ed.getBoundingClientRect(), sr = this.stage.getBoundingClientRect(), bw = bar.offsetWidth, bh = bar.offsetHeight;
-    let y = r.top - sr.top - bh - 14; if (y < 6) y = r.bottom - sr.top + 14;
-    bar.style.left = clamp(r.left - sr.left, 6, this.W - bw - 6) + 'px'; bar.style.top = clamp(y, 6, this.H - bh - 6) + 'px';
-  },
-});
 
 /* ===== Toques: dedo seleciona objetos, toque duplo edita texto, caixinhas ☐ ===== */
 Object.assign(Editor, {

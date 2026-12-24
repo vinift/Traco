@@ -56,7 +56,7 @@ const Editor = {
     new ResizeObserver(() => { if (this.note) { this.resize(); } }).observe(s);
     setTimeout(() => { const ro = new ResizeObserver(() => { this._mg = null; }); for (const id of ['rail', 'subrail']) { const n = document.getElementById(id); if (n) ro.observe(n); } }, 0); /* barras mudaram: margens medidas de novo */
     ImgCache.onReady = () => { this.imgEpoch = (this.imgEpoch || 0) + 1; this.requestRender(); };
-    PdfCache.onReady = () => this.requestRender();
+    PdfCache.onReady = () => { this._pdfEpoch = (this._pdfEpoch || 0) + 1; this.requestRender(); };
     window.addEventListener('keydown', (e) => this.onKey(e));
     // atalhos dos botões da caneta (capturados antes de tudo)
     for (const t of ['pointerdown', 'pointermove', 'pointerup']) window.addEventListener(t, (e) => this.penButtons(e), true);
@@ -271,12 +271,20 @@ const Editor = {
       if (this._drawErr < 4) setTimeout(() => this.requestRender(), 50);
     }
   },
+  /* v2.42.0: enquanto a seleção é movida ou redimensionada, o resto da página fica numa imagem pronta (antes a página inteira era redesenhada a cada
+     quadro: numa página com milhares de traços o arrasto engasgava). Refeita se a câmera, a tela, o que está sendo mexido ou uma imagem/PDF que acabou de carregar mudar */
+  backdrop(page, i, skip, lv, paint) {
+    const M = this.cMain, c = this.cam, key = `${page.id}|${c.x}|${c.y}|${c.z}|${M.width}x${M.height}|${skip.size}|${this._chgN || 0}|${this._pdfEpoch || 0}|${this.imgEpoch || 0}|${Fonts.ver}`, B = this._bk || (this._bk = new Map()); let b = B.get(page.id);
+    if (b && b.key === key && b.a === this.action) return b.cv; const cv = (b && b.cv) || document.createElement('canvas'); if (cv.width !== M.width || cv.height !== M.height) { cv.width = M.width; cv.height = M.height; }
+    const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height); this.pageTf(x, i); x.save(); x.beginPath(); x.rect(0, 0, page.w, page.h); x.clip(); paint(x); x.restore(); B.set(page.id, { key, a: this.action, cv }); return cv;
+  },
+  dropBackdrop() { if (!this._bk) return; for (const b of this._bk.values()) b.cv.width = b.cv.height = 1; this._bk = null; },
   draw() {
     if (!this.note) return;
     const ctx = this.ctx, z = this.cam.z, d = this.dpr, note = this.note, inf = note.mode === 'infinite';
     const vis = { x: this.cam.x, y: this.cam.y, w: this.W / z, h: this.H / z };
     const skip = new Set(); if (this.editingId) skip.add(this.editingId);
-    const selActive = this.sel && this.selTf; if (selActive) for (const id of this.sel.ids) skip.add(id);
+    const selActive = this.sel && this.selTf; if (this._bk && !this.action) this.dropBackdrop(); if (selActive) for (const id of this.sel.ids) skip.add(id);
     if (this.crop) skip.add(this.crop.id); // recorte na página: a imagem é desenhada por cima, inteira
     const att = selActive && this.action && this.action.attached && (!this.selTf.free || this.action.inkScale) ? this.action.attached : null; /* v1.8: post-it com "escrita junto" */ if (att) for (const id of att) skip.add(id);
     const pv = this.tPreview; if (pv) { for (const id of pv.map.keys()) skip.add(id); for (const x of pv.removed) skip.add(x.id); }
@@ -312,7 +320,10 @@ const Editor = {
         const x1 = Math.max(0, lv.x), y1 = Math.max(0, lv.y); lv = { x: x1, y: y1, w: Math.min(page.w, lv.x + lv.w) - x1, h: Math.min(page.h, lv.y + lv.h) - y1 };
       }
       const direct = dom || this.noTiles || (skip.size && page.elements.some((e) => skip.has(e.id))); // item sendo movido/editado nesta página: desenho direto
-      if (direct) { drawPageContent(ctx, note, page, lv, z, { dpr: d, skip, natPdf: this.natPdfOn() }); drawPageSep(ctx, note, page, i, z * d); } /* v1.87: a linha não some ao mover */
+      if (direct) { /* v1.87: a linha não some ao mover */
+        const paint = (c) => { drawPageContent(c, note, page, lv, z, { dpr: d, skip, natPdf: this.natPdfOn() }); drawPageSep(c, note, page, i, z * d); };
+        if ((selActive || pv) && this.action && !inf) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(this.backdrop(page, i, skip, lv, paint), 0, 0); ctx.restore(); } else paint(ctx);
+      }
       else if (!this.drawPageTiled(ctx, page, i, o, vis, st)) allDone = false;
       if (this.textEl && this.textCtx && this.textCtx.page === page && this.textCtx.el.sticky) { const te = this.textCtx.el, h = layoutText(te).h; drawElement(ctx, { ...te, text: '', spans: undefined, minH: Math.max(te.minH || te.w, h) }); } // post-it em edição
       /* v0.58: só MOVER (sem girar/escalar/editar pontos) — desenha por último e sem o recorte da página, para o item aparecer ao passar para a página vizinha */
@@ -361,12 +372,14 @@ const Editor = {
   /* v0.39.1: arrastar a seleção só conta como TOQUE se quase não mexeu (< 1,2 px) ou se foi rápido (< 200 ms) e curto (< 4 px).
      Ajuste fino e lento (1–3 px, para quem escreve pequeno) fica gravado — antes < 3,5 px sempre voltava ao lugar */
   isTapMove(a, md) { const dt = performance.now() - (a.t0 || 0); return md < 1.2 || (md < 4 && dt < 200); },
+  selTextOne() { const E = this.selElements(); return E.length === 1 && E[0].type === 'text' && !E[0].sticky && !E[0].rot; },
   selElements() { if (!this.sel) return []; const p = this.pageById(this.sel.pageId); return p ? p.elements.filter((e) => this.sel.ids.has(e.id)) : []; },
   selScreenBox() {
     const els = this.selElements(); if (!els.length) return null;
-    const t = this.selTf, b = t && t.node ? elBBox(t.node) : bboxUnion(els), pi = this.pageIdx(this.pageById(this.sel.pageId)), o = this.layout[pi]; if (!b || !o) return null;
+    const t = this.selTf, one = els.length === 1 && els[0].type === 'text'; let b = t && t.box ? t.box : t && t.node ? elBBox(t.node) : one && t && t.free ? elBBox(transformEl(els[0], t)) : bboxUnion(els); const pi = this.pageIdx(this.pageById(this.sel.pageId)), o = this.layout[pi]; if (!b || !o) return null;
+    if (this._selAn && !t) { const A = this._selAn, q = (performance.now() - A.t) / 170; if (q >= 1 || A.id !== els[0].id) this._selAn = null; else { const f = 1 - (1 - q) ** 3, m = (k) => A.b[k] + (b[k] - A.b[k]) * f; b = { x: m('x'), y: m('y'), w: m('w'), h: m('h') }; this.requestRender(); } } /* v2.42.0: soltou a alça do texto: a moldura termina abraçando a escrita */
     let x1 = b.x, y1 = b.y, x2 = b.x + b.w, y2 = b.y + b.h;
-    if (t && t.rot == null) { const f = (x, y) => [t.ox + (x - t.ox) * t.sx + t.dx, t.oy + (y - t.oy) * t.sy + t.dy]; [x1, y1] = f(x1, y1); [x2, y2] = f(x2, y2); }
+    if (t && t.rot == null && !t.box && !(one && t.free)) { const f = (x, y) => [t.ox + (x - t.ox) * t.sx + t.dx, t.oy + (y - t.oy) * t.sy + t.dy]; [x1, y1] = f(x1, y1); [x2, y2] = f(x2, y2); }
     const a = this.toScreen(x1 + o.x, y1 + o.y), c = this.toScreen(x2 + o.x, y2 + o.y);
     return { x: a.x - 6, y: a.y - 6, w: c.x - a.x + 12, h: c.y - a.y + 12, local: b };
   },
@@ -400,7 +413,7 @@ const Editor = {
     ctx.save(); ctx.strokeStyle = UI_ACC; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.strokeRect(box.x, box.y, box.w, box.h); ctx.setLineDash([]);
     for (const [h, x, y] of this.selHandles(box)) { /* v0.22: alças em todos os cantos e lados */
       /* v0.26.1: alças menores (a área de toque continua a mesma) */
-      ctx.fillStyle = '#fff'; ctx.beginPath(); if (h.length === 2) ctx.arc(x, y, 5.5, 0, Math.PI * 2); else ctx.roundRect(x - 4, y - 4, 8, 8, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); if (h.length === 2) ctx.arc(x, y, 5.5, 0, Math.PI * 2); else if (h !== 's' && h !== 'n' && this.selTextOne()) ctx.roundRect(x - 3, y - (box.h > 46 ? 9 : 6), 6, box.h > 46 ? 18 : 12, 3); else ctx.roundRect(x - 4, y - 4, 8, 8, 2); ctx.fill(); ctx.stroke();
       if (h === 'se') { ctx.fillStyle = UI_ACC; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill(); }
     }
     const rx = box.x + box.w / 2, ry = box.y - 34; // alça de rotação
@@ -412,8 +425,9 @@ const Editor = {
     ctx.restore();
     }
     if (this.selTf || this.tPreview) { bar.classList.add('hidden'); return; } /* v1.78: as setinhas também somem enquanto move */
-    if (bar.classList.contains('hidden') || bar.dataset.n !== String(this.sel.ids.size)) { try { UI.buildSelBar(); } catch (err) { logError(err, 'barra da seleção'); this.tsel = null; } } /* v2.7.1: erro na barra não apaga mais o desenho da nota */
-    bar.classList.remove('hidden'); bar.dataset.n = this.sel.ids.size;
+    const bn = this.sel.ids.size + '|' + [...this.sel.ids][0]; /* v2.42.0: outro item sozinho também refaz a barra (antes só quando a quantidade mudava) */
+    if (bar.classList.contains('hidden') || bar.dataset.n !== bn) { try { UI.buildSelBar(); } catch (err) { logError(err, 'barra da seleção'); this.tsel = null; } } /* v2.7.1: erro na barra não apaga mais o desenho da nota */
+    bar.classList.remove('hidden'); bar.dataset.n = bn; { const num = bar.querySelector('.sb-num'); if (num) { const e = this.selElements()[0]; if (e && e.type === 'text') { const v = fmtW(e.size); if (num.textContent !== v) num.textContent = v; } } }
     const bw = bar.offsetWidth, bh = bar.offsetHeight;
     let y = box.y - bh - 52; if (y < 6) y = box.y + box.h + 16; if (y + bh > this.H - 6) y = clamp(box.y + 10, 6, this.H - bh - 6);
     const lo = this.barsLeft(); bar.style.left = Math.max(lo, Math.min(box.x + box.w / 2 - bw / 2, this.W - bw - 6)) + 'px'; bar.style.top = y + 'px'; /* v2.6.7: nunca por baixo das barras da esquerda */
@@ -526,6 +540,7 @@ const Editor = {
     this.rect = this.stage.getBoundingClientRect();
     this.stopInertia(); if (this.flash && this.flash.hold === 'keep' && e.pointerType !== 'touch' && performance.now() - this.flash.t0 > 600) { this.flash = null; this.requestRender(); } /* tocou na página: a marca do PDF sai */
     if (this._eyedrop && !(e.target.closest && e.target.closest('#selBar,#textBar,#hbar'))) { e.preventDefault(); this.eyedropDown(e); return; } // conta-gotas (v0.32: prévia, solta para confirmar)
+    this._txDown = { x: e.clientX, y: e.clientY, t: performance.now() }; if (this.textEl && this.txGrab(e)) return; /* v2.42.0: alças da caixa de texto (textbox.js) */
     if (this.textEl && this.textEl.contains(e.target)) { /* caixa de texto aberta: 1 dedo/caneta escreve nela; v0.34.5: 2 dedos (um deles nela) fazem zoom/rolagem */
       if (e.pointerType !== 'touch') return;
       const p = this.pt(e); this.pointers.set(e.pointerId, { ...p, sx: p.x, sy: p.y, type: 'touch', t0: performance.now(), onText: true });
@@ -733,6 +748,7 @@ const Editor = {
     if (a.kind === 'lasso') { if (a.mode === 'free') a.pts.push([p.x, p.y]); else a.pts = [a.pts[0], [p.x, p.y]]; this.drawLasso(); return; }
     if (a.kind === 'move' || a.kind === 'scale' || a.kind === 'rotate') { if (a.start) a.maxD = Math.max(a.maxD || 0, Math.hypot(p.x - a.start.x, p.y - a.start.y)); return this.moveSel(p); }
     if (a.kind === 'vnode') { if (a.start) a.maxD = Math.max(a.maxD || 0, Math.hypot(p.x - a.start.x, p.y - a.start.y)); if ((a.maxD || 0) < 1.2) return; return this.moveVNode(p); }
+    if (a.kind === 'tx') return this.txMove(p); if (a.kind === 'text') return this.txDrag(a, p);
     if (a.kind === 'tableact') return this.moveTableAct(p);
     if (a.kind === 'shape') return this.moveShape(w);
     if (a.kind === 'table') return this.moveTable(w);
@@ -741,6 +757,7 @@ const Editor = {
   endAction(e) {
     const a = this.action; if (!a) return; this.action = null; this._lastAction = a;
     const rec = [...this.pointers.values()].find((r) => r.drawing); if (rec) rec.drawing = false;
+    if (a.kind === 'tx') return this.txEnd(a);
     if (a.kind === 'tableact') return this.endTableAct();
     if (a.kind === 'crop') return this.cropEnd(a);
     if (a.kind === 'cropout') { const p = this.pt(e); if (Math.hypot(p.x - a.sx, p.y - a.sy) < 10) this.applyCrop(); return; } // tocar fora da imagem aplica
@@ -754,12 +771,13 @@ const Editor = {
     if (a.kind === 'move' || a.kind === 'scale' || a.kind === 'rotate' || a.kind === 'vnode') return this.endMoveSel();
     if (a.kind === 'shape') return this.endShape(a);
     if (a.kind === 'table') return this.endTable(a);
-    if (a.kind === 'text') { const p = this.pt(e); if (Math.hypot(p.x - a.sx, p.y - a.sy) < 12) this.textAt(a.w); return; }
+    if (a.kind === 'text') return this.txDrop(a, this.pt(e));
     if (a.kind === 'plugin') { this.action = a; this.callPlugin('onUp', e, this.pt(e)); this.action = null; this.opCommit(); }
   },
   cancelAction() {
     const a = this.action; this.action = null; if (!a) return;
     clearTimeout(a.holdT); clearTimeout(a.holdBk); this.clearLive(); if (this.inkOn) this.inkHide(); if (a.nat) Native.inkClear(a.nat);
+    if (a.kind === 'tx') this.txUndo(a); if (a.rub) a.rub.remove();
     if (a.kind === 'crop' && this.crop) this.crop.c = a.fresh ? a.prev : a.c0;
     if (a.kind === 'erase' || a.kind === 'plugin') this.opCommit();
     if (a.kind === 'move' || a.kind === 'scale' || a.kind === 'rotate' || a.kind === 'vnode' || a.kind === 'tableact') { this.selTf = null; this.tPreview = null; this.guides = null; }
@@ -1027,7 +1045,7 @@ const Editor = {
     const H = [['se', x2, y2], ['nw', x1, y1], ['ne', x2, y1], ['sw', x1, y2]];
     if (!els.some((e) => e.rot)) {
       const onlyText = els.length === 1 && els[0].type === 'text' && !els[0].sticky; /* v1.7: o post-it também tem alças em cima e embaixo */
-      if (box.h > 46) H.push(['e', x2, ym], ['w', x1, ym]);
+      if (box.h > 46) H.push(['e', x2, ym], ['w', x1, ym]); else if (onlyText) { H.splice(2, 2); H.push(['e', x2 + 4, ym], ['w', x1 - 4, ym]); } /* v2.42.0: texto de uma linha também muda a largura */
       if (box.w > 64 && !onlyText) H.push(['s', xm, y2], ['n', xm, y1]);
     }
     return H;
@@ -1040,7 +1058,7 @@ const Editor = {
     const small = Math.min(box.w, box.h), inBox = p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h;
     if (this.vEditEl()) { const n = this.vHit(p); if (n) { this._vn = n; return 'vnode'; } return inBox ? 'move' : null; } /* v0.25: editar pontos da forma */
     { const tc = this.tableCells(); if (tc) { const h = this.tableHit(tc, p); this._thit = h; return h ? (h.k === 'tmove' ? 'move' : h.k === 'tscale' ? ((this._sh = 'se'), 'scale') : 'tableact') : null; } } /* v0.39: tabela no modo células */
-    if (!(small < 70 && inBox)) { let best = null, bd = small < 70 ? 20 : 26; for (const [h, x, y] of this.selHandles(box)) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = h; } } if (best) { this._sh = best; return 'scale'; } }
+    const tx1 = small < 70 && inBox && this.selTextOne(); /* v2.42.0: texto de uma linha: bem em cima da alça vale a alça, mesmo dentro da caixa */ if (!(small < 70 && inBox) || tx1) { let best = null, bd = tx1 ? 13 : small < 70 ? 20 : 26; for (const [h, x, y] of this.selHandles(box)) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = h; } } if (best) { this._sh = best; return 'scale'; } }
     if (Math.hypot(p.x - (box.x + box.w / 2), p.y - (box.y - 34)) < 24) return 'rotate';
     if (p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h) return 'move';
     return null;
@@ -1147,7 +1165,7 @@ const Editor = {
   /* v0.27: moldura de caixas de texto e imagens — fn(moldura atual ou null) → nova moldura (null = sem); cada mudança entra no desfazer */
   frameSel(fn) {
     const page = this.pageById(this.sel.pageId);
-    for (const e of this.selElements()) if (!e.lock && ((e.type === 'text' && !e.sticky) || e.type === 'image')) { const f = fn(e.frame || null), n = { ...e }; if (f) n.frame = f; else delete n.frame; this.recReplace(page, e, n); }
+    for (const e of this.selElements()) if (!e.lock && ((e.type === 'text' && !e.sticky) || e.type === 'image')) { const f = fn(e.frame || null), n = { ...(f ? txAuto(e) : e) }; if (f) n.frame = f; else delete n.frame; this.recReplace(page, e, n); }
     this.opCommit(); this.requestRender();
   },
   widthSel(fn) { // fn(largura atual) → nova largura; cada mudança entra no desfazer
@@ -1218,7 +1236,7 @@ const Editor = {
   },
 
   /* --- Texto --- */
-  /* textAt, openTextEditor, positionText e commitText ficam em richtext.js */
+  /* textAt, openTextEditor, positionText e commitText ficam em textbox.js */
 
   /* --- Botões da caneta --- */
   penSigs(buttons) { const out = []; for (const bit of [2, 4, 8, 16, 32]) if (buttons & bit) out.push('pen:' + bit); return out; },

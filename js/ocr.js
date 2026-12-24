@@ -233,7 +233,7 @@ async function recognizeSelection() {
   const b = bboxUnion(strokes), lines = OCR.groupLines(strokes);
   const lh = lines.length ? lines.reduce((s, L) => s + L.h, 0) / lines.length : 24;
   const size = clamp(Math.round(lh * 0.62), 10, 72);
-  const tel = { id: uid(), type: 'text', x: b.x, y: b.y, w: Math.max(b.w, 80), text: ta.value.trim(), size, color: strokes[0].color, bold: false };
+  const tel = { id: uid(), type: 'text', x: b.x, y: b.y, auto: true, maxW: Math.max(b.w, 80), text: ta.value.trim(), size, color: strokes[0].color, bold: false };
   if (del.checked) for (const e of strokes) Editor.recRemove(page, e);
   Editor.recAdd(page, tel); Editor.opCommit();
   Editor.sel = { pageId: page.id, ids: new Set([tel.id]) }; Editor.requestRender();

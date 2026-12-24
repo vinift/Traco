@@ -129,7 +129,7 @@ const Nav = {
     if (typeof PenCapture !== 'undefined' && PenCapture.active && PenCapture.stop) { PenCapture.stop(); return true; }
     const ed = !$('#editor').classList.contains('hidden') && Editor.note;
     if (ed) {
-      if (Editor.editingId) { Editor.commitText(); Editor.requestRender(); return true; }
+      if (Editor.textEl) { /* v2.42.0: caixa nova também (antes o Voltar fechava a nota) */ Editor.commitText(); Editor.requestRender(); return true; }
       if (UI.panelOpen) { UI.closePanel(); return true; }
       if (Editor._qk) { Editor.closeQuick(); return true; } /* v2.36: atalhos rápidos */
       if (Editor.sel) { Editor.sel = null; Editor.requestRender(); return true; }
@@ -160,7 +160,7 @@ const ZoomGuard = {
     // segurar o dedo: nada de menu do navegador (fora de campos de texto, onde copiar/colar continua funcionando)
     /* v0.22: campo de texto só aceita o menu/seleção de segurar se já estava em uso (tocado antes); segurar num campo parado, em botões, miniaturas etc. não abre nada */
     let focusAtDown = null; document.addEventListener('pointerdown', () => { focusAtDown = document.activeElement; }, true);
-    const editable = (t, sel) => { const f = t && t.closest && t.closest(sel); return !!(f && focusAtDown && focusAtDown !== document.body && (f === focusAtDown || f.contains(focusAtDown))); };
+    const editable = (t, sel) => { const x = t && t.closest && t.closest('.text-edit'); if (x && x === document.activeElement) return true; /* v2.42.0: caixa de texto aberta: segurar para selecionar ou colar já vale no 1º toque */ const f = t && t.closest && t.closest(sel); return !!(f && focusAtDown && focusAtDown !== document.body && (f === focusAtDown || f.contains(focusAtDown))); };
     document.addEventListener('contextmenu', (e) => { if (editable(e.target, 'input,textarea,[contenteditable="true"],[contenteditable=""],.text-edit')) return; e.preventDefault(); }, true);
     document.addEventListener('selectstart', (e) => { const t = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement; if (t && t.closest && t.closest('.errlog')) return; if (editable(t, 'input,textarea,[contenteditable="true"],[contenteditable=""],.text-edit')) return; e.preventDefault(); }, true);
     document.addEventListener('dragstart', (e) => { if (e.target && e.target.tagName === 'IMG') e.preventDefault(); });

@@ -99,6 +99,7 @@ O Client Secret é opcional, mas recomendado. Sem ele, o Google pede para recone
 | Marcadores | Botão de marcador no canto superior direito marca a página atual; na caixa de páginas, filtre por "Marcadores" |
 | Modo leitura | Botão de olho: a caneta só rola a página, sem riscar |
 | Busca | Lupa na nota busca nos textos digitados e post-its; a busca da biblioteca também procura dentro das notas |
+| Texto | Toque numa área vazia para escrever. Canto da caixa = tamanho da letra; lado = largura. Com o dedo, o 1º toque num texto seleciona e o 2º abre para editar |
 | Carimbo de data | Ferramenta 📅: toque na página. No painel de ajustes você muda o texto, ex.: `Aula dia {dd}/{mm}` |
 | Baixa latência | Configurações → Escrita. Deixa a tinta mais rápida; se notar algo estranho, desligue |
 
@@ -152,6 +153,20 @@ Em **Configurações → Ferramentas próprias**, você cria ferramentas em Java
 Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet baixa a nova versão na próxima vez que o app for aberto com internet. Suas notas não são afetadas.
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
+
+## Novidades da v2.42.0
+
+Ferramenta de texto refeita.
+
+- **Mudar o tamanho puxando:** o canto aumenta e diminui a letra (o número aparece enquanto você puxa) e o lado define a largura em que o texto quebra. Vale com a caixa selecionada e também enquanto você digita.
+- **A caixa acompanha a escrita:** não sobra espaço vazio nem fica texto para fora. As caixas que você já tinha também passam a abraçar o texto.
+- **Tamanho sem abrir o teclado:** com o texto selecionado, a barrinha mostra "− 22 +".
+- **Barra nova embaixo:** fica parada em cima do teclado, com botões maiores. Tem estilos prontos (Título, Subtítulo, Texto e Legenda), que você pode mudar, apagar ou criar, além de fonte, tamanho, cor, realce, alinhamento, entrelinha, listas e mais opções.
+- **Mover enquanto digita:** pelo botãozinho em cima da caixa ou pela própria moldura. Dá para levar para outra página.
+- **Atalhos no começo da linha:** "- " vira tópico, "[] " vira tarefa, "# " vira Título e "## " vira Subtítulo.
+- **Caneta:** arraste com a ferramenta de texto para criar a caixa já na largura que quer.
+- **Outros acertos:** o texto novo nasce com o último estilo usado, colar traz só o texto, segurar para selecionar funciona logo no primeiro toque, e o cursor não fica mais atrás do teclado. O botão Voltar conclui o texto em vez de fechar a nota.
+- **Mover e redimensionar mais leve em páginas cheias:** vale para qualquer seleção, não só texto.
 
 ## Novidades da v2.41.1
 

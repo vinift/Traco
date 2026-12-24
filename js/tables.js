@@ -334,6 +334,11 @@ Object.assign(Editor, {
       let ang = Math.atan2(p.y - c.y, p.x - c.x) - Math.atan2(a.start.y - c.y, a.start.x - c.x);
       if (this.snapOn('snapAngle') && !a.noSnap && !a.penFree) { const sn = Math.round(ang / (Math.PI / 12)) * (Math.PI / 12); if (Math.abs(ang - sn) < 0.06) ang = sn; } // gruda a cada 15°
       this.selTf = { ox: b.x, oy: b.y, sx: 1, sy: 1, dx: 0, dy: 0, rot: ang, cx: b.x + b.w / 2, cy: b.y + b.h / 2 };
+    } else if (a.free && this.selTextOne()) { /* v2.42.0: a mesma regra de quando se digita (textbox.js) */
+      const h = a.hh || 'se', b1 = a.tb || (a.tb = elBBox(a.el)), dy = (p.y - a.start.y) / z; let dx = (p.x - a.start.x) / z, rs = null;
+      if (h.length === 1) { const R = h === 'e', ed = R ? b1.x + b1.w : b1.x, r = Align.resize(this, a, 0, ed + dx, R ? b1.x : b1.x + b1.w, [b1.y, b1.y + b1.h], ed); dx = r.edge - ed; rs = r.res; }
+      const r = txResize(a.el, h, b1, dx, dy, a.fim); if (a.el.ruled && r.k) { this.applyRuled(a.page, r.n, true); r.box = elBBox({ ...r.n }); }
+      Align.set(this, a, r.one ? null : rs); a.lp = p; this.ratioLabel = r.k ? 'Letra ' + fmtW(txSize(r.n.size, 1)) : r.one ? 'Uma linha' : null; this.selTf = { ox: 0, oy: 0, sx: 1, sy: 1, dx: 0, dy: 0, free: true, node: r.n, box: r.box };
     } else if (a.free && (a.el.type === 'text' || a.el.type === 'table')) { // texto e tabela: largura e altura livres (o texto reflui, não muda a letra)
       const hh = a.hh || 'se', dX = hh.includes('e') ? 1 : hh.includes('w') ? -1 : 0, dY = hh.includes('s') ? 1 : hh.includes('n') ? -1 : 0;
       const rb = a.rb; let w = Math.max(8 / z, rb.w + dX * (p.x - a.start.x) / z), h = Math.max(8 / z, rb.h + dY * (p.y - a.start.y) / z);
@@ -375,14 +380,14 @@ Object.assign(Editor, {
     this.requestRender();
   },
   endMoveSel() {
-    const a = this.action || this._lastAction; Align.clear(this); this.ratioLabel = null;
+    const a = this.action || this._lastAction; if (a && a.lp && this.selTf && this.selTf.box) { a.fim = 1; const A = this.action; this.action = a; this.moveSel(a.lp); this.action = A; } /* solta com a letra num número inteiro */ Align.clear(this); this.ratioLabel = null;
     if (this.tPreview) return this.commitTablePreview();
-    const t = this.selTf; this.selTf = null; if (!t) return this.requestRender();
+    const t = this.selTf; this.selTf = null; if (!t) return this.requestRender(); if (t.box && !Today.calm()) this._selAn = { b: t.box, t: performance.now(), id: a.el.id };
     const page = this.pageById(this.sel.pageId), att = (a && a.attached) || new Set();
     /* v2.28.3 (relato de 19/12: rastro/fantasma ao mover a seleção numa nota comum): na escrita nativa (NatInk) o Android recebe a página
        nova depois; a camada de cima continua cobrindo a página (já com os itens no lugar novo) até ele confirmar (draw, _mvHold, máx. 0,9 s) */
     if (this.natInkPage && this.natInkPage(page)) this._mvHold = { pids: new Set([page.id]), t: performance.now() };
-    const apply = (e) => (t.node ? { ...t.node, id: e.id } : t.rot != null ? rotateEl(e, t.rot, t.cx, t.cy) : transformEl(e, t));
+    const apply = (e) => (t.node ? { ...t.node, id: e.id } : t.rot != null ? rotateEl(txAuto(e), t.rot, t.cx, t.cy) : transformEl(e, t));
     /* v0.58: ao MOVER, se o centro do que foi movido cai em outra página, os itens passam para ela (coordenadas convertidas; um passo do desfazer) */
     const moved = [...this.selElements(), ...(!t.free ? page.elements.filter((x) => att.has(x.id)) : [])], plain = a && a.kind === 'move' && !t.node && t.rot == null && t.sx === 1 && t.sy === 1 && this.note.mode !== 'infinite';
     let dest = -1; const si = this.pageIdx(page);

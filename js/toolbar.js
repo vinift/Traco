@@ -765,7 +765,6 @@ const UI = {
     else { c.globalAlpha = st.opacity ?? 0.4; c.strokeStyle = st.color; c.lineWidth = st.width; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(buildPolyPath(pts)); }
   },
   applyTextStyle(patch) {
-    const strip = (e, keys) => (e.spans ? e.spans.map((s) => { const c = { ...s }; for (const k of keys) delete c[k]; return c; }) : undefined);
     if (Editor.textEl) { // editando: cor e negrito vão para o trecho selecionado; tamanho e fonte padrão para a caixa
       const s = getSelection(), has = Editor._rtRange && !Editor._rtRange.collapsed;
       if (patch.color && has) Editor.textCmd('foreColor', patch.color);
@@ -774,16 +773,7 @@ const UI = {
       if (patch.size) Editor.setBoxStyle({ size: patch.size });
       if (patch.font) Editor.setBoxStyle({ font: patch.font });
       void s;
-    } else if (Editor.sel) { // caixas selecionadas: vale para o texto todo
-      const page = Editor.pageById(Editor.sel.pageId);
-      for (const e of Editor.selElements()) if (e.type === 'text') {
-        const n = { ...e, ...patch };
-        if (patch.color) n.spans = strip(e, ['c']); if (patch.bold !== undefined) n.spans = strip(n, ['b']); if (patch.font) n.spans = strip(n, ['f']);
-        if (n.spans && !n.spans.some((x) => Object.keys(x).length > 1)) delete n.spans;
-        Editor.recReplace(page, e, n);
-      }
-      Editor.opCommit();
-    }
+    } else if (Editor.sel) Editor.txSel(patch); /* caixas selecionadas: vale para o texto todo (textbox.js) */
   },
   /* v1.7: cores do post-it na barra da esquerda — lista própria (st.colors), com "+" para adicionar, segurar para remover e arrastar para reordenar */
   stickyList() { const st = Store.settings.tools.sticky; if (!Array.isArray(st.colors) || !st.colors.length) st.colors = STICKY_COLORS.slice(); return st.colors; },
@@ -819,6 +809,9 @@ const UI = {
       B('copy', 'Copiar', () => Editor.copySel());
       return;
     }
+    { const E = Editor.selElements(); if (E.length === 1 && E[0].type === 'text' && !E[0].folded && !E[0].tw) { /* v2.42.0: tamanho da letra sem abrir o teclado */
+      const now = () => (Editor.selElements()[0] || E[0]).size, num = el('span', { class: 'sb-num', 'aria-live': 'polite' }, fmtW(now())), step = (d) => { Editor.txSel({ size: clamp(Math.round((now() + d) * 2) / 2, TX_MIN, TX_MAX) }); num.textContent = fmtW(now()); };
+      B('minus', 'Diminuir a letra', () => step(-1)); bar.append(num); B('plus', 'Aumentar a letra', () => step(1)); bar.append(el('span', { class: 'tb-sep' })); } }
     const allSticky = Editor.selElements().length && Editor.selElements().every((e) => e.type === 'text' && e.sticky); /* v1.7: só post-its → o botão muda a cor do papel */
     if (allSticky) { const sb = B('palette', 'Cor do post-it', () => colorPop(sb, Editor.selElements()[0].bg || '#fde68a', (c) => { this.stickyAdd(c); this.save(); this.applyStickyBg(c); this.refresh(); }, this.stickyList().concat(STICKY_COLORS.filter((x) => !this.stickyList().includes(x)), HL_PALETTE, PALETTE.slice(4, 16)))); 
       const one = Editor.selElements(); if (one.length === 1) { const sk = one[0], pg = Editor.pageById(Editor.sel.pageId), S = Store.settings; /* v1.8 */
