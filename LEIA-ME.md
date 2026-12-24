@@ -153,6 +153,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.41.0
+
+- **Limpeza de PDFs e imagens sem uso:** em Configurações, Backup e dados, "PDFs e imagens sem uso". O app confere todas as notas, a Lixeira e os itens copiados e mostra a lista do que sobrou, com figura, tamanho e data. Você marca o que sai; nada é apagado antes disso. No Drive vai para a lixeira, com 30 dias para recuperar.
+- **Cadernos refeitos não deixam mais lixo no Drive:** o PDF antigo de cada caderno ia ficando lá para sempre; agora vai para a lixeira do Drive. Os que já se acumularam aparecem na mesma tela, em "Só no Drive".
+
 ## Novidades da v2.40.9
 
 Revisão geral do app: falhas corrigidas, abertura mais rápida e limpeza de código sem uso.

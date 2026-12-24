@@ -296,3 +296,84 @@ const DriveTidy = {
     catch (e) { logError(e, 'arrumar o Drive'); H.fail('Parou no meio: ' + e.message + '. Toque em "Arrumar o Drive" de novo para continuar'); }
   },
 };
+
+/* ===== v2.41.0: PDFs e imagens sem uso (pedido: "limpeza dos PDFs mostrando a lista antes") =====
+   Só entra na lista o anexo cujo código não aparece em NENHUM dado do app: todas as notas do banco (as da Lixeira também) e as páginas delas,
+   itens copiados, configurações, o resto do meta e o desfazer da nota aberta. Procura o código em qualquer texto, sem depender do nome do campo.
+   Erro de leitura = para tudo. Anexo de menos de um dia fica de fora (importação no meio). Antes de apagar, confere de novo. */
+const Leftover = {
+  SKIP: /^(driveMap|dirty|localBak|driveTok|studyLog|studyLogBak|heads|pdftxt:.*)$/, /* só citam o anexo, não precisam dele (studyLog: histórico de erros; abrir a questão usa o PDF da nota) */
+  when(id) { const t = parseInt(String(id).slice(0, -6), 36); return t > 1.6e12 && t < Date.now() + 864e5 ? t : 0; },
+  mark(root, left) {
+    const seen = new Set(), st = [root], hit = (s) => { if (left.delete(s)) return; if (s.length < 9 || s.startsWith('data:')) return; for (const m of s.match(/[A-Za-z0-9_-]{8,}/g) || []) left.delete(m); };
+    while (st.length && left.size) { const x = st.pop(); if (typeof x === 'string') { hit(x); continue; } if (!x || typeof x !== 'object' || ArrayBuffer.isView(x) || x instanceof ArrayBuffer || x instanceof Blob || (typeof Node !== 'undefined' && x instanceof Node) || seen.has(x)) continue; seen.add(x);
+      if (x instanceof Map) { for (const [k, v] of x) st.push(k, v); } else if (x instanceof Set) st.push(...x); else if (Array.isArray(x)) { if (typeof x[0] === 'number' && typeof x[x.length - 1] === 'number' && x.length > 40) continue; for (const v of x) st.push(v); } else for (const k in x) { hit(k); st.push(x[k]); } }
+  },
+  /* devolve {here: [ids no tablet], gone: [ids só no Drive], fresh} */
+  async scan(onProg) {
+    if (DB.mem) throw new Error('o app está sem acesso aos dados do tablet'); if (Drive.restoring) throw new Error('espere a restauração do Drive terminar'); if (typeof Tec !== 'undefined' && (Tec._mounting || Tec._bg)) throw new Error('um caderno está sendo montado, tente de novo em instantes');
+    if (typeof Editor !== 'undefined' && Editor.note) await Editor.saveNow();
+    const local = new Set(await DB.keys('blobs')), left = new Set(local); for (const k in Store.driveMap) if (k.startsWith('b:')) left.add(k.slice(2));
+    const notes = await DB.keys('notes'), have = new Set(notes), lost = Object.keys(Store.heads).concat(Object.keys(Store.trash.notes)).filter((id) => !have.has(id)); if (lost.length) throw new Error(`não consegui ler ${lost.length === 1 ? '1 nota' : lost.length + ' notas'}, então não dá para saber o que está em uso`);
+    const pages = await DB.keys('pages'), meta = (await DB.keys('meta')).filter((k) => !this.SKIP.test(k)), total = notes.length + pages.length; let i = 0;
+    for (const id of notes) { this.mark(await DB.get('notes', id), left); onProg && onProg(++i, total); }
+    for (let k = 0; k < pages.length; k += 20) { for (const p of await DB.getMany('pages', pages.slice(k, k + 20))) { if (p === undefined) throw new Error('uma página não abriu'); this.mark(p, left); } i = Math.min(total, i + 20); onProg && onProg(i, total); }
+    for (const k of meta) this.mark(await DB.get('meta', k), left);
+    this.mark([Store.settings, Store.trash], left); if (typeof Editor !== 'undefined') this.mark([Editor.note, Editor.undoStack, Editor.redoStack, Editor.clip, Editor.lastShot], left); if (typeof SplitView !== 'undefined') this.mark({ ...SplitView }, left); if (typeof UI !== 'undefined') this.mark(UI.clips, left);
+    const L = [...left], old = L.filter((id) => Date.now() - this.when(id) > 864e5); return { here: old.filter((id) => local.has(id)), gone: old.filter((id) => !local.has(id) && !Store.dirty.deleted[id]), fresh: L.length - old.length };
+  },
+  async open() {
+    const H = Progress.open('Procurando anexos sem uso', { phase: 'Lendo as notas', delay: 300 }); let R, items = [], cloud = [];
+    try {
+      R = await this.scan((i, n) => H.set({ done: i, total: n }));
+      for (const id of R.here) { const b = await Store.getBlob(id); if (b) items.push({ id, size: b.size || 0, pdf: b.type === 'application/pdf', t: this.when(id), on: true }); }
+      if (R.gone.length && Drive.configured() && Drive.hasAuth() && navigator.onLine) { H.set({ phase: 'Olhando o Drive' }); try { const ids = new Map(R.gone.map((id) => [Drive.entry('b:' + id).id, id])); cloud = (await Drive.query("appProperties has { key='traco' and value='blob' }")).filter((f) => ids.has(f.id)).map((f) => ({ id: ids.get(f.id), size: +f.size || 0 })); } catch (e) { console.warn('anexos no Drive', e); } }
+      H.close();
+    } catch (e) { logError(e, 'anexos sem uso'); return H.fail('Não deu para conferir: ' + e.message); }
+    this.page(items.sort((a, b) => b.size - a.size), cloud);
+  },
+  page(items, cloud) {
+    const P = tyPage('PDFs e imagens sem uso'), pl = (n, a, b) => `${n} ${n === 1 ? a : b}`, sum = (L) => L.reduce((n, x) => n + x.size, 0), cl = { on: false };
+    if (!items.length && !cloud.length) { P.lead('Nada para limpar.', 'Todos os PDFs e imagens guardados estão em uso em alguma nota.'); return P; }
+    P.lead(items.length ? `${pl(items.length, 'anexo', 'anexos')} no tablet, ${fmtBytes(sum(items))}, sem nenhuma nota usando.` : 'No tablet está tudo em uso.', 'Conferi todas as notas, a Lixeira e os itens copiados. Nada sai antes de você tocar em Apagar; desmarque o que quiser guardar.');
+    const txt = el('p', {}), go = P.btn('Apagar', () => this.run(items.filter((x) => x.on), cl.on ? cloud : [], P)), btns = [];
+    const paint = () => { const S = items.filter((x) => x.on); txt.textContent = [S.length && `${pl(S.length, 'anexo', 'anexos')} do tablet, ${fmtBytes(sum(S))}`, cl.on && `${pl(cloud.length, 'arquivo', 'arquivos')} do Drive, ${fmtBytes(sum(cloud))}`].filter(Boolean).join(' e ') || 'Nada marcado'; go.disabled = !(S.length || cl.on); for (const [b, o] of btns) b.setAttribute('aria-pressed', String(!!o.on)); if (all) all.textContent = items.every((x) => x.on) ? 'Desmarcar todos' : 'Marcar todos'; };
+    const ck = (o, kids, cls = '') => { const b = el('button', { class: 'ty-ck td-p ' + cls, onclick: () => { o.on = !o.on; paint(); } }, el('i', { html: tdSvg('check') }), ...kids); btns.push([b, o]); return b; };
+    const all = items.length > 1 ? el('button', { class: 'ty-see td-p', onclick: () => { const v = !items.every((x) => x.on); for (const x of items) x.on = v; paint(); } }) : null; if (all) P.body.append(el('div', {}, all));
+    const io = new IntersectionObserver((E) => { for (const e of E) if (e.isIntersecting) { io.unobserve(e.target); q = q.then(() => P.page.isConnected && e.target._f()).catch(() => {}); } }, { root: P.body, rootMargin: '300px' }); let q = Promise.resolve();
+    const row = (it) => {
+      const th = el('span', { class: 'ty-th' }), nm = el('b', {}, it.pdf ? 'PDF' : 'Imagem'), sm = el('small', {}, `${fmtBytes(it.size)}${it.t ? ', de ' + new Date(it.t).toLocaleDateString('pt-BR') : ''}`), box = el('div', { class: 'ty-pics hidden' }), see = el('button', { class: 'ty-see td-p', 'aria-expanded': 'false', onclick: () => this.look(it, box, see) }, 'Ver');
+      const r = el('div', { class: 'ty-it' }, el('div', { class: 'ty-row' }, ck(it, [th, el('span', { class: 'ty-tx' }, nm, sm)], 'ty-gr'), see), box);
+      r._f = async () => { try { const V = await this.pics(it, 1, 160); if (V.src[0]) th.append(el('img', { src: V.src[0], alt: '' })); if (V.name) nm.textContent = V.name; if (V.n) sm.textContent = `${pl(V.n, 'página', 'páginas')}, ` + sm.textContent; } catch (_) { nm.textContent = 'Arquivo que não abre'; } }; io.observe(r); return r;
+    };
+    P.sec('PDFs', items.filter((x) => x.pdf).map(row)); P.sec('Imagens', items.filter((x) => !x.pdf).map(row));
+    if (cloud.length) P.sec('Só no Drive', [ck(cl, [el('span', {}, `${pl(cloud.length, 'arquivo antigo', 'arquivos antigos')}, ${fmtBytes(sum(cloud))}`)], 'ty-ln')], 'O app já tirou estes do tablet, quase sempre PDFs de cadernos que foram refeitos. Como não estão aqui, não dá para mostrar a figura. Vão para a lixeira do Drive, que guarda por 30 dias.');
+    P.foot(txt, go); paint(); return P;
+  },
+  /* figuras das primeiras páginas + nome (título do arquivo ou a linha de letra maior da 1ª página) */
+  async pics(it, k, w) {
+    const blob = await Store.getBlob(it.id), src = [], out = (cv) => { src.push(cv.toDataURL('image/jpeg', 0.8)); cv.width = 0; }, cvOf = (a, b) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(a)); c.height = Math.max(1, Math.round(b)); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); return [c, g]; };
+    if (!it.pdf) { const bm = await createImageBitmap(blob), s = Math.min(1, w / bm.width), [c, g] = cvOf(bm.width * s, bm.height * s); g.drawImage(bm, 0, 0, c.width, c.height); bm.close(); out(c); return { src, n: 0, name: '' }; }
+    const lib = await PdfCache.loadLib(), task = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }), doc = await task.promise;
+    try {
+      let name = ''; for (let i = 1; i <= Math.min(k, doc.numPages); i++) { const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: w / v0.width }), [c, g] = cvOf(vp.width, vp.height); await pg.render({ canvasContext: g, viewport: vp }).promise; out(c);
+        if (i === 1) { try { const L = (await PdfFind.pageLines(pg)).filter((l) => l[0].trim().length > 3 && !/^(https?:|www\.)/.test(l[0].trim())), h = Math.max(...L.map((l) => l[2])); name = L.filter((l) => l[2] >= h * 0.95).map((l) => l[0].trim()).join(' ').slice(0, 90); } catch (_) { /* sem texto */ } } }
+      return { src, n: doc.numPages, name };
+    } finally { task.destroy(); }
+  },
+  async look(it, box, btn) {
+    const off = box.classList.toggle('hidden'); btn.setAttribute('aria-expanded', String(!off)); btn.textContent = off ? 'Ver' : 'Esconder'; if (off || box._d) return; box._d = 1;
+    try { const V = await this.pics(it, 4, 800); V.src.forEach((s, i) => box.append(el('figure', {}, el('img', { src: s, alt: 'Página ' + (i + 1) }), it.pdf ? el('figcaption', {}, 'Página ' + (i + 1)) : null))); if (V.n > 4) box.append(el('p', {}, `E mais ${V.n - 4} páginas.`)); } catch (_) { box.append(el('p', {}, 'Não deu para abrir este arquivo.')); }
+  },
+  async run(items, cloud, P) {
+    const n = items.length + cloud.length, dr = Drive.configured();
+    if (!(await confirmBox(n === 1 ? 'Apagar 1 anexo' : `Apagar ${n} anexos`, 'No tablet eles saem de vez, junto com a cópia em Documentos.' + (dr ? ' No Drive vão para a lixeira, de onde dá para recuperar por 30 dias.' : ' O Drive está desligado: não haverá como recuperar.'), 'Apagar', true))) return;
+    const H = Progress.open('Apagando anexos sem uso', { phase: 'Conferindo de novo', delay: 300 });
+    try {
+      const R = await this.scan(), ok = new Set([...R.here, ...R.gone]); let size = 0, k = 0, kept = 0;
+      for (const x of items) { if (!ok.has(x.id)) { kept++; continue; } await Store.dropBlob(x.id); size += x.size; H.set({ done: ++k, total: items.length, phase: 'Apagando' }); }
+      let c = 0; for (const x of cloud) if (ok.has(x.id)) { Store.dirty.deleted[x.id] = Date.now(); c++; } await Store.saveDirty(); if (dr) Drive.schedule(); if (typeof LocalBak !== 'undefined') LocalBak.schedule(3000);
+      P.close(); H.ok([k && `${fmtBytes(size)} liberados no tablet`, c && `${c} ${c === 1 ? 'arquivo vai' : 'arquivos vão'} para a lixeira do Drive`, kept && `${kept} ficaram porque voltaram a ser usados`].filter(Boolean).join('. '));
+    } catch (e) { logError(e, 'anexos sem uso'); H.fail('Parou: ' + e.message); }
+  },
+};

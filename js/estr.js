@@ -277,7 +277,7 @@ const Estr = {
     for (const [p, e] of rms) { if (open) Editor.recRemove(p, e); else { const i = p.elements.indexOf(e); if (i >= 0) p.elements.splice(i, 1); } }
     for (const [p, e] of adds) { if (open) Editor.recAdd(p, e); else p.elements.push(e); }
     if (open) { const op = Editor.curOp; Editor.opCommit(); const U = Editor.undoStack; if (op && U[U.length - 1] === op) U.pop(); Editor.markChanged(); Editor.requestRender(); } },
-  async dropBlob(id) { try { await DB.del('blobs', id); if (Store.dirty && Store.dirty.blobs) { delete Store.dirty.blobs[id]; Store.saveDirty(); } } catch (_) {} },
+  async dropBlob(id) { try { await Store.dropBlob(id); } catch (_) {} },
   _cmBusy: false,
   /* v1.84: comentário recortado em pedaços JPEG ({b: Blob, h: altura em unidades da folha}), guardado na memória por questão — abrir de novo é na hora */
   _cmJ: new Map(),

@@ -250,6 +250,11 @@ const Store = {
   async setThumb(id, thumb) { if (this.heads[id]) { this.heads[id].thumb = thumb; await this.saveHeads(); } },
   async putBlob(blob, id = uid()) { await DB.put('blobs', blob, id); this.dirty.blobs[id] = 1; await this.saveDirty(); return id; },
   getBlob(id) { return DB.get('blobs', id); },
+  /* v2.41.0: apaga um anexo daqui e manda o do Drive para a lixeira de lá na próxima sincronização (antes o PDF de cada caderno refeito ficava no Drive para sempre) */
+  async dropBlob(id) {
+    if (!id) return; await DB.del('blobs', id); await DB.del('meta', 'pdftxt:' + id); delete this.dirty.blobs[id]; if (this.driveMap['b:' + id] || (typeof Drive !== 'undefined' && Drive.running)) this.dirty.deleted[id] = Date.now(); await this.saveDirty();
+    if (typeof PdfFind !== 'undefined') PdfFind.idx.delete(id); if (typeof NatPdf !== 'undefined') NatPdf.drop(id);
+  },
 };
 function mergeDeep(a, b) {
   for (const k of Object.keys(b || {})) {

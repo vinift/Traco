@@ -655,7 +655,7 @@ null);
       if (loose.length && pages[0]) pages[0].elements.push(...loose);
       if (typeof NatPdf !== 'undefined' && NatPdf.on() && pages[0] && pages[0].pdf) { H.set({ phase: 'Preparando o PDF nativo' }); await NatPdf.push(pages[0].pdf.blobId); } /* v2.19 */ await Editor.close();
       note.pages = pages; note.tec = T2; note.bank = { mats: mats && mats.length ? mats : null, st, all: pick ? B.all || {} : R.matCount, ink: {}, day: StudyTimer.dayKey(Date.now()), ...(pick ? { ass: pick.name } : {}) }; this.reg(note);
-      await Store.putNote(note); try { await DB.del('blobs', oldBlob); } catch (_) {} if (typeof NatPdf !== 'undefined') NatPdf.drop(oldBlob);
+      await Store.putNote(note); this.dropOld(oldBlob, note.id);
       App._busy = false; await App.openNote(note.id); H.ok(pick ? `${pick.name}: ${R.n} para refazer` : st === 'redo' ? this.errMsg(R.n, EC) : `${R.n} questões no caderno de erros`);
     } catch (e) { logError(e, 'remontar caderno de respostas'); if (H) H.fail('Não deu para remontar: ' + e.message); else toast('Não deu para remontar: ' + e.message, 6000); }
     finally { this._mounting = false; }
@@ -799,7 +799,7 @@ null);
     if (typeof NatPdf !== 'undefined' && NatPdf.on() && pages[0] && pages[0].pdf) { if (this._H) this._H.set({ phase: 'Preparando o PDF nativo' }); await NatPdf.push(pages[0].pdf.blobId); } /* v2.19: o caderno remontado já abre com o PDF nativo */
     const open = !!Editor.note && Editor.note.id === note.id; if (open) await Editor.close(); /* v2.28.0: ao sair do caderno ele é refeito fechado */
     note.pages = pages; note.tec = T2; note.tecOut = out; this.reg(note);
-    await Store.putNote(note); if (oldBlob && !srcs.some((x) => x.blobId === oldBlob)) { try { await DB.del('blobs', oldBlob); } catch (_) {} if (typeof NatPdf !== 'undefined') NatPdf.drop(oldBlob); }
+    await Store.putNote(note); if (oldBlob && !srcs.some((x) => x.blobId === oldBlob)) this.dropOld(oldBlob, note.id);
     if (open) { App._busy = false; await App.openNote(note.id); }
     return { R, novas, done };
   },
@@ -947,7 +947,7 @@ null);
       if (loose.length && pages[0]) pages[0].elements.push(...loose);
       if (typeof NatPdf !== 'undefined' && NatPdf.on() && pages[0] && pages[0].pdf) { H.set({ phase: 'Preparando o PDF nativo' }); await NatPdf.push(pages[0].pdf.blobId); } /* v2.19 */ await Editor.close();
       note.pages = pages; note.tec = T2; this.reg(note); if (opt.post) { try { opt.post(note); } catch (e) { logError(e, 'respostas'); } } try { this.redrawMarks(note, true); } catch (e) { logError(e, 'marcas'); }
-      await Store.putNote(note); if (oldBlob && !srcs.some((x) => x.blobId === oldBlob)) { try { await DB.del('blobs', oldBlob); } catch (_) {} if (typeof NatPdf !== 'undefined') NatPdf.drop(oldBlob); }
+      await Store.putNote(note); if (oldBlob && !srcs.some((x) => x.blobId === oldBlob)) this.dropOld(oldBlob, note.id);
       App._busy = false; await App.openNote(note.id);
       H.ok(opt.done ? opt.done(R) : keepNums ? '' : ord === 'seq' ? 'Questões em ordem' : 'Questões embaralhadas');
     } catch (e) { logError(e, 'ordem do caderno'); if (keepNums) { T.hv = this.HV; T.ev = this.EV; T.dv = this.DV; T.hd = 1; T.sp = T.sp || 'none'; Editor.markChanged(); if (H) H.close(); } else if (H) H.fail((opt.fail || 'Não deu para mudar a ordem: ') + e.message); else toast((opt.fail || 'Não deu para mudar a ordem: ') + e.message, 6000); }
@@ -960,8 +960,10 @@ null);
     return out;
   },
   /* o blob ainda é usado por outra nota (fonte de outro caderno, PDF reconhecido ou página)? */
+  /* PDF antigo do caderno refeito: sai se nenhuma outra nota usa (uma cópia da nota divide o mesmo PDF) */
+  async dropOld(blobId, noteId) { try { if (blobId && !(await this.blobUsed(blobId, noteId))) await Store.dropBlob(blobId); } catch (e) { console.warn('PDF antigo', e); } },
   async blobUsed(blobId, exceptId) {
-    for (const id of Object.keys(Store.heads)) { if (id === exceptId) continue; let n; try { n = await DB.get('notes', id); } catch (_) { n = null; } const T = n && n.tec; if (!n) continue;
+    for (const id of [...Object.keys(Store.heads), ...Object.keys((Store.trash && Store.trash.notes) || {})]) { if (id === exceptId) continue; let n; try { n = await DB.get('notes', id); } catch (_) { n = null; } const T = n && n.tec; if (!n) continue;
       if (T && (T.blob === blobId || (T.srcs || []).some((x) => x.blobId === blobId))) return true; if (JSON.stringify(n).includes(blobId)) return true; }
     return false;
   },
@@ -993,7 +995,7 @@ null);
     const dropTop = !lastAt && topCb.checked && rm.has(srcs.length - 1);
     await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { srcs: keepSrcs, only, keep, msg: 'Tirando as questões do PDF…', fail: 'Não deu para remover: ',
       after: (T2) => { T2.topics = (T.topics || []).filter((x) => !goneAt.has(x.t)); if (dropTop) T2.topics.pop(); }, done: (R) => `${gone.length > 1 ? gone.length + ' PDFs removidos' : 'PDF removido'} · ${R.n} questões no caderno` });
-    if (note.tec && note.tec.srcs && note.tec.srcs.length === keepSrcs.length) for (const x of gone) { try { if (!(await this.blobUsed(x.blobId, note.id))) await DB.del('blobs', x.blobId); } catch (_) {} }
+    if (note.tec && note.tec.srcs && note.tec.srcs.length === keepSrcs.length) for (const x of gone) { await this.dropOld(x.blobId, note.id); }
   },
   /* v1.67: ⋯ → "Remover questões por assunto…": lista matéria · assunto do caderno com a contagem; os marcados saem (ids em
      note.tecDrop — não voltam no "Adicionar questões", no "Reorganizar" nem no caderno de erros), números refeitos em sequência.

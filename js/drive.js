@@ -433,7 +433,7 @@ const Drive = {
           this.heavyEnd(); await this.upsert('p:' + id, { name: safeName(note.title) + '.pdf', mime: 'application/pdf', data: pdf, parent: await this.ensureNoteDir(note), props: { traco: 'pdf', noteId: id } }); }
         await ok('pdfs', id, t0); done();
       }
-      for (const id of Object.keys(d.deleted)) { at('Removendo nota apagada'); await this.trash('n:' + id); await this.trash('p:' + id); await this.trash('d:' + id); delete d.deleted[id]; await Store.saveDirty(); done(); }
+      for (const id of Object.keys(d.deleted)) { at('Removendo nota apagada'); await this.trash('n:' + id); await this.trash('p:' + id); await this.trash('d:' + id); if (!(await DB.get('blobs', id))) await this.trash('b:' + id); /* v2.41.0: anexo sem uso */ delete d.deleted[id]; await Store.saveDirty(); done(); }
       try { await this.repairFades(manual); } catch (e) { console.warn('degradês', e); }
       if (this.fadesSig() !== this.cfg.fadesSig) d.lib = true; /* v1.11.4: degradê novo/alterado também sobe a lista */
       if (d.lib && !(Store.folders.length || Object.keys(Store.heads).length)) { d.lib = false; await Store.saveDirty(); } /* v1.0.3: app recém-instalado (vazio) não manda uma lista vazia por cima da do backup */

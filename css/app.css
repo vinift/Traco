@@ -2053,6 +2053,7 @@ section>.rl-h2:first-child{margin-top:0}
 .ty-tx b{max-width:100%;font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ty-tx small{font-size:15px;line-height:1.4;color:var(--muted)}
 .ty-tx small.mine{color:var(--text)}
+.ty-row .ty-gr{flex:1;min-width:0;display:flex;padding:0;gap:18px}.ty-gr .ty-tx{display:flex}.ty-gr .ty-th{flex:none}
 .ty-act{flex:none;max-width:300px;height:48px;padding:0 16px;border:0;border-radius:18px;background:var(--td-b);color:var(--text);font-size:16px;font-weight:600;display:flex;align-items:center;gap:9px;cursor:pointer}
 .ty-act span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ty-ln.ty-op{flex-direction:row;align-items:center;gap:18px}.ty-op>span{flex:1}
