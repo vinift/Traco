@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.42.1
+
+- **Botão T sem teclado:** com o texto selecionado, o T da barrinha abre só a barra de formatação. Dá para trocar fonte, tamanho, cor e estilo do texto inteiro sem o teclado aparecer; para digitar, toque no texto.
+- **Trocar a fonte não tira mais o negrito:** acontecia ao mudar a fonte do texto inteiro.
+
 ## Novidades da v2.42.0
 
 Ferramenta de texto refeita.

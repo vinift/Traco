@@ -2936,6 +2936,7 @@ button.ia-sb{cursor:pointer}
 @keyframes prgmInd{from{transform:none}to{transform:translateX(150%)}}
 @media (prefers-reduced-motion:reduce){.prgm,.prgm .ind i{animation:none}}
 /* ===== v2.42.0: caixa de texto (js/textbox.js). A moldura anda só por transform ===== */
+.text-edit.quieto{caret-color:transparent}
 .text-edit.vazio{min-width:5.6em}
 .text-edit.vazio::before{content:attr(data-ph);position:absolute;left:0;top:0;opacity:.32;pointer-events:none;white-space:nowrap}
 .tx-fr{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;color:var(--accent);animation:txIn .16s ease-out}

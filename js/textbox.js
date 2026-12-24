@@ -75,13 +75,14 @@ Object.assign(Editor, {
   },
 
   /* ---------- abrir ---------- */
-  openTextEditor(page, src, isNew) {
+  /* quiet (v2.42.1, botão T da barra da seleção): abre só a barra, sem teclado; ele aparece quando você toca no texto (txWake) */
+  openTextEditor(page, src, isNew, quiet) {
     this.commitText();
     const work = { ...src }, ed = document.createElement('div'), D = this._txDown;
     if (txLoose(work)) { work.auto = true; work.maxW = work.w; } /* caixa antiga de largura fixa: igual na tela, mas passa a abraçar o texto */
     if (work.auto && !isNew && this.note.mode !== 'infinite' && layoutText(work).lines.length === (work.text || '').split('\n').length) work.maxW = Math.max(work.maxW || 0, page.w - work.x - 16); /* não quebra em lugar nenhum: pode crescer até a margem */
     ed.className = 'text-edit' + (isNew ? ' novo' : ''); ed.contentEditable = 'true'; ed.spellcheck = true; ed.dataset.ph = 'Digite aqui'; ed.innerHTML = rtToHtml(work);
-    this.textEl = ed; this.textCtx = { page, el: work, orig: isNew ? null : src, isNew }; this.editingId = isNew ? null : src.id;
+    this.textEl = ed; this.textCtx = { page, el: work, orig: isNew ? null : src, isNew, quiet: !!quiet }; if (quiet) { ed.inputMode = 'none'; ed.classList.add('quieto'); ed.addEventListener('click', () => this.txWake()); hint('txquiet', 'Toque no texto para digitar', 2200); } this.editingId = isNew ? null : src.id;
     this.overlay.append(ed); this.txFrame(); this.styleTextEditor(); this.positionText(); this.textCtx.base = JSON.stringify(this.txPack());
     ed.addEventListener('input', (ev) => this.onTextInput(ev));
     ed.addEventListener('paste', (ev) => { const t = ev.clipboardData && ev.clipboardData.getData('text/plain'); if (!t) return; ev.preventDefault(); document.execCommand('insertText', false, t.replace(/\r/g, '')); }); /* cola só o texto, com o estilo da caixa */
@@ -92,7 +93,7 @@ Object.assign(Editor, {
       this.commitText();
     }, 0));
     document.addEventListener('selectionchange', this._rtSelFn || (this._rtSelFn = () => this.onTextSel()));
-    const at = !isNew && D && performance.now() - D.t < 900 ? D : null;
+    const at = !isNew && !quiet && D && performance.now() - D.t < 900 ? D : null;
     setTimeout(() => {
       if (this.textEl !== ed) return; ed.focus({ preventScroll: true });
       try { document.execCommand('styleWithCSS', false, true); document.execCommand('defaultParagraphSeparator', false, 'div'); } catch (_) {}
@@ -101,6 +102,12 @@ Object.assign(Editor, {
       const s = getSelection(); s.removeAllRanges(); s.addRange(r); this.txView();
     }, 30);
     this.buildTextBar(); this.requestRender();
+  },
+  /* tocou no texto: agora sim o teclado (tirar e devolver o foco faz o Android reler o inputmode), com o cursor onde tocou */
+  txWake() {
+    const ed = this.textEl, c = this.textCtx; if (!ed || !c.quiet) return; c.quiet = false; ed.classList.remove('quieto'); ed.inputMode = 'text';
+    const s = getSelection(), r = s.rangeCount && ed.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null, h = this._rtHold; this._rtHold = true; ed.blur(); ed.focus({ preventScroll: true });
+    if (r) { s.removeAllRanges(); s.addRange(r); this._rtRange = r.cloneRange(); } setTimeout(() => { this._rtHold = h; }, 0); this.updateTextBar();
   },
   /* o item como está agora na tela */
   txPack() {
@@ -246,7 +253,7 @@ Object.assign(Editor, {
   },
   onTextSel() { if (!this.textEl) return; const s = getSelection(); if (s.rangeCount && this.textEl.contains(s.anchorNode)) { this._rtRange = s.getRangeAt(0).cloneRange(); this.updateTextBar(); } },
   restoreTextSel() { const ed = this.textEl; if (!ed) return; const s0 = getSelection(); if (document.activeElement === ed && s0.rangeCount && ed.contains(s0.anchorNode)) return; /* o cursor não saiu: a seleção da tela vale mais que a guardada */ ed.focus({ preventScroll: true }); if (this._rtRange && ed.contains(this._rtRange.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(this._rtRange); } },
-  textCmd(cmd, val) { this.restoreTextSel(); try { document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, val); } catch (_) {} this.onTextInput(); this.updateTextBar(); },
+  textCmd(cmd, val) { this.restoreTextSel(); const q = this.textCtx.quiet && getSelection().isCollapsed; if (q) getSelection().selectAllChildren(this.textEl); /* sem teclado e sem trecho marcado: vale para o texto todo */ try { document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, val); } catch (_) {} if (q) { getSelection().collapseToEnd(); this._rtRange = getSelection().getRangeAt(0).cloneRange(); } this.onTextInput(); this.updateTextBar(); },
   /* listas: põe ou tira o prefixo nos parágrafos selecionados */
   toggleList(kind) {
     this.restoreTextSel(); const ed = this.textEl, s = getSelection(); if (!s.rangeCount) return;
@@ -289,10 +296,10 @@ Object.assign(Editor, {
   txStyles() { const S = Store.settings; if (!Array.isArray(S.textStyles) || !S.textStyles.length) S.textStyles = clone(TX_STYLES); return S.textStyles; },
   /* aplica um estilo ao texto inteiro (tira negrito, fonte e cor postos em pedaços) */
   txStyle(st) {
-    const patch = { size: st.size, bold: !!st.bold, ...(st.font ? { font: st.font } : {}), ...(st.color ? { color: st.color } : {}), ...(st.lh ? { lh: st.lh } : {}) };
+    const patch = { size: st.size, ...(st.bold !== undefined ? { bold: !!st.bold } : {}), ...(st.font ? { font: st.font } : {}), ...(st.color ? { color: st.color } : {}), ...(st.lh ? { lh: st.lh } : {}) };
     if (!this.textEl) return UI.applyTextStyle(patch);
-    const c = this.textCtx, n = this.txPack(), at = this.txCaret(); if (n.spans) { const K = ['b', ...(st.font ? ['f'] : []), ...(st.color ? ['c'] : [])]; n.spans = n.spans.map((s) => { const q = { ...s }; for (const k of K) delete q[k]; return q; }); }
-    Object.assign(n, { bold: patch.bold, font: patch.font || n.font, color: patch.color || n.color }); this.textEl.innerHTML = rtToHtml(n); Object.assign(c.el, { bold: n.bold, font: n.font, color: n.color }); this.normalizeParas(); this.txCaret(at); this.setBoxStyle({ size: patch.size, ...(patch.lh ? { lh: patch.lh } : {}) });
+    const c = this.textCtx, n = this.txPack(), at = this.txCaret(); if (n.spans) { const K = [...(st.bold !== undefined ? ['b'] : []), ...(st.font ? ['f'] : []), ...(st.color ? ['c'] : [])]; n.spans = n.spans.map((s) => { const q = { ...s }; for (const k of K) delete q[k]; return q; }); }
+    Object.assign(n, { bold: patch.bold ?? n.bold, font: patch.font || n.font, color: patch.color || n.color }); this.textEl.innerHTML = rtToHtml(n); Object.assign(c.el, { bold: n.bold, font: n.font, color: n.color }); this.normalizeParas(); this.txCaret(at); this.setBoxStyle({ size: patch.size, ...(patch.lh ? { lh: patch.lh } : {}) });
   },
   /* cursor como posição no texto (sobrevive a refazer o DOM) */
   txCaret(at) {
@@ -354,7 +361,7 @@ Object.assign(Editor, {
     for (const f of FONTS) {
       if (f[3] !== g) { g = f[3]; box.append(el('div', { class: 'fp-g' }, g)); }
       Fonts.link(f[0]);
-      box.append(el('button', { class: 'fp-i' + (cur === f[0] ? ' on' : ''), style: { fontFamily: f[2] }, onclick: () => { closePop(); this._rtHold = false; const r = this._rtRange; if (!r || r.collapsed) { this.txStyle({ size: this.textCtx.el.size, bold: this.textCtx.el.bold, font: f[0] }); } else this.textCmd('fontName', f[2].replace(/"/g, "'")); } }, f[1]));
+      box.append(el('button', { class: 'fp-i' + (cur === f[0] ? ' on' : ''), style: { fontFamily: f[2] }, onclick: () => { closePop(); this._rtHold = false; const r = this._rtRange; if (!r || r.collapsed) { this.txStyle({ size: this.textCtx.el.size, font: f[0] }); } else this.textCmd('fontName', f[2].replace(/"/g, "'")); } }, f[1]));
     }
     this.txPop(anchor, box);
   },

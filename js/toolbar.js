@@ -838,7 +838,7 @@ const UI = {
       if (ge.some((e) => e.grp || old(e))) B('ungroup', 'Desagrupar', () => Editor.groupSel(false)); }
     const one = Editor.selElements(); 
     if (one.length === 1 && ['stroke', 'shape', 'text'].includes(one[0].type)) B('eyedrop', 'Conta-gotas: usar este estilo na ferramenta', () => Editor.pickStyle());
-    if (one.length === 1 && one[0].type === 'text' && !one[0].folded) B('text', 'Editar texto (ou toque duas vezes)', () => { const e = one[0], pg = Editor.pageById(Editor.sel.pageId); Editor.sel = null; Editor.openTextEditor(pg, e, false); });
+    if (one.length === 1 && one[0].type === 'text' && !one[0].folded) B('text', 'Formatar o texto (toque no texto para digitar)', () => { const e = one[0], pg = Editor.pageById(Editor.sel.pageId); Editor.sel = null; Editor.openTextEditor(pg, e, false, true); });
     const els = Editor.selElements();
     if (Editor.selTable()) { B('align', 'Alinhar a escrita: meio da célula e na linha guia (tabela toda)', () => Editor.tableAlignBtn(null)); this.tableEqBtn(B); } /* v2.6.3 */ /* v2.6: um modo só (sem 'editar células') */
     if (els.length === 1 && els[0].type === 'table') B('tableSet', 'Ajustes da tabela', () => this.openTableEdit(els[0].id));
