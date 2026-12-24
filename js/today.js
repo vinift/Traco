@@ -75,14 +75,27 @@ const Today = {
     const d = new Date(); d.setHours(0, 0, 0, 0); const a = d.getTime(), st = new Map((P.stats(a, a + 864e5) || []).map((c) => [c.key, c])), g = new Map();
     for (const x of its) { const k = x.k + ':' + (x.k === 'r' ? '*' : x.f) + (x.dfr ? ':d' : ''), o = g.get(k) || { key: k, k: x.k, f: x.k === 'r' || x.f === '*' ? null : x.f, min: 0 }; o.min += x.min; if (x.end) o.end = 1; if (x.def) o.def = x.def; if (x.dfr) o.dfr = x.dfr; g.set(k, o); }
     const base = (o) => { const n = g.get(o.k + ':' + o.f); return n ? n.min * 60000 : 0; }; /* v1.62: o adiado de ontem conta o que passar da meta normal */
-    const live = !T.idle();
-    return [...g.values()].map((o) => {
+    const live = !T.idle(), out = [...g.values()].map((o) => {
       const gv = o.k === 'v' && !o.f, sb = o.k === 'r' ? RV_SUBJ : gv ? RW_SUBJ : subjectOfNote('f:' + o.f), c = st.get(sb.key) || {}, d0 = o.k === 'q' ? c.q || 0 : o.k === 'v' && !gv ? c.v || 0 : c.e || 0;
       const done = o.dfr ? Math.max(0, d0 - base(o)) : d0, goal = o.min * 60000;
       const on = live && (o.k === 'r' ? T.st.q === 'r' : gv ? this.gvOn(its) : (T.st.subj || null) === o.f && (o.k === 'q' ? T.st.q === true : o.k === 'v' ? T.st.q === 'v' : !T.st.q));
       return { ...o, gv, sb, done, goal, on, hit: !o.end && !o.def && reached(done, goal) };
     });
+    for (const x of this.extras(its)) out.push({ ...x, on: live && (x.k === 'r' ? T.st.q === 'r' : T.st.q === 'v') });
+    return out;
   },
+  /* v2.44.0: revisão e caderno de erros que o plano do dia não tem, com tempo estimado: erros que cabem hoje × ritmo dos erros, cartões × ritmo dos
+     cartões. Meta = o que já fez + o que falta, então a barra e o "Faltam" andam com o cronômetro. Só na vista do dia: a meta do Relatório e a
+     sequência de dias continuam as do plano (a estimativa muda durante o dia). Com o item no plano, valem os minutos dele. */
+  extras(its) {
+    const P = StudyPlan, now = Date.now(), out = []; if (!its || !its.length) return out; const add = (k, sb, done, n, pace) => { const rest = n * pace; if (rest > 0 || done >= 60000) out.push({ key: k + ':*', k, f: null, gv: k === 'v', virt: 1, sb, min: (done + rest) / 60000, done, goal: done + rest, n, hit: !(rest > 0) }); };
+    if (!its.some((x) => x.k === 'r')) add('r', RV_SUBJ, P.rDone(now), this.errN(), typeof Tec !== 'undefined' ? Tec.errPace() : 3e5);
+    if (!its.some((x) => x.k === 'v')) { const a = new Date().setHours(0, 0, 0, 0); let done = 0, n = 0; for (const [x, ms] of StudyReport.within(a, now + 1)) if (x.v) done += ms; try { if (typeof Cards !== 'undefined' && Cards.D) n = Cards.dueCount(); } catch (_) {} add('v', RW_SUBJ, done, n, typeof Cards !== 'undefined' ? Cards.pace() * 1000 : 2e4); }
+    return out;
+  },
+  errN() { let n = 0; try { n = StudyPlan.pending().length; if (n && typeof Tec !== 'undefined') n = Math.min(n, Math.max(Tec.errQuota(), 0)); } catch (_) {} return n; }, /* v2.28: só o que cabe no tempo de hoje */
+  /* o mesmo, somado à meta do dia no cronômetro (0 em dia sem plano) */
+  extraMs() { try { return this.extras(StudyPlan.dayItems(Date.now())).reduce((s, x) => s + x.goal, 0); } catch (_) { return 0; } },
   /* revisão geral em andamento: sem matéria ou com uma matéria que não tem revisão no plano de hoje (o tempo conta para a geral) */
   gvOn(its) { const s = StudyTimer.st; return s.q === 'v' && !(s.subj && (its || []).some((x) => x.k === 'v' && x.f === s.subj)); },
   /* o que aparece: linhas por matéria + a linha Revisar */
@@ -92,11 +105,11 @@ const Today = {
     const ord = { e: 0, q: 1, v: 2 };
     for (const r of rows) { r.its.sort((a, b) => ord[a.k] - ord[b.k] || (a.dfr ? 1 : 0) - (b.dfr ? 1 : 0)); if (r.its.every((o) => o.def)) away.push(r); }
     const show = rows.filter((r) => !away.includes(r)), gv = L.find((o) => o.gv), er = L.find((o) => o.k === 'r');
-    let pend = 0, fc = 0, any = false; try { pend = P.pending().length; if (pend && typeof Tec !== 'undefined') pend = Math.min(pend, Math.max(Tec.errQuota(), 0)); } catch (_) {} /* v2.28: só o que cabe no tempo de hoje */
+    const pend = this.errN(); let fc = 0, any = false;
     try { if (typeof Cards !== 'undefined' && Cards.D) { fc = Cards.dueCount(); any = Cards.D.list.some((c) => !c.sus); } } catch (_) {}
     const rv = { key: 'rev', name: 'Revisar', color: RW_SUBJ.color, its: [], extra: [] };
-    if (gv) rv.its.push(gv); if (er) rv.its.push(er);
-    if (!er && pend) rv.extra.push('err'); if (fc || (gv && any && !gv.hit)) rv.extra.push('fc');
+    for (const o of gv && gv.virt ? [er, gv] : [gv, er]) if (o) rv.its.push(o);
+    if (!er && pend) rv.extra.push('err'); if (!(gv && gv.virt) && (fc || (gv && any && !gv.hit))) rv.extra.push('fc');
     if (rv.its.length || rv.extra.length) show.push(rv);
     let left = 0; for (const o of L) if (!o.def && !o.end) left += Math.max(0, o.goal - o.done);
     const bars = [...rows, { key: 'rev', color: RW_SUBJ.color, its: rv.its }].map((r) => ({ key: r.key, color: r.color, goal: r.its.reduce((n, o) => n + o.goal, 0), done: r.its.reduce((n, o) => n + Math.min(o.done, o.goal), 0) })).filter((b) => b.goal > 0);
@@ -105,13 +118,14 @@ const Today = {
   acts(r, M, hot) {
     const T = StudyTimer, run = T.st.running, LB = { e: ['book', 'Estudar'], q: ['pen', 'Questões'], v: ['hist', 'Revisar'], r: ['redo', 'Erros'] }, out = [];
     for (const o of r.its) {
-      const st = o.end ? 'end' : o.def ? 'def' : o.hit && !o.on ? 'done' : o.on ? 'on' : o === hot ? 'hot' : '', [ic, lb] = LB[o.k], rest = o.goal - o.done;
-      const val = st === 'done' || st === 'end' ? (o.done >= 60000 ? this.dur(o.done) : '') : st === 'def' ? 'amanhã' : o.on ? 'abrir' : o.k === 'r' && M.pend ? String(M.pend) : this.dur(o.done >= 60000 ? Math.max(60000, rest) : o.goal);
-      out.push({ key: o.key, st, dim: run && !o.on && st !== 'done' && st !== 'end', ic: st === 'done' || st === 'end' ? 'check' : st === 'def' ? 'later' : ic, lb: st === 'done' ? 'Feito' : st === 'end' ? (o.k === 'q' ? 'Acabaram' : 'Encerrado') : st === 'def' ? 'Adiado' : o.gv ? 'Revisão' : lb, sub: o.dfr ? 'de ontem' : '', val, warm: o.k === 'r' && !!M.pend, fill: st === 'done' || st === 'end' || st === 'def' ? 0 : o.goal ? Math.min(1, o.done / o.goal) : 0,
-        aria: `${lb}, ${o.sb.name}, ${this.dur(o.done)} de ${this.dur(o.goal)}`, run: (b) => HomeTop.go(o, b) });
+      const crt = o.virt && o.k === 'v' && o.n > 0; /* sem revisão no plano: o que falta são os cartões */
+      const st = o.end ? 'end' : o.def ? 'def' : o.hit && !o.on ? 'done' : o.on ? 'on' : o === hot ? 'hot' : '', [ic, lb] = crt ? ['cards', 'Cartões'] : LB[o.k], rest = o.goal - o.done;
+      const val = st === 'done' || st === 'end' ? (o.done >= 60000 ? this.dur(o.done) : '') : st === 'def' ? 'amanhã' : o.on && !o.virt ? 'abrir' : this.dur(o.done >= 60000 ? Math.max(60000, rest) : o.goal);
+      out.push({ key: o.key, st, dim: run && !o.on && st !== 'done' && st !== 'end', ic: st === 'done' || st === 'end' ? 'check' : st === 'def' ? 'later' : ic, lb: st === 'done' ? 'Feito' : st === 'end' ? (o.k === 'q' ? 'Acabaram' : 'Encerrado') : st === 'def' ? 'Adiado' : o.gv && !crt ? 'Revisão' : lb, sub: o.dfr ? 'de ontem' : st === 'done' || st === 'end' || st === 'def' ? '' : crt ? String(o.n) : o.k === 'r' && M.pend ? String(M.pend) : '', val, warm: o.k === 'r' && !!M.pend, cool: crt, fill: crt || st === 'done' || st === 'end' || st === 'def' ? 0 : o.goal ? Math.min(1, o.done / o.goal) : 0,
+        aria: `${lb}, ${o.sb.name}, ${this.dur(o.done)} de ${this.dur(o.goal)}`, run: crt ? () => Cards.study(null, { rev: true }) : (b) => HomeTop.go(o, b) });
     }
-    for (const x of r.extra || []) out.push(x === 'err' ? { key: 'err', st: '', dim: run, ic: 'redo', lb: 'Erros', val: String(M.pend), warm: true, fill: 0, aria: `${M.pend} erros para hoje`, run: () => StudyPlan.redoPop() }
-      : { key: 'fc', st: '', dim: run && T.st.q !== 'v', ic: 'cards', lb: 'Cartões', val: M.fc ? String(M.fc) : '', cool: true, fill: 0, aria: `${M.fc} flashcards para hoje`, run: () => (r.its.some((o) => o.gv) ? Cards.study(null, { rev: true }) : Cards.study(null)) }); /* com revisão no plano, os cartões ligam o cronômetro em revisão */
+    for (const x of r.extra || []) out.push(x === 'err' ? { key: 'err', st: '', dim: run, ic: 'redo', lb: 'Erros', sub: String(M.pend), val: this.dur(M.pend * Tec.errPace()), warm: true, fill: 0, aria: `${M.pend} erros para hoje`, run: () => StudyPlan.redoPop() }
+      : { key: 'fc', st: '', dim: run && T.st.q !== 'v', ic: 'cards', lb: 'Cartões', sub: M.fc ? String(M.fc) : '', val: M.fc ? this.dur(M.fc * Cards.pace() * 1000) : '', cool: true, fill: 0, aria: `${M.fc} flashcards para hoje`, run: () => (r.its.some((o) => o.gv) ? Cards.study(null, { rev: true }) : Cards.study(null)) }); /* com revisão no plano, os cartões ligam o cronômetro em revisão */
     return out;
   },
   /* reaproveita os elementos por chave (x.key); com anim, os que saem deslizam por cima (fora do fluxo) e os outros vão ao lugar novo pelo flow() */
