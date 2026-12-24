@@ -164,11 +164,12 @@ function layoutText(e) {
 }
 function drawRichText(ctx, e, L, ox, oy) {
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  const th = Math.max(0.6, e.size / 15);
+  const th = Math.max(0.6, e.size / 15), c0 = (e.color || '#111827').toLowerCase();
+  const G = e.fade && e.fade.c ? Fades.grad(ctx, e.fade, ox, oy, e.sticky ? e.w - 2 * STICKY_PAD : txW(e, L), L.lines.length * L.lh) : null; /* v2.43.0: degradê no texto; trecho com cor própria mantém a dele */
   for (const ln of L.lines) {
     const by = oy + ln.base;
     for (const it of ln.items) {
-      const x = ox + it.x, col = it.st.c || e.color;
+      const x = ox + it.x, col = G && (!it.st.c || it.st.c.toLowerCase() === c0) ? G : it.st.c || e.color;
       if (it.st.hl) { ctx.fillStyle = it.st.hl; ctx.fillRect(x, by - L.A, it.w + 0.4, L.A + L.D); }
       if (!it.sp) { ctx.font = it.f; ctx.fillStyle = col; ctx.fillText(it.t, x, by); }
       if (it.st.u) { ctx.fillStyle = col; ctx.fillRect(x, by + e.size * 0.13, it.w, th); }
@@ -322,7 +323,7 @@ Object.assign(Editor, {
     if (!src) return toast('Esse item não tem estilo para copiar');
     let tool = ['pen', 'highlighter', 'shape', 'text', 'sticky'].includes(this.tool) ? this.tool : src;
     const t = T[tool], color = e.color;
-    if (color) { t.color = color; t.fade = null; }
+    if (color) { t.color = color; t.fade = null; if (e.fade && e.fade.c) { const f = Object.entries(Fades.all()).find(([, x]) => x && x.c && x.c.join() === e.fade.c.join()); if (f) Fades.select(t, f[0]); } }
     if (tool === src) { // mesma ferramenta: copia tudo
       if (src === 'pen') Object.assign(t, { width: e.width, type: e.pen || 'natural', nib: e.nib ?? t.nib, dash: e.dash || 'solid' });
       if (src === 'highlighter') Object.assign(t, { width: e.width, opacity: e.opacity ?? t.opacity });

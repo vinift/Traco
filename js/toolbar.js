@@ -494,7 +494,7 @@ const UI = {
     });
     makeSortable(box, '.cdot', list, () => { this.save(); this.renderOptions(); }, {
       tap: (i) => { if (this.editMode) return;
-        if (Fades.isKey(list[i])) { const id = Fades.idOf(list[i]); if (!Fades.get(id)) { this.lostFade(list, i); return; } if (Fades.active(st) && st.fade === id) { Fades.edit(id, () => this.renderOptions()).then((r) => { if (r === 'del') { const k = list.indexOf('fade:' + id); if (k >= 0) list.splice(k, 1); Fades.purge(id); st.fade = null; } this.save(); this.renderOptions(); }); return; } Fades.select(st, id); this.save(); this.refresh(); return; }
+        if (Fades.isKey(list[i])) { const id = Fades.idOf(list[i]); if (!Fades.get(id)) { this.lostFade(list, i); return; } const TE = t === 'text' ? (Editor.textEl ? Editor.textCtx.el : Editor.selElements().find((e) => e.type === 'text' && !e.sticky)) : null, FC = Fades.get(id).c; if (TE && !(TE.fade && TE.fade.c.join() === FC.join())) { Fades.select(st, id); this.save(); this.applyTextStyle({ fade: Fades.lin(FC, 0) }); this.refresh(); return; } if (Fades.active(st) && st.fade === id) { Fades.edit(id, () => this.renderOptions()).then((r) => { if (r === 'del') { const k = list.indexOf('fade:' + id); if (k >= 0) list.splice(k, 1); Fades.purge(id); st.fade = null; } this.save(); this.renderOptions(); }); return; } Fades.select(st, id); this.save(); this.refresh(); return; }
         st.color = list[i]; st.fade = null; /* v0.38.2: cor normal desliga o degradê (mesmo sendo igual à 1ª cor dele) */ this.save(); if (t === 'text') this.applyTextStyle({ color: list[i] });
         /* v0.52.1: só troca a marcação (antes refazia rail, subrail e hbar inteiros a cada toque → piscava no tablet) */ box.querySelectorAll('.cdot').forEach((x) => x.classList.toggle('sel', +x.dataset.i === i)); if (this.panelOpen) this.buildPanel(); this.strokePrev(t); },
       long: () => { this.editMode = !this.editMode; this.renderOptions(); if (this.editMode) hint('editx', 'Toque no × para remover', 1500); },
@@ -639,7 +639,7 @@ const UI = {
     const get = () => (cur() || st);
     const set = (patch) => {
       const e = cur();
-      if (e) { const n = { ...e, ...patch }; if (patch.cols != null) n.colW = null; if (patch.rows != null) n.rowH = null; Editor.recReplace(page, e, n); Editor.opCommit(); }
+      if (e) { const n = { ...e, ...patch }; if (patch.bc) delete n.fade; if (patch.cols != null) n.colW = null; if (patch.rows != null) n.rowH = null; Editor.recReplace(page, e, n); Editor.opCommit(); }
       Object.assign(st, patch); this.save(); draw();
     };
     const x = el('button', { class: 'cbtn', title: 'Fechar', onclick: () => this.closePanel() }); x.innerHTML = icon('x');
@@ -765,6 +765,7 @@ const UI = {
     else { c.globalAlpha = st.opacity ?? 0.4; c.strokeStyle = st.color; c.lineWidth = st.width; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(buildPolyPath(pts)); }
   },
   applyTextStyle(patch) {
+    if (patch.fade) return Editor.textEl ? Editor.txFade(patch.fade) : Editor.sel ? Editor.fadeTo(patch.fade) : undefined; /* v2.43.0 */
     if (Editor.textEl) { // editando: cor e negrito vão para o trecho selecionado; tamanho e fonte padrão para a caixa
       const s = getSelection(), has = Editor._rtRange && !Editor._rtRange.collapsed;
       if (patch.color && has) Editor.textCmd('foreColor', patch.color);
@@ -823,6 +824,7 @@ const UI = {
       const cb = B('palette', 'Mudar cor', () => colorPop(cb, ((e0) => (e0.bucket ? rgbaToHex({ ...hexToRgba(e0.fill), a: e0.fillA ?? 1 }) : e0.color))(Editor.selElements()[0] || {}) || '#000000', /* v2.26.1: área da lata de tinta mostra a cor do preenchimento (v2.39.0: com a opacidade dela) */ (c, a) => Editor.recolorSel(c, a), PALETTE, { alpha: true, fades: Editor.selElements().some((e) => Editor.fadeable(e)) ? (id) => Editor.fadeSel(id) : null }));
       if (Editor.selElements().some((e) => e.type === 'shape' && !e.bucket /* v2.39.0: tinta do balde muda só pelo botão de cor */ && !['line', 'arrow', 'path'].includes(e.kind) && !(e.kind === 'poly' && !e.closed))) { const fb2 = B('shapeFill', 'Preenchimento (cor e opacidade)', () => this.fillPop(fb2)); } /* v1.84 */
     }
+    if (!allSticky && Editor.selElements().some((e) => Editor.fadeable(e))) { const gb = B('fade', 'Degradê', () => Fades.pop(gb)); } /* v2.43.0 */
     if (Editor.selElements().some((e) => (e.type === 'stroke' || e.type === 'shape') && !e.lock)) { const wb = B('line', 'Espessura e tipo de linha', () => this.selWidthPop(wb)); }
     { const one = Editor.selElements(); if (one.length === 1 && one[0].type === 'shape') { const vb = B('nodes', 'Editar pontos: vértices, arestas e curvas (a espessura não muda)', () => Editor.toggleVEdit()); if (Editor.vEdit) vb.classList.add('vedit-on'); } }
     if (Editor.selElements().some((e) => (e.type === 'text' && !e.sticky) || e.type === 'image')) { const fb = B('frame', 'Moldura (borda e cantos arredondados)', () => this.framePop(fb)); }
@@ -881,11 +883,11 @@ const UI = {
         UI.seg([['off', 'Sem moldura'], ['on', 'Com moldura']], f ? 'on' : 'off', (v) => set(v === 'on' ? {} : null)));
       if (!f) return;
       const cols = [...new Set([...this.groupColors(), ...PALETTE.map((c) => c.toLowerCase())])], fc = (f.color || '').toLowerCase();
-      const custom = el('button', { class: 'fr-c fr-more', title: 'Cor personalizada (espectro, roda, código, conta-gotas)', onclick: () => colorPop(custom, f.color, (c) => set({ color: c }), PALETTE) });
-      const sw = el('div', { class: 'fr-colors' }, ...cols.map((c) => el('button', { class: 'fr-c' + (fc === c ? ' on' : ''), style: { background: c }, title: c, onclick: () => set({ color: c }) })), custom);
-      if (fc && !cols.includes(fc)) sw.insertBefore(el('button', { class: 'fr-c on', style: { background: f.color }, title: f.color }), custom);
+      const custom = el('button', { class: 'fr-c fr-more', title: 'Cor personalizada (espectro, roda, código, conta-gotas)', onclick: () => colorPop(custom, f.color, (c) => set({ color: c, fade: undefined }), PALETTE) });
+      const sw = el('div', { class: 'fr-colors' }, ...cols.map((c) => el('button', { class: 'fr-c' + (!f.fade && fc === c ? ' on' : ''), style: { background: c }, title: c, onclick: () => set({ color: c, fade: undefined }) })), custom);
+      if (fc && !f.fade && !cols.includes(fc)) sw.insertBefore(el('button', { class: 'fr-c on', style: { background: f.color }, title: f.color }), custom);
       const rng = (label, k, mn, mx, st, fmt) => { const v = el('b', {}, fmt(f[k] ?? 0)), r = el('input', { type: 'range', min: mn, max: mx, step: st, value: f[k] ?? 0 }); r.addEventListener('input', () => (v.textContent = fmt(+r.value))); r.addEventListener('change', () => set({ [k]: +r.value })); return el('div', { class: 'fr-row' }, el('div', { class: 'sw-head' }, el('span', {}, label), v), r); };
-      box.append(sw, UI.seg([['solid', 'Contínua'], ['dash', 'Tracejada'], ['dot', 'Pontilhada']], f.dash || 'solid', (v) => set({ dash: v })),
+      box.append(sw, el('small', { class: 'fd-t' }, 'Degradê'), Fades.picker(() => (cur() || {}).fade || null, (x) => set({ fade: x || undefined })), UI.seg([['solid', 'Contínua'], ['dash', 'Tracejada'], ['dot', 'Pontilhada']], f.dash || 'solid', (v) => set({ dash: v })),
         rng('Espessura', 'w', 0.5, 8, 0.5, (x) => String(x).replace('.', ',')), rng('Cantos arredondados', 'r', 0, 40, 1, (x) => (x ? x : 'retos')));
       if (hasText) box.append(rng('Espaço entre o texto e a moldura', 'pad', 0, 30, 1, (x) => x));
     };

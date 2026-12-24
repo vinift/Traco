@@ -92,9 +92,9 @@ function drawElement(ctx, e) {
   } else if (e.type === 'shape') {
     const p = elPath(e); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.globalAlpha = e.opacity ?? 1;
     if (e.fill && e.kind !== 'line' && e.kind !== 'arrow') { ctx.fillStyle = e.fill; if (e.fillA != null && e.fillA < 1) { ctx.globalAlpha = (e.opacity ?? 1) * e.fillA; ctx.fill(p, e.holes ? 'evenodd' : 'nonzero'); ctx.globalAlpha = e.opacity ?? 1; } else ctx.fill(p, e.holes ? 'evenodd' : 'nonzero'); } /* v1.84: opacidade só do preenchimento (fillA) */
-    if (e.width > 0 && e.fade && e.fade.c && typeof Fades !== 'undefined' && Fades.drawShape(ctx, e)) { /* v1.42.15: forma em degradê */ }
+    if (e.width > 0 && e.fade && e.fade.c && !e.fade.lin && typeof Fades !== 'undefined' && Fades.drawShape(ctx, e)) { /* v1.42.15: forma em degradê */ }
     else if (e.width > 0) {
-      ctx.strokeStyle = e.color; ctx.lineWidth = e.width;
+      ctx.strokeStyle = e.fade && e.fade.lin ? Fades.shapeGrad(ctx, e) : e.color; ctx.lineWidth = e.width; /* v2.43.0 */
       if (e.dash && e.dash !== 'solid') { ctx.setLineDash(dashPattern(e.dash, e.width)); if (e.kind === 'arrow') { ctx.stroke(buildShapePath({ ...e, kind: 'line' })); ctx.setLineDash([]); ctx.stroke(arrowHead(e)); } else ctx.stroke(p); }
       else ctx.stroke(p);
     }
@@ -186,7 +186,7 @@ function drawRollExt(ctx, note, page, ph, pw, vis, z, dpr) {
 /* v0.27: moldura {color, w (espessura), r (raio dos cantos), pad (espaço interno do texto)}; inside = borda por dentro da caixa (imagem) */
 function strokeFrame(ctx, f, x, y, w, h, inside) {
   const lw = Math.max(0, +f.w || 0); if (!lw) return; const k = inside ? lw / 2 : 0;
-  ctx.save(); ctx.strokeStyle = f.color || '#334155'; ctx.lineWidth = lw; ctx.setLineDash(f.dash === 'dash' ? [lw * 3, lw * 2] : f.dash === 'dot' ? [0.1, lw * 2] : []); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.save(); ctx.strokeStyle = f.fade && f.fade.c ? Fades.grad(ctx, f.fade, x, y, w, h) : f.color || '#334155'; ctx.lineWidth = lw; ctx.setLineDash(f.dash === 'dash' ? [lw * 3, lw * 2] : f.dash === 'dot' ? [0.1, lw * 2] : []); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.roundRect(x + k, y + k, w - 2 * k, h - 2 * k, Math.max(0, Math.min((f.r || 0) - k, (w - 2 * k) / 2, (h - 2 * k) / 2))); ctx.stroke(); ctx.restore();
 }
 async function renderPageCanvas(note, page, scale, { maxW, area, annot = false } = {}) {

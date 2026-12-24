@@ -37,7 +37,7 @@ const Tables = {
     const thin = new Path2D(), thick = new Path2D(); let nT = 0;
     for (let i = 0; i <= R; i++) for (let j = 0; j < C; j++) { const a = i > 0 ? I.own[i - 1][j] : null, b = i < R ? I.own[i][j] : null; if (a === b || (!pres(a) && !pres(b))) continue; const P = isT(a) && !isT(b) ? (nT++, thick) : thin; P.moveTo(xs[j], ys[i]); P.lineTo(xs[j + 1], ys[i]); }
     for (let j = 0; j <= C; j++) for (let i = 0; i < R; i++) { const a = j > 0 ? I.own[i][j - 1] : null, b = j < C ? I.own[i][j] : null; if (a === b || (!pres(a) && !pres(b))) continue; thin.moveTo(xs[j], ys[i]); thin.lineTo(xs[j], ys[i + 1]); }
-    ctx.strokeStyle = bc; ctx.lineCap = 'square'; ctx.lineWidth = bw; ctx.stroke(thin);
+    ctx.strokeStyle = e.fade && e.fade.c ? Fades.grad(ctx, e.fade, e.x, e.y, e.w, e.h) : bc; ctx.lineCap = 'square'; ctx.lineWidth = bw; ctx.stroke(thin);
     if (nT) { ctx.lineWidth = Math.max(bw * 2.2, bw + 1.2); ctx.lineCap = 'butt'; ctx.stroke(thick); }
     if (RENDER_PRINT) return;
     const G = this.guide();

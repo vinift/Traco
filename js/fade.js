@@ -119,6 +119,40 @@ const Fades = {
     }
     if (start < n - 1 || n === 1) seg(start, n - 1, (cur + 0.5) * band);
   },
+  /* ===== v2.43.0: degradê ATRAVESSANDO o item (molduras, textos, tabelas e formas fechadas): fade = { c, lin: 1, a } — a = direção em graus
+     (0 = para o lado, 45 = diagonal, 90 = para baixo). Calculado pela caixa na hora de desenhar: acompanha mover, girar e redimensionar. ===== */
+  DIRS: [[0, 'Lado'], [45, 'Diagonal'], [90, 'Para baixo']],
+  READY: [['#0f5f73', '#2dd4bf'], ['#1d4ed8', '#22d3ee'], ['#15803d', '#a3e635'], ['#b91c1c', '#f59e0b'], ['#be185d', '#fb923c'], ['#111827', '#64748b']],
+  lin(c, a = 45) { return { c: c.slice(), lin: 1, a }; },
+  grad(ctx, f, x, y, w, h) { /* mesma conta do linear-gradient do CSS: a caixa de digitar fica igual à folha */
+    const r = (f.a || 0) * Math.PI / 180, dx = Math.cos(r), dy = Math.sin(r), k = Math.max(0.5, (Math.abs(w * dx) + Math.abs(h * dy)) / 2), cx = x + w / 2, cy = y + h / 2;
+    const g = ctx.createLinearGradient(cx - dx * k, cy - dy * k, cx + dx * k, cy + dy * k); f.c.forEach((c, i) => g.addColorStop(f.c.length > 1 ? i / (f.c.length - 1) : 0, c)); return g;
+  },
+  cssLin(f) { return `linear-gradient(${(f.a || 0) + 90}deg, ${f.c.join(', ')})`; },
+  shapeGrad(ctx, e) { const b = e.kind === 'poly' || e.kind === 'path' ? elBBox(e) : rawBox(e); return this.grad(ctx, e.fade, b.x, b.y, b.w, b.h); },
+  closed(e) { return e.type === 'shape' && (['rect', 'ellipse', 'triangle', 'diamond'].includes(e.kind) || (e.kind === 'poly' && !!e.closed)); },
+  /* escolher o degradê: bolinhas (tocar na escolhida edita as cores), "+" e direção. cur() = fade do item ou null; pick(fade | null) aplica.
+     len = oferece também "Contorno" (as cores correm pela linha) */
+  picker(cur, pick, { len = false, none = true, dirs = true, a = 45 } = {}) {
+    const box = el('div', { class: 'fd-pick' }), dir = () => { const f = cur(); return f ? (f.lin ? f.a || 0 : 'len') : a; };
+    const go = (id, d = dir()) => { const f = Array.isArray(id) ? { c: id } : this.get(id); if (!f) return; pick(d === 'len' ? { c: f.c.slice(), p: Math.max(10, f.p || 200), o: 0 } : this.lin(f.c, d)); draw(); };
+    const edit = async (id, isNew) => { const T = Editor.textEl, d = dir(); closePop(); if (T) Editor._rtHold = true; const r = await this.edit(id); if (T) Editor._rtHold = false; if (r === 'del') { if (isNew) delete this.all()[id]; else this.purge(id); } else go(id, d); Store.saveSettings(); };
+    const draw = () => {
+      const f = cur(), k = f ? f.c.join() : '', row = el('div', { class: 'fd-dots' });
+      if (none) row.append(el('button', { class: 'fr-c fr-none' + (f ? '' : ' on'), title: 'Sem degradê', 'aria-label': 'Sem degradê', onclick: () => { pick(null); draw(); } }));
+      let seen = false; for (const [id, x] of [...Object.entries(this.all()), ...this.READY.map((c) => [c, { c }])]) { if (!x || !x.c || x.c.length < 2) continue; const on = !seen && x.c.join() === k; if (on) seen = true; row.append(el('button', { class: 'fr-c' + (on ? ' on' : ''), style: { background: this.css(x) }, title: on ? 'Mudar as cores deste degradê' : 'Degradê', 'aria-label': on ? 'Mudar as cores deste degradê' : 'Degradê', onclick: () => { if (!on) return go(id); if (Array.isArray(id)) { const nid = this.create(); this.get(nid).c = id.slice(); return edit(nid, true); } edit(id); } /* pronto: editar cria um seu */ })); }
+      if (f && !seen) row.append(el('button', { class: 'fr-c on', style: { background: this.css(f) }, title: 'Degradê deste item' }));
+      const nw = el('button', { class: 'fr-c fd-plus', title: 'Novo degradê', 'aria-label': 'Novo degradê', html: icon('plus'), onclick: () => edit(this.create(), true) }); row.append(nw);
+      box.replaceChildren(row); if (f && dirs) box.append(UI.seg([...this.DIRS, ...(len ? [['len', 'Contorno']] : [])], dir(), (d) => { pick(d === 'len' ? { c: f.c.slice(), p: 200, o: 0 } : this.lin(f.c, d)); draw(); }));
+    };
+    box.addEventListener('mousedown', (ev) => ev.preventDefault()); draw(); return box;
+  },
+  /* botão "Degradê" da barra da seleção */
+  pop(anchor) {
+    const E = Editor.selElements().filter((e) => Editor.fadeable(e)); if (!E.length) return; const box = el('div', { class: 'sw-pop fd-pop' }, el('div', { class: 'sw-head' }, el('span', {}, 'Degradê')));
+    box.append(this.picker(() => (Editor.selElements().find((e) => Editor.fadeable(e) && e.fade) || {}).fade || null, (f) => Editor.fadeTo(f), { len: E.some((e) => this.closed(e)), dirs: E.some((e) => e.type === 'text' || e.type === 'table' || this.closed(e)), a: E[0].type === 'text' ? 0 : 45 }));
+    openPop(anchor, box);
+  },
   /* janela de configurar um degradê */
   async edit(id, onChange) {
     const f = this.get(id); if (!f) return;

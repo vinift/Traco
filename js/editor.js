@@ -1143,10 +1143,20 @@ const Editor = {
   /* v2.9.0: degradê nos itens selecionados — formas (contorno, Fades.drawShape) e traços da caneta (Fades.draw), no modo "dentro do
      traço" ('len'): começa na 1ª cor e continua de um item para o outro na ordem da página (como letras seguidas). Texto e
      marca-texto ficam como estão. Um passo no desfazer. */
-  fadeable(e) { return !e.lock && !e.bucket /* v2.39.0: o balde não tem contorno para o degradê */ && ((e.type === 'shape' && Fades.shapeOutline(e)) || (e.type === 'stroke' && e.tool === 'pen' && e.pts && e.pts.length >= 3)); },
-  fadeSel(id) {
-    const f = Fades.get(id); if (!f || !f.c || f.c.length < 2) return; const page = this.pageById(this.sel.pageId), p = Math.max(10, f.p || 200), cyc = p * f.c.length; let o = 0, n = 0;
-    for (const e of this.selElements()) { if (!this.fadeable(e)) continue; this.recReplace(page, e, { ...e, color: f.c[0], fade: { c: f.c.slice(), p, o: Math.round(o * 10) / 10 } }); o = (o + (e.type === 'shape' ? Fades.shapeLen(e) : Fades.len(e.pts))) % cyc; n++; }
+  fadeable(e) { return !e.lock && !e.bucket /* v2.39.0: o balde não tem contorno para o degradê */ && ((e.type === 'shape' && e.width > 0 && !!Fades.shapeOutline(e)) || (e.type === 'text' && !e.sticky && !e.tw) || e.type === 'table' || (e.type === 'stroke' && e.tool === 'pen' && e.pts && e.pts.length >= 3)); },
+  fadeSel(id) { const f = Fades.get(id); if (f && f.c && f.c.length > 1) this.fadeTo({ c: f.c.slice(), p: Math.max(10, f.p || 200) }); },
+  /* v2.43.0: f = null tira; f.lin = atravessa o item na direção f.a; f.lin ausente e f.o presente = corre pelo contorno. Reta, seta, linha aberta e
+     traço da caneta sempre correm pela linha. Sem nenhum dos dois (paleta): cada tipo no seu padrão. Um passo no desfazer. */
+  fadeTo(f) {
+    if (!this.sel) return; const page = this.pageById(this.sel.pageId); let o = 0, n = 0; const p = (f && f.p) || 200, cyc = f ? p * f.c.length : 1;
+    for (const e of this.selElements()) {
+      if (!this.fadeable(e)) continue; const m = { ...e }; n++; if (!f) { delete m.fade; this.recReplace(page, e, m); continue; }
+      const box = e.type === 'text' || e.type === 'table', across = box || (Fades.closed(e) && (f.lin || f.o == null));
+      if (e.type !== 'table') m.color = f.c[0];
+      if (e.type === 'text' && m.spans) { m.spans = m.spans.map((s) => { const q = { ...s }; delete q.c; return q; }); if (!m.spans.some((s) => Object.keys(s).length > 1)) delete m.spans; }
+      if (across) m.fade = Fades.lin(f.c, f.lin ? f.a || 0 : e.type === 'text' ? 0 : 45); else { m.fade = { c: f.c.slice(), p, o: Math.round(o * 10) / 10 }; o = (o + (e.type === 'shape' ? Fades.shapeLen(e) : Fades.len(e.pts))) % cyc; }
+      this.recReplace(page, e, m);
+    }
     if (n) { this.opCommit(); this.requestRender(); }
   },
   /* v2.39.0: `alpha` (0–1) = opacidade escolhida na janela de cor; só a tinta do balde usa à parte (vira `fillA`). Cor tocada na paleta vem sem
@@ -1192,7 +1202,7 @@ const Editor = {
     const st = Store.settings.tools.shape, l = this.local(pi, w.x, w.y);
     this.action = { ...base, kind: 'shape', pi, el: { id: uid(), type: 'shape', kind: st.kind, x1: l.x, y1: l.y, x2: l.x, y2: l.y, color: st.color, width: st.width, fill: st.fill ? st.fillColor : null, ...(st.fill && st.fillA != null && st.fillA < 1 ? { fillA: st.fillA } : {}), dash: st.dash || 'solid' } };
     /* v1.87: cor em degradê também na ferramenta de formas (na linha) */
-    if (typeof Fades !== 'undefined' && Fades.active(st)) { const f0 = { tool: 'pen' }; Fades.begin(f0, st); const e = this.action.el; e.color = f0.color || e.color; if (f0.fade) { e.fade = { c: f0.fade.c, p: f0.fade.p, o: f0.fade.o }; this.action.fade = f0.fade; this.action.fadeDef = f0.fadeDef; } }
+    if (typeof Fades !== 'undefined' && Fades.active(st)) { const f0 = { tool: 'pen' }; Fades.begin(f0, st); const e = this.action.el; e.color = f0.color || e.color; if (f0.fade && Fades.closed({ ...e, type: 'shape' })) e.fade = Fades.lin(f0.fade.c); /* v2.43.0: forma fechada = atravessando */ else if (f0.fade) { e.fade = { c: f0.fade.c, p: f0.fade.p, o: f0.fade.o }; this.action.fade = f0.fade; this.action.fadeDef = f0.fadeDef; } }
   },
   moveShape(w) {
     const a = this.action, l = this.local(a.pi, w.x, w.y); let { x, y } = l; const e = a.el;

@@ -49,6 +49,7 @@ Object.assign(Editor, {
     }
     const al = st.align || 'left', room = inf ? 600 : Math.max(60, page.w - l.x - 16);
     const el = { id: uid(), type: 'text', x: l.x, y: l.y - st.size * 0.6, auto: true, maxW: width || room, w: 20, text: '', size: st.size, color: st.color, bold: !!st.bold, font: st.font || 'sys', align: al };
+    { const f = Fades.active(st); if (f) { el.fade = Fades.lin(f.c, 0); el.color = f.c[0]; } } /* v2.43.0 */
     if (st.lh && st.lh !== 1.3) el.lh = st.lh; if (al === 'justify') { delete el.auto; el.w = width || Math.min(room, 420); }
     if (st.ruled) this.applyRuled(page, el, true, l.y);
     this.openTextEditor(page, el, true);
@@ -130,7 +131,7 @@ Object.assign(Editor, {
   /* ---------- posição e medida ---------- */
   styleTextEditor() {
     const ed = this.textEl, e = this.textCtx.el, M = rtMetrics(e);
-    ed.style.font = textFont(e); ed.style.lineHeight = M.LH + 'px'; ed.style.color = e.color; ed.style.textAlign = e.align || 'left'; ed.classList.toggle('ruled', !!e.ruled); this.normalizeParas(); this.txFit();
+    ed.style.font = textFont(e); ed.style.lineHeight = M.LH + 'px'; ed.style.color = e.color; ed.style.textAlign = e.align || 'left'; ed.classList.toggle('degrade', !!e.fade); ed.style.backgroundImage = e.fade ? Fades.cssLin(e.fade) : ''; ed.classList.toggle('ruled', !!e.ruled); this.normalizeParas(); this.txFit();
   },
   /* largura do DOM = a da linha mais longa (o CSS sozinho deixa a caixa na largura máxima quando o texto quebra) */
   txFit() {
@@ -275,18 +276,23 @@ Object.assign(Editor, {
 
   /* ---------- estilo da caixa toda ---------- */
   setBoxStyle(patch, quiet) { // alinhamento, tamanho, entrelinha, fonte, linhas do modelo
-    const c = this.textCtx, e = c.el, s0 = e.size, p0 = patch.size ? this.txPack() : null; Object.assign(e, patch); if (p0) { const q = txGrow(p0, { ...p0, ...patch }, c.page, this.note.mode === 'infinite'); if (e.auto) e.maxW = q.maxW; else if (e.w) e.w = q.w; } _textCache.delete(e);
+    const c = this.textCtx, e = c.el, s0 = e.size, p0 = patch.size ? this.txPack() : null; Object.assign(e, patch); if (patch.color && !patch.fade) delete e.fade; if (p0) { const q = txGrow(p0, { ...p0, ...patch }, c.page, this.note.mode === 'infinite'); if (e.auto) e.maxW = q.maxW; else if (e.w) e.w = q.w; } _textCache.delete(e);
     if (patch.align) { if (e.align === 'justify') { if (e.auto) { e.w = Math.max(c.w, Math.min(e.maxW || 600, 420)); delete e.auto; } } else if (!e.sticky && !e.auto) { e.auto = true; e.maxW = e.w; } }
     if (e.ruled && patch.size) this.applyRuled(c.page, e, true);
     this.styleTextEditor(); if (!quiet) this.txSnap(); this.positionText(); this.updateTextBar(); if (e.sticky) this.requestRender();
     if (!quiet && s0 !== e.size && !Today.calm()) { const t = this.textEl.style.transform; this.textEl.animate([{ transform: t.replace(/scale\(([\d.]+)\)/, (m, z) => `scale(${(z * s0) / e.size})`) }, { transform: t }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }); } /* a letra cresce até o tamanho novo */
     this.txKeep(); if (!this._rtHold) this.restoreTextSel();
   },
+  /* v2.43.0: degradê do texto aberto (tira a cor própria dos trechos) */
+  txFade(f) {
+    const c = this.textCtx; if (!this.textEl) return this.fadeTo(f); if (!f) { delete c.el.fade; return this.setBoxStyle({}, true); }
+    this.txStyle({ size: c.el.size, color: f.c[0] }); c.el.fade = f; this.setBoxStyle({}, true);
+  },
   /* tamanho e estilo das caixas SELECIONADAS (barra da seleção e barra da ferramenta), sem abrir o teclado */
   txSel(patch) {
     if (!this.sel) return; const page = this.pageById(this.sel.pageId), D = { b: patch.bold !== undefined, f: !!patch.font, c: !!patch.color };
     for (const e of this.selElements()) if (e.type === 'text' && !e.lock && !e.tw) {
-      const n = { ...(patch.size ? txAuto(e) : e), ...patch }; if (n.spans) { n.spans = n.spans.map((s) => { const q = { ...s }; for (const k in D) if (D[k]) delete q[k]; return q; }); if (!n.spans.some((s) => Object.keys(s).length > 1)) delete n.spans; }
+      const n = { ...(patch.size ? txAuto(e) : e), ...patch }; if (patch.color) delete n.fade; if (n.spans) { n.spans = n.spans.map((s) => { const q = { ...s }; for (const k in D) if (D[k]) delete q[k]; return q; }); if (!n.spans.some((s) => Object.keys(s).length > 1)) delete n.spans; }
       if (patch.size) { txGrow(e, n, page, this.note.mode === 'infinite'); if (n.ruled) this.applyRuled(page, n, true, e.y + rtMetrics(e).base); } this.recReplace(page, e, n);
     }
     this.opCommit(); this.requestRender();
@@ -299,7 +305,7 @@ Object.assign(Editor, {
     const patch = { size: st.size, ...(st.bold !== undefined ? { bold: !!st.bold } : {}), ...(st.font ? { font: st.font } : {}), ...(st.color ? { color: st.color } : {}), ...(st.lh ? { lh: st.lh } : {}) };
     if (!this.textEl) return UI.applyTextStyle(patch);
     const c = this.textCtx, n = this.txPack(), at = this.txCaret(); if (n.spans) { const K = [...(st.bold !== undefined ? ['b'] : []), ...(st.font ? ['f'] : []), ...(st.color ? ['c'] : [])]; n.spans = n.spans.map((s) => { const q = { ...s }; for (const k of K) delete q[k]; return q; }); }
-    Object.assign(n, { bold: patch.bold ?? n.bold, font: patch.font || n.font, color: patch.color || n.color }); this.textEl.innerHTML = rtToHtml(n); Object.assign(c.el, { bold: n.bold, font: n.font, color: n.color }); this.normalizeParas(); this.txCaret(at); this.setBoxStyle({ size: patch.size, ...(patch.lh ? { lh: patch.lh } : {}) });
+    Object.assign(n, { bold: patch.bold ?? n.bold, font: patch.font || n.font, color: patch.color || n.color }); this.textEl.innerHTML = rtToHtml(n); Object.assign(c.el, { bold: n.bold, font: n.font, color: n.color }); if (patch.color) { if (st.fade) c.el.fade = clone(st.fade); else delete c.el.fade; } this.normalizeParas(); this.txCaret(at); this.setBoxStyle({ size: patch.size, ...(patch.lh ? { lh: patch.lh } : {}) });
   },
   /* cursor como posição no texto (sobrevive a refazer o DOM) */
   txCaret(at) {
@@ -325,6 +331,7 @@ Object.assign(Editor, {
     sep();
     const hold = (fn) => { this._rtHold = true; fn(() => { this._rtHold = false; setTimeout(() => this.restoreTextSel(), 0); }); };
     t.c = B('<span class="tb-a">A<i></i></span>', 'Cor do texto', (b) => hold((done) => { colorPop(b, '#111827', (c) => { this._rtHold = false; this.restoreTextSel(); this.textCmd('foreColor', c); }); openPop._close = done; }));
+    if (!sticky) B(icon('fade'), 'Degradê', (b) => this.txPop(b, el('div', { class: 'sw-pop fd-pop' }, el('div', { class: 'sw-head' }, el('span', {}, 'Degradê')), Fades.picker(() => (this.textEl && this.textCtx.el.fade) || null, (f) => this.txFade(f), { a: 0 }))));
     t.hl = B(tbIcon('hl'), 'Realce (marca-texto)', (b) => { const box = el('div', { class: 'hl-pop' }), go = (c) => { closePop(); this.textCmd('hiliteColor', c); }; for (const c of HL_PALETTE) box.append(el('button', { class: 'cdot', title: 'Realce', style: { background: c }, onclick: () => go(c) })); box.append(el('button', { class: 'btn', onclick: () => go('transparent') }, 'Sem realce')); this.txPop(b, box); });
     sep();
     if (!sticky) t.al = B(tbIcon('alignL'), 'Alinhamento e entrelinha', (b) => this.txPop(b, this.paraPop()));
@@ -336,7 +343,7 @@ Object.assign(Editor, {
   /* janelinha que não tira o cursor do texto */
   txPop(b, box) { this._rtHold = true; box.addEventListener('mousedown', (ev) => ev.preventDefault()); openPop(b, box, { onClose: () => { this._rtHold = false; setTimeout(() => this.restoreTextSel(), 0); } }); },
   stylePop() {
-    const L = this.txStyles(), e = this.textCtx ? this.textCtx.el : {}, box = el('div', { class: 'ts-pop' }), now = () => { const e = this.textCtx.el; return { size: e.size, bold: !!e.bold, font: e.font || 'sys', color: e.color, lh: e.lh || 1.3 }; };
+    const L = this.txStyles(), e = this.textCtx ? this.textCtx.el : {}, box = el('div', { class: 'ts-pop' }), now = () => { const e = this.textCtx.el; return { size: e.size, bold: !!e.bold, font: e.font || 'sys', color: e.color, lh: e.lh || 1.3, ...(e.fade ? { fade: clone(e.fade) } : {}) }; };
     L.forEach((st, i) => { const more = el('button', { class: 'ts-m', title: 'Opções do estilo ' + st.n, 'aria-label': 'Opções do estilo ' + st.n, html: icon('more') });
       more.onclick = () => { const ops = [{ label: 'Guardar como o texto está agora', icon: 'check', run: () => { L[i] = { n: st.n, ...now() }; Store.saveSettings(); toast(`Estilo "${st.n}" atualizado`, 1600); } }, { label: 'Mudar o nome', icon: 'rename', run: () => this.txAsk('Nome do estilo', st.n, (n) => { L[i] = { ...st, n }; Store.saveSettings(); this.updateTextBar(); }) }, ...(L.length > 1 ? [{ label: 'Apagar o estilo', icon: 'trash', danger: true, run: () => { L.splice(i, 1); Store.saveSettings(); } }] : [])]; menu(this._tb.st, ops); };
       box.append(el('div', { class: 'ts-r' + (this.styleOf(e) === st ? ' on' : '') }, el('button', { class: 'ts-b', onclick: () => { closePop(); this.txStyle(st); } }, el('span', { style: { fontFamily: Fonts.css(st.font || e.font || 'sys'), fontWeight: st.bold ? 700 : 400, fontSize: clamp(st.size * 0.72, 13, 30) + 'px', color: st.color || 'inherit' } }, st.n), el('small', {}, fmtW(st.size))), more)); });
@@ -372,7 +379,7 @@ Object.assign(Editor, {
     let fam = e.font || 'sys', col = e.color; const s = getSelection();
     if (s.anchorNode && this.textEl.contains(s.anchorNode)) { const n = s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement; const cs = getComputedStyle(n); fam = Fonts.keyFromFamily(cs.fontFamily); col = rtHex(cs.color) || col; }
     const fs = t.font.querySelector('.tb-font'); t.fam = fam; fs.style.fontFamily = Fonts.css(fam); fs.textContent = (FONT_MAP[fam] || FONT_MAP.sys)[1];
-    t.c.querySelector('i').style.background = col; t.sz.textContent = fmtW(e.size);
+    t.c.querySelector('i').style.background = e.fade && col === (e.color || '').toLowerCase() ? Fades.css(e.fade) : col; t.sz.textContent = fmtW(e.size);
     if (t.al) t.al.innerHTML = tbIcon({ left: 'alignL', center: 'alignC', right: 'alignR', justify: 'alignJ' }[e.align || 'left']);
     if (t.st) { const st = this.styleOf(e); t.st.querySelector('.tb-font').textContent = st ? st.n : 'Estilo'; }
   },

@@ -2987,3 +2987,9 @@ button.ia-sb{cursor:pointer}
 .pa-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pa-seg svg.ic,.pa-ru svg.ic{width:21px;height:21px}.pa-seg.tx button{font-size:14px}
 .pa-ru{min-height:48px;margin-top:4px;padding:0 13px;border:0;border-radius:15px;background:transparent;color:inherit;font-family:inherit;font-size:15px;font-weight:600;text-align:left;display:flex;align-items:center;gap:11px;cursor:pointer}.pa-ru.on{background:var(--accent-soft);color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.tx-fr,.tx-h i,#editor .text-bar{animation:none!important}.tx-fr *,.text-bar *{transition:none!important}}
+/* ===== v2.43.0: degradê em textos, molduras, formas e tabelas ===== */
+.text-edit.degrade{-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.text-edit.degrade [style^="color"],.text-edit.degrade [style*="; color"],.text-edit.degrade [style*=";color"],.text-edit.degrade [style*="background-color"],.text-edit.degrade::before{-webkit-text-fill-color:currentcolor}
+.fd-pop{width:310px}.fd-pick{display:flex;flex-direction:column;gap:12px}.fd-dots{display:grid;grid-template-columns:repeat(8,1fr);justify-items:center;gap:9px 4px;padding:4px 0}
+.fd-dots .fr-c{width:31px;height:31px}.fd-plus{display:grid;place-items:center;background:transparent;border:1.5px dashed var(--muted);color:inherit}.fd-plus svg{width:16px;height:16px}
+.fd-t{font-size:14px;color:var(--muted)}

@@ -154,6 +154,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.43.0
+
+- **Degradê nos textos:** selecione o texto e toque no botão novo "Degradê" da barrinha. Ele também está na barra de baixo, enquanto você edita o texto.
+- **Degradê nas molduras:** na janela da moldura, para textos e imagens. Formas e tabelas usam o botão "Degradê".
+- **Seis prontos, e os seus:** a lista junta os prontos com os que você já criou na caneta. O "+" cria outro, e tocar no que está em uso abre as cores dele.
+- **Direção:** para o lado, diagonal ou para baixo. Nas formas fechadas há também "Contorno", com as cores correndo pela linha.
+- **Já nascer em degradê:** com um degradê escolhido na lista de cores, textos e formas novos saem com ele.
+
 ## Novidades da v2.42.1
 
 - **Botão T sem teclado:** com o texto selecionado, o T da barrinha abre só a barra de formatação. Dá para trocar fonte, tamanho, cor e estilo do texto inteiro sem o teclado aparecer; para digitar, toque no texto.
