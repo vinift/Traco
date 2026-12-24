@@ -223,7 +223,6 @@ const StudyTimer = {
         else { const sb = this.curSubj(), f = sb && sb.key; if (f && !'_~?'.includes(f[0])) { const g = it.filter((x) => x.f === f && x.k === kind).reduce((a, x) => a + x.min, 0) * 60000; v = g > 0 && reached(P.qDone(now, f, kind), g); } } }
       else if (typeof StudyReport !== 'undefined') { const g = StudyReport.goalMs(now), d = new Date(); d.setHours(0, 0, 0, 0); const tot = [...StudyReport.within(d.getTime(), now + 1)].reduce((a, [x, ms]) => a + (StudyReport.countable(x) ? ms : 0), 0); v = g > 0 && reached(tot, g); }
     } catch (_) { v = false; }
-    if (!v && (s.q === 'r' || s.q === 'v')) try { const x = Today.extras(StudyPlan.dayItems(now)).find((o) => o.k === s.q); v = !!x && x.hit; } catch (_) {} /* v2.44.0 */
     this._gh = { t: now, k: `${s.subj}|${s.q}|${s.running}`, v }; return v;
   },
   resetPhase() {
@@ -398,7 +397,7 @@ const StudyTimer = {
     for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, (e) => { if (!d || e.pointerId !== d.id) return; d = null; this._drag = false; this.renderPanel(); });
   },
   paintDay() {
-    const b = this._in && this._in.querySelector('.tmc-day'); if (!b) return; this._statT = Date.now(); const v = this.dayMs(), g0 = StudyReport.goalMs(), g = g0 ? g0 + Today.extraMs() : g0, hit = g && reached(v, g); /* v2.44.0: com a revisão e os erros que o plano do dia não tem */
+    const b = this._in && this._in.querySelector('.tmc-day'); if (!b) return; this._statT = Date.now(); const v = this.dayMs(), g = StudyReport.goalMs(), hit = g && reached(v, g);
     b.querySelector('b').textContent = this.fmtDur(v); b.querySelector('.g').textContent = g ? ` de ${this.fmtDur(g)} hoje` : ' hoje'; b.querySelector('small').textContent = !g ? 'dia de descanso' : hit ? 'Meta de hoje feita' : `Faltam ${this.fmtDur(g - v)}`; b.querySelector('i i').style.width = (g ? Math.min(100, (v / g) * 100) : 0) + '%'; b.classList.toggle('ok', !!hit);
   },
   /* tempo registrado num dia (sessões + trecho em andamento) */

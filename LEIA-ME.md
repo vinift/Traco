@@ -154,10 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
-## Novidades da v2.44.0
+## Novidades da v2.44.1
 
-- **Tempo de revisão e de erros no dia:** na tela Hoje, "Erros" e "Cartões" mostram a quantidade e o tempo estimado, pelo seu ritmo. Esse tempo entra na barra (parte azul), no "Faltam" e no total do dia dentro do cronômetro, mesmo quando o plano do dia não tem revisão.
-- **Tocar em Erros ou Cartões já liga o cronômetro** no tipo certo, como nas matérias.
+- **Revisão e erros seguem o plano de estudos:** na tela Hoje, Erros, Revisão e Cartões só aparecem nos dias em que estão no plano, com os minutos dele na lista, na barra, no "Faltam" e no cronômetro. A estimativa da v2.44.0, que somava revisão em dia sem revisão, saiu.
+- **Erros mostra a quantidade e o tempo.** Os cartões fazem parte do tempo de revisão e somem quando ele acaba.
 
 ## Novidades da v2.43.1
 
