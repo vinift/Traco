@@ -733,6 +733,26 @@ function scribbleTargets(elements, flat, z = 1, strength = 2) {
   return out;
 }
 
+/* v2.41.1 (relato: "rabiscar para apagar falhando"): 2ª chance pelo que o traço CRUZA, não pelo formato. Vai e volta 3+ vezes em alguma direção e
+   passa por cima do mesmo traço várias vezes → rabisco. Escrita normal não faz isso (0 em 26.887 traços reais). Só apaga traços bem cobertos */
+function scribbleCross(elements, flat, z = 1) {
+  const n = flat.length / 3; if (n < 8) return [];
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity, len = 0; for (let i = 0; i < n; i++) { const x = flat[i * 3], y = flat[i * 3 + 1]; x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); if (i) len += Math.hypot(x - flat[i * 3 - 3], y - flat[i * 3 - 2]); }
+  if (x2 - x1 + y2 - y1 < 12 / z || len < 1.5 * Math.hypot(x2 - x1, y2 - y1)) return [];
+  let best = 0; for (let k = 0; k < 6 && best < 4; k++) { const c = Math.cos(k * Math.PI / 6), si = Math.sin(k * Math.PI / 6), R = new Array(n * 3); let a = Infinity, b = -Infinity; for (let i = 0; i < n; i++) { const u = flat[i * 3] * c + flat[i * 3 + 1] * si; R[i * 3] = u; R[i * 3 + 1] = flat[i * 3 + 1] * c - flat[i * 3] * si; a = Math.min(a, u); b = Math.max(b, u); } best = Math.max(best, lightPasses(R, n, b - a, 1 / z).n); }
+  if (best < 3) return [];
+  const P = [], D = [0], gap = 0.3 * Math.hypot(x2 - x1, y2 - y1); for (let i = 0; i < n; i++) { P.push([flat[i * 3], flat[i * 3 + 1]]); if (i) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); } const hull = convexHull(P); if (hull.length < 3) return [];
+  const sd = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), out = []; let strong = 0, tot = 0;
+  for (const e of elements) {
+    if (e.type !== 'stroke' || !e.pts || e.lock) continue; const b = elBBox(e); if (b.x > x2 || b.x + b.w < x1 || b.y > y2 || b.y + b.h < y1) continue; const cov = coverIn(e, hull); if (cov < 0.2) continue;
+    const E = e.pts, m = E.length / 3, st = Math.max(1, Math.floor(m / 40)); let x = 0, last = -Infinity; /* cruzamentos de passadas diferentes: raspar no mesmo lugar conta uma vez (a perna do "g" encostando na bolinha) */
+    for (let i = 1; i < n; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i]; if (D[i] - last < gap || Math.max(ax, bx) < b.x || Math.min(ax, bx) > b.x + b.w || Math.max(ay, by) < b.y || Math.min(ay, by) > b.y + b.h) continue;
+      for (let j = 0; j < m - 1; j += st) { const q = Math.min(m - 1, j + st), cx = E[j * 3], cy = E[j * 3 + 1], dx = E[q * 3], dy = E[q * 3 + 1]; if (sd(ax, ay, bx, by, cx, cy) * sd(ax, ay, bx, by, dx, dy) <= 0 && sd(cx, cy, dx, dy, ax, ay) * sd(cx, cy, dx, dy, bx, by) <= 0) { x++; last = D[i]; break; } } }
+    tot += cov >= 0.5 ? x : 0; if (x >= 3) strong++; if (x >= 3 || (x >= 2 && cov >= 0.4) || (x && cov > 0.7) || cov > 0.95) out.push(e);
+  }
+  return strong || tot >= 5 ? out : [];
+}
+
 /* ===== Rotação ===== */
 function rotPt(x, y, cx, cy, a) { const c = Math.cos(a), s = Math.sin(a), dx = x - cx, dy = y - cy; return [cx + dx * c - dy * s, cy + dx * s + dy * c]; }
 function hasRot(e) { return e.type === 'image' || e.type === 'text' || e.type === 'table' || (e.type === 'shape' && e.kind !== 'line' && e.kind !== 'arrow' && e.kind !== 'poly' && e.kind !== 'path'); }

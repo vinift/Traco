@@ -155,6 +155,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 ## Novidades da v2.41.1
 
+- **Rabiscar para apagar falha menos:** além do formato do rabisco, o app agora vê se ele passa várias vezes por cima da mesma letra. Rabiscos curtos (3 idas e voltas), inclinados ou irregulares passam a valer, e parar a caneta no fim não o transforma mais em forma.
 - **"Verificar atualização" não erra mais com internet lenta:** se a resposta demorava mais de 2 segundos, o app comparava com a cópia guardada nele mesmo e dizia que já estava na versão mais recente.
 
 ## Novidades da v2.41.0
