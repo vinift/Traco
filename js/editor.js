@@ -123,7 +123,7 @@ const Editor = {
   /* v2.18.5: espera a primeira tela da nota ficar toda desenhada (blocos + PDF na resolução certa; no nativo, até a página nativa mostrar), no máx. ms */
   whenShown(ms = 1500) { return new Promise((res) => { let ok = false; const f = () => { if (ok) return; ok = true; if (this._shown === f) this._shown = null; res(); }; this._shown = f; setTimeout(f, ms); this.requestRender(); }); },
   onDone(fn, ms = 1500) { this._onDone = fn; setTimeout(() => { if (this._onDone === fn) { this._onDone = null; fn(); } }, ms); },
-  markChanged() {
+  markChanged() { if (typeof Spell !== 'undefined') Spell.barCheck(); /* v2.48: apagou ou moveu a palavra das sugestões */
     if (!this.note) return;
     this._chgN = (this._chgN || 0) + 1; /* v1.42.13: invalida caches por página (palavras do wordsOf) */
     this.note.updated = Date.now(); this.saveDebounced(); this.thumbDebounced(); this.ocrDebounced(); this.updateUndoBtns();

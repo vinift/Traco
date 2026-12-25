@@ -115,7 +115,7 @@ const Spell = {
 
   /* ---------- entrada (Editor.endDraw) ---------- */
   onStroke(page, el) {
-    this.hideStrip(); if (!this.active() || !page) return;
+    this.dim(); if (!this.active() || !page) return;
     this.load(); const b = elBBox(el); this._lastId = el.id; this._penAt = performance.now();
     if (this.hand && Editor.note && this._prunedFor !== Editor.note.id) { this._prunedFor = Editor.note.id; const nt = Editor.note; setTimeout(() => { if (Editor.note === nt) this.pruneNote(nt); this.pruneOld(); }, 4000); } /* v2.21.2 */
     /* v2.45 (escolha dele, 25/12): confere ao MUDAR DE LINHA ou depois de 3 s sem escrever — antes era 1 s ou ao começar a palavra seguinte, muitas
@@ -204,16 +204,16 @@ const Spell = {
   sbar: null, /* a faixa aberta (NÃO chamar de strip: é a função que tira acentos) */
   async complete(pid, id) {
     if (!this.compOn() || !this.active()) return; await this.load(); if (!this.words) return; await this._hp;
-    const page = this.page(pid); if (!page) return; const L = this.lines(page, new Set([id]))[0]; if (!L) return;
+    const page = this.page(pid); if (!page) return; const L = this.lines(page, new Set([id]))[0]; if (!L) return this.relit();
     const gone = () => this._lastId !== id || Editor.action || this.page(pid) !== page; /* escreveu mais enquanto lia */
     let r; try { r = await this.lineWords(L, page); } catch (_) { return; } if (gone()) return;
-    const wi = r.W.length - 1, w = r.W[wi]; if (!w || !w.items.some((o) => o.e.id === id)) return;
-    if (this.inMath(w, r)) return this.hideStrip(false, true); /* v2.45: fórmula não tem sugestão */
+    const wi = r.W.length - 1, w = r.W[wi]; if (!w || !w.items.some((o) => o.e.id === id) || !/[\p{L}\d]/u.test(w.t || '') || (this.sbar && w.items.length === 1 && Math.max(w.x2 - w.x1, w.h) < 0.35 * this.sbar.est.xh)) return this.relit(); /* v2.48: um pontinho solto na folha (toque da caneta fora) não é palavra: as sugestões de antes continuam valendo */
+    if (this.inMath(w, r)) return this.hideStrip(); /* v2.45: fórmula não tem sugestão */
     const pre = r.W.slice(Math.max(0, wi - 4), wi).map((x) => x.t).join(' '), prev = wi > 0 ? this.norm(r.W[wi - 1].t) : '';
     let c1 = []; try { c1 = await this.read(w, page, pre); } catch (_) {} if (gone()) return; /* a palavra sozinha, com as anteriores de contexto (lê melhor a palavra pela metade) */
     const R = []; for (const s of [c1[0], w.t, c1[1], c1[2], w.alts[0]]) { const t = this.tok(s); if (t && !/\s/.test(t) && !R.includes(t)) R.push(t); }
-    if (!R.length) return;
-    const C = await this.rankCands(R, prev, w); if (gone()) return; if (!C.length) return this.hideStrip(false, true); /* v2.23.2: sem sugestão para esta palavra: as antigas (apagadinhas) saem */
+    if (!R.length) return this.relit();
+    const C = await this.rankCands(R, prev, w); if (gone()) return; if (!C.length) return this.hideStrip(); /* v2.23.2: sem sugestão para esta palavra: as antigas (apagadinhas) saem */
     const est = this.est(w, R[0]), gaps = []; for (let i = 1; i < r.W.length; i++) { const g = r.W[i].x1 - r.W[i - 1].x2; if (g > 0) gaps.push(g); } gaps.sort((a, b) => a - b);
     const mg = this.wordGap(), wg = (gaps.reduce((a, g) => a + clamp(g / est.xh, 0.6 * mg, 1.5 * mg), 2 * mg) / (gaps.length + 2)) * est.xh; /* v2.46: o espaço entre palavras dele (medido nas notas) puxado pelos vãos desta linha. Antes, com 2 vãos valia o maior */
     this.note({ t: R.join(' / '), bad: [], n: 1, sug: C.map((c) => c.w) });
@@ -233,7 +233,7 @@ const Spell = {
   async rankCands(R, prev, w) {
     this.buckets(); this.firsts(); const A = this.ACC, U = (this.lm && this.lm.u) || {}, best = new Map(), N = Math.min(this.nf, 60000); let t0 = performance.now();
     const ok = (x) => /^[\p{L}]+(?:-[\p{L}]+)*$/u.test(x), n0 = this.norm(R[0]);
-    if (!this._vp || this._vpOf !== this.lm) { this._vpOf = this.lm; this._vp = Object.keys(U).filter((x) => x.length >= 3 && !((this.rank.get(x) ?? 1e9) < N) && (this.rank.has(x) || this.en.has(x) || U[x] >= 3) && !this.accentOf(x)); } /* palavras das suas notas fora das 60 mil comuns (termos técnicos, impessoalidade) */
+    if (!this._vp || this._vpOf !== this.lm) { this._vpOf = this.lm; this._vp = Object.keys(U).filter((x) => x.length >= 3 && !((this.rank.get(x) ?? 1e9) < N) && (this.rank.has(x) || this.en.has(x) || U[x] >= 3) && !this.accentOf(x)); } const VP = this._vp; /* o vocabulário pode ser refeito no meio da conta */ /* palavras das suas notas fora das 60 mil comuns (termos técnicos, impessoalidade) */
     for (let i = 0; i < Math.min(R.length, 4); i++) {
       const n = this.norm(R[i]); if (!ok(n)) continue; const L = n.length; if (L < 2) continue;
       if (R.slice(0, i).some((r) => this.norm(r) === n)) continue; const pr = -0.8 * i, a0 = A[n[0]] || n[0], a1 = A[n[1]] || n[1];
@@ -242,7 +242,7 @@ const Spell = {
       const ph = L >= 3 && this.byPhon(n); if (ph && ph !== n) { const s = pr - 1.2, o = best.get(ph); if (!o || o.s < s) best.set(ph, { w: ph, s }); } /* mesmo som (xuva → chuva) */
       if (!lim) { const I = L >= 3 ? this.byPre.get(n.slice(0, 3)) || [] : null; if (I) { for (const k of I) { if (k >= N) break; if (this.words[k].startsWith(n)) test(this.words[k]); } } else for (let k = 0; k < 20000; k++) if (this.words[k].startsWith(n)) test(this.words[k]); }
       else for (let k = 0; k < N; k++) { if ((this._f0[k] !== a0 && this._f1[k] !== a1) || this.bits(mk & ~this._ms[k]) > lim) { if ((k & 8191) === 0 && performance.now() - t0 > 6) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } continue; } test(this.words[k]); if ((k & 2047) === 0 && performance.now() - t0 > 6) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } }
-      for (const x of this._vp) { if ((A[x[0]] || x[0]) !== a0 && (A[x[1]] || x[1]) !== a1) continue; test(x); }
+      for (const x of VP) { if ((A[x[0]] || x[0]) !== a0 && (A[x[1]] || x[1]) !== a1) continue; test(x); }
     }
     const out = [];
     const k0 = ok(n0) && this.known(n0);
@@ -271,61 +271,77 @@ const Spell = {
   barMk() { const d = el('div', { class: 'spl-strip old' }, el('i', { class: 'spl-grip', 'aria-hidden': 'true' })); for (let i = 0; i < 3; i++) { const b = el('button', { class: 'spl-chip' }); b._k = -1; d.append(b); } return this.skin(d); },
   /* cria, atualiza ou tira a barra (Toolbar.renderOptions chama a cada troca de ferramenta) */
   barSync() {
-    const on = this.compOn() && Editor.note && Editor.tool === 'pen'; let d = this._bar; if (!on) { if (d) d.remove(); this._bar = null; return null; } if (d && d.isConnected) { this.skin(d); this.placeDock(); return d; }
+    const on = this.compOn() && Editor.note && Editor.tool === 'pen'; let d = this._bar; if (!on) { if (d) d.remove(); this._bar = null; return null; } if (d && d.isConnected) { this.barCheck(); this.skin(d); this.placeDock(); return d; }
     d = this._bar = this.barMk(); d.id = 'splBar'; d.classList.add('idle'); $('#editor').append(d); let g = null;
-    d.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (g) return; const q = d.getBoundingClientRect(); g = { id: e.pointerId, x: e.clientX, y: e.clientY, l: q.left, t: q.top, mv: false, chip: e.target.closest('.spl-chip') }; try { d.setPointerCapture(e.pointerId); } catch (_) {} });
+    d.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (g) return; const q = d.getBoundingClientRect(); g = { id: e.pointerId, x: e.clientX, y: e.clientY, l: q.left, t: q.top, mv: false, chip: e.target.closest('.spl-chip') }; g.w = g.chip ? g.chip.title : ''; try { d.setPointerCapture(e.pointerId); } catch (_) {} });
     d.addEventListener('pointermove', (e) => { if (!g || e.pointerId !== g.id) return; e.stopPropagation(); const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.mv && Math.hypot(dx, dy) < 9) return; g.mv = true; d.classList.add('drag'); this.placeDock(g.l + dx, g.t + dy); });
     const up = (e) => { if (!g || e.pointerId !== g.id) return; e.stopPropagation(); e.preventDefault(); const G = g; g = null; d.classList.remove('drag');
       if (G.mv) { const q = d.getBoundingClientRect(); this.S.splDock = { x: +(q.left / innerWidth).toFixed(4), y: +(q.top / innerHeight).toFixed(4) }; Store.saveSettings(); return; }
-      if (e.type === 'pointerup' && G.chip && G.chip._k >= 0 && this.sbar && !d.classList.contains('old')) this.accept(G.chip._k); };
+      const k = G.chip ? G.chip._k : -1; if (e.type === 'pointerup' && k >= 0 && this.sbar && this.sbar.C[k] && this.sbar.C[k].w === G.w && G.chip.title === G.w) this.accept(k); }; /* escreve a palavra em que ele encostou, nunca a que entrou no lugar dela nesse meio-tempo */
     d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up); d.addEventListener('click', (e) => e.stopPropagation());
     if (!this._rz) { this._rz = () => this.placeDock(); addEventListener('resize', this._rz); }
-    this.placeDock(); this.fillBar(); return d;
+    this.barCheck(); this.placeDock(); this.fillBar(); return d;
   },
   placeDock(l, t) {
     const d = this._bar; if (!d || !d.isConnected) return; const W = innerWidth, H = innerHeight, bw = d.offsetWidth, bh = d.offsetHeight, P = this.S.splDock;
     if (l == null) { l = P ? P.x * W : (W - bw) / 2; t = P ? P.y * H : H - bh - 74; } /* padrão: embaixo, no meio, acima da barra de espessuras */
     d.style.left = Math.round(clamp(l, 4, Math.max(4, W - bw - 4))) + 'px'; d.style.top = Math.round(clamp(t, 4, Math.max(4, H - bh - 4))) + 'px';
   },
-  /* v2.23.2: a caneta NÃO esvazia a barra — as sugestões ficam apagadinhas (.old, sem toque) até chegarem as novas; troca suave (some 0,15 s → aparece
-     0,25 s). `empty` = esvaziar de verdade (sem sugestão nova, outra nota). */
-  fillBar(empty) {
+  /* v2.48 (relato dele, 25/12: "às vezes clico fora e não consigo mais clicar na sugestão que vejo ali"): palavra visível = palavra que dá para tocar.
+     `sbar` só vira null quando os lugares são esvaziados. Tocar fora não faz nada; a caneta deixa as palavras apagadinhas (.old) e elas continuam
+     valendo até chegarem as novas (accept junta os traços feitos depois). .wr = 350 ms depois de cada traço a caneta ainda escreve através da barra. */
+  dim() { const b = this._bar; if (!b) return; if (this.sbar) this.sbar.old = 1; b.classList.add('old', 'wr'); clearTimeout(this._wrT); this._wrT = setTimeout(() => b.classList.remove('wr'), 350); },
+  relit() { const S = this.sbar; if (S) { S.old = 0; if (this._bar) this._bar.classList.remove('old'); } },
+  /* a palavra das sugestões ainda está na folha, no mesmo tamanho? (apagada, desfeita ou outra nota: os lugares ficam vazios). Movida: acompanha. */
+  barCheck() {
+    const S = this.sbar; if (!S) return; const pg = this.page(S.pg), E = pg && S.w.ids.map((id) => pg.elements.find((e) => e.id === id)); if (!E || E.some((e) => !e)) return this.hideStrip();
+    const B = bboxUnion(E), o = S.w0 || (S.w0 = { ...S.bb }); if (Math.abs(B.w - o.w) > 1 || Math.abs(B.h - o.h) > 1) return this.hideStrip();
+    const dx = B.x - o.x, dy = B.y - o.y; if (Math.abs(dx) + Math.abs(dy) > 0.01) { S.w.box = { ...S.w.box, x: S.w.box.x + dx, y: S.w.box.y + dy }; S.x2 += dx; S.est = { ...S.est, base: S.est.base + dy }; S.w0 = { ...B }; }
+  },
+  fillBar() {
     const box = this._bar, S = this.sbar; if (!box) return; if (S) S.el = box; const rest = () => { clearTimeout(this._idT); this._idT = setTimeout(() => { if (!this.sbar) box.classList.add('idle'); }, 2500); };
-    if (!S && !empty) { this._fillTok = (this._fillTok || 0) + 1; box.classList.remove('fade'); box.classList.add('old'); return rest(); } /* fica o que estava, apagadinho */
     const o = S ? [S.C[1], S.C[0], S.C[2]] : [], tok = (this._fillTok = (this._fillTok || 0) + 1), B = [...box.querySelectorAll('.spl-chip')];
     const txt = (c) => (c ? (c.k === 'next' ? '→ ' + c.w : c.w) : ''), diff = B.some((b, i) => b.textContent !== txt(o[i]));
-    const put = () => { if (tok !== this._fillTok) return; B.forEach((b, i) => { const c = o[i], n = txt(c).length; b._k = c ? S.C.indexOf(c) : -1; b.textContent = txt(c); b.title = c ? c.w : ''; b.className = 'spl-chip' + (c && c === S.C[0] ? ' best' : '') + (c && c.k === 'next' ? ' next' : '') + (n > 15 ? ' xxs' : n > 13 ? ' xs' : n > 11 ? ' sm' : ''); }); box.classList.toggle('old', !S); box.classList.remove('fade'); if (S) { clearTimeout(this._idT); box.classList.remove('idle'); } else rest(); };
+    const put = () => { if (tok !== this._fillTok) return; B.forEach((b, i) => { const c = o[i], n = txt(c).length; b._k = c ? S.C.indexOf(c) : -1; b.textContent = txt(c); b.title = c ? c.w : ''; b.className = 'spl-chip' + (c && c === S.C[0] ? ' best' : '') + (c && c.k === 'next' ? ' next' : '') + (n > 15 ? ' xxs' : n > 13 ? ' xs' : n > 11 ? ' sm' : ''); }); box.classList.toggle('old', !!(S && S.old)); box.classList.remove('fade'); if (S) { clearTimeout(this._idT); box.classList.remove('idle'); } else rest(); };
     if (!diff || !B.some((b) => b.textContent) || box.classList.contains('fade')) return put(); /* mesmas palavras ou vazia antes: nada se mexe, só acende */
     box.classList.add('fade'); setTimeout(put, 150);
   },
   showStrip(S) {
-    this.sbar = S.C.length ? S : null; if (!this.sbar) return this.hideStrip(); S.el = this._bar || document.createElement('i'); this.fillBar();
-    if (!this._sd) {
-      const T = new Map(); let multi = false;
-      this._sd = (e) => { const s = this.sbar; if (!s || !s.el || s.el.contains(e.target)) return; if (e.pointerType === 'pen') return this.hideStrip(); T.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); if (T.size > 1) multi = true; };
-      const up = (e) => { const d = T.get(e.pointerId); T.delete(e.pointerId); const m = multi; if (!T.size) multi = false; const s = this.sbar; if (!d || m || e.type !== 'pointerup' || !s || !s.el || s.el.contains(e.target)) return;
-        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10 && performance.now() - d.t < 350) this.hideStrip(); };
-      window.addEventListener('pointerdown', this._sd, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); }
+    this.sbar = S.C.length ? S : null; if (!this.sbar) return this.hideStrip(); S.el = this._bar || document.createElement('i'); S.old = 0;
+    const pg = this.page(S.pg), E = pg ? S.w.ids.map((id) => pg.elements.find((e) => e.id === id)).filter(Boolean) : []; S.bb = E.length ? bboxUnion(E) : null; S.w0 = null; S.all = new Set(pg ? this.pens(pg).map((e) => e.id) : []); /* all = o que já estava escrito: o que vier depois é novo */
+    this.fillBar();
   },
   /* sem sugestão: os lugares ficam vazios (full = sugestões desligadas: tira a parte da barra) */
-  hideStrip(full, empty) { this.sbar = null; if (full) { this.barSync(); return; } this.fillBar(empty); },
+  hideStrip(full) { this.sbar = null; if (full) { this.barSync(); return; } this.fillBar(); },
+  /* o que foi escrito depois das sugestões, na altura desta linha: more = continua a palavra (ou, com next, já é a palavra seguinte); after = o resto, à direita */
+  since(S, page, next) {
+    const b = S.w.box, xh = S.est.xh, y1 = S.est.base - 2.2 * xh, y2 = S.est.base + 1.2 * xh, N = this.pens(page).filter((e) => !S.all.has(e.id)).map((e) => ({ e, b: elBBox(e) })).filter((o) => { const cy = o.b.y + o.b.h / 2; return cy > y1 && cy < y2 && o.b.x > b.x - 0.5 * xh; }).sort((p, q) => p.b.x - q.b.x);
+    const more = [], g = 0.55 * S.wg; let x = S.x2 + (next ? 1.8 * S.wg - g : 0); for (const o of N) { if (o.b.x > x + g) break; if (next && o.b.x + o.b.w / 2 < S.x2) continue; more.push(o.e); x = Math.max(more.length === 1 && next ? 0 : x, o.b.x + o.b.w); }
+    const M = new Set(more.map((e) => e.id)), after = this.pens(page).filter((e) => { if (M.has(e.id) || S.w.ids.includes(e.id)) return false; const q = elBBox(e), cy = q.y + q.h / 2; return cy > y1 && cy < y2 && q.x >= Math.max(S.x2, more.length ? x : 0) - 0.5; });
+    return { more, after };
+  },
+  /* abre lugar: leva o resto da linha para a direita até começar em x (só se couber na folha) */
+  shove(page, after, x) { if (!after.length) return; const B = bboxUnion(after), dx = r2(x - B.x); if (dx <= 0.5 || B.x + B.w + dx > page.w - 2) return; for (const e of after) Editor.recReplace(page, e, { ...e, pts: Array.from(e.pts, (v, i) => (i % 3 === 0 ? r2(v + dx) : v)) }); },
   accept(k) {
-    const S = this.sbar, c = S && S.C[k]; this.hideStrip(); if (!c) return; const page = this.page(S.pg); if (!page) return;
-    const e0 = S.w.ids.map((id) => page.elements.find((e) => e.id === id)); if (e0.some((e) => !e)) return; /* a palavra mudou */
-    let x2 = S.x2, word = c.w;
-    if (c.k === 'add') { let rest = c.w.slice(S.r0.length); if (!rest) return; const sy = this.synth(rest, { x: S.x2, after: S.r0.slice(-1), base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length) return; for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; }
-    else if (c.k === 'rep') { const r = this.replace(page, { ids: S.w.ids, box: S.w.box, xh: S.est.xh, word: S.r0 }, c.w, S.fit); if (!r) return; x2 = r.x2; }
-    else { const sy = this.synth(c.w, { x: S.x2 + S.wg, base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length) return; if (sy.x2 > page.w - 2) return toast('A palavra não cabe nesta linha', 1400); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; }
+    this.barCheck(); const S = this.sbar, c = S && S.C[k]; this.hideStrip(); if (!c) return; const page = this.page(S.pg); if (!page) return;
+    let x2 = S.x2, word = c.w; const { more, after } = this.since(S, page, c.k === 'next'), fail = (m) => { this.sbar = S; this.fillBar(); if (m) toast(m, 1400); }; let ids = S.w.ids;
+    if (c.k === 'next') { /* o que ele já tinha começado da próxima palavra dá lugar a ela */
+      const sy = this.synth(c.w, { x: S.x2 + S.wg, base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length) return; if (sy.x2 > page.w - 2) return fail('A palavra não cabe nesta linha');
+      for (const e of more) Editor.recRemove(page, e); this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; ids = sy.els.map((e) => e.id); }
+    else if (c.k === 'add' && !more.length) { const rest = c.w.slice(S.r0.length); if (!rest) return; const sy = this.synth(rest, { x: S.x2, after: S.r0.slice(-1), base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length) return; this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; ids = [...ids, ...sy.els.map((e) => e.id)]; }
+    else { /* troca a palavra inteira, com as letras que vieram depois da leitura */
+      const B = more.length ? bboxUnion([...S.w.ids.map((id) => page.elements.find((e) => e.id === id)), ...more]) : null, box = B ? { x: S.w.box.x, y: Math.min(S.w.box.y, B.y), w: Math.max(S.w.box.w, B.x + B.w - S.w.box.x), h: Math.max(S.w.box.y + S.w.box.h, B.y + B.h) - Math.min(S.w.box.y, B.y) } : S.w.box;
+      const r = this.replace(page, { ids: [...S.w.ids, ...more.map((e) => e.id)], box, xh: S.est.xh, base: more.length ? S.est.base : null, word: S.r0 }, c.w, S.fit); if (!r) return fail(); x2 = r.x2; ids = r.els.map((e) => e.id); }
     this.feedback(word, 2); Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10);
     /* como no teclado: depois de escolher, já mostra a próxima palavra (se as suas notas tiverem pares com esta) */
     const nw = this.nextOf(this.norm(word)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([x, p]) => ({ w: x, k: 'next', s: Math.log(p) }));
-    if (!nw.length) this.hideStrip(false, true); else this.showStrip({ ...S, C: nw, r0: word, x2, w: { ...S.w, ids: [], box: { ...S.w.box, x: Math.max(S.w.box.x, x2 - 2 * S.est.xh) } }, el: null, raf: 0 }); /* a faixa vai para o fim do que já está escrito */
+    if (!nw.length) this.hideStrip(); else this.showStrip({ ...S, C: nw, r0: word, x2, w: { ...S.w, ids, box: { ...S.w.box, x: Math.max(S.w.box.x, x2 - 2 * S.est.xh) } }, el: null, raf: 0 }); /* a faixa vai para o fim do que já está escrito */
   },
   /* ---------- v2.16: vocabulário das suas notas (palavras + pares de palavras), refeito 1×/dia em segundo plano ----------
      meta 'spellLM' = {at, u: {palavra: n}, b: {"ant prox": n}} (derivado, não vai no backup); S.completeFb = {palavra: −3…6} (aceitas/ignoradas, vai). */
   lm: null, _lmP: null,
   loadLM() {
-    if (!this._lmP) this._lmP = DB.get('meta', 'spellLM').then((m) => { if (m && m.u) this.setLM(m); if (!m || !m.k || Date.now() - (m.at || 0) > 864e5) setTimeout(() => this.buildLM().catch((e) => logError(e, 'vocabulário do completar')), 20000); }).catch(() => {});
+    if (!this._lmP) this._lmP = DB.get('meta', 'spellLM').then((m) => { if (m && m.u) this.setLM(m); if (!m || !m.k || m.v !== 2 || Date.now() - (m.at || 0) > 864e5) setTimeout(() => this.buildLM().catch((e) => logError(e, 'vocabulário do completar')), 20000); }).catch(() => {});
     return this._lmP;
   },
   setLM(m) { this.lm = m; this._vp = null; this._docs = new Set(m.k || []);
@@ -335,15 +351,15 @@ const Spell = {
     if (this._lmBusy) return; this._lmBusy = 1;
     try {
       await this._p; const U = new Map(), B = new Map(), K = new Map(), RX = /[\p{L}]+(?:-[\p{L}]+)*/gu;
-      const add = (t, doc) => { let prev = null; for (const w0 of String(t || '').toLowerCase().normalize('NFC').match(RX) || []) { const w = w0; if (w.length < 2) { prev = null; continue; } U.set(w, (U.get(w) || 0) + 1); if (doc && w.length > 3) K.set(w, (K.get(w) || 0) + 1); if (prev) { const k = prev + ' ' + w; B.set(k, (B.get(k) || 0) + 1); } prev = w; } };
+      const add = (t, doc) => { let prev = null; for (const w0 of String(t || '').toLowerCase().normalize('NFC').match(RX) || []) { const w = w0; if (w.length < 2 && !/[aoeàéó]/.test(w)) { prev = null; continue; } /* v2.48: a, o, e, é contam: são elas que dizem o gênero e o número da próxima */ U.set(w, (U.get(w) || 0) + 1); if (doc && w.length > 3) K.set(w, (K.get(w) || 0) + 1); if (prev) { const k = prev + ' ' + w; B.set(k, (B.get(k) || 0) + 1); } prev = w; } };
       const ids = Object.keys(Store.heads || {}); let n = 0;
       for (const id of ids) { const h = Store.heads[id]; if (!h) continue; add(h.title, 1); for (const t of h.texts || []) add(t[2], 1);
         let note = null; try { note = await DB.get('notes', id); } catch (_) {} /* só o registro da nota (com a leitura de cada página), sem carregar os traços; textos digitados vêm do h.texts */
-        if (note) for (const pg of note.pages || []) if (pg.ocr) add((pg.ocr.fix) || pg.ocr.text);
+        if (note) for (const pg of note.pages || []) if (pg.ocr) { const F = pg.ocr.fix; add(F && F.text && F.sig === pg.ocr.sig ? F.text : pg.ocr.text); } /* v2.48: a leitura corrigida é {sig, text}; o objeto inteiro virava as palavras "object object" */
         if (++n % 5 === 0) await sleep(30); }
       for (const k of await DB.keys('meta')) { if (typeof k !== 'string' || !k.startsWith('pdftxt:')) continue; const I = await DB.get('meta', k); if (I && I.pages) for (const ls of Object.values(I.pages)) { add((ls || []).map((l) => l[0]).join(' '), 1); } await sleep(20); }
       const top = (M, min, max) => Object.fromEntries([...M.entries()].filter((x) => x[1] >= min).sort((a, b) => b[1] - a[1]).slice(0, max));
-      const m = { at: Date.now(), u: top(U, 2, 40000), b: top(B, 2, 40000), k: [...K].filter(([w, n]) => n >= 3 && !(this.rank && this.rank.has(w)) && !this.en.has(w) && !this.inForms(w) && !this.accentOf(w) && !this.accForms(w).length).sort((a, b) => b[1] - a[1]).slice(0, 8000).map((x) => x[0]) }; /* v2.45: k = palavras digitadas ou dos PDFs que o dicionário não tem (aziendas…): valem como certas */ await DB.put('meta', m, 'spellLM'); this.setLM(m);
+      const m = { v: 2, at: Date.now(), u: top(U, 2, 40000), b: top(B, 2, 40000), k: [...K].filter(([w, n]) => n >= 3 && !(this.rank && this.rank.has(w)) && !this.en.has(w) && !this.inForms(w) && !this.accentOf(w) && !this.accForms(w).length).sort((a, b) => b[1] - a[1]).slice(0, 8000).map((x) => x[0]) }; /* v2.45: k = palavras digitadas ou dos PDFs que o dicionário não tem (aziendas…): valem como certas */ await DB.put('meta', m, 'spellLM'); this.setLM(m);
     } finally { this._lmBusy = 0; }
   },
   /* v2.22: só conta o que você ESCOLHEU (a faixa aparece sempre; seguir escrevendo não é "errado"). Os negativos antigos (fantasma ignorado) não pesam mais. */
@@ -369,11 +385,11 @@ const Spell = {
   },
   drop(page, m) { const M = this.marks.get(page.id); if (M) { const i = M.indexOf(m); if (i >= 0) M.splice(i, 1); } Editor.requestRender(); },
   addWord(w) { const n = this.norm(w), S = this.S; S.spellWords = [...new Set([...(S.spellWords || []), n])].slice(-3000); Store.saveSettings(); for (const M of this.marks.values()) for (let k = M.length - 1; k >= 0; k--) if (this.norm(M[k].word) === n) M.splice(k, 1); Editor.requestRender(); toast(`“${w}” entrou no dicionário`, 1400); },
-  clearMarks() { this.marks.clear(); this.hideStrip(!this.compOn(), true); this._pend.clear(); clearTimeout(this.spT); clearTimeout(this.cpT); if (typeof Editor !== 'undefined' && Editor.note) Editor.requestRender(); },
+  clearMarks() { this.marks.clear(); this.hideStrip(!this.compOn()); this._pend.clear(); clearTimeout(this.spT); clearTimeout(this.cpT); if (typeof Editor !== 'undefined' && Editor.note) Editor.requestRender(); },
   replace(page, m, word, fit) {
     const els = m.ids.map((id) => page.elements.find((e) => e.id === id)).filter(Boolean); if (!els.length) return this.drop(page, m);
     const w = { items: els.map((e) => ({ e, b: elBBox(e) })), x1: m.box.x, x2: m.box.x + m.box.w, y1: m.box.y, y2: m.box.y + m.box.h, h: m.box.h, xh: m.xh };
-    const est = this.est(w, m.word), sy = this.synth(word, { x: m.box.x, base: est.base, xh: est.xh, ...this.styleOf(w.items), ...(fit || this.fitOf([this.sxOf(w, m.word, est.xh)])) }); /* v2.22.3: mesma largura (letras e espaços) da palavra que você escreveu */ if (!sy.els.length) return;
+    const est = m.base != null ? { base: m.base, xh: m.xh } : this.est(w, m.word), sy = this.synth(word, { x: m.box.x, base: est.base, xh: est.xh, ...this.styleOf(w.items), ...(fit || this.fitOf([this.sxOf(w, m.word, est.xh)])) }); /* v2.22.3: mesma largura (letras e espaços) da palavra que você escreveu */ if (!sy.els.length) return;
     const dx = r2(sy.x2 - w.x2), ids = new Set(m.ids);
     if (dx > 0.5) { /* empurra o resto da linha para a direita (se couber na folha) */
       const after = this.pens(page).filter((e) => { if (ids.has(e.id)) return false; const b = elBBox(e), cy = b.y + b.h / 2; return b.x >= w.x2 - 0.5 && cy >= w.y1 && cy <= w.y2; });

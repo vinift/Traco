@@ -1593,9 +1593,9 @@ html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-t
 .spl-strip[data-st=suave] .spl-chip.best{background:color-mix(in srgb,var(--sh) 20%,transparent);color:color-mix(in srgb,var(--sh) 72%,var(--sf))}
 .spl-strip[data-st=letra] .spl-chip.best{background:transparent;color:color-mix(in srgb,var(--sh) 80%,var(--sf));font-weight:750}
 .spl-chip:active{transform:scale(.95)}
-.spl-strip.old .spl-chip{opacity:.38;background:transparent;color:inherit}
-.spl-strip.old,.spl-strip.idle{pointer-events:none} /* sem sugestão valendo, a caneta escreve através da barra; só a alça pega */
-.spl-strip.old .spl-grip{pointer-events:auto}
+.spl-strip.old .spl-chip{opacity:.5;background:transparent;color:inherit}
+.spl-strip.wr,.spl-strip.idle{pointer-events:none} /* v2.48: vazia (.idle) ou com a caneta andando (.wr), a escrita passa através da barra; só a alça pega. Palavra visível sempre aceita o toque */
+.spl-strip.wr .spl-grip,.spl-strip.idle .spl-grip{pointer-events:auto}
 .spl-strip.fade .spl-chip{opacity:0;transition-duration:.15s}
 .spl-strip.idle{opacity:var(--si,.16)}
 .spl-strip.drag{opacity:1;box-shadow:0 8px 24px rgba(0,0,0,.22);cursor:grabbing}
