@@ -29,7 +29,7 @@ Object.assign(Spell, {
       else { p = o.p || 0; if (p < T.p || [...S.r0].length < c.min) return; t = this.tailOf(S.r0, o); if ([...t].length < c.rest) return; }
       if (!b || p > b.p) b = { k, o, t, p };
     }); if (!b) return;
-    const nx = b.o.k === 'next', sy = this.synth(b.t, { x: nx ? S.x2 + S.wg : S.x2, ...(nx ? {} : { after: S.r0.slice(-1) }), base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length || sy.x2 > pg.w - 2) return; /* não cabe na folha */
+    const nx = b.o.k === 'next', sy = this.synth(b.t, { x: nx ? S.x2 + S.wg : S.x2, ...(nx ? {} : { after: S.r0.slice(-1), cap: S.est.cap }), base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length || sy.x2 > pg.w - 2) return; /* não cabe na folha */
     const y1 = S.est.base - 2.2 * S.est.xh, y2 = S.est.base + 1.2 * S.est.xh, own = new Set(S.w.ids), B = bboxUnion(sy.els);
     if (this.pens(pg).some((e) => { if (own.has(e.id)) return false; const q = elBBox(e), cy = q.y + q.h / 2; return cy > y1 && cy < y2 && q.x + q.w > S.x2 + 0.5 && q.x < sy.x2 + 0.3 * S.est.xh; })) return; /* já tem escrita ali: fica só na barra */
     S.g = { k: b.k, nx, sy, box: B, on: 1, t: performance.now(), px: null }; this.ghClock(S);

@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.49.1
+
+- **Sigla no tamanho certo:** em palavra toda em maiúsculas (NBTC), o final sugerido saía quase duas vezes maior. Agora sai na mesma altura das letras que você escreveu, na folha e na barra. A próxima palavra depois de uma sigla também.
+- **Cor do atalho:** com um atalho rápido (letra, número, tópico) antes da palavra, a sugestão saía na cor dele. O atalho não conta mais como parte da palavra, e a cor é a da sua escrita.
+
 ## Novidades da v2.49.0
 
 - **Completar a palavra direto na folha.** Ao parar a caneta no meio de uma palavra, o final aparece bem claro, na sua letra, logo depois do que você escreveu. Toque em cima, com a caneta ou o dedo, e ele fica. Continuou escrevendo, some na hora.

@@ -54,7 +54,7 @@ const Spell = {
      traços). Antes a divisão era só pelo espaço (spellGap) e, com letra emendada ou espaço curto, várias palavras viravam uma e o
      corretor desistia (relato: "não saiu ondinha nenhuma"). */
   lines(page, ids) {
-    const all = this.pens(page), foc = all.filter((e) => ids.has(e.id)); if (!foc.length) return [];
+    const all = this.pens(page).filter((e) => !e.qg) /* v2.49.1: atalho rápido (letra, número, tópico…) não é parte da palavra */, foc = all.filter((e) => ids.has(e.id)); if (!foc.length) return [];
     const fb = bboxUnion(foc), hs = foc.map((e) => elBBox(e).h).sort((a, b) => a - b), h0 = Math.max(4, hs[hs.length >> 1] || 10);
     const band = (h) => { const y1 = fb.y - 2.5 * h, y2 = fb.y + fb.h + 2.5 * h; return all.filter((e) => { const b = elBBox(e); return b.y + b.h > y1 && b.y < y2; }); };
     let near = band(h0); /* v2.16.1: o traço novo pode ser só um pingo/corte do "z" (3 px): a faixa usa a altura das letras em volta, senão as altas ficavam de fora */
@@ -333,10 +333,10 @@ const Spell = {
     if (c.k === 'next') { /* o que ele já tinha começado da próxima palavra dá lugar a ela */
       const sy = gs || this.synth(c.w, { x: S.x2 + S.wg, base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length) return; if (sy.x2 > page.w - 2) return fail('A palavra não cabe nesta linha');
       for (const e of more) Editor.recRemove(page, e); this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; ids = sy.els.map((e) => e.id); }
-    else if (c.k === 'add' && !more.length) { const rest = c.w.slice(S.r0.length); if (!rest) return; const sy = gs || this.synth(rest, { x: S.x2, after: S.r0.slice(-1), base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length) return; this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; ids = [...ids, ...sy.els.map((e) => e.id)]; }
+    else if (c.k === 'add' && !more.length) { const rest = c.w.slice(S.r0.length); if (!rest) return; const sy = gs || this.synth(rest, { x: S.x2, after: S.r0.slice(-1), base: S.est.base, xh: S.est.xh, cap: S.est.cap, ...S.st, ...S.fit }); if (!sy.els.length) return; this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; ids = [...ids, ...sy.els.map((e) => e.id)]; }
     else { /* troca a palavra inteira, com as letras que vieram depois da leitura */
       const B = more.length ? bboxUnion([...S.w.ids.map((id) => page.elements.find((e) => e.id === id)), ...more]) : null, box = B ? { x: S.w.box.x, y: Math.min(S.w.box.y, B.y), w: Math.max(S.w.box.w, B.x + B.w - S.w.box.x), h: Math.max(S.w.box.y + S.w.box.h, B.y + B.h) - Math.min(S.w.box.y, B.y) } : S.w.box;
-      const r = this.replace(page, { ids: [...S.w.ids, ...more.map((e) => e.id)], box, xh: S.est.xh, base: more.length ? S.est.base : null, word: S.r0 }, c.w, S.fit); if (!r) return fail(); x2 = r.x2; ids = r.els.map((e) => e.id); }
+      const r = this.replace(page, { ids: [...S.w.ids, ...more.map((e) => e.id)], box, xh: S.est.xh, base: more.length ? S.est.base : null, cap: S.est.cap, word: S.r0 }, c.w, S.fit); if (!r) return fail(); x2 = r.x2; ids = r.els.map((e) => e.id); }
     this.feedback(word, 2); Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10);
     /* como no teclado: depois de escolher, já mostra a próxima palavra (se as suas notas tiverem pares com esta) */
     const ctx = S.ctx == null ? null : c.k === 'next' ? (S.ctx + ' ' + S.r0).trim() : S.ctx, tk = (this._nxT = (this._nxT || 0) + 1), last = this._lastId;
@@ -395,7 +395,7 @@ const Spell = {
   replace(page, m, word, fit) {
     const els = m.ids.map((id) => page.elements.find((e) => e.id === id)).filter(Boolean); if (!els.length) return this.drop(page, m);
     const w = { items: els.map((e) => ({ e, b: elBBox(e) })), x1: m.box.x, x2: m.box.x + m.box.w, y1: m.box.y, y2: m.box.y + m.box.h, h: m.box.h, xh: m.xh };
-    const est = m.base != null ? { base: m.base, xh: m.xh } : this.est(w, m.word), sy = this.synth(word, { x: m.box.x, base: est.base, xh: est.xh, ...this.styleOf(w.items), ...(fit || this.fitOf([this.sxOf(w, m.word, est.xh)])) }); /* v2.22.3: mesma largura (letras e espaços) da palavra que você escreveu */ if (!sy.els.length) return;
+    const est = m.base != null ? { base: m.base, xh: m.xh, cap: m.cap } : this.est(w, m.word), sy = this.synth(word, { x: m.box.x, base: est.base, xh: est.xh, cap: est.cap, ...this.styleOf(w.items), ...(fit || this.fitOf([this.sxOf(w, m.word, est.xh)])) }); /* v2.22.3: mesma largura (letras e espaços) da palavra que você escreveu */ if (!sy.els.length) return;
     const dx = r2(sy.x2 - w.x2), ids = new Set(m.ids);
     if (dx > 0.5) { /* empurra o resto da linha para a direita (se couber na folha) */
       const after = this.pens(page).filter((e) => { if (ids.has(e.id)) return false; const b = elBBox(e), cy = b.y + b.h / 2; return b.x >= w.x2 - 0.5 && cy >= w.y1 && cy <= w.y2; });
@@ -405,7 +405,8 @@ const Spell = {
     for (const e of els) Editor.recRemove(page, e); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit();
     this.cache.set(sy.els.map((e) => e.id).sort().join(','), [word]); this.drop(page, m); return sy; /* v2.22: a faixa continua a partir do fim (x2) */
   },
-  styleOf(items) { const e = (items[0] && items[0].e) || {}, pr = this.presOf(items.map((o) => o.e.pts || [])); return { color: e.color || '#222', width: e.width || 1.5, pen: e.pen, ...(pr != null ? { pr } : {}) }; },
+  /* cor e caneta da MAIORIA dos traços da palavra (v2.49.1; antes, do 1º: vinha a cor do que estivesse colado antes dela) */
+  styleOf(items) { const N = new Map(); let e = {}, mx = 0; for (const o of items) { const k = [o.e.color, o.e.width, o.e.pen].join(), n = (N.get(k) || 0) + 1; N.set(k, n); if (n > mx) { mx = n; e = o.e; } } const pr = this.presOf(items.map((o) => o.e.pts || [])); return { color: e.color || '#222', width: e.width || 1.5, pen: e.pen, ...(pr != null ? { pr } : {}) }; },
 
   /* ---------- minha letra ---------- */
   seg(w, t) {
@@ -421,7 +422,15 @@ const Spell = {
       if (XL.includes(c) && (h < 0.55 * xh || h > 1.6 * xh)) return null; if (acc && c !== 't' && k.y1 > base - 1.2 * xh) return null; if (c === 't' && k.y1 > base - 1.05 * xh) return null; if ('gjpqy'.includes(c) && k.y2 < base + 0.25 * xh) return null; }
     return { C, ch, xh, base };
   },
+  /* v2.49.1 (print dele: "NBTC" + "HO" quase 2× maior): em sigla, a altura medida é a da MAIÚSCULA, não a do x. cap = essa altura (só o risco, sem a grossura) */
+  CAP: 1.6,
+  allCap(t) { const s = String(t || ''); return (s.match(/\p{L}/gu) || []).length > 1 && s === s.toUpperCase(); },
+  /* altura do corpo da letra (o traço mais alto: acento e cedilha não contam) */
+  bodyOf(S) { let h = 0, b = 0; for (const q of S) { let y1 = Infinity, y2 = -Infinity; for (let i = 1; i < q.length; i += 3) { y1 = Math.min(y1, q[i]); y2 = Math.max(y2, q[i]); } if (y2 - y1 > h) { h = y2 - y1; b = y2; } } return { h, b }; },
+  /* maiúscula de sigla: todas com a mesma altura (CAP) e o pé na linha, venha a amostra de onde vier */
+  capG(g) { if (!g) return g; const { h, b } = this.bodyOf(g.s); if (!(h > 0.3)) return g; const k = this.CAP / h; return { w: g.w * k, s: g.s.map((q) => q.map((v, i) => (i % 3 === 0 ? v * k : i % 3 === 1 ? (v - b) * k : v))) }; },
   est(w, t) {
+    if (this.allCap(t)) { const mx = Math.max(...w.items.map((o) => o.b.h)), A = w.items.filter((o) => o.b.h >= 0.6 * mx), md = (L) => L.sort((a, b) => a - b)[L.length >> 1], rad = penRadius((w.items[0].e && w.items[0].e.width) || 1, 1), cap = Math.max(2, md(A.map((o) => o.b.h)) - 2 * rad); return { xh: cap / this.CAP, base: md(A.map((o) => o.b.y + o.b.h)) - rad, cap }; }
     const s = t && this.seg(w, t); if (s) return { xh: s.xh, base: s.base };
     const xh = this.xhOf(w), big = w.items.filter((o) => o.b.h >= xh * 0.5).map((o) => o.b.y + o.b.h).sort((a, b) => a - b); return { xh, base: big.length ? big[big.length >> 1] : w.y2 }; /* v2.15.5: tamanho da PRÓPRIA palavra (antes o da linha: palavra maior/menor que as vizinhas → complemento errado) */
   },
@@ -492,16 +501,16 @@ const Spell = {
   /* v2.22.3 (print de 17/12: a escrita gerada saía ~30% mais larga e espaçada que a sua): quanto a palavra escrita é mais estreita/larga do que
      as suas letras aprendidas + o espaço médio. A palavra gerada usa esse fator nas letras E nos espaços (antes, gapOf da v2.21.2 ajustava só
      o espaço, que não ia abaixo de −0,05: com letras coladas como as suas, a palavra ficava larga). */
-  sxOf(w, t, xh) { const L = [...(t || '')].filter((c) => /\p{L}/u.test(c)); if (L.length < 2 || !(xh > 0)) return null; let nat = 0; L.forEach((c, i) => { nat += this.typW(c) + (i ? this.gapOf(L[i - 1], c) : 0); }); return nat > 0 ? clamp((w.x2 - w.x1) / xh / nat, 0.5, 1.4) : null; },
+  sxOf(w, t, xh) { const L = [...(t || '')].filter((c) => /\p{L}/u.test(c)); if (L.length < 2 || !(xh > 0)) return null; let nat = 0; const C = this.allCap(t); L.forEach((c, i) => { nat += this.typW(c, C) + (i ? this.gapOf(L[i - 1], c) : 0); }); return nat > 0 ? clamp((w.x2 - w.x1) / xh / nat, 0.5, 1.4) : null; },
   fitOf(list) { const v = list.filter((x) => x != null).sort((a, b) => a - b); const m = v.length ? v[(v.length - 1) >> 1] : 1; return { sx: this.hand && this.hand.gp ? clamp(m, 0.85, 1.15) : m }; }, /* v2.46: com os modelos e os espaços dele, a palavra quase não precisa ser esticada */
-  typW(c) { const L = this.hand && this.hand.g[c]; if (L && L.length) { const ws = L.map((x) => x.w).sort((a, b) => a - b); return ws[ws.length >> 1]; } const f = this.fontGlyph(c) || this.glyph(c); return f ? f.w : 0.5; },
+  typW(c, cap) { const L = this.hand && this.hand.g[c]; if (cap) { const W = (L && L.length ? L : [this.fontGlyph(c) || this.glyph(c)]).filter(Boolean).map((g) => this.capG(g).w).sort((a, b) => a - b); return W.length ? W[W.length >> 1] : 0.8; } if (L && L.length) { const ws = L.map((x) => x.w).sort((a, b) => a - b); return ws[ws.length >> 1]; } const f = this.fontGlyph(c) || this.glyph(c); return f ? f.w : 0.5; },
   /* pressão média dos traços (os pingos não contam) */
   presOf(S) { let t = 0, n = 0; for (const q of S) if (q.length > 9) for (let i = 2; i < q.length; i += 3) { t += q[i]; n++; } return n ? t / n : null; },
   /* texto → traços na letra dele. o: x (borda esquerda da tinta), base, xh, width, color, sx, after (última letra já escrita), pr (pressão da escrita em volta).
      x2 devolvido = borda direita da tinta. v2.46: cada amostra trazia a pressão do dia em que foi escrita (0,04 numas notas, 0,5 em outras: letra 2,4× mais
      grossa que a vizinha); agora a palavra toda fica com uma pressão só */
   synth(text, o) {
-    const out = [], G = [...text].map((c) => (c === ' ' ? null : this.glyph(c, o.width && o.xh ? o.width / o.xh : 0))), PR = G.map((g) => (g ? this.presOf(g.s) : null)), pm = PR.filter((v) => v != null).sort((a, b) => a - b), pr = o.pr ?? pm[(pm.length - 1) >> 1] ?? 0.5, rad = penRadius(o.width || 1, 1); /* a mesma folga do elBBox */
+    const out = [], G = [...text].map((c) => { if (c === ' ') return null; const g = this.glyph(c, o.width && o.xh ? o.width / o.xh : 0); return o.cap ? this.capG(g) : g; }), PR = G.map((g) => (g ? this.presOf(g.s) : null)), pm = PR.filter((v) => v != null).sort((a, b) => a - b), pr = o.pr ?? pm[(pm.length - 1) >> 1] ?? 0.5, rad = penRadius(o.width || 1, 1); /* a mesma folga do elBBox */
     const sx = o.sx || 1, kx = o.xh * sx; /* v2.22.3: sx = largura da SUA escrita de agora ÷ a das amostras (letras e espaços juntos) */
     let x = o.x, end = o.x, pv = o.after || '', k = 0, mx = -Infinity;
     for (const c of text) { const g = G[k++], dp = pr - (PR[k - 1] ?? pr); if (c === ' ') { x = end + this.wordGap() * o.xh; pv = ''; continue; } if (!g) { x += 0.5 * kx; end = x; pv = ''; continue; }
