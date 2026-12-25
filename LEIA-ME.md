@@ -157,6 +157,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 ## Novidades da v2.48.1
 
 - **Questão de aula sem o texto:** algumas questões de Raciocínio Lógico vinham sem o texto de apoio (como a dos 11 passageiros, PF/2018), e o texto aparecia sozinho como se fosse outra questão. Agora ele vem junto. O caderno se arruma sozinho uma vez, ao abrir; respostas e escrita continuam.
+- **Questões com vários itens abrem no primeiro por fazer.** Antes, abriam no último item que tinha ficado na tela.
 
 ## Novidades da v2.48.0
 

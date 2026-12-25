@@ -16,7 +16,7 @@ const Tec = {
     if (!note || this._no.has(note.id) || this._busy.has(note.id)) return;
     TecUI.mount(note); /* v2.35.0: pílula "2 de 60" (antes: barra do caderno de erros e botão Reorganizar) */
     if (note.bank && note.bank.st !== 'everwrong' && note.bank.day !== StudyTimer.dayKey(Date.now())) { let k = 0; const go = () => { if (Editor.note !== note || note.bank.day === StudyTimer.dayKey(Date.now())) return; if (this._mounting || this._bg) { if (++k < 40) setTimeout(go, 500); return; } this.bankMount(note, note.bank.mats, 'redo'); }; setTimeout(go, 400); } /* v2.28.0: 1º acesso do dia → a cota de hoje */
-    if (note.tec) { this.reg(note); try { this.upDoubt(note); this.gSyncAll(note); this.redrawMarks(note); if (note.tec.roll) { if (!note.tec.rf1) { const k = this.fixRollInk(note); if (Editor.note === note) { Editor.markChanged(); if (k) Editor.requestRender(); } } if (note.bank) this.loadOink().then(() => { if (Editor.note === note) this.rollSync(note); }); else this.rollSync(note); } } catch (e) { logError(e, 'dúvidas antigas'); } this.reconcile(note); if (this.needsRebuild(note.tec)) setTimeout(() => this.rebuild(note).catch((e) => logError(e, 'cabeçalho')), 300); if (!(note.tec.v >= 2)) await this.upgrade(note); if (!note.bank) { this.repeats(note); if (note.tec.roll) this.rollSync(note); } TecUI.view(true); return; } /* v1.27: no caderno de erros tudo já foi feito — sem etiquetas */ if (note.tec !== undefined) return;
+    if (note.tec) { this.reg(note); try { this.upDoubt(note); if (!(this._mounting && this._gkeep)) this.gFirst(note.tec); this.gSyncAll(note); this.redrawMarks(note); if (note.tec.roll) { if (!note.tec.rf1) { const k = this.fixRollInk(note); if (Editor.note === note) { Editor.markChanged(); if (k) Editor.requestRender(); } } if (note.bank) this.loadOink().then(() => { if (Editor.note === note) this.rollSync(note); }); else this.rollSync(note); } } catch (e) { logError(e, 'dúvidas antigas'); } this.reconcile(note); if (this.needsRebuild(note.tec)) setTimeout(() => this.rebuild(note).catch((e) => logError(e, 'cabeçalho')), 300); if (!(note.tec.v >= 2)) await this.upgrade(note); if (!note.bank) { this.repeats(note); if (note.tec.roll) this.rollSync(note); } TecUI.view(true); return; } /* v1.27: no caderno de erros tudo já foi feito — sem etiquetas */ if (note.tec !== undefined) return;
     const P = note.pages.filter((p) => p.pdf); if (!P.length) return;
     this._busy.add(note.id);
     try {
@@ -151,6 +151,8 @@ const Tec = {
      Os itens dividem o mesmo Certo/Errado e o mesmo número (q.nr): só as marcas do item da vez ficam na página; as dos outros
      ficam nos dados (T.ans/T.d) e voltam ao trocar. T.gq/T.gw guardam o tqa e o motivo da dúvida de quem saiu da tela. */
   gCur(T, gid) { const B = T.gbx && T.gbx[gid]; return B ? String((T.gcur && T.gcur[gid] && B.items.includes(String(T.gcur[gid])) ? T.gcur[gid] : B.items[0])) : null; },
+  /* v2.48.1 (pedido de 25/12): ao abrir o caderno, cada grupo começa no 1º item por fazer (todos feitos: no 1º), não no último que ficou na tela */
+  gFirst(T) { if (!T || !T.gbx) return; const gc = {}; for (const [gid, B] of Object.entries(T.gbx)) { const n = B.items.find((k) => !(T.ans || {})[k]); if (n != null && n !== B.items[0]) gc[gid] = String(n); } T.gcur = gc; },
   gHidden(T) { const H = new Set(); if (!T || !T.gbx) return H; for (const [gid, B] of Object.entries(T.gbx)) { const c = this.gCur(T, gid); for (const n of B.items) if (n !== c) H.add(n); } return H; },
   /* tira do fim as páginas dos outros itens dos grupos (ficam só no PDF, mostradas por page.pdf.alt) */
   trimVar(pages, T2) { const vs = Object.values((T2 && T2.gbx) || {}).flatMap((B) => (B.var || []).slice(1)); if (vs.length) pages.length = Math.min(pages.length, Math.min(...vs)); if (T2 && T2.roll) for (const p of pages) p.pdfH = p.h; /* v1.84: altura do PDF (o resto da folha = comentário + rascunho) */ return pages; },
@@ -927,7 +929,7 @@ null);
   twMsg(n) { return n === 1 ? '1 repetida saiu' : `${n} repetidas saíram`; },
   async _reorder(note, ord, keepNums, sp, dropSide, opt = {}) {
     const T = note.tec; let H = null;
-    this._mounting = true;
+    this._mounting = true; this._gkeep = keepNums; /* mesmos números: o item que está na tela continua */
     try {
       this.reconcile(note);
       const idOf = {}; for (const [n, q] of Object.entries(T.q)) idOf[n] = q.id;
@@ -1146,7 +1148,7 @@ null);
   },
   /* depois de remontar: rascunho aberto onde há escrita embaixo do cartão; escrita dos itens de grupo que não estão na tela vai para T.gink */
   rollPost(T2, pages, T) {
-    if (T && T2.gbx) { const nw = {}; for (const [n, q] of Object.entries(T2.q)) nw[q.id] = [n, q.gid]; for (const [g, B] of Object.entries(T.gbx || {})) { const cur = T.q[this.gCur(T, g)], c = cur && nw[cur.id], f = c && c[1] ? c : (B.items.map((n) => T.q[n] && nw[T.q[n].id]).find((x) => x && x[1])); if (!f) continue; if (c && c[1]) (T2.gcur = T2.gcur || {})[c[1]] = c[0]; const sh = +((T.gsh || {})[g]) || 0; if (sh) (T2.gsh = T2.gsh || {})[f[1]] = sh; } } /* v2.35.0: a divisão do rascunho e o item que estava na tela continuam */
+    if (T && T2.gbx) { const nw = {}; for (const [n, q] of Object.entries(T2.q)) nw[q.id] = [n, q.gid]; for (const [g, B] of Object.entries(T.gbx || {})) { const cur = T.q[this.gCur(T, g)], c = cur && nw[cur.id], f = c && c[1] ? c : (B.items.map((n) => T.q[n] && nw[T.q[n].id]).find((x) => x && x[1])); if (!f) continue; if (c && c[1] && (T.gcur || {})[g]) (T2.gcur = T2.gcur || {})[c[1]] = c[0]; /* v2.48.1: só o escolhido por ele, não o 1º de antes */ const sh = +((T.gsh || {})[g]) || 0; if (sh) (T2.gsh = T2.gsh || {})[f[1]] = sh; } } /* v2.35.0: a divisão do rascunho e o item que estava na tela continuam */
     if (!T2.roll) { for (const p of pages) for (const e of p.elements) delete e._ow; return; }
     const ext = (p, els) => { let m = 0; for (const e of els) { if (this.isTag(e)) continue; const b = elBBox(e); if (b) m = Math.max(m, b.y + b.h - p.pdfH); } return m > 2 ? Math.max(this.spH(T2), m + 60) : 0; };
     const idNum = {}; for (const [n, q] of Object.entries(T2.q)) idNum[q.id] = n;
