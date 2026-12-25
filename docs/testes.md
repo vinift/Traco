@@ -16,3 +16,11 @@
 - Medidas úteis já usadas: ponto do mundo sob os dedos durante a pinça (`Editor.toWorld`), memória de desenho (soma de `tile.cv.width*height*4` + miniaturas), nitidez de faixas da tela (variância de bordas com PIL), comparação de pixels entre pintura incremental e redesenho completo.
 - Arquivos `.notewise` de exemplo **não** estão no repositório — peça ao usuário se precisar.
 - Ao mudar `Editor.cam.z` num teste, recentralize `cam.x` (senão o ponto pode cair fora da folha e a caneta não escreve). `openSettings()` só termina ao fechar a janela: chame sem `await`.
+
+## Testar com o histórico de estudo dele (Hoje, Relatório, revisão, cronômetro)
+
+- Dá para baixar do Drive (só leitura, nunca commitar): `estudo.json` (sessões, plano, respostas: `StudyTimer.log`) e `biblioteca.json` (pastas e cabeçalhos). O `configuracoes.json`, onde ficam os flashcards, passa de 10 MB e o conector não baixa: crie cartões de teste (`Cards.D.list`).
+- No kit: abra, **espere ~900 ms** (o app ainda carrega os cartões e sobrescreve os seus), ponha `Store.folders`, `StudyTimer.log`, zere o dia de hoje (`sessions`, `qa`, `rv`, `rr`) e faça `StudyReport._srt = null` quando mexer em `sessions` à mão.
+- Fazer o tempo passar: `StudyTimer.boundary(agora)` e empurrar uma sessão pronta em `log.sessions` (cartões levam `v: 1, c: 1`). `log.rvFrom` tem de ser antigo, senão a revisão conta toda como cartões.
+- O Relatório e a tela de revisão têm cópias vizinhas no DOM: use `Report.E.ritmo`, não `querySelector`.
+- Sugestões sem o tablet: `docs/nativo.md`, "Medir de novo". Sem as notas dele, servem frases públicas de prova (conjuntos `eduagarcia/oab_exams` e `eduagarcia/enem_challenge`, no Hugging Face).
