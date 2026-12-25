@@ -1,0 +1,52 @@
+# Modelo de português das sugestões (v2.48.0): baixa o Tucano-160m do Hugging Face (versão fixa), converte com android/app/src/main/cpp/converter.py
+# e publica numa Release própria, "modelo-<ID>", que NÃO vira a mais nova (a mais nova é a do APK: o app e o link fixo olham ela).
+# Nome, SHA-256 e tamanho esperados vêm de js/lm.js; arquivo diferente do esperado não é publicado (o app recusaria).
+# Roda quando o conversor ou este arquivo mudam na main, ou à mão. Se a Release já tem o arquivo, não faz nada.
+name: Modelo das sugestões
+on:
+  push:
+    branches: [main]
+    paths: ['android/app/src/main/cpp/converter.py', '.github/workflows/modelo.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: modelo, cancel-in-progress: false }
+env:
+  HF: https://huggingface.co/TucanoBR/Tucano-160m/resolve/6331cbef9933c05d8d0c8ae5ee23ed2570f06571
+jobs:
+  modelo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: O que o app espera (js/lm.js)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          ID=$(grep -o "ID: '[^']*'" js/lm.js | head -1 | cut -d"'" -f2); SHA=$(grep -o "SHA: '[0-9a-f]*'" js/lm.js | cut -d"'" -f2); SIZE=$(grep -o "SIZE: [0-9]*" js/lm.js | cut -d' ' -f2)
+          echo "ID=$ID" >> "$GITHUB_ENV"; echo "SHA=$SHA" >> "$GITHUB_ENV"; echo "SIZE=$SIZE" >> "$GITHUB_ENV"
+          if gh release view "modelo-$ID" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "$ID.tlm"; then echo "PRONTO=1" >> "$GITHUB_ENV"; echo "### Modelo $ID já publicado" >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/setup-python@v5
+        if: env.PRONTO != '1'
+        with: { python-version: '3.13' }
+      - name: Baixar e converter
+        if: env.PRONTO != '1'
+        run: |
+          pip install -q numpy==2.5.5
+          mkdir -p m; for f in config.json tokenizer.json model.safetensors; do curl -sSfL --retry 5 -o "m/$f" "$HF/$f"; done
+          python android/app/src/main/cpp/converter.py m "$ID.tlm"
+          GOT=$(sha256sum "$ID.tlm" | cut -d' ' -f1); N=$(stat -c %s "$ID.tlm")
+          { echo "### Modelo $ID"; echo "SHA-256: \`$GOT\` ($N bytes)"; echo "Esperado (js/lm.js): \`$SHA\` ($SIZE bytes)"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$GOT" != "$SHA" ] || [ "$N" != "$SIZE" ]; then echo "::error::O arquivo saiu diferente do que o app espera: ponha SHA e SIZE novos em js/lm.js"; exit 1; fi
+      - name: Publicar
+        if: env.PRONTO != '1'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cat > notas.md <<EOF
+          Arquivo do modelo de português das sugestões da escrita. O app nativo baixa sozinho, uma vez, no Wi-Fi; não é para instalar à mão.
+
+          - Modelo: Tucano-160m, de TucanoBR (https://huggingface.co/TucanoBR/Tucano-160m), licença Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+          - Modificado: pesos convertidos para 4 a 6 bits no formato do Traço por \`android/app/src/main/cpp/converter.py\`.
+          - SHA-256: $SHA ($SIZE bytes)
+          EOF
+          if gh release view "modelo-$ID" --repo "${{ github.repository }}" >/dev/null 2>&1; then gh release upload "modelo-$ID" "$ID.tlm" --repo "${{ github.repository }}" --clobber
+          else gh release create "modelo-$ID" "$ID.tlm" --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false --title "Modelo das sugestões ($ID)" --notes-file notas.md; fi
+          echo "Link: https://github.com/${{ github.repository }}/releases/download/modelo-$ID/$ID.tlm" >> "$GITHUB_STEP_SUMMARY"
