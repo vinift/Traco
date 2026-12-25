@@ -157,7 +157,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 ## Novidades da v2.51.0
 
 - **Relatório › Ritmo: toque na barra de um dia e veja as matérias dele.** Embaixo do gráfico abre o dia, com uma barra na cor de cada matéria, dividida em estudo, questões e revisão, e o tempo de cada um. Cheio é o que já foi feito; claro é o que falta. Correr o dedo pelas barras passa de um dia para o outro.
-- **Os próximos dias já aparecem coloridos no gráfico**, mais claros, com o que o plano pede.
+- Vale também para os dias que ainda vêm: toque em um e veja o que o plano pede. O gráfico continua só com o tempo já feito e a marca do plano.
 - **Botão Amanhã** ao lado do dia de hoje. No domingo ele abre a segunda-feira seguinte.
 - **Próximas semanas:** a seta agora também vai para a frente, até 8 semanas, e mostra o plano de cada uma (Férias, Foco, Recuperação).
 - Tocar em uma matéria do dia destaca ela na semana toda.
