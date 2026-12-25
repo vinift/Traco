@@ -112,7 +112,7 @@ const Cards = {
   grade(c, g, free) {
     const was = c.r + c.l === 0, n = this.next(c, g), now = Date.now();
     if (!was && !free && (c.u || 0) < this.d0(now)) { const L = this.D.log || (this.D.log = {}), k = this.dk(now), x = L[k] || (L[k] = [0, 0]); x[0]++; if (g) x[1]++; } /* v2.33.0: lembrados por dia (1ª resposta do dia em cartão já visto) → "% lembrados nos últimos 30 dias" */
-    c.iv = n.iv; c.ef = n.ef; c.fs = n.s; c.fd = n.d; c.u = now; if (g === 0) { c.l = (c.l || 0) + 1; c.due = now + this.againMin() * 60000; } else { c.r = (c.r || 0) + 1; c.iv = n.iv = this.spread(n.iv); c.due = this.d0(now) + n.iv * 864e5; }
+    c.iv = n.iv; c.ef = n.ef; c.fs = n.s; c.fd = n.d; c.u = now; if (g === 0) { c.l = (c.l || 0) + 1; c.lt = now; /* v2.52: quando escapou (releitura) */ c.due = now + this.againMin() * 60000; } else { c.r = (c.r || 0) + 1; c.iv = n.iv = this.spread(n.iv); c.due = this.d0(now) + n.iv * 864e5; }
     if (was) { const k = this.dk(now), D = this.D; if (!D.day || D.day.d !== k) D.day = { d: k, n: 0 }; D.day.n++; }
     this.save();
   },
@@ -436,7 +436,7 @@ const Cards = {
     const snap = (x) => { const k = this.dk(Date.now()); hist.push({ day: this.D.day ? { ...this.D.day } : null, lg: [k, this.D.log && this.D.log[k] ? [...this.D.log[k]] : null], q: q.slice(), w: wait.map((y) => ({ ...y })), d: new Set(done), rs: new Map(res), sp: spent, i, ok, ...x }); };
     let lastAt = 0; /* v2.28.0: ritmo (s por cartão) — média móvel dos intervalos entre respostas (6–90 s; pausas maiores não contam) */
     const out = (g) => { const c = q[i]; if (!c || !card) return; const W = window.innerWidth; { const nowA = Date.now(), gap = (nowA - lastAt) / 1000; if (lastAt && gap >= 2 && gap <= 120) { const S = Store.settings; S.fcPace = Math.round((this.pace() * 0.85 + clamp(gap, 6, 90) * 0.15) * 10) / 10; Store.saveSettings(); } lastAt = nowA; }
-      snap({ c, s: { iv: c.iv, ef: c.ef, fs: c.fs, fd: c.fd, due: c.due, r: c.r, l: c.l, u: c.u } }); spent += clamp((Date.now() - markT) / 1000, 0, 120);
+      snap({ c, s: { iv: c.iv, ef: c.ef, fs: c.fs, fd: c.fd, due: c.due, r: c.r, l: c.l, u: c.u, lt: c.lt } }); spent += clamp((Date.now() - markT) / 1000, 0, 120);
       if (g > 0 && !seen.has(c.id)) ok++; seen.add(c.id); if (!res.has(c.id)) res.set(c.id, g > 0 ? 1 : 0);
       if (!(g > 0 && still(c))) this.grade(c, g, opt.free); else { c.u = Date.now(); this.save(); } /* v2.17: marca a última vez (não repete no próximo estudo livre) */ if (g === 0) { q.splice(i, 1); i--; wait.push({ c, at: c.due }); } /* v2.3.6: volta pelo tempo (fora da fila até c.due) */
       const v = [[-W, 40], [0, W], [W, 40], [0, -W]][g]; fly(v[0], v[1], () => { i++; paint(); }); };
@@ -452,7 +452,7 @@ const Cards = {
       const q2 = q.slice(0, i).concat(q.slice(i).filter((x) => (x.sb || '~') !== k)), w2 = wait.filter((x) => (x.c.sb || '~') !== k), q0 = q, w0 = wait; q = q2; wait = w2;
       if (q.length <= i && !nextSubj()) { q = q0; wait = w0; hist.pop(); return toast('É a última matéria', 1500); } paint(); };
     const undo = () => { hush(); const h = hist.pop(); if (!h) return toast('Nada para desfazer', 1200); flyTok++; const D = this.D; if (h.del) { if (!D.list.includes(h.del)) D.list.splice(Math.max(0, Math.min(h.at, D.list.length)), 0, h.del); this.save(); }
-      if (h.c) { Object.assign(h.c, h.s); for (const k of ['sk', 'sus']) if (h.c[k] == null) delete h.c[k]; D.day = h.day; if (D.log) { if (h.lg[1]) D.log[h.lg[0]] = h.lg[1]; else delete D.log[h.lg[0]]; } this.save(); } q = h.q; wait = h.w; done = h.d; res = h.rs; spent = h.sp; i = h.i; ok = h.ok; paint(); };
+      if (h.c) { Object.assign(h.c, h.s); for (const k of ['sk', 'sus', 'lt']) if (h.c[k] == null) delete h.c[k]; D.day = h.day; if (D.log) { if (h.lg[1]) D.log[h.lg[0]] = h.lg[1]; else delete D.log[h.lg[0]]; } this.save(); } q = h.q; wait = h.w; done = h.d; res = h.rs; spent = h.sp; i = h.i; ok = h.ok; paint(); };
     /* v2.0.4: o cartão segue o dedo 1:1 (pedido: "segurar e levar pro lado e ele acompanha"), gira conforme o ponto pego, o de trás cresce e soltar
        rápido arremessa. v2.40.8 (relato: "vai dando travadas"): com o dedo/caneta é ROLAGEM NATIVA nas duas direções (.fc-dz, campo 3×3 com o cartão
        no meio), como no Relatório — no tablet o pointermove chega aos saltos. Giro e etiquetas = animações ligadas à rolagem (CSS, sem esperar a

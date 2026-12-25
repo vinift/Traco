@@ -154,6 +154,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.52.0
+
+- **Releitura guiada pelos cartões que você não lembrou.** Cada cartão sabe de que página do caderno saiu, então o app leva você direto a ela, com o trecho marcado. Depois vêm as páginas dos temas que você errou nas questões e, se sobrar tempo, o que você escreveu ontem e hoje.
+- **Separada por dia:** no lugar de "Ontem e hoje", a tela mostra Hoje, Amanhã e os próximos dias, com os temas de cada matéria que cabem no tempo de releitura de cada um. O app estima o tempo de cada tema pelo tamanho do texto e aprende o seu ritmo de leitura.
+- **Leitura em sequência:** toque em "Começar a releitura" e vá lendo. Aparece a pergunta que você errou (toque nela para ver a resposta), a página do caderno e o tempo. "Li, próximo" já traz o tema seguinte, de outra matéria se for o caso. No fim do tempo ele avisa e espera.
+- "Abrir na nota" para escrever, "Outro dia" para adiar um tema. Acabou antes do tempo? Entram mais temas, se houver.
+- O cronômetro liga sozinho ao começar, já na matéria do tema. "Por matéria" continua como antes.
+
 ## Novidades da v2.51.0
 
 - **Relatório › Ritmo: toque na barra de um dia e veja as matérias dele.** Embaixo do gráfico abre o dia, com uma barra na cor de cada matéria, dividida em estudo, questões e revisão, e o tempo de cada um. Cheio é o que já foi feito; claro é o que falta. Correr o dedo pelas barras passa de um dia para o outro.

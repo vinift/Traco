@@ -83,7 +83,7 @@ const AIHub = {
     if (this._txt && w) L.push({ label: 'Copiar o pedido inteiro', svg: iaSvg('copy'), run: async () => toast((await this.copy(this._txt)) ? 'Pedido inteiro copiado. Cole numa conversa nova do Claude.' : 'Não deu para copiar', 3000) }, '-');
     if (car && Cards.D.list.length) L.push({ label: 'Buscar em todos os cartões', svg: iaSvg('find'), run: () => this.openSub('*') });
     if (car && Cards.D.list.length && !(this.sub || '').startsWith('*')) L.push({ label: this.sub ? 'Estudo livre desta matéria' : 'Estudo livre', svg: tdSvg('cards'), run: () => Cards.study(this.sub, { free: 1 }) });
-    L.push({ label: 'Ontem e hoje', svg: tdSvg('hist'), run: () => RevPlan.recent() }, { label: 'Arquivos no Drive', svg: iaSvg('cloud'), run: () => this.files() }, { label: 'Como funciona', svg: iaSvg('help'), run: () => Cards.help() }, { label: 'Ajustes', svg: iaSvg('gear'), run: () => this.settings() });
+    L.push({ label: 'Releitura por dia', svg: tdSvg('hist'), run: () => RevPlan.recent() }, { label: 'Arquivos no Drive', svg: iaSvg('cloud'), run: () => this.files() }, { label: 'Como funciona', svg: iaSvg('help'), run: () => Cards.help() }, { label: 'Ajustes', svg: iaSvg('gear'), run: () => this.settings() });
     if (car) { L.push('-'); if (Cards.D.list.length) L.push({ label: 'Recomeçar os cartões do zero', svg: tdSvg('bin'), danger: true, run: () => Cards.resetAll() }); L.push({ label: 'Restaurar a cópia dos cartões', svg: iaSvg('undo'), run: () => Cards.restoreBak() }); }
     menu(b, L);
   },

@@ -84,14 +84,14 @@ const RevDay = {
     const nx = this.parts(rec).filter((p) => !p.hit).sort((a, b) => (b.f === f) - (a.f === f) || 'cel'.indexOf(a.k) - 'cel'.indexOf(b.k))[0]; if (navigator.vibrate) navigator.vibrate([60, 80, 60]); StudyTimer.beep('um');
     clearTimeout(this._nt); if (this._n) this._n.remove(); const off = () => { clearTimeout(this._nt); const x = this._n; this._n = null; if (x) { x.classList.remove('on'); setTimeout(() => x.remove(), 260); } };
     const sub = !nx ? 'Revisão de hoje completa' : `${nx.k !== 'l' && nx.of - nx.n !== 1 ? 'Faltam' : 'Falta'} ${this.what(nx)}`;
-    this._n = el('div', { id: 'rvNote', role: 'status' }, el('i', { html: tdSvg('check') }), el('span', {}, el('b', {}, this.txt(k, f, n, min)), el('small', {}, sub)), nx ? el('button', { class: 'td-p go', onclick: () => { off(); this.go(nx.k, nx.f); } }, 'Ir para ' + { c: 'cartões', e: 'erros', l: 'reler' }[nx.k]) : null, el('button', { class: 'td-p', onclick: off }, nx ? 'Depois' : 'Fechar'));
+    this._n = el('div', { id: 'rvNote', role: 'status' }, el('i', { html: tdSvg('check') }), el('span', {}, el('b', {}, this.txt(k, f, n, min)), el('small', {}, sub)), nx ? el('button', { class: 'td-p go', onclick: () => { off(); this.go(nx.k, nx.f, null, false, true); } }, 'Ir para ' + { c: 'cartões', e: 'erros', l: 'reler' }[nx.k]) : null, el('button', { class: 'td-p', onclick: off }, nx ? 'Depois' : 'Fechar'));
     document.body.append(this._n); void this._n.offsetWidth; this._n.classList.add('on'); this._nt = setTimeout(off, 15000);
   },
   what(p) { const m = Math.max(1, Math.round((p.g - p.d) / 60000)) + ' min', q = Math.max(0, p.of - p.n); return p.k === 'l' ? `reler${this.sbj(p.f)}, ${m}` : p.k === 'c' ? `${q} ${q === 1 ? 'cartão' : 'cartões'}${this.sbj(p.f)}, ${m}` : `${q} ${q === 1 ? 'erro' : 'erros'}, ${m}`; },
   /* vai para a parte, com o cronômetro no tipo certo */
-  go(k, f = '*', btn, timerOnly) {
-    clearTimeout(this._nt); if (this._n) { this._n.remove(); this._n = null; } const rec = this.today(), p = rec && this.part(rec, k, f), min = p ? Math.max(1, Math.round((p.g - p.d) / 60000)) : 0, m = f === '*' ? null : f; StudyTimer.close(true); if (k !== 'c' && Cards._study) Cards._study.close(); if (k !== 'l' && RevUI.page) RevUI.close();
-    if (k === 'c') return Cards.study(m, { rev: true }); HomeTop.go({ k: k === 'e' ? 'r' : 'v', f: m, min }, btn, timerOnly);
+  go(k, f = '*', btn, timerOnly, now) {
+    clearTimeout(this._nt); if (this._n) { this._n.remove(); this._n = null; } const rec = this.today(), p = rec && this.part(rec, k, f), min = p ? Math.max(1, Math.round((p.g - p.d) / 60000)) : 0, m = f === '*' ? null : f; StudyTimer.close(true); if (k !== 'c' && Cards._study) Cards._study.close(); if (k !== 'l' && Reread.run) Reread.close(); if (k !== 'l' && RevUI.page) RevUI.close();
+    if (k === 'c') return Cards.study(m, { rev: true }); if (k === 'l' && !timerOnly) { if (now) return Reread.begin(); if (StudyTimer.st.running) { StudyTimer.setQ('v'); if (m) StudyTimer.setSubj(m); } return RevUI.open({ mode: 'dia' }); } /* v2.52: parado, o cronômetro só liga ao começar a ler; andando, já passa para revisão */ HomeTop.go({ k: k === 'e' ? 'r' : 'v', f: m, min }, btn, timerOnly);
   },
   /* parte em que o cronômetro está agora */
   cur(rec) { const s = StudyTimer.st, q = s.running && s.segQ === 'r' ? 'r' : s.q; if (q === 'r') return this.part(rec, 'e'); if (q !== 'v') return null; const k = StudyTimer.curSubj().key, f = rec.s[k] ? k : '*'; return rec.s[f] ? this.part(rec, StudyTimer.cardsOn() ? 'c' : 'l', f) : null; },

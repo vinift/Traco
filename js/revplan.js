@@ -113,7 +113,7 @@ const RevPlan = {
     const pr = this._build(sk, onProg).finally(() => this._bld.delete(sk)); this._bld.set(sk, pr); return pr;
   },
   async _build(sk, onProg) {
-    const ids = this.materialIds(sk), sig = this.sig(ids), metas = [];
+    const ids = this.materialIds(sk), sig = this.sig(ids), metas = [], now0 = Date.now();
     for (const id of ids) { try { const m = await Store.getNote(id); if (m && !m.tec && !m.bank) metas.push(m); } catch (_) {} } /* nota inteira: também as caixas de texto */
     const total = metas.reduce((a, m) => a + m.pages.length, 0); let done = 0; this.prog[sk] = [0, total];
     const notes = [], blobs = new Set();
@@ -125,7 +125,8 @@ const RevPlan = {
           for (const [t, y, h, sg] of L) { if (!t || !sg || !sg.length) continue; const x = sg[0][1], last = sg[sg.length - 1]; let tbl = false; for (let i = 1; i < sg.length; i++) if (sg[i][1] - (sg[i - 1][1] + sg[i - 1][2]) > h * 1.5) tbl = true; lines.push({ t, x, y, w: last[1] + last[2] - x, h, pdf: 1, tbl }); } }
         for (const L of (p.ocr && p.ocr.lines) || []) if (L && L.t) lines.push({ t: L.t + (L.a && L.a.length ? ' ' + L.a.join(' ') : ''), x: L.x, y: L.y, w: L.w, h: L.h, ocr: 1 });
         for (const e of p.elements || []) if (e.type === 'text' && e.text) { const t = String(e.text).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); if (t) lines.push({ t, x: e.x, y: e.y, w: e.w || 200, h: e.h || 24 }); }
-        pages.push({ pid: p.id, lines });
+        let at = 0, k = 0; for (const e of p.elements || []) { const t = parseInt(String(e.id).slice(0, 8), 36); if (t > now0 - 3 * 864e5 && t < now0 + 864e5 && e.type !== 'image') { k += e.type === 'text' ? 20 : 1; at = Math.max(at, t); } } /* v2.52: escrita nova (o id traz a hora em que o traço nasceu) */
+        pages.push({ pid: p.id, lines, at: k >= 20 ? at : 0 });
         if (++done % 8 === 0) { this.prog[sk] = [done, total]; onProg && onProg(done, total); await new Promise((r) => setTimeout(r, 0)); }
       }
       /* Meu sumário: título escrito ou, sem texto, o que o OCR leu dentro do recorte */
@@ -165,7 +166,7 @@ const RevPlan = {
       while (ci + 1 < chs.length && chs[ci + 1].pi <= pi) ci++;
       const hsP = new Set(); while (hi + 1 < heads.length && heads[hi + 1].pi <= pi) { hi++; if (heads[hi].pi === pi) for (const t of this.toks(heads[hi].t)) hsP.add(t); sub = heads[hi].t; }
       const tf = new Map(); let len = 0; if (!P.toc) for (const L of P.lines) for (const t of this.toks(L.t)) { tf.set(t, (tf.get(t) || 0) + 1); len++; }
-      out.push({ pid: P.pid, tf, len, hs: hsP, ch: ci, sub, toc: P.toc, q: ci >= 0 && chs[ci].q, lines: P.lines });
+      out.push({ pid: P.pid, tf, len, hs: hsP, ch: ci, sub, toc: P.toc, q: ci >= 0 && chs[ci].q, lines: P.lines, at: P.at || 0 });
     });
     return { id, title, pages: out, chs };
   },
@@ -258,23 +259,13 @@ const RevPlan = {
     try { if (!Editor.note || Editor.note.id !== p.note) { await App.openNote(p.note); Editor.peek(); } const i = Editor.note.pages.findIndex((x) => x.id === p.pid); if (i < 0) return;
       setTimeout(() => { if (h.rects.length) Editor.flashRects(i, h.rects, true, 'keep'); else Editor.goToPage(i); }, 80); } catch (e) { logError(e, 'plano de revisão'); }
   },
-  /* v2.0.5: "revisar as matérias que vi ontem e hoje": matérias com tempo de estudo (sessões) ou questões respondidas desde ontem 0h.
-     Junta, por matéria, as questões erradas/com dúvida (Tec.rev, vencidas primeiro) e os flashcards; "Começar" = flashcards dessas matérias
-     (revisão, até 30 cartões: vencidos + os próximos) e depois as questões pela lista. */
-  recentSubjs() {
-    const d = new Date(); d.setHours(0, 0, 0, 0); const a = d.getTime() - 864e5, now = Date.now(), m = new Map();
-    const add = (sb, ms) => { if (!this.real(sb)) return; const o = m.get(sb.key) || { sb, ms: 0, q: 0 }; o.ms += ms; m.set(sb.key, o); };
-    try { for (const [x, v] of StudyReport.within(a, now)) add(StudyReport.subj(x), v); } catch (_) {}
-    try { for (const r of Tec.rev().values()) if (r.t >= a) { add(r.subj, 0); m.get(r.subj && r.subj.key) && m.get(r.subj.key).q++; } } catch (_) {}
-    return [...m.values()].sort((x, y) => y.ms - x.ms);
-  },
   /* sugestão para o tempo de revisão: temas em ordem até encher os minutos (páginas não relidas ~3 min, questão para hoje ~2 min) */
   suggest(th, min) {
     const out = []; let acc = 0;
     for (const t of th) { if (t.done) continue; const m = Math.max(5, Math.round(t.pages.filter((p) => !this.isRead(p)).length * 3 + Math.max(t.due, Math.min(3, t.items.length)) * 2)); out.push([t, m]); acc += m; if (min && acc >= min) break; if (!min && out.length >= 3) break; }
     return out;
   },
-  /* v2.37.0: a tela é o RevUI (js/revui.js): sk = matéria, opt.min = minutos do plano de hoje; recent = as de ontem e hoje */
+  /* v2.37.0: a tela é o RevUI (js/revui.js): sk = matéria, opt.min = minutos do plano de hoje; v2.52: recent = a releitura por dia (js/reread.js) */
   open(sk, opt = {}) { return RevUI.open({ sk, min: opt.min || 0 }); },
-  recent(opt = {}) { return RevUI.open({ mode: 'rec', min: Math.round(opt.min || 0) }); },
+  recent() { return RevUI.open({ mode: 'dia' }); },
 };

@@ -27,10 +27,10 @@ function swipeRight(row, fn) {
 
 const RevUI = {
   page: null, mode: 'all', sk: null, tk: null, min: 0, qf: 'all',
-  /* mode: 'rec' = matérias de ontem e hoje; 'all' = todas com algo em revisão. sk = matéria em que abre; min = minutos do plano */
+  /* mode: 'dia' = releitura por dia (Reread, js/reread.js; v2.52, no lugar de "Ontem e hoje"); 'all' = por matéria, todas com algo em revisão. sk = matéria em que abre; min = minutos do plano */
   async open({ mode = 'all', sk = null, min = 0 } = {}) {
     if (typeof Tec === 'undefined') return; if (this.page) this.page.remove(); this.mode = mode; this.sk = sk; this.min = min; this.tk = null; this.qf = 'all'; this._o = new Set();
-    this.names = el('div', { class: 'ru-names', role: 'group', 'aria-label': 'Matérias' }); this.seg = el('div', { class: 'np-seg ru-seg', role: 'group', 'aria-label': 'Quais matérias' }, ...[['rec', 'Ontem e hoje'], ['all', 'Todas']].map(([k, n]) => el('button', { class: 'td-p', 'data-k': k, onclick: () => { if (this.mode === k) return; this.mode = k; this.tk = null; this.paint(1); } }, n)));
+    this.names = el('div', { class: 'ru-names', role: 'group', 'aria-label': 'Matérias' }); this.seg = el('div', { class: 'np-seg ru-seg', role: 'group', 'aria-label': 'Como mostrar' }, ...[['dia', 'Por dia'], ['all', 'Por matéria']].map(([k, n]) => el('button', { class: 'td-p', 'data-k': k, onclick: () => { if (this.mode === k) return; this.mode = k; this.tk = null; Reread._pv = null; this.paint(k === 'all' ? 1 : -1); } }, n)));
     this.list = el('nav', { class: 'cf-nav ru-list np-sc', 'aria-label': 'Temas' }); this.main = el('section', { class: 'cf-main np-sc' });
     this.page = el('div', { class: 'settings-page cf-page ru-page', 'aria-label': 'Revisão' }, el('header', { class: 'cf-hd' }, Pane.btn('back', 'Voltar', () => this.close(), 'cf-back'), this.names, this.seg, Pane.btn('more', 'Mais opções', (e) => this.more(e.currentTarget))), el('div', { class: 'cf-body' }, this.list, this.main));
     document.body.append(this.page); this.paint(1);
@@ -42,23 +42,21 @@ const RevUI = {
   more(b) {
     menu(b, [{ label: 'Abrir o caderno de erros', icon: 'library', run: () => Report.errBook.call({ E: { per: b } }) }, typeof AIHub !== 'undefined' ? { label: 'Orientação da IA', icon: 'sparkle', run: () => { this.close(); AIHub.open('ori'); } } : null].filter(Boolean));
   },
-  /* matérias em cima: [{sb, ms, act}] */
+  /* matérias em cima: [{sb, act}] */
   subjects(R) {
-    const by = new Map(), put = (sb) => { let o = by.get(sb.key); if (!o) by.set(sb.key, (o = { sb, ms: 0, act: [] })); return o; };
-    if (this.mode === 'rec') for (const x of RevPlan.recentSubjs()) put(x.sb).ms = x.ms;
+    const by = new Map(), put = (sb) => { let o = by.get(sb.key); if (!o) by.set(sb.key, (o = { sb, act: [] })); return o; };
     if (this.sk && this.mode === 'all' && Store.folders.some((f) => f.id === this.sk)) put(subjectOfNote('f:' + this.sk));
-    for (const x of R) if (!x.out && x.subj) { if (this.mode === 'rec' && !by.has(x.subj.key)) continue; put(x.subj).act.push(x); }
-    const L = [...by.values()], now = Date.now(); for (const o of L) o.due = o.act.filter((x) => x.due <= now).length; if (this.mode === 'all') L.sort((a, b) => RevPlan.real(b.sb) - RevPlan.real(a.sb) || b.due - a.due || b.act.length - a.act.length); return L;
+    for (const x of R) if (!x.out && x.subj) { put(x.subj).act.push(x); }
+    const L = [...by.values()], now = Date.now(); for (const o of L) o.due = o.act.filter((x) => x.due <= now).length; L.sort((a, b) => RevPlan.real(b.sb) - RevPlan.real(a.sb) || b.due - a.due || b.act.length - a.act.length); return L;
   },
   paint(fresh) {
-    if (!this.live()) return; const calm = Today.calm(), was = fresh ? new Map() : flipSnap(this.list), y = this.list.scrollTop, y2 = this.main.scrollTop;
+    if (!this.live()) return; for (const b of this.seg.children) b.setAttribute('aria-pressed', String(b.dataset.k === this.mode)); this.page.classList.toggle('dia', this.mode === 'dia'); if (this.mode === 'dia') { try { return Reread.paint(this, fresh); } finally { if (fresh && !Today.calm()) for (const n of [this.list, this.main]) n.animate([{ opacity: 0, transform: `translateX(${fresh * 22}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' }); } } const calm = Today.calm(), was = fresh ? new Map() : flipSnap(this.list), y = this.list.scrollTop, y2 = this.main.scrollTop;
     if (!RevPlan.qiReady()) RevPlan.loadQ().then((ch) => ch && this.soon()).catch((e) => logError(e, 'revisão: questões'));
     const R = [...Tec.rev().values()], S = this.subjects(R); let o = S.find((x) => x.sb.key === this.sk); if (!o) { o = S[0] || null; if (o) { this.sk = o.sb.key; this.tk = null; } }
-    for (const b of this.seg.children) b.setAttribute('aria-pressed', String(b.dataset.k === this.mode));
     this.names.innerHTML = ''; for (const x of S) this.names.append(el('button', { class: 'np-tab', 'aria-current': x === o ? 'page' : 'false', onclick: () => { if (this.sk === x.sb.key) return; const L = [...this.names.children], back = L.findIndex((n) => n.getAttribute('aria-current') === 'page') > S.indexOf(x); this.sk = x.sb.key; this.tk = null; this.qf = 'all'; this.paint(back ? -1 : 1); } }, el('i', { class: 'td-dot', style: { background: x.sb.color } }), x.sb.name));
     { const c = this.names.querySelector('[aria-current=page]'); if (c && fresh) this.names.scrollTo({ left: c.offsetLeft - this.names.offsetLeft - 60, behavior: calm || !this._p1 ? 'auto' : 'smooth' }); this._p1 = 1; }
-    this.list.innerHTML = this.main.innerHTML = ''; if (!o) { this.main.append(this.none(this.mode === 'rec' ? 'Nenhuma matéria estudada ontem nem hoje.' : 'Nada em revisão. As questões que você errar ou marcar com dúvida nos cadernos aparecem aqui, juntadas por tema.')); this.page.classList.add('no'); return; }
-    this.page.classList.toggle('no', !o.act.length); if (!o.act.length) this.main.append(this.none(o.ms ? `Você estudou ${Today.long(o.ms)} e não há erro para reler. Revise pelos flashcards, em Cartões.` : 'Nenhum erro para reler nesta matéria. Revise pelos flashcards, em Cartões.'));
+    this.list.innerHTML = this.main.innerHTML = ''; if (!o) { this.main.append(this.none('Nada em revisão. As questões que você errar ou marcar com dúvida nos cadernos aparecem aqui, juntadas por tema.')); this.page.classList.add('no'); return; }
+    this.page.classList.toggle('no', !o.act.length); if (!o.act.length) this.main.append(this.none('Nenhum erro para reler nesta matéria. Revise pelos flashcards, em Cartões.'));
     else if (!RevPlan.real(o.sb)) this.loose(o); else this.themes(o);
     this.list.scrollTop = fresh ? 0 : y; this.main.scrollTop = fresh ? 0 : y2; flipPlay(this.list, was);
     if (fresh && !calm) for (const n of [this.list, this.main]) n.animate([{ opacity: 0, transform: `translateX(${fresh * 22}px)` }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
