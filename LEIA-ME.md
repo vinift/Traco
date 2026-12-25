@@ -159,7 +159,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 - **Completar a palavra direto na folha.** Ao parar a caneta no meio de uma palavra, o final aparece bem claro, na sua letra, logo depois do que você escreveu. Toque em cima, com a caneta ou o dedo, e ele fica. Continuou escrevendo, some na hora.
 - **Na barra, na folha ou nas duas:** segure o botão das sugestões para escolher (também em Configurações › Leitura da escrita).
 - Quando a sugestão corrige uma letra, o toque reescreve a palavra inteira certa. Depois de completar, a próxima palavra pode aparecer também, e dá para ir tocando em sequência.
-- **Só aparece com certeza:** o app calcula a chance de cada palavra. Com metade da palavra escrita, no nível Média ela aparece 7 em cada 10 vezes e acerta 86%; na Alta, 5 em cada 10 e acerta 95%. Palavra já pronta quase nunca ganha um final a mais.
+- **Só aparece com certeza:** o app calcula a chance de cada palavra. Com menos da metade da palavra escrita, no nível Média ela aparece 7 em cada 10 vezes e acerta 86%; na Alta, 5 em cada 10 e acerta 95%. Palavra já pronta quase nunca ganha um final a mais.
 - **Ajustes:** opacidade, cor, certeza, espera, quantas letras escrever antes, quantas têm de faltar, sumir sozinha depois de alguns segundos, próxima palavra e quem toca (caneta, dedo ou os dois).
 - Um ponto final colado na última letra continua sendo ponto final.
 
