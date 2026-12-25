@@ -20,7 +20,7 @@ const Spell = {
   compOn() { return this.S.wordComplete !== false; },
   active() { return (this.spellOn() || this.compOn()) && (navigator.onLine || OCR.local.st === 1); }, /* v2.21: com a leitura no aparelho funciona sem internet */ /* v2.15.1: não depende mais da leitura automática da busca */
   load() {
-    if (this.words) return Promise.resolve();
+    if (typeof LM !== 'undefined') LM.tick(); if (this.words) return Promise.resolve();
     if (!this._p) this._p = Promise.all(['vendor/palavras-ptbr.txt', 'vendor/palavras-en.txt'].map((u) => fetch(u).then((r) => (r.ok ? r.text() : '')).catch(() => ''))).then(([pt, en]) => {
       const W = pt.split('\n'), R = new Map(); let nf = -1, k = 0; const out = [];
       for (const w of W) { if (!w) continue; if (w === '#') { nf = k; continue; } out.push(w); R.set(w, k++); }
@@ -121,7 +121,7 @@ const Spell = {
     /* v2.45 (escolha dele, 25/12): confere ao MUDAR DE LINHA ou depois de 3 s sem escrever — antes era 1 s ou ao começar a palavra seguinte, muitas
        vezes sem o pingo ou o acento. Outra linha = o meio do traço novo fica fora da altura do que está esperando (folga de 35%). */
     const N = this._ln; if (this._pend.size && (this._pendPg !== page.id || (N && (() => { const h = Math.max(N.y2 - N.y1, 8), cy = b.y + b.h / 2; return cy < N.y1 - 0.35 * h || cy > N.y2 + 0.35 * h || b.x > N.x2 + 9 * h || b.x + b.w < N.x1 - 9 * h; })()))) this.flush(true);
-    if (!this._pend.size) this._ln = null; const Q = (this._ln = this._ln || { x1: b.x, x2: b.x + b.w, y1: b.y, y2: b.y + b.h }); Q.x1 = Math.min(Q.x1, b.x); Q.x2 = Math.max(Q.x2, b.x + b.w); Q.y1 = Math.min(Q.y1, b.y); Q.y2 = Math.max(Q.y2, b.y + b.h);
+    if (!this._pend.size) this._ln = null; if (!this._ln && this.compOn()) this.warm(page, b.y); const Q = (this._ln = this._ln || { x1: b.x, x2: b.x + b.w, y1: b.y, y2: b.y + b.h }); Q.x1 = Math.min(Q.x1, b.x); Q.x2 = Math.max(Q.x2, b.x + b.w); Q.y1 = Math.min(Q.y1, b.y); Q.y2 = Math.max(Q.y2, b.y + b.h);
     this._pend.add(el.id); this._pendPg = page.id;
     clearTimeout(this.spT); this.spT = setTimeout(() => this.flush(false), 3000);
     clearTimeout(this.cpT); if (this.compOn()) { const id = el.id, pg = page.id; this.cpT = setTimeout(() => this.complete(pg, id), Math.round((this.S.completeWait ?? 1) * 1000)); } /* v2.15.6: só depois de parar a caneta (padrão 1 s; antes 0,28 s) */
@@ -147,7 +147,9 @@ const Spell = {
         const v = await this.verdict(w, T, prev, i === 0); if (this.page(pid) !== page) return; if (!v) { dbt++; fix.push(T[0] + ' (dúvida)'); continue; }
         if (v.ok) { const k = /^\p{Lu}/u.test(T[0]) ? v.ok[0].toUpperCase() + v.ok.slice(1) : v.ok; fix.push(T[0] + ' → ' + k); w.t = k; this.learnLater(page, w, k); continue; } /* a leitura errou: os traços são desta palavra (e ela ainda ensina a sua letra, inclusive o ç) */
         if (!this.spellOn() || !w.items.every((o) => page.elements.includes(o.e))) continue;
+        v.sug = await this.sortSug(this.ctxOf(page, L, r.W, i), v.sug); if (this.page(pid) !== page) return;
         add.push({ ids: [...mine], word: T[0], sug: v.sug, box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: w.xh }); }
+      this.keepLine(page.id, L, r.W.length ? r.W.map((w) => (w.t && w.t !== this.tok(w.raw) ? w.t : w.raw)).join(' ') : r.c[0]);
       if (dbt > 1 && dbt > tot * 0.3) add.length = 0; /* boa parte da linha não se confirma nos traços (rabisco, fórmula, leitura perdida): não marca nada nela */
       for (const m of add) { M.push(m); bad.push(m.word); }
       this.note({ t: r.c[0] || '', bad, fix, n: r.W.length }); }
@@ -213,11 +215,11 @@ const Spell = {
     let c1 = []; try { c1 = await this.read(w, page, pre); } catch (_) {} if (gone()) return; /* a palavra sozinha, com as anteriores de contexto (lê melhor a palavra pela metade) */
     const R = []; for (const s of [c1[0], w.t, c1[1], c1[2], w.alts[0]]) { const t = this.tok(s); if (t && !/\s/.test(t) && !R.includes(t)) R.push(t); }
     if (!R.length) return this.relit();
-    const C = await this.rankCands(R, prev, w); if (gone()) return; if (!C.length) return this.hideStrip(); /* v2.23.2: sem sugestão para esta palavra: as antigas (apagadinhas) saem */
+    this.keepLine(page.id, L, r.c[0]); const ctx = this.ctxOf(page, L, r.W, wi), C = await this.rankCands(R, prev, w, ctx); if (gone()) return; if (!C.length) return this.hideStrip(); /* v2.23.2: sem sugestão para esta palavra: as antigas (apagadinhas) saem */
     const est = this.est(w, R[0]), gaps = []; for (let i = 1; i < r.W.length; i++) { const g = r.W[i].x1 - r.W[i - 1].x2; if (g > 0) gaps.push(g); } gaps.sort((a, b) => a - b);
     const mg = this.wordGap(), wg = (gaps.reduce((a, g) => a + clamp(g / est.xh, 0.6 * mg, 1.5 * mg), 2 * mg) / (gaps.length + 2)) * est.xh; /* v2.46: o espaço entre palavras dele (medido nas notas) puxado pelos vãos desta linha. Antes, com 2 vãos valia o maior */
     this.note({ t: R.join(' / '), bad: [], n: 1, sug: C.map((c) => c.w) });
-    this.showStrip({ pg: page.id, C, r0: R[0], w: { ids: w.items.map((o) => o.e.id), box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: est.xh, items: w.items }, est, st: this.styleOf(w.items), fit: this.fitOf([this.sxOf(w, R[0], est.xh), this.sxOf(w, R[0], est.xh), ...r.W.slice(Math.max(0, wi - 6), wi).map((x) => this.sxOf(x, x.t, this.est(x, x.t).xh))]), wg, x2: w.x2, top: Math.min(w.y1, est.base - est.xh) });
+    this.showStrip({ pg: page.id, C, ctx, r0: R[0], w: { ids: w.items.map((o) => o.e.id), box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: est.xh, items: w.items }, est, st: this.styleOf(w.items), fit: this.fitOf([this.sxOf(w, R[0], est.xh), this.sxOf(w, R[0], est.xh), ...r.W.slice(Math.max(0, wi - 6), wi).map((x) => this.sxOf(x, x.t, this.est(x, x.t).xh))]), wg, x2: w.x2, top: Math.min(w.y1, est.base - est.xh) });
   },
   /* distância (Damerau, acento 0,25) entre a e o COMEÇO de b (o melhor tamanho entre |a|−lim e |a|+lim) */
   pdist(a, b, lim) {
@@ -230,8 +232,8 @@ const Spell = {
     let d = lim + 1; for (let j = Math.max(0, n - lim); j <= m; j++) d = Math.min(d, p[j]); return d;
   },
   /* leituras R da palavra (R[0] = o que está escrito) → até 3 opções {w, k: 'add' continua | 'rep' troca | 'next' próxima palavra, s} */
-  async rankCands(R, prev, w) {
-    this.buckets(); this.firsts(); const A = this.ACC, U = (this.lm && this.lm.u) || {}, best = new Map(), N = Math.min(this.nf, 60000); let t0 = performance.now();
+  async rankCands(R, prev, w, ctx) {
+    this.buckets(); this.firsts(); const A = this.ACC, U = (this.lm && this.lm.u) || {}, best = new Map(), md = ctx != null && typeof LM !== 'undefined' && LM.on(), N = md ? this.nf : Math.min(this.nf, 60000); let t0 = performance.now();
     const ok = (x) => /^[\p{L}]+(?:-[\p{L}]+)*$/u.test(x), n0 = this.norm(R[0]);
     if (!this._vp || this._vpOf !== this.lm) { this._vpOf = this.lm; this._vp = Object.keys(U).filter((x) => x.length >= 3 && !((this.rank.get(x) ?? 1e9) < N) && (this.rank.has(x) || this.en.has(x) || U[x] >= 3) && !this.accentOf(x)); } const VP = this._vp; /* o vocabulário pode ser refeito no meio da conta */ /* palavras das suas notas fora das 60 mil comuns (termos técnicos, impessoalidade) */
     for (let i = 0; i < Math.min(R.length, 4); i++) {
@@ -244,15 +246,15 @@ const Spell = {
       else for (let k = 0; k < N; k++) { if ((this._f0[k] !== a0 && this._f1[k] !== a1) || this.bits(mk & ~this._ms[k]) > lim) { if ((k & 8191) === 0 && performance.now() - t0 > 6) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } continue; } test(this.words[k]); if ((k & 2047) === 0 && performance.now() - t0 > 6) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } }
       for (const x of VP) { if ((A[x[0]] || x[0]) !== a0 && (A[x[1]] || x[1]) !== a1) continue; test(x); }
     }
-    const out = [];
-    const k0 = ok(n0) && this.known(n0);
-    for (const o of best.values()) { o.s += this.lmScore(o.w, prev); o.k = o.w.startsWith(n0) ? 'add' : 'rep'; if (o.k === 'rep' && k0) o.s -= 1.5; out.push(o); } /* o que está escrito já é palavra: trocar fica menos provável */
-    /* palavra já inteira → a próxima: P(próxima | esta) dos pares das suas notas (≥ 2 vezes, ≥ 5%) */
-    if (k0) { const sd = this.lmScore(n0, prev); for (const [x, p] of this.nextOf(n0)) out.push({ w: x, k: 'next', s: sd + Math.log(p) }); }
+    const k0 = ok(n0) && this.known(n0); let out = await this.rankLM(best, n0, k0, prev, ctx, R[0]);
+    if (!out) { out = []; /* sem o modelo de português (js/lm.js): frequência + pares das notas */
+      for (const o of best.values()) { o.s += this.lmScore(o.w, prev); o.k = o.w.startsWith(n0) ? 'add' : 'rep'; if (o.k === 'rep' && k0) o.s -= 1.5; out.push(o); } /* o que está escrito já é palavra: trocar fica menos provável */
+      /* palavra já inteira → a próxima: P(próxima | esta) dos pares das suas notas (≥ 2 vezes, ≥ 5%) */
+      if (k0) { const sd = this.lmScore(n0, prev); for (const [x, p] of this.nextOf(n0)) out.push({ w: x, k: 'next', s: sd + Math.log(p) }); } }
     out.sort((a, b) => b.s - a.s); if (w && this.handOk(R[0])) this.inkRank(out, R[0], w); const cap = /^\p{Lu}/u.test(R[0]), all = R[0].length > 1 && R[0] === R[0].toUpperCase();
     return out.slice(0, 3).map((o) => ({ ...o, w: o.k === 'next' ? o.w : all ? o.w.toUpperCase() : cap ? o.w[0].toUpperCase() + o.w.slice(1) : o.w }));
   },
-  nextOf(w) { const L = (this.lmNext && this.lmNext.get(w)) || [], U = (this.lm && this.lm.u) || {}, tot = Math.max(U[w] || 0, L.reduce((s, x) => s + x[1], 0)); return L.map(([x, n]) => [x, n / Math.max(1, tot)]).filter((x) => x[1] >= 0.05); },
+  nextOf(w) { const L = (this.lmNext && this.lmNext.get(w)) || [], U = (this.lm && this.lm.u) || {}, tot = Math.max(U[w] || 0, L.reduce((s, x) => s + x[1], 0)); return L.map(([x, n]) => [x, n / Math.max(1, tot)]).filter((x) => x[1] >= 0.05 && x[0].length > 1); },
 
   /* ---------- barra solta (v2.45; o modelo da v2.22.3, pedido dele em 25/12: dentro da barra de espessuras "ficou ruim") ----------
      Fica onde ele deixar (S.splDock, frações da tela), arrasta pela alça ou por qualquer palavra. O que fazia a v2.22.3 piscar não volta: os 3 lugares
@@ -334,8 +336,8 @@ const Spell = {
       const r = this.replace(page, { ids: [...S.w.ids, ...more.map((e) => e.id)], box, xh: S.est.xh, base: more.length ? S.est.base : null, word: S.r0 }, c.w, S.fit); if (!r) return fail(); x2 = r.x2; ids = r.els.map((e) => e.id); }
     this.feedback(word, 2); Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10);
     /* como no teclado: depois de escolher, já mostra a próxima palavra (se as suas notas tiverem pares com esta) */
-    const nw = this.nextOf(this.norm(word)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([x, p]) => ({ w: x, k: 'next', s: Math.log(p) }));
-    if (!nw.length) this.hideStrip(); else this.showStrip({ ...S, C: nw, r0: word, x2, w: { ...S.w, ids, box: { ...S.w.box, x: Math.max(S.w.box.x, x2 - 2 * S.est.xh) } }, el: null, raf: 0 }); /* a faixa vai para o fim do que já está escrito */
+    const ctx = S.ctx == null ? null : c.k === 'next' ? (S.ctx + ' ' + S.r0).trim() : S.ctx, tk = (this._nxT = (this._nxT || 0) + 1), last = this._lastId;
+    this.nextWords(ctx, word).then((nw) => { if (tk !== this._nxT || this.sbar || !nw.length || Editor.action || this._lastId !== last) return; this.showStrip({ ...S, C: nw, ctx, r0: word, x2, w: { ...S.w, ids, box: { ...S.w.box, x: Math.max(S.w.box.x, x2 - 2 * S.est.xh) } }, el: null, raf: 0 }); }).catch(() => {}); /* a faixa vai para o fim do que já está escrito */
   },
   /* ---------- v2.16: vocabulário das suas notas (palavras + pares de palavras), refeito 1×/dia em segundo plano ----------
      meta 'spellLM' = {at, u: {palavra: n}, b: {"ant prox": n}} (derivado, não vai no backup); S.completeFb = {palavra: −3…6} (aceitas/ignoradas, vai). */
@@ -529,7 +531,7 @@ const Spell = {
       rec ? el('label', { class: 'chk' }, c, el('span', {}, 'Ler a escrita no aparelho', el('small', { style: { display: 'block', opacity: 0.7 } }, 'sem internet; ~20 MB baixados uma vez no Wi-Fi'))) : null,
       go(`Minha letra (${n} ${n === 1 ? 'letra aprendida' : 'letras aprendidas'})`, () => this.handPage()), go('Palavras aceitas e ignoradas', () => this.wordsPage()), this.diagEl()));
   },
-  barMenu(anchor) { openPop(anchor, el('div', { class: 'spl-menu spl-look' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Barra de sugestões'), el('small', {}, 'arraste a barra na folha para mudar o lugar'))), this.barConf())); },
+  barMenu(anchor) { openPop(anchor, el('div', { class: 'spl-menu spl-look' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Barra de sugestões'), el('small', {}, 'arraste a barra na folha para mudar o lugar'))), typeof LM !== 'undefined' ? LM.el() : null, this.barConf())); },
   /* aparência da barra: em Configurações › Leitura da escrita e ao segurar o botão das sugestões */
   barConf() {
     const box = el('div', { class: 'spl-conf' }), set = (k, v) => { this.S.splBar = { ...(this.S.splBar || {}), [k]: v }; Store.saveSettings(); this.barSync(); draw(); };

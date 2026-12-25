@@ -154,6 +154,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.48.0
+
+- **As sugestões concordam com a frase.** Quem escolhe agora é um modelo de linguagem treinado só em português, que lê o título da nota, as linhas de cima e o que você já escreveu na linha. "As normas const…" destaca *constitucionais*, não *constitucional*. Medido em palavras das suas notas, com metade da palavra escrita: a destacada acerta 82% (antes 38%) e a certa está entre as três em 95% (antes 70%).
+- **Conhece os termos das suas matérias:** escrituração, devedoras, credora, inescusável, vinculante não apareciam porque o app só procurava entre as 60 mil palavras mais comuns. Agora são 140 mil.
+- **Próxima palavra** e a ordem das correções da ondinha usam o mesmo modelo.
+- **Palavra que você vê na barra sempre aceita o toque.** Antes, tocar fora (ou deixar um pontinho com a caneta) desligava as sugestões, mas elas continuavam na tela.
+- Roda no próprio tablet, sem internet. **Precisa do APK novo**; depois o app baixa o modelo sozinho no Wi-Fi (116 MB, uma vez). Até lá, as sugestões seguem como antes. Para ver o andamento: segure o botão das sugestões, ou Configurações › Leitura da escrita › Modelo de português.
+
 ## Novidades da v2.47.0
 
 - **Linhas retas em qualquer ângulo.** Antes a reta sempre pulava para o múltiplo de 15° mais próximo. Agora ela segue a caneta e só é puxada de leve perto dos ângulos comuns (0°, 90° e 45° com mais força; 30° e 60° com menos). Continuou girando, ela solta.

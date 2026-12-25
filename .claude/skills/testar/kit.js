@@ -32,7 +32,7 @@ async function open(o = {}) {
     ev: (fn, arg) => p.evaluate(fn, arg),
     /* nota nova aberta; opts: pages (n), w/h, mode, tpl (modelo de página) */
     async note(title = 'teste', op = {}) {
-      return p.evaluate(async ([title, op]) => { const n = newNote(title); if (op.mode) n.mode = op.mode; const p0 = n.pages[0];
+      return p.evaluate(async ([title, op]) => { const n = newNote({ title }); if (op.mode) n.mode = op.mode; const p0 = n.pages[0];
         if (op.w) p0.w = op.w; if (op.h) p0.h = op.h; if (op.tpl) p0.template = op.tpl; for (let i = 1; i < (op.pages || 1); i++) n.pages.push(newPage(p0.w, p0.h, p0.template ? JSON.parse(JSON.stringify(p0.template)) : null));
         await Store.putNote(n); await App.openNote(n.id); return n.id; }, [title, op]).then(async (id) => { await wait(700); return id; });
     },

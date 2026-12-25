@@ -142,6 +142,7 @@ const Conf = {
         { k: 'lang', n: 'Idioma da escrita', t: 'sel', o: LANG, def: 'pt_BR', get: () => S.ocr.lang || 'pt_BR', set: (v) => { S.ocr.lang = v; save(); } },
         spell('spell', 'Corrigir ortografia', 'Ondinha vermelha só no erro claro; confere quando você muda de linha ou para de escrever'),
         spell('wordComplete', 'Sugerir palavras', 'Barra solta com até 3 palavras enquanto você escreve; arraste para mudar o lugar'),
+        ...(typeof LM !== 'undefined' && LM.can() ? [{ k: 'lm', n: 'Modelo de português', d: 'Escolhe as sugestões pelo sentido da frase: gênero, número e assunto', x: 'concordancia inteligencia sugestoes', t: 'sub', v: 'Ver', el: () => LM.el(true) }] : []),
         { k: 'splbar', n: 'Barra de sugestões', d: 'Tema, cores, transparência e tamanho', x: 'cor fundo aparencia', t: 'sub', v: 'Ajustar', el: () => Spell.barConf() },
         { k: 'cwait', n: 'Espera das sugestões', d: 'Tempo depois de parar a caneta', t: 'sl', r: [0.1, 3, 0.05], f: (v) => String(Math.round(v * 100) / 100).replace('.', ',') + ' s', def: 1, get: () => S.completeWait ?? 1, set: (v) => { S.completeWait = v; save(); } },
         go('hand', 'Minha letra', 'As letras que o app aprendeu com você', 'Conferir', () => Spell.handPage()),

@@ -1,6 +1,6 @@
 ---
 paths:
-  - "js/{editor,tables,align,linesnap,bucket,geom,render,navigation,natpage,tiles,native,toolbar,shapeedit,crop,fade,colorpicker,split,beautify,ocr,spell,spellink,handmodel,palmcal,bugreport,richtext,textbox}.js"
+  - "js/{editor,tables,align,linesnap,bucket,geom,render,navigation,natpage,tiles,native,toolbar,shapeedit,crop,fade,colorpicker,split,beautify,ocr,spell,spellink,handmodel,lm,palmcal,bugreport,richtext,textbox}.js"
   - "android/**"
 ---
 # Nota (escrita, formas, gestos): decisões dele e cuidados
@@ -14,7 +14,8 @@ paths:
 - **Linhas retas** (v2.47.0, pedido de 25/12/2026): qualquer ângulo é permitido; os comuns (0/90, 45, 30/60) e as outras linhas (ponta, em cima, paralela, perpendicular) só têm preferência, como um alinhamento. Nunca voltar a travar em passos de 15° (`js/linesnap.js`).
 - **Escrita nativa:** a camada de cima só pode sair depois que o Android confirma (`_mvHold`, `NatInk.ready`). O número dele (`applied`) sobrevive à recarga da página: por isso o `NatInk.resync`.
 - **Corretor da escrita** (v2.45.0, escolhas de 25/12/2026): na dúvida NÃO marca (só erro claro); "Ignorar" vale para a nota inteira, não para sempre; nunca marca nome próprio (maiúscula no meio da frase) nem termo técnico/estrangeiro; confere ao mudar de linha ou depois de 3 s sem escrever; fórmula de lógica e conjuntos fica fora. Ele não escolheu tirar abreviações nem palavras curtas.
-- **Barra de sugestões** solta, onde ele deixar, com tema e cores nas Configurações (v2.45.0; dentro da barra de espessuras "ficou ruim"). Não pode piscar: largura fixa, a caneta só apaga as palavras.
+- **Barra de sugestões** solta, onde ele deixar, com tema e cores nas Configurações (v2.45.0; dentro da barra de espessuras "ficou ruim"). Não pode piscar: largura fixa, a caneta só apaga as palavras. Palavra visível na barra tem de aceitar o toque, sempre (v2.48.0, relato de 25/12/2026): tocar fora não desliga nada; se não vale mais, some.
+- **Sugestões pelo sentido da frase** (v2.48.0, pedido de 25/12/2026: "errando um pouco e não concordando em gênero e número… tentar refazer usando um bom modelo"; ele autorizou ser nativo, com APK novo): quem ordena é o modelo (`js/lm.js`); não voltar a empilhar regras de frequência por cima. As regras antigas (`Spell.lmScore`) só valem sem o modelo.
 - **Corretor e sugestões** são dois botões na barra lateral, numa cápsula que ocupa 1,5 botão. Janelinha de segurar só abre ao soltar (`UI.holdBtn`).
 - **"Minha letra"** (v2.46.0, pedido de 25/12/2026): ele não quer apagar letra errada à mão; o app escolhe os modelos pelas notas dele (`js/handmodel.js`). Letra, espaço entre letras e entre palavras e grossura da escrita gerada seguem a escrita dele, medida.
 - `Spell`: não criar método `words`; o estado da barra é `sbar` (`strip` é tirar acento). Mudou a decisão (`verdict`, `inkOf`, `fit`)? Meça de novo com escrita real antes de publicar.

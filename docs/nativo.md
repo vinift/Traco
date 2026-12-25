@@ -49,6 +49,14 @@
 - **Limites conhecidos:** a Fullscreen API não é usada (`Focus` com `!Native.on`). Os dados do TWA NÃO passam sozinhos para o app nativo; a passagem é pelo Drive.
 - **Próximos passos combinados (caminho 2):** depois da tinta, página/zoom nativos (desenho dos blocos fora do WebView) para memória e nitidez. Para o caminho 3, o código nativo foi separado por partes (`ink/`, Drive, Notify, Inbox) e o `StrokeFilter` já é o modelo do traço reaproveitável.
 
+### Modelo das sugestões (v2.48)
+
+- `app/src/main/cpp/lm.c` (conta), `simd.h` (NEON no tablet, WebAssembly nos testes), `jni.c`, `Android.mk`; `ink/Lm.kt` baixa, abre, fecha (4 min parado ou falta de memória) e responde. Ponte: `lmState(id, modelo)`, `lmGet(id, modelo, url, sha, tamanho, soWifi)`, `lmAsk(id, json)`, `lmDrop(id)`, `lmReset()`; `info().lm`.
+- Modelo: Tucano-160m (`TucanoBR/Tucano-160m`, Apache-2.0), convertido por `cpp/converter.py` (só numpy) para o arquivo TLM2. Fica numa Release própria, `modelo-tucano160-1`, criada com `--latest=false`: a `latest` tem de continuar sendo a do APK (o app olha ela). Trocou o arquivo? Nome novo em `LM.ID`/`URL`, `SHA` e `SIZE` (`js/lm.js`).
+- Bits por parte (`BITS` no conversor): `v_proj` e o MLP pedem 6; tudo em 4 estragava a frase (diferença KL 0,26).
+- Queda dentro da conta: marca `lm-rodando` no disco; na 2ª vez na mesma versão o modelo desliga (Configurações liga de novo).
+- **Medir de novo** (mudou peso, contexto ou modelo): compilar `lm.c` com `zig cc -target wasm32-freestanding -mcpu=generic+simd128+relaxed_simd` (pacote `ziglang` do pip), carregar no node e responder no lugar do `Native.ask('lmAsk')`; casos = palavras das notas dele com a leitura guardada (`page.ocr`), cortadas em 55%, no fim e com uma letra trocada. Hugging Face está liberado no ambiente "Traco" (`huggingface.co`, `us.aws.cdn.hf.co`).
+
 ## 3d. Desenho nativo da nota (v1.46.0+, projeto em etapas — LEIA antes de mexer em tiles.js ou no Android)
 
 **Por quê:** relatórios de 28/11/2026 ("tudo pisca menos a nota": botões, barras, Configurações, canetas). O Android tinha memória de sobra (gfx 171 MB, 1,45 GB livres, nenhum aviso de memória baixa, nenhuma tela perdida — diagnóstico da v1.45.10). Conclusão: é o limite INTERNO de memória de desenho do WebView (Chromium). Os blocos da nota (~100 canvas de 1 MB) e a interface dividem esse limite, e quando ele aperta o navegador descarta o raster da interface. Não existe API para aumentar esse limite no WebView. O usuário escolheu tirar o desenho da nota de dentro do navegador ("ir direto para o desenho nativo", sem perder qualidade).
