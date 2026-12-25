@@ -1619,6 +1619,19 @@ html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-t
 .spl-cr{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .spl-cr>span{font-size:14px;font-weight:550}
 .spl-cr>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spl-gh .spl-cr{flex-wrap:nowrap}
+.spl-gh .spl-cr>div{flex:none}
+.spl-cr>span>small{display:block;font-size:12px;font-weight:400;opacity:.68;line-height:1.25;margin-top:1px}
+.spl-gh .cf-sl .cf-v{min-width:72px}
+.spl-gh .np-seg button{padding:0 10px}
+.spl-look{max-height:calc(100vh - 48px);overflow-y:auto;overscroll-behavior:contain}
+.spl-in .np-seg,.spl-tab .np-seg{width:100%}
+.spl-in .np-seg button,.spl-tab .np-seg button{flex:1}
+.spl-tabs{display:flex;flex-direction:column;gap:10px}
+.spl-tab .np-seg{display:flex;gap:2px;border-bottom:1px solid var(--line);background:none;border-radius:0;padding:0}
+.spl-tab .np-seg button{border:0;height:36px;min-height:0;border-radius:0;background:none;color:inherit;opacity:.6;font-size:13.5px;font-weight:600;box-shadow:none}
+.spl-tab .np-seg button[aria-pressed=true]{opacity:1;color:var(--accent);background:none;box-shadow:inset 0 -2.5px 0 var(--accent)}
+.spl-gdemo{display:block}
 .spl-dot{width:30px;height:30px;border-radius:50%;border:0;padding:0;box-shadow:inset 0 0 0 1px rgba(127,127,127,.45);position:relative}
 .spl-dot.on{outline:2.5px solid var(--accent);outline-offset:2px}
 .spl-dot.au{background:linear-gradient(135deg,#fcfbf7 50%,#25231f 50%)!important}

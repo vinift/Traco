@@ -250,10 +250,13 @@ const Spell = {
     if (!out) { out = []; /* sem o modelo de português (js/lm.js): frequência + pares das notas */
       for (const o of best.values()) { o.s += this.lmScore(o.w, prev); o.k = o.w.startsWith(n0) ? 'add' : 'rep'; if (o.k === 'rep' && k0) o.s -= 1.5; out.push(o); } /* o que está escrito já é palavra: trocar fica menos provável */
       /* palavra já inteira → a próxima: P(próxima | esta) dos pares das suas notas (≥ 2 vezes, ≥ 5%) */
-      if (k0) { const sd = this.lmScore(n0, prev); for (const [x, p] of this.nextOf(n0)) out.push({ w: x, k: 'next', s: sd + Math.log(p) }); } }
-    out.sort((a, b) => b.s - a.s); if (w && this.handOk(R[0])) this.inkRank(out, R[0], w); const cap = /^\p{Lu}/u.test(R[0]), all = R[0].length > 1 && R[0] === R[0].toUpperCase();
+      if (k0) { const sd = this.lmScore(n0, prev); out.self = sd; for (const [x, p] of this.nextOf(n0)) out.push({ w: x, k: 'next', s: sd + Math.log(p), q: p }); } }
+    out.sort((a, b) => b.s - a.s); if (w && this.handOk(R[0])) this.inkRank(out, R[0], w); this.chance(out); const cap = /^\p{Lu}/u.test(R[0]), all = R[0].length > 1 && R[0] === R[0].toUpperCase();
     return out.slice(0, 3).map((o) => ({ ...o, w: o.k === 'next' ? o.w : all ? o.w.toUpperCase() : cap ? o.w[0].toUpperCase() + o.w.slice(1) : o.w }));
   },
+  /* v2.49: a chance de cada opção (0 a 1), contando também "a palavra já acabou aqui" (out.self); a próxima palavra = chance de ter acabado × chance dela */
+  chance(out) { const L = out.filter((o) => o.k !== 'next').map((o) => o.s), sf = out.self; if (sf != null) L.push(sf); if (!L.length) return; const m = Math.max(...L), e = (v) => Math.exp((v - m) / this.CT), Z = L.reduce((a, v) => a + e(v), 0); for (const o of out) o.p = o.k === 'next' ? (sf != null ? (e(sf) / Z) * (o.q || 0) : 0) : e(o.s) / Z; },
+  CT: 0.5,
   nextOf(w) { const L = (this.lmNext && this.lmNext.get(w)) || [], U = (this.lm && this.lm.u) || {}, tot = Math.max(U[w] || 0, L.reduce((s, x) => s + x[1], 0)); return L.map(([x, n]) => [x, n / Math.max(1, tot)]).filter((x) => x[1] >= 0.05 && x[0].length > 1); },
 
   /* ---------- barra solta (v2.45; o modelo da v2.22.3, pedido dele em 25/12: dentro da barra de espessuras "ficou ruim") ----------
@@ -273,7 +276,7 @@ const Spell = {
   barMk() { const d = el('div', { class: 'spl-strip old' }, el('i', { class: 'spl-grip', 'aria-hidden': 'true' })); for (let i = 0; i < 3; i++) { const b = el('button', { class: 'spl-chip' }); b._k = -1; d.append(b); } return this.skin(d); },
   /* cria, atualiza ou tira a barra (Toolbar.renderOptions chama a cada troca de ferramenta) */
   barSync() {
-    const on = this.compOn() && Editor.note && Editor.tool === 'pen'; let d = this._bar; if (!on) { if (d) d.remove(); this._bar = null; return null; } if (d && d.isConnected) { this.barCheck(); this.skin(d); this.placeDock(); return d; }
+    const on = this.inBar() && Editor.note && Editor.tool === 'pen'; let d = this._bar; if (!on) { if (d) d.remove(); this._bar = null; return null; } if (d && d.isConnected) { this.barCheck(); this.skin(d); this.placeDock(); return d; }
     d = this._bar = this.barMk(); d.id = 'splBar'; d.classList.add('idle'); $('#editor').append(d); let g = null;
     d.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (g) return; const q = d.getBoundingClientRect(); g = { id: e.pointerId, x: e.clientX, y: e.clientY, l: q.left, t: q.top, mv: false, chip: e.target.closest('.spl-chip') }; g.w = g.chip ? g.chip.title : ''; try { d.setPointerCapture(e.pointerId); } catch (_) {} });
     d.addEventListener('pointermove', (e) => { if (!g || e.pointerId !== g.id) return; e.stopPropagation(); const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.mv && Math.hypot(dx, dy) < 9) return; g.mv = true; d.classList.add('drag'); this.placeDock(g.l + dx, g.t + dy); });
@@ -292,13 +295,13 @@ const Spell = {
   /* v2.48 (relato dele, 25/12: "às vezes clico fora e não consigo mais clicar na sugestão que vejo ali"): palavra visível = palavra que dá para tocar.
      `sbar` só vira null quando os lugares são esvaziados. Tocar fora não faz nada; a caneta deixa as palavras apagadinhas (.old) e elas continuam
      valendo até chegarem as novas (accept junta os traços feitos depois). .wr = 350 ms depois de cada traço a caneta ainda escreve através da barra. */
-  dim() { const b = this._bar; if (!b) return; if (this.sbar) this.sbar.old = 1; b.classList.add('old', 'wr'); clearTimeout(this._wrT); this._wrT = setTimeout(() => b.classList.remove('wr'), 350); },
-  relit() { const S = this.sbar; if (S) { S.old = 0; if (this._bar) this._bar.classList.remove('old'); } },
+  dim() { const b = this._bar; if (this.sbar) this.sbar.old = 1; if (!b) return; b.classList.add('old', 'wr'); clearTimeout(this._wrT); this._wrT = setTimeout(() => b.classList.remove('wr'), 350); },
+  relit() { const S = this.sbar; if (S) { S.old = 0; if (this._bar) this._bar.classList.remove('old'); this.ghBack(); } },
   /* a palavra das sugestões ainda está na folha, no mesmo tamanho? (apagada, desfeita ou outra nota: os lugares ficam vazios). Movida: acompanha. */
   barCheck() {
     const S = this.sbar; if (!S) return; const pg = this.page(S.pg), E = pg && S.w.ids.map((id) => pg.elements.find((e) => e.id === id)); if (!E || E.some((e) => !e)) return this.hideStrip();
     const B = bboxUnion(E), o = S.w0 || (S.w0 = { ...S.bb }); if (Math.abs(B.w - o.w) > 1 || Math.abs(B.h - o.h) > 1) return this.hideStrip();
-    const dx = B.x - o.x, dy = B.y - o.y; if (Math.abs(dx) + Math.abs(dy) > 0.01) { S.w.box = { ...S.w.box, x: S.w.box.x + dx, y: S.w.box.y + dy }; S.x2 += dx; S.est = { ...S.est, base: S.est.base + dy }; S.w0 = { ...B }; }
+    const dx = B.x - o.x, dy = B.y - o.y; if (Math.abs(dx) + Math.abs(dy) > 0.01) { S.w.box = { ...S.w.box, x: S.w.box.x + dx, y: S.w.box.y + dy }; S.x2 += dx; S.est = { ...S.est, base: S.est.base + dy }; S.w0 = { ...B }; S.g = null; }
   },
   fillBar() {
     const box = this._bar, S = this.sbar; if (!box) return; if (S) S.el = box; const rest = () => { clearTimeout(this._idT); this._idT = setTimeout(() => { if (!this.sbar) box.classList.add('idle'); }, 2500); };
@@ -311,10 +314,10 @@ const Spell = {
   showStrip(S) {
     this.sbar = S.C.length ? S : null; if (!this.sbar) return this.hideStrip(); S.el = this._bar || document.createElement('i'); S.old = 0;
     const pg = this.page(S.pg), E = pg ? S.w.ids.map((id) => pg.elements.find((e) => e.id === id)).filter(Boolean) : []; S.bb = E.length ? bboxUnion(E) : null; S.w0 = null; S.all = new Set(pg ? this.pens(pg).map((e) => e.id) : []); /* all = o que já estava escrito: o que vier depois é novo */
-    this.fillBar();
+    this.fillBar(); this.ghMk(S); if (S.g) Editor.requestRender();
   },
   /* sem sugestão: os lugares ficam vazios (full = sugestões desligadas: tira a parte da barra) */
-  hideStrip(full) { this.sbar = null; if (full) { this.barSync(); return; } this.fillBar(); },
+  hideStrip(full) { if (this.sbar && this.sbar.g) Editor.requestRender(); this.sbar = null; if (full) { this.barSync(); return; } this.fillBar(); },
   /* o que foi escrito depois das sugestões, na altura desta linha: more = continua a palavra (ou, com next, já é a palavra seguinte); after = o resto, à direita */
   since(S, page, next) {
     const b = S.w.box, xh = S.est.xh, y1 = S.est.base - 2.2 * xh, y2 = S.est.base + 1.2 * xh, N = this.pens(page).filter((e) => !S.all.has(e.id)).map((e) => ({ e, b: elBBox(e) })).filter((o) => { const cy = o.b.y + o.b.h / 2; return cy > y1 && cy < y2 && o.b.x > b.x - 0.5 * xh; }).sort((p, q) => p.b.x - q.b.x);
@@ -326,18 +329,18 @@ const Spell = {
   shove(page, after, x) { if (!after.length) return; const B = bboxUnion(after), dx = r2(x - B.x); if (dx <= 0.5 || B.x + B.w + dx > page.w - 2) return; for (const e of after) Editor.recReplace(page, e, { ...e, pts: Array.from(e.pts, (v, i) => (i % 3 === 0 ? r2(v + dx) : v)) }); },
   accept(k) {
     this.barCheck(); const S = this.sbar, c = S && S.C[k]; this.hideStrip(); if (!c) return; const page = this.page(S.pg); if (!page) return;
-    let x2 = S.x2, word = c.w; const { more, after } = this.since(S, page, c.k === 'next'), fail = (m) => { this.sbar = S; this.fillBar(); if (m) toast(m, 1400); }; let ids = S.w.ids;
+    let x2 = S.x2, word = c.w; const { more, after } = this.since(S, page, c.k === 'next'), fail = (m) => { this.sbar = S; this.fillBar(); if (m) toast(m, 1400); }; let ids = S.w.ids; const gs = S.g && S.g.k === k ? S.g.sy : null; /* v2.49: os traços que já estavam apagadinhos na folha */
     if (c.k === 'next') { /* o que ele já tinha começado da próxima palavra dá lugar a ela */
-      const sy = this.synth(c.w, { x: S.x2 + S.wg, base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length) return; if (sy.x2 > page.w - 2) return fail('A palavra não cabe nesta linha');
+      const sy = gs || this.synth(c.w, { x: S.x2 + S.wg, base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length) return; if (sy.x2 > page.w - 2) return fail('A palavra não cabe nesta linha');
       for (const e of more) Editor.recRemove(page, e); this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; ids = sy.els.map((e) => e.id); }
-    else if (c.k === 'add' && !more.length) { const rest = c.w.slice(S.r0.length); if (!rest) return; const sy = this.synth(rest, { x: S.x2, after: S.r0.slice(-1), base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length) return; this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; ids = [...ids, ...sy.els.map((e) => e.id)]; }
+    else if (c.k === 'add' && !more.length) { const rest = c.w.slice(S.r0.length); if (!rest) return; const sy = gs || this.synth(rest, { x: S.x2, after: S.r0.slice(-1), base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length) return; this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); Editor.opCommit(); x2 = sy.x2; ids = [...ids, ...sy.els.map((e) => e.id)]; }
     else { /* troca a palavra inteira, com as letras que vieram depois da leitura */
       const B = more.length ? bboxUnion([...S.w.ids.map((id) => page.elements.find((e) => e.id === id)), ...more]) : null, box = B ? { x: S.w.box.x, y: Math.min(S.w.box.y, B.y), w: Math.max(S.w.box.w, B.x + B.w - S.w.box.x), h: Math.max(S.w.box.y + S.w.box.h, B.y + B.h) - Math.min(S.w.box.y, B.y) } : S.w.box;
       const r = this.replace(page, { ids: [...S.w.ids, ...more.map((e) => e.id)], box, xh: S.est.xh, base: more.length ? S.est.base : null, word: S.r0 }, c.w, S.fit); if (!r) return fail(); x2 = r.x2; ids = r.els.map((e) => e.id); }
     this.feedback(word, 2); Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10);
     /* como no teclado: depois de escolher, já mostra a próxima palavra (se as suas notas tiverem pares com esta) */
     const ctx = S.ctx == null ? null : c.k === 'next' ? (S.ctx + ' ' + S.r0).trim() : S.ctx, tk = (this._nxT = (this._nxT || 0) + 1), last = this._lastId;
-    this.nextWords(ctx, word).then((nw) => { if (tk !== this._nxT || this.sbar || !nw.length || Editor.action || this._lastId !== last) return; this.showStrip({ ...S, C: nw, ctx, r0: word, x2, w: { ...S.w, ids, box: { ...S.w.box, x: Math.max(S.w.box.x, x2 - 2 * S.est.xh) } }, el: null, raf: 0 }); }).catch(() => {}); /* a faixa vai para o fim do que já está escrito */
+    this.nextWords(ctx, word).then((nw) => { if (tk !== this._nxT || this.sbar || !nw.length || Editor.action || this._lastId !== last) return; this.showStrip({ ...S, C: nw, aft: 1, ctx, r0: word, x2, w: { ...S.w, ids, box: { ...S.w.box, x: Math.max(S.w.box.x, x2 - 2 * S.est.xh) } }, el: null, raf: 0 }); }).catch(() => {}); /* a faixa vai para o fim do que já está escrito */
   },
   /* ---------- v2.16: vocabulário das suas notas (palavras + pares de palavras), refeito 1×/dia em segundo plano ----------
      meta 'spellLM' = {at, u: {palavra: n}, b: {"ant prox": n}} (derivado, não vai no backup); S.completeFb = {palavra: −3…6} (aceitas/ignoradas, vai). */
@@ -373,6 +376,7 @@ const Spell = {
   },
   /* ---------- toques ---------- */
   tap(page, x, y, pen) {
+    if (!pen && this.ghTap(page, x, y, false, 0)) return true; /* v2.49: a palavra apagadinha (com a caneta, quem chama é o penTap) */
     const M = this.marks.get(page.id); if (!M || !M.length) return false;
     const m = M.find((m) => { const b = m.box, k = m.xh; return x >= b.x - k * 0.15 && x <= b.x + b.w + k * 0.15 && (pen ? y >= b.y + b.h - k * 0.1 && y <= b.y + b.h + k * 0.7 : y >= b.y - k * 0.2 && y <= b.y + b.h + k * 0.7); });
     if (!m) return false; this.pop(page, m); return true;
@@ -509,9 +513,9 @@ const Spell = {
   },
 
   /* ---------- desenho (Editor.draw) ---------- */
-  need() { for (const M of this.marks.values()) if (M.length) return true; return false; },
+  need() { if (this.ghVis()) return true; for (const M of this.marks.values()) if (M.length) return true; return false; },
   draw(ctx) {
-    const E = Editor; if (!E.note || !this.marks.size) return; const z = E.cam.z, px = 1 / z;
+    const E = Editor; if (!E.note) return; this.ghDraw(ctx); if (!this.marks.size) return; const z = E.cam.z, px = 1 / z;
     E.note.pages.forEach((pg, pi) => {
       const M = this.marks.get(pg.id); if (!M || !M.length) return; if (!E.layout[pi]) return;
       ctx.save(); E.pageTf(ctx, pi);
@@ -531,7 +535,14 @@ const Spell = {
       rec ? el('label', { class: 'chk' }, c, el('span', {}, 'Ler a escrita no aparelho', el('small', { style: { display: 'block', opacity: 0.7 } }, 'sem internet; ~20 MB baixados uma vez no Wi-Fi'))) : null,
       go(`Minha letra (${n} ${n === 1 ? 'letra aprendida' : 'letras aprendidas'})`, () => this.handPage()), go('Palavras aceitas e ignoradas', () => this.wordsPage()), this.diagEl()));
   },
-  barMenu(anchor) { openPop(anchor, el('div', { class: 'spl-menu spl-look' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Barra de sugestões'), el('small', {}, 'arraste a barra na folha para mudar o lugar'))), typeof LM !== 'undefined' ? LM.el() : null, this.barConf())); },
+  /* v2.49: onde aparecem (barra, folha ou as duas) e os ajustes de cada uma; com as duas ligadas, uma aba para cada */
+  barMenu(anchor) {
+    const in0 = () => this.S.sugIn || 'ambos', body = el('div', { class: 'spl-tabs' }), sub = el('small', {}), seg = (n, o, get, set) => Conf.ctl({ t: 'sg', n, o, get, set }, () => {}); let tab = in0() === 'barra' ? 'barra' : 'folha';
+    const draw = () => { const m = in0(); if (m !== 'ambos') tab = m; sub.textContent = tab === 'barra' ? 'arraste a barra na folha para mudar o lugar' : 'toque no final clarinho para completar a palavra';
+      body.replaceChildren(...(m === 'ambos' ? [el('div', { class: 'spl-tab' }, seg('Ajustes de', [['folha', 'Ajustes da folha'], ['barra', 'Ajustes da barra']], () => tab, (v) => { tab = v; draw(); }))] : []), tab === 'barra' ? this.barConf() : this.ghConf(true)); };
+    draw(); const pop = openPop(anchor, el('div', { class: 'spl-menu spl-look' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Sugestões'), sub)), el('div', { class: 'spl-conf spl-in' }, seg('Onde aparecem', this.IN, in0, (v) => { this.setIn(v); draw(); })), typeof LM !== 'undefined' ? LM.el() : null, body));
+    new ResizeObserver(() => { const h = pop.offsetHeight; if (pop.offsetTop + h > innerHeight - 8) pop.style.top = Math.max(8, innerHeight - 8 - h) + 'px'; }).observe(pop); /* cresceu (Mais ajustes, outra aba): sobe para caber */
+  },
   /* aparência da barra: em Configurações › Leitura da escrita e ao segurar o botão das sugestões */
   barConf() {
     const box = el('div', { class: 'spl-conf' }), set = (k, v) => { this.S.splBar = { ...(this.S.splBar || {}), [k]: v }; Store.saveSettings(); this.barSync(); draw(); };

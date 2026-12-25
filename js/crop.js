@@ -732,7 +732,7 @@ Object.assign(Editor, {
   },
   wordSelEnd(g) { if (!g.wsel.ids.size) { this.sel = null; return this.requestRender(); } this.sel = { pageId: g.wsel.page.id, ids: g.wsel.ids }; this._wordSelRef = this.sel; UI.buildSelBar(); this.requestRender(); },
   penTripleFire(base, was, pos) {
-    if (!this.note) return;
+    if (!this.note || (this._ghAt && this._ghAt >= base)) return; /* v2.49: os toques foram na palavra apagadinha: não desfaz nem troca de ferramenta */
     if (this._penDot) { clearTimeout(this._penDot.timer); this._penDot = null; } // pontinho ainda não gravado: descarta
     if (this.textEl) this.commitText();
     if (this.action) this.cancelAction();

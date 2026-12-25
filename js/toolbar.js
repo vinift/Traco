@@ -145,7 +145,7 @@ const UI = {
     /* v2.45 (pedido de 25/12): um botão para o corretor e outro para as sugestões, numa cápsula só (1,5 vez a altura de um botão). Tocar liga/desliga; segurar = ajustes */
     if (typeof Spell !== 'undefined') {
       const duo = el('div', { class: 'rail-duo' }), D = (id, ic, title, key, hold) => { const b = B(ic, title, null, S[key] !== false ? 'soft-on' : ''); b.id = id; b.setAttribute('aria-pressed', String(S[key] !== false)); duo.append(b); this.holdBtn(b, () => { S[key] = S[key] === false; this.save(); if (key === 'spell') { if (!S.spell) Spell.clearMarks(); } else Spell.hideStrip(true); Spell.syncBtn(); const on = S[key]; toast((key === 'spell' ? 'Corretor ' : 'Sugestões ') + (on ? (key === 'spell' ? 'ligado' : 'ligadas') : key === 'spell' ? 'desligado' : 'desligadas'), 1200); }, () => hold(b)); };
-      D('btnSpell', 'spell', 'Corretor: ondinha na palavra errada (segure para os ajustes)', 'spell', (b) => Spell.menu(b)); D('btnSug', 'suggest', 'Sugestões enquanto escreve (segure para a aparência da barra)', 'wordComplete', (b) => Spell.barMenu(b)); r.append(duo);
+      D('btnSpell', 'spell', 'Corretor: ondinha na palavra errada (segure para os ajustes)', 'spell', (b) => Spell.menu(b)); D('btnSug', 'suggest', 'Sugestões enquanto escreve (segure para os ajustes)', 'wordComplete', (b) => Spell.barMenu(b)); r.append(duo);
     }
     const fb = B('hand', 'Escrever com o dedo', () => { S.fingerDraws = !S.fingerDraws; this.save(); fb.classList.toggle('soft-on', S.fingerDraws); toast(S.fingerDraws ? 'Dedo escreve (2 dedos movem a página)' : 'Dedo só navega', 1600); }, S.fingerDraws ? 'soft-on' : '');
     fb.id = 'btnFinger';

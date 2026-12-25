@@ -740,7 +740,7 @@ const Editor = {
   },
   moveAction(evs, e) {
     const a = this.action; if (!a) return;
-    if (a.kind === 'draw') { for (const ev of evs) this.addDrawPoint(ev); this.drawLiveStroke(); return; }
+    if (a.kind === 'draw') { for (const ev of evs) this.addDrawPoint(ev); this.drawLiveStroke(); if (typeof Spell !== 'undefined') Spell.ghPen(a); return; }
     const p = this.pt(e), w = this.toWorld(p.x, p.y);
     if (a.kind === 'erase') { this.eraseAt(a.last, w); a.last = w; this.drawEraserCursor(p); return; }
     if (a.kind === 'crop') return this.cropMove(p);

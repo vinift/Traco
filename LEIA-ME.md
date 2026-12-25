@@ -154,6 +154,15 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.49.0
+
+- **Completar a palavra direto na folha.** Ao parar a caneta no meio de uma palavra, o final aparece bem claro, na sua letra, logo depois do que você escreveu. Toque em cima, com a caneta ou o dedo, e ele fica. Continuou escrevendo, some na hora.
+- **Na barra, na folha ou nas duas:** segure o botão das sugestões para escolher (também em Configurações › Leitura da escrita).
+- Quando a sugestão corrige uma letra, o toque reescreve a palavra inteira certa. Depois de completar, a próxima palavra pode aparecer também, e dá para ir tocando em sequência.
+- **Só aparece com certeza:** o app calcula a chance de cada palavra. Com metade da palavra escrita, no nível Média ela aparece 7 em cada 10 vezes e acerta 86%; na Alta, 5 em cada 10 e acerta 95%. Palavra já pronta quase nunca ganha um final a mais.
+- **Ajustes:** opacidade, cor, certeza, espera, quantas letras escrever antes, quantas têm de faltar, sumir sozinha depois de alguns segundos, próxima palavra e quem toca (caneta, dedo ou os dois).
+- Um ponto final colado na última letra continua sendo ponto final.
+
 ## Novidades da v2.48.1
 
 - **Questão de aula sem o texto:** algumas questões de Raciocínio Lógico vinham sem o texto de apoio (como a dos 11 passageiros, PF/2018), e o texto aparecia sozinho como se fosse outra questão. Agora ele vem junto. O caderno se arruma sozinho uma vez, ao abrir; respostas e escrita continuam.
