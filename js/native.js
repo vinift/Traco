@@ -16,6 +16,10 @@ const Native = {
     try { this.info = JSON.parse(TracoNative.info()) || {}; } catch (_) { this.info = {}; }
     document.documentElement.classList.add('native');
     this.polyfill();
+    /* v2.44.2: marca se o app está na tela; no próximo início diz se o Android o fechou na tela ou em segundo plano (TRACO-2) */
+    try { this._was = JSON.parse(localStorage.getItem('traco-tela') || 'null'); } catch (_) { this._was = null; }
+    const seen = () => { try { localStorage.setItem('traco-tela', JSON.stringify({ h: document.hidden ? 1 : 0, t: Date.now() })); } catch (_) {} };
+    seen(); document.addEventListener('visibilitychange', seen);
     setTimeout(() => this.exits(), 1500);
   },
   /* v2.15.5: por que o app fechou da última vez (queda do código, falta de memória, travamento) → vai para os erros do Diagnóstico e dos relatórios */
@@ -23,7 +27,7 @@ const Native = {
   exits() {
     try { if (!TracoNative.lastExit) return; const j = JSON.parse(TracoNative.lastExit() || '{}');
       if (j.crash) { const [t, th, ...st] = String(j.crash).split('\n'); const e = new Error((st[0] || 'queda').slice(0, 280)); e.stack = st.slice(0, 6).join('\n'); logError(e, `app nativo fechou (${new Date(+t).toLocaleString('pt-BR')}, linha ${th})`); }
-      for (const x of j.saidas || []) { const why = this.EXIT[x.motivo]; if (!why) continue; if (/isolated not needed|SwipeUpClean/i.test(x.desc || '')) continue; /* v2.26.2: SwipeUpClean = o usuário fechou o app nos recentes (HyperOS), TRACO-2 */ /* v2.23.1: processo auxiliar encerrado pelo Android em segundo plano = normal, não é erro */ logError(new Error(`${why}${x.desc ? ' — ' + x.desc : ''} · memória ${x.pss} MB`), `app nativo fechou (${new Date(x.at).toLocaleString('pt-BR')})`); }
+      for (const x of j.saidas || []) { const why = this.EXIT[x.motivo]; if (!why) continue; if (/isolated not needed|SwipeUpClean/i.test(x.desc || '')) continue; /* v2.26.2: SwipeUpClean = o usuário fechou o app nos recentes (HyperOS), TRACO-2 */ /* v2.23.1: processo auxiliar encerrado pelo Android em segundo plano = normal, não é erro */ const w = this._was, on = w && x.at >= w.t ? (w.h ? 'em segundo plano' : 'na tela') : '', er = new Error(`${why}${x.desc ? ' — ' + x.desc : ''} · memória ${x.pss} MB${on ? ' · app ' + on : ''}`); if (w && w.h && on && (x.motivo === 3 || (x.motivo === 2 && x.status === 9))) er.local = true; /* v2.44.2: o Android liberando memória com o app fora da tela = normal; fica só no registro do tablet */ logError(er, `app nativo fechou (${new Date(x.at).toLocaleString('pt-BR')})`); }
     } catch (e) { logError(e, 'lastExit'); }
   },
   /* v1.88: cor do fundo da abertura — o Android guarda e usa na próxima vez que o app abre (sem tela branca) */

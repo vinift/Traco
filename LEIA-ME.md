@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.44.2
+
+- **Avisos de erro mais certeiros:** quando o Android fecha o app por falta de memória, o registro agora diz se ele estava na tela ou em segundo plano. Em segundo plano é normal e não vira mais aviso de erro. O pedido para reconectar o Google Drive também não.
+
 ## Novidades da v2.44.1
 
 - **Revisão e erros seguem o plano de estudos:** na tela Hoje, Erros, Revisão e Cartões só aparecem nos dias em que estão no plano, com os minutos dele na lista, na barra, no "Faltam" e no cronômetro. A estimativa da v2.44.0, que somava revisão em dia sem revisão, saiu.

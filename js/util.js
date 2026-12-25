@@ -217,7 +217,7 @@ const ErrSend = {
     return out.reverse().slice(-30);
   },
   push(e, msg, where) {
-    try { if (this.n >= 25 || !this.on()) return; if (/^(Failed to fetch|NetworkError when attempting to fetch|Load failed|network error)/i.test(String(msg || (e && e.message) || ''))) return; /* v2.26.2: internet que caiu não é defeito do app (TRACO-3); continua no registro local */ this.n++;
+    try { if (this.n >= 25 || !this.on()) return; if (e && (e.needAuth || e.local)) return; /* v2.44.2: conta do Google a reconectar (TRACO-7; a tela já avisa) e fechamento normal em segundo plano (TRACO-2) */ if (/^(Failed to fetch|NetworkError when attempting to fetch|Load failed|network error)/i.test(String(msg || (e && e.message) || ''))) return; /* v2.26.2: internet que caiu não é defeito do app (TRACO-3); continua no registro local */ this.n++;
       const N = typeof Native !== 'undefined' && Native.on, I = (N && Native.info) || {};
       const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
       const ev = { event_id: id, timestamp: Date.now() / 1000, platform: 'javascript', level: 'error', logger: where || 'erro',
