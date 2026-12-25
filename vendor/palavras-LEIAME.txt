@@ -8,3 +8,8 @@ palavras-ptbr.txt (v2.15, corretor da escrita e completar palavra): 140 mil pala
 em ordem de frequência, CC BY-SA 4.0) que o verificador hunspell pt_BR (VERO, LibreOffice, LGPL/MPL) aceita, seguidas das demais
 formas de base do dicionário VERO (sem frequência). Palavras escritas erradas das legendas (voce, nao, tambem) ficam de fora.
 A letra de reserva do Completar palavra (spell.js, HAND_FONT) é a Hershey "Sans 1-stroke" do pacote hersheytext (MIT).
+
+formas-ptbr.bin (v2.45): 2,3 milhões de flexões (plural, feminino, conjugações, prefixos; sem pronome ligado por hífen) geradas do dicionário VERO 3.2
+(pacote npm dictionary-pt 4.0.0, LGPL-3.0 ou MPL-2.0) que não estão no palavras-ptbr.txt, num filtro de Bloom: 'TBF1', m e k (uint32 LE) e os bits.
+Aceita por engano cerca de 1 palavra em 200. Leitura: Spell.inForms (js/spellink.js), que tem as mesmas duas contas (FNV-1a e djb2 com mistura) usadas
+para gerar: para cada forma, k posições (a + i·b) mod m.

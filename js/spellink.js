@@ -135,6 +135,9 @@ Object.assign(Spell, {
     for (const s of b) { if (s !== n && ok(s)) out.add(s); for (let i = 0; i < s.length; i++) for (const v of V[s[i]] || '') { const x = s.slice(0, i) + v + s.slice(i + 1); if (ok(x)) out.add(x); } } return [...out];
   },
 
+  /* a conta é pesada para o tablet (~0,1 s por palavra em dúvida): só anda com a caneta fora da folha */
+  async calm(max = 4000) { const t = performance.now(); while (performance.now() - t < max && (Editor.action || performance.now() - (this._penAt || 0) < 350)) await sleep(60); },
+  async breathe() { const t = performance.now(); do await sleep(0); while (Editor.action && performance.now() - t < 1500); },
   /* ---------- a decisão ----------
      T = leituras da palavra (T[0] não existe no dicionário). Devolve {ok: palavra} = a leitura errou e os traços são desta palavra;
      {sug: [...]} = erro claro dele; null = dúvida (escolha dele em 25/12: "na dúvida, não marcar"). */
@@ -143,7 +146,7 @@ Object.assign(Spell, {
     const t = T[0], nt = this.norm(t), cap = /^\p{Lu}/u.test(t), n = [...nt].length, ac = this.accentOf(nt), alt = T.slice(1).filter((a) => this.checkable(a) && this.known(a) && Math.abs(a.length - n) <= 3).map((a) => this.norm(a)), pw = this.byPhon(t);
     const C = [...new Set([...(ac ? [ac] : []), ...alt, ...(pw && pw !== nt ? [pw] : []), ...this.accForms(nt), ...(await this.suggestA(T.slice(0, 3), 2, 8))])].filter((x) => x !== nt).slice(0, 18); if (!C.length) return null;
     const hand = this.handOk(t), ft = this.fit(w, t), Ft = ft.c * n, E = new Map(), ph = this.phon(t); let t0 = performance.now(); /* comparação só pelo corpo das letras: maiúscula escrita como maiúscula */
-    for (const x of C) { const X = cap ? x[0].toUpperCase() + x.slice(1) : x, same = this.strip(x) === this.strip(nt), f = same ? ft : this.fit(w, X); E.set(x, { f, m: this.marksOk(w, X), F: f.c * [...x].length, same }); if (performance.now() - t0 > 7) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } }
+    for (const x of C) { const X = cap ? x[0].toUpperCase() + x.slice(1) : x, same = this.strip(x) === this.strip(nt), f = same ? ft : this.fit(w, X); E.set(x, { f, m: this.marksOk(w, X), F: f.c * [...x].length, same }); if (performance.now() - t0 > 7) { await this.breathe(); t0 = performance.now(); } }
     /* a leitura errou? Os traços têm de servir para a palavra x. Mais exigente quando a leitura também explica a folha: falta só o acento (tambem ×
        "tombem"), troca de grafia de mesmo som (analize/analise) ou palavra que o reconhecedor nem cogitou */
     const falta = C.some((x) => E.get(x).same && E.get(x).m === 0); let k0 = null;

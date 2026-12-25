@@ -26,7 +26,7 @@ const Spell = {
       for (const w of W) { if (!w) continue; if (w === '#') { nf = k; continue; } out.push(w); R.set(w, k++); }
       this.words = out; this.rank = R; this.nf = nf < 0 ? out.length : nf; this.en = new Set(en.split('\n').filter(Boolean));
       if (!out.length) { this.words = null; this._p = null; }
-      else setTimeout(() => { try { this.buckets(); this.firsts(); this.accentOf('x'); this.phIdx(); } catch (_) {} }, 3000); /* v2.16.2: prepara as listas fora da hora de escrever (a 1ª ondinha travava montando) */
+      else setTimeout(() => { try { this.buckets(); this.firsts(); this.accentOf('x'); this.phIdx(); [...'abcdefghijlmnopqrstuvxz'].forEach((c, i) => setTimeout(() => this.tpl(c), 200 + i * 40)); } catch (_) {} }, 3000); /* v2.16.2: prepara as listas fora da hora de escrever (a 1ª ondinha travava montando) */
     });
     this.loadHand(); this.loadLM(); this.loadForms(); return this._p;
   },
@@ -114,7 +114,7 @@ const Spell = {
   /* ---------- entrada (Editor.endDraw) ---------- */
   onStroke(page, el) {
     this.hideStrip(); if (!this.active() || !page) return;
-    this.load(); const b = elBBox(el); this._lastId = el.id;
+    this.load(); const b = elBBox(el); this._lastId = el.id; this._penAt = performance.now();
     if (this.hand && Editor.note && this._prunedFor !== Editor.note.id) { this._prunedFor = Editor.note.id; const nt = Editor.note; setTimeout(() => { if (Editor.note === nt) this.pruneNote(nt); this.pruneOld(); }, 4000); } /* v2.21.2 */
     /* v2.45 (escolha dele, 25/12): confere ao MUDAR DE LINHA ou depois de 3 s sem escrever — antes era 1 s ou ao começar a palavra seguinte, muitas
        vezes sem o pingo ou o acento. Outra linha = o meio do traço novo fica fora da altura do que está esperando (folga de 35%). */
@@ -129,9 +129,9 @@ const Spell = {
 
   /* ---------- corretor (a decisão é o verdict, em spellink.js) ---------- */
   async checkWords(pid, ids, done) {
-    if (!this.active()) return; await this.load(); if (!this.words) return this.note({ err: 'dicionário não carregou' }); await this._hp; OCR.refreshVocab();
+    if (!this.active()) return; await this.load(); if (!this.words) return this.note({ err: 'dicionário não carregou' }); await this._hp; await this.calm(); OCR.refreshVocab();
     const page = this.page(pid); if (!page) return;
-    for (const L of this.lines(page, ids)) { let r; try { r = await this.lineWords(L, page); } catch (e) { return this.note({ err: 'leitura falhou: ' + ((e && e.message) || e) }); }
+    for (const L of this.lines(page, ids)) { let r; await this.breathe(); try { r = await this.lineWords(L, page); } catch (e) { return this.note({ err: 'leitura falhou: ' + ((e && e.message) || e) }); }
       if (this.page(pid) !== page) return; const bad = [], fix = [], M = this.marks.get(page.id) || []; this.marks.set(page.id, M);
       const tot = r.W.filter((w) => this.checkable(w.t)).length, add = []; let dbt = 0;
       for (let i = 0; i < r.W.length; i++) { const w = r.W[i], t0 = w.t; if (!t0 || !w.items.some((o) => ids.has(o.e.id))) continue; const mine = new Set(w.items.map((o) => o.e.id)); for (let k = M.length - 1; k >= 0; k--) if (M[k].ids.some((q) => mine.has(q))) M.splice(k, 1);
@@ -292,7 +292,7 @@ const Spell = {
     if (!S && !empty) { this._fillTok = (this._fillTok || 0) + 1; box.classList.remove('fade'); box.classList.add('old'); return rest(); } /* fica o que estava, apagadinho */
     const o = S ? [S.C[1], S.C[0], S.C[2]] : [], tok = (this._fillTok = (this._fillTok || 0) + 1), B = [...box.querySelectorAll('.spl-chip')];
     const txt = (c) => (c ? (c.k === 'next' ? '→ ' + c.w : c.w) : ''), diff = B.some((b, i) => b.textContent !== txt(o[i]));
-    const put = () => { if (tok !== this._fillTok) return; B.forEach((b, i) => { const c = o[i], n = txt(c).length; b._k = c ? S.C.indexOf(c) : -1; b.textContent = txt(c); b.title = c ? c.w : ''; b.className = 'spl-chip' + (c && c === S.C[0] ? ' best' : '') + (c && c.k === 'next' ? ' next' : '') + (n > 17 ? ' xs' : n > 12 ? ' sm' : ''); }); box.classList.toggle('old', !S); box.classList.remove('fade'); if (S) { clearTimeout(this._idT); box.classList.remove('idle'); } else rest(); };
+    const put = () => { if (tok !== this._fillTok) return; B.forEach((b, i) => { const c = o[i], n = txt(c).length; b._k = c ? S.C.indexOf(c) : -1; b.textContent = txt(c); b.title = c ? c.w : ''; b.className = 'spl-chip' + (c && c === S.C[0] ? ' best' : '') + (c && c.k === 'next' ? ' next' : '') + (n > 15 ? ' xxs' : n > 13 ? ' xs' : n > 11 ? ' sm' : ''); }); box.classList.toggle('old', !S); box.classList.remove('fade'); if (S) { clearTimeout(this._idT); box.classList.remove('idle'); } else rest(); };
     if (!diff || !B.some((b) => b.textContent) || box.classList.contains('fade')) return put(); /* mesmas palavras ou vazia antes: nada se mexe, só acende */
     box.classList.add('fade'); setTimeout(put, 150);
   },

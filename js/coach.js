@@ -10,7 +10,7 @@ const AIFiles = {
   async dir() {
     const root = await Drive.ensureFolder(); let e = Drive.entry('aidir'), dir = e && e.id;
     if (dir) { try { const f = await Drive.api('GET', `https://www.googleapis.com/drive/v3/files/${dir}?fields=id,trashed`); if (f.trashed) dir = null; } catch (er) { if (er.status !== 404) throw er; dir = null; } }
-    if (!dir) { dir = (await Drive.folderFor('IA', root, { traco: 'aidir' })).id; await Drive.setEntry('aidir', { id: dir, parent: root }); }
+    if (!dir) { dir = (await Drive.folderFor('IA', root, { traco: 'aidir' }, 'aidir')).id; await Drive.setEntry('aidir', { id: dir, parent: root }); }
     return dir;
   },
   /* grava `text` no arquivo fixo `name` (atualiza o mesmo arquivo; cria só se não existir ou foi apagado) */

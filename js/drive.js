@@ -185,21 +185,38 @@ const Drive = {
   },
   /* v2.32: antes de criar uma pasta, usa a de mesmo nome que já existe naquele lugar (senão um app reinstalado ou restaurado fazia outra
      árvore igual ao lado). Só adota a que não é de outra coisa: nem de outra chave do mapa, nem marcada com outra pasta/nota que existe. */
-  async folderFor(name, parent, props) {
-    const used = new Set(Object.values(Store.driveMap).map((v) => (typeof v === 'string' ? v : v && v.id))), F = props.folderId, N = props.noteId;
-    try {
-      const r = await this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(`name='${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and '${parent}' in parents and trashed=false`)}&fields=files(id,name,appProperties)&orderBy=modifiedTime desc`);
-      const g = (r.files || []).find((f) => { const a = f.appProperties || {}; if (used.has(f.id) || f.name !== name) return false; return N ? a.noteId === N : F ? !a.noteId && (!a.folderId || a.folderId === F || !Store.folders.some((x) => x.id === a.folderId)) : !a.traco || a.traco === props.traco; });
-      if (g) return { id: g.id };
-    } catch (e) { if (e.needAuth || !e.status) throw e; console.warn('procurar pasta', e); }
-    return this.createFolder(name, parent, props);
+  /* v2.45 (relato de 25/12: "duplicações novamente no Drive"; pastas vazias repetidas de 22 e 23/12). Brechas fechadas:
+     • a própria pasta em uso ficava fora da procura (estava em `used`): um 404 passageiro do Google criava outra;
+     • procura que falhou (erro 403/500) criava assim mesmo: agora o envio para e tenta de novo depois;
+     • a pasta da nota só valia com a marca dela, que outro app (o do navegador, com a mesma conta) não enxerga: agora vale pelo nome, se for a única. */
+  async folderFor(name, parent, props, key) {
+    const used = new Set(Object.entries(Store.driveMap).filter(([k]) => k !== key).map(([, v]) => (typeof v === 'string' ? v : v && v.id))), own = key && this.entry(key), F = props.folderId, N = props.noteId, DIR = `mimeType='application/vnd.google-apps.folder'`;
+    const one = N && Object.values(Store.heads).filter((h) => { const n = N && Store.heads[N]; return n && safeName(h.title) === name && (h.folderId || null) === (n.folderId || null); }).length <= 1;
+    const get = (q, f) => this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(${f})&orderBy=modifiedTime desc`);
+    const r = await get(`name='${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and ${DIR} and '${parent}' in parents and trashed=false`, 'id,name,appProperties');
+    const L = (r.files || []).filter((f) => { const a = f.appProperties || {}; if (used.has(f.id) || f.name !== name) return false; if (own && own.id === f.id) return true; return N ? a.noteId === N || (one && !a.traco) : F ? !a.noteId && (!a.folderId || a.folderId === F || !Store.folders.some((x) => x.id === a.folderId)) : !a.traco || a.traco === props.traco; });
+    if (L.length > 1 && !(own && L.some((f) => f.id === own.id))) for (const f of L.slice(0, 6)) f.n = ((await get(`'${f.id}' in parents and trashed=false`, 'id')).files || []).length; /* repetidas: vale a que tem coisas dentro */
+    const g = (own && L.find((f) => f.id === own.id)) || L.sort((a, b) => (b.n || 0) - (a.n || 0))[0];
+    return g ? { id: g.id } : this.createFolder(name, parent, props);
+  },
+  /* v2.45: um dono só para o backup. Dois apps com a mesma conta (o Traço Nativo e o antigo, instalado pelo navegador) tinham cada um o seu mapa de pastas e
+     mexiam na mesma árvore; o antigo manda em segundo plano mesmo sem ser aberto. O app ABERTO que envia assina a pasta raiz (properties, visíveis a todos os
+     apps do projeto); em SEGUNDO PLANO só envia quem assinou por último. */
+  async inst() { let id = await DB.get('meta', 'driveInst'); if (!id) { id = uid() + uid(); await DB.put('meta', id, 'driveInst'); } return id; },
+  who() { const u = (typeof navigator !== 'undefined' && navigator.userAgent) || '', m = (u.match(/Android [^;]*; ([^;)]+?)(?: Build|\))/) || [])[1]; return (/TracoNativo/.test(u) ? 'Traço Nativo' : /Edg\//.test(u) ? 'Edge' : /Chrome\//.test(u) ? 'Chrome' : 'Navegador') + (/Android/.test(u) ? ' no Android' : /Windows/.test(u) ? ' no Windows' : /Mac OS/.test(u) ? ' no Mac' : '') + (m && m !== 'K' ? ` (${m})` : ''); },
+  async mine(sw) {
+    const root = await this.ensureFolder(), me = await this.inst(), U = `https://www.googleapis.com/drive/v3/files/${root}`, p = (await this.api('GET', U + '?fields=properties')).properties || {}, t = +p.tracoEm || 0;
+    if (p.tracoDono === me) { if (!sw && Date.now() - t > 6 * 3600e3) await this.api('PATCH', U + '?fields=id', { body: JSON.stringify({ properties: { tracoEm: String(Date.now()) } }), headers: { 'Content-Type': 'application/json' } }); return true; }
+    if (sw) return !p.tracoDono;
+    await this.api('PATCH', U + '?fields=id', { body: JSON.stringify({ properties: { tracoDono: me, tracoEm: String(Date.now()), tracoApp: this.who().slice(0, 60) } }), headers: { 'Content-Type': 'application/json' } });
+    if (p.tracoDono) { this.cfg.other = { n: p.tracoApp || 'outro app', t }; Store.saveSettings(); } return true;
   },
   entry(key) { const v = Store.driveMap[key]; return !v ? null : typeof v === 'string' ? { id: v } : v; },
   async setEntry(key, v) { Store.driveMap[key] = v; await Store.saveDriveMap(); },
   async ensureDataFolder() { // arquivos internos (imagens, PDFs originais, índice) ficam fora da vista
     const root = await this.ensureFolder(), e = this.entry('data');
     if (e) { try { const f = await this.api('GET', `https://www.googleapis.com/drive/v3/files/${e.id}?fields=id,trashed`); if (!f.trashed) return e.id; } catch (er) { if (er.status !== 404) throw er; } }
-    const f = await this.folderFor('_arquivos do app (não mexer)', root, { traco: 'data' });
+    const f = await this.folderFor('_arquivos do app (não mexer)', root, { traco: 'data' }, 'data');
     await this.setEntry('data', { id: f.id, parent: root }); return f.id;
   },
   async ensureNoteFolder(folderId, depth = 0) { // Traço Notas › pasta › subpasta…
@@ -219,7 +236,7 @@ const Drive = {
         }
       } catch (er) { if (er.status !== 404) throw er; }
     }
-    const nf = await this.folderFor(name, parent, { traco: 'folder', folderId });
+    const nf = await this.folderFor(name, parent, { traco: 'folder', folderId }, key);
     await this.setEntry(key, { id: nf.id, parent, name, checked: Date.now() }); return nf.id;
   },
   async ensureNoteDir(note) { // Traço Notas › pasta › título da nota (pasta) › arquivos
@@ -236,7 +253,7 @@ const Drive = {
         }
       } catch (er) { if (er.status !== 404) throw er; }
     }
-    const f = await this.folderFor(name, parent, { traco: 'notedir', noteId: note.id });
+    const f = await this.folderFor(name, parent, { traco: 'notedir', noteId: note.id }, key);
     await this.setEntry(key, { id: f.id, parent, name }); return f.id;
   },
   /* cria ou atualiza um arquivo; renomeia e move de pasta quando preciso */
@@ -349,7 +366,7 @@ const Drive = {
     const job = async () => {
       const root = await this.ensureFolder(); let e = this.entry('bugs'), dir = e && e.id;
       if (dir) { try { const f = await this.api('GET', `https://www.googleapis.com/drive/v3/files/${dir}?fields=id,trashed`); if (f.trashed) dir = null; } catch (er) { if (er.status !== 404) throw er; dir = null; } }
-      if (!dir) { dir = (await this.folderFor('Relatórios de problema', root, { traco: 'bugs' })).id; await this.setEntry('bugs', { id: dir, parent: root }); }
+      if (!dir) { dir = (await this.folderFor('Relatórios de problema', root, { traco: 'bugs' }, 'bugs')).id; await this.setEntry('bugs', { id: dir, parent: root }); }
       const create = (name, mime, data) => { const b = 'traco' + uid(), body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [dir], mimeType: mime, appProperties: { traco: 'bug', bugId: rep.id } })}\r\n--${b}\r\nContent-Type: ${mime}\r\n\r\n`, data, `\r\n--${b}--`]); return this.api('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { body, headers: { 'Content-Type': 'multipart/related; boundary=' + b } }); };
       const base = BugRec.fname(rep).replace(/\.json$/, ''), had = (await this.api('GET', 'https://www.googleapis.com/drive/v3/files?' + new URLSearchParams({ q: `appProperties has { key='bugId' and value='${rep.id}' } and trashed=false`, fields: 'files(id,name)' }))).files || [], old = (n) => had.find((x) => x.name === n);
       const f = old(base + '.json') || await create(base + '.json', 'application/json', JSON.stringify(rep, null, 1));
@@ -396,6 +413,7 @@ const Drive = {
     if (!manual && !background && this.userBusy()) { this.setStatus('pending', 'esperando você parar de escrever'); this.later(); return; }
     this.running = true; this.pg = null; this.setStatus('busy');
     try {
+      if (!(await this.mine(sw))) { this.running = false; this.setStatus('ok'); return; } /* v2.45: segundo plano de um app que não é o que está em uso */
       await this.migrateLayout();
       const d = Store.dirty; d.pdfs = d.pdfs || {}; d.folders = d.folders || {};
       // progresso: conta tudo o que vai subir e avança a cada item

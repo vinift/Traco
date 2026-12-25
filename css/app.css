@@ -1581,7 +1581,8 @@ html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-t
 .spl-grip{flex:none;width:calc(24px * var(--sk,1));height:calc(34px * var(--sk,1));background:radial-gradient(circle,currentColor calc(1.5px * var(--sk,1)),transparent calc(1.9px * var(--sk,1))) center/calc(6px * var(--sk,1)) calc(6px * var(--sk,1));opacity:.4;-webkit-mask:linear-gradient(#000,#000) center/calc(12px * var(--sk,1)) calc(18px * var(--sk,1)) no-repeat;mask:linear-gradient(#000,#000) center/calc(12px * var(--sk,1)) calc(18px * var(--sk,1)) no-repeat;cursor:grab}
 .spl-chip{flex:none;width:calc(112px * var(--sk,1));height:calc(36px * var(--sk,1));border:0;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:calc(15px * var(--sk,1));font-weight:500;padding:0 calc(8px * var(--sk,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .25s ease,background-color .25s ease,color .25s ease,transform .12s ease}
 .spl-chip.sm{font-size:calc(13px * var(--sk,1))}
-.spl-chip.xs{font-size:calc(11.5px * var(--sk,1));padding:0 calc(4px * var(--sk,1))}
+.spl-chip.xs{font-size:calc(11.5px * var(--sk,1));padding:0 calc(3px * var(--sk,1))}
+.spl-chip.xxs{font-size:calc(10px * var(--sk,1));padding:0 2px;letter-spacing:-.15px}
 .spl-chip.next:not(.best){color:color-mix(in srgb,var(--sh) 80%,var(--sf))}
 .spl-chip.best{background:var(--sh);color:var(--sht);font-weight:650}
 .spl-strip[data-st=suave] .spl-chip.best{background:color-mix(in srgb,var(--sh) 20%,transparent);color:color-mix(in srgb,var(--sh) 72%,var(--sf))}

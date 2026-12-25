@@ -1,6 +1,6 @@
 ---
 paths:
-  - "js/{editor,tables,align,bucket,geom,render,navigation,natpage,tiles,native,toolbar,shapeedit,crop,fade,colorpicker,split,beautify,ocr,spell,palmcal,bugreport,richtext,textbox}.js"
+  - "js/{editor,tables,align,bucket,geom,render,navigation,natpage,tiles,native,toolbar,shapeedit,crop,fade,colorpicker,split,beautify,ocr,spell,spellink,palmcal,bugreport,richtext,textbox}.js"
   - "android/**"
 ---
 # Nota (escrita, formas, gestos): decisões dele e cuidados
@@ -11,5 +11,8 @@ paths:
 - **Caixa de texto** (v2.42.0, pedido de 24/12/2026: "mudar o tamanho" e "a caixa sempre de acordo com a escrita"): canto = tamanho da letra, lado = largura, altura sempre a do texto; nunca caixa com sobra ou texto para fora. Com o dedo, 1º toque seleciona e 2º edita (para ajustar sem abrir o teclado). O botão T da seleção abre só a barra; o teclado só vem ao tocar no texto (v2.42.1).
 - **Tabela** = formato `tv: 2` (v2.6).
 - **Alinhamento:** o antigo (`snap1`/`setGuides`) saiu de vez (v2.4). Com a caneta e com o 2º dedo, mover é sempre livre (v0.25; confirmado em 23/12/2026: a caneta não alinha). Escrita à mão não gruda em formas, só no meio da página e na célula da tabela (v1.77).
-- `Spell`: não criar método `words`; o estado da barra é `sbar` (`strip` é tirar acento).
+- **Corretor da escrita** (v2.45.0, escolhas de 25/12/2026): na dúvida NÃO marca (só erro claro); "Ignorar" vale para a nota inteira, não para sempre; nunca marca nome próprio (maiúscula no meio da frase) nem termo técnico/estrangeiro; confere ao mudar de linha ou depois de 3 s sem escrever; fórmula de lógica e conjuntos fica fora. Ele não escolheu tirar abreviações nem palavras curtas.
+- **Barra de sugestões** solta, onde ele deixar, com tema e cores nas Configurações (v2.45.0; dentro da barra de espessuras "ficou ruim"). Não pode piscar: largura fixa, a caneta só apaga as palavras.
+- **Corretor e sugestões** são dois botões na barra lateral, numa cápsula que ocupa 1,5 botão. Janelinha de segurar só abre ao soltar (`UI.holdBtn`).
+- `Spell`: não criar método `words`; o estado da barra é `sbar` (`strip` é tirar acento). Mudou a decisão (`verdict`, `inkOf`, `fit`)? Meça de novo com escrita real antes de publicar.
 - **Geometria em dois lugares:** mudou o traço/modelo na web (`geom.js` `penRadii`/`splinePts`/`buildRadiiPath`/`buildPolyPath`, `render.js` `drawTemplate`, `editor.js` `drawPageSep`) ou a estabilização (`addDrawPoint`/`mapPressure`/`penRadius`)? Mude também no Android (`page/InkLayer.kt`, `ink/StrokeFilter.kt`).

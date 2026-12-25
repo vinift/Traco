@@ -154,6 +154,18 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.45.0
+
+- **O corretor confere os seus traços antes de marcar.** Quase toda ondinha falsa vinha da leitura, que perdia o acento, o ç ou o pingo que você escreveu. Agora o app procura esses sinais na folha e compara as letras em dúvida com a sua "Minha letra". Na dúvida, não marca.
+- **Confere na hora certa:** quando você muda de linha ou fica 3 segundos sem escrever, com a palavra já completa.
+- **Fórmulas de lógica e de conjuntos** (p → q, n(A∪B), ∀x) não são mais tratadas como palavras.
+- **Parênteses, i e j sem pingo e cedilha** são reconhecidos do jeito que você escreve. A "Minha letra" passa a aprender o ç, e a escrita gerada nunca sai sem o pingo.
+- **Dicionário maior:** plurais, femininos e conjugações das palavras menos comuns, termos técnicos, latim e as palavras dos seus PDFs. Nomes próprios no meio da frase não são marcados.
+- **Ignorar vale para a nota inteira.** As listas ficam em Configurações, Leitura da escrita, Palavras aceitas.
+- **Barra de sugestões solta de novo:** arraste para onde quiser. Ela não muda de tamanho, some quase toda quando não há sugestão e a caneta escreve através dela. Em Configurações, Leitura da escrita, Barra de sugestões: fundo, cor de destaque, opacidade e tamanho.
+- **Dois botões na barra lateral,** um para o corretor e outro para as sugestões, no espaço de um e meio. Segurar abre os ajustes só quando você solta, sem tocar no que está em volta.
+- **Pastas repetidas no Drive:** fechadas as situações que criavam pasta igual ao lado da que já existe. As vazias que sobraram saem em Configurações, Backup e dados, Arrumar o Drive.
+
 ## Novidades da v2.44.1
 
 - **Revisão e erros seguem o plano de estudos:** na tela Hoje, Erros, Revisão e Cartões só aparecem nos dias em que estão no plano, com os minutos dele na lista, na barra, no "Faltam" e no cronômetro. A estimativa da v2.44.0, que somava revisão em dia sem revisão, saiu.
