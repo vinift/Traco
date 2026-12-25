@@ -14,7 +14,7 @@ const NatPage = {
     if (typeof Native === 'undefined' || !Native.on || !(Native.info && Native.info.page)) return;
     addEventListener('message', (e) => {
       if (e.data !== 'traco-pg' || !e.ports || !e.ports[0]) return;
-      const had = this.on(); this.port = e.ports[0]; this._scene = ''; this._frames = '';
+      const had = this.on(); this.port = e.ports[0]; this._scene = ''; this._frames = ''; NatInk.resync();
       this.ports = (this.ports || 0) + 1; try { if (typeof BugRec !== 'undefined') BugRec.push('pgport', { n: this.ports, had, nota: !!(typeof Editor !== 'undefined' && Editor.note) }); } catch (_) {}
       /* o canal chegou com a nota já aberta: refaz os blocos no modo nativo. v1.53.1: também quando JÁ estava no modo nativo — o Android
          esvazia a PageView (page.reset) a cada canal novo, e o APK até o 1.0.30 podia mandar um 2º canal na mesma página (onPageFinished de
@@ -313,6 +313,10 @@ const NatInk = {
     for (const [pnum, ids] of by) { const a = new Int32Array(4 + ids.length); a[0] = pnum; a[1] = ids.length; a[2] = (++this.seq) << 8; a[3] = 21; a.set(ids, 4); try { NatPage.port.postMessage(a.buffer); } catch (_) {} for (const id of ids) this.spr.delete(id); }
   },
   /* a tela nativa já mostra tudo o que foi mandado? (a tinta ao vivo só sai depois disso) */
+  /* v2.47 (vídeo de 25/12: a forma aparecia partida em blocos ao soltar um ponto): o Android guarda o último número aplicado enquanto o app
+     está aberto, mas a página recarregada (Verificar atualização, queda do WebView) recomeçava do 0. "Já aplicou o meu número?" dava sempre
+     sim, a camada de cima saía no mesmo quadro e os blocos trocavam à vista. A contagem continua de onde o Android está (5º campo do pgStat). */
+  resync() { const st = NatPage.stat(), a = st ? parseInt(String(st.escrita || '').split('|')[4], 10) : NaN; if (a > this.seq) this.seq = a; },
   ready() { if (this.pend) return false; try { return !!TracoNative.pgInkReady(this.seq); } catch (_) { return true; } },
 };
 (function () { const c0 = NatPage.clear; NatPage.clear = function (...a) { NatInk.forget(); return c0.apply(this, a); }; })();

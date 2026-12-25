@@ -386,7 +386,8 @@ Object.assign(Editor, {
     const page = this.pageById(this.sel.pageId), att = (a && a.attached) || new Set();
     /* v2.28.3 (relato de 19/12: rastro/fantasma ao mover a seleção numa nota comum): na escrita nativa (NatInk) o Android recebe a página
        nova depois; a camada de cima continua cobrindo a página (já com os itens no lugar novo) até ele confirmar (draw, _mvHold, máx. 0,9 s) */
-    if (this.natInkPage && this.natInkPage(page)) this._mvHold = { pids: new Set([page.id]), t: performance.now() };
+    /* v2.47: vale também na tela infinita e na página com PDF, em que os blocos da página web vão um a um para o Android */
+    if (typeof NatPage !== 'undefined' && NatPage.on()) this._mvHold = { pids: new Set([page.id]), t: performance.now() };
     const apply = (e) => (t.node ? { ...t.node, id: e.id } : t.rot != null ? rotateEl(txAuto(e), t.rot, t.cx, t.cy) : transformEl(e, t));
     /* v0.58: ao MOVER, se o centro do que foi movido cai em outra página, os itens passam para ela (coordenadas convertidas; um passo do desfazer) */
     const moved = [...this.selElements(), ...(!t.free ? page.elements.filter((x) => att.has(x.id)) : [])], plain = a && a.kind === 'move' && !t.node && t.rot == null && t.sx === 1 && t.sy === 1 && this.note.mode !== 'infinite';

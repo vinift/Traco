@@ -103,7 +103,7 @@ const Conf = {
       ] },
       { k: 'fit', n: 'Formas e alinhamento', s: () => `${S.shapeHold !== false ? 'Formas ao segurar' : 'Sem formas'}, ${SNAPS.filter((k) => (k === 'alignGrid' ? !!S[k] : S[k] !== false)).length} de ${SNAPS.length} guias`, o: [
         B('shapeHold', 'Formas ao segurar', 'Segurar a caneta parada no fim do traço vira reta, círculo ou seta', true),
-        B('shapeConnect', 'Ligar as formas', 'Pontas e colchetes se conectam às formas vizinhas', true),
+        B('shapeConnect', 'Ligar as formas', 'Retas, pontas e colchetes se ajustam às linhas e formas vizinhas', true),
         B('snapObjects', 'Alinhar com outros objetos', 'Guias nas bordas e centros do que está na tela', true),
         B('snapPage', 'Alinhar com a página', 'Bordas e meio da folha', true),
         B('alignGap', 'Espaço igual', 'Gruda quando o espaço entre os itens fica igual', true),
@@ -112,7 +112,7 @@ const Conf = {
         B('snapTable', 'Escrita nas tabelas', 'A escrita movida centraliza na célula e assenta na linha', true),
         B('alignGrid', 'Grudar na pauta', 'Usa as linhas do modelo da página', false),
         B('snapAngle', 'Ângulo ao girar', 'Gruda a cada 15 graus', true), B('snapRatio', 'Proporção ao redimensionar', 'Gruda em 1:1 ou na proporção original', true),
-        B('angleSnap', 'Retas da caneta', 'Linhas retas grudam a cada 15 graus', true), B('vertexSnap', 'Pontos das formas', 'O vértice gruda quando o lado fica reto ou a 45 graus. Um segundo dedo na tela solta', true),
+        B('angleSnap', 'Retas da caneta', 'Qualquer ângulo, com preferência por 0, 30, 45, 60 e 90 graus', true), B('vertexSnap', 'Pontos das formas', 'O vértice gruda quando o lado fica reto ou a 45 graus. Um segundo dedo na tela solta', true),
       ] },
       { k: 'btn', n: 'Botões da caneta', s: () => { const n = Object.keys(S.penMap).length; return (n ? `${n} ${n > 1 ? 'botões configurados' : 'botão configurado'}` : 'Nenhum botão configurado') + (penDoubleAction() === 'none' ? '' : ', toque duplo ligado'); }, o: [
         { k: 'dbl', n: 'Toque duplo com a ponta', d: 'Dois toques rápidos no mesmo lugar, sem deixar marca', t: 'sel', o: PEN_DOUBLE_ACTIONS, def: 'lassoToggle', get: penDoubleAction, set: (v) => { S.penDouble = v; save(); } },

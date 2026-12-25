@@ -140,7 +140,10 @@ Object.assign(Editor, {
   moveVNode(p) {
     const a = this.action; if (!a.el0) this.startVNode(a);
     const w = this.toWorld(p.x, p.y), l = this.local(this.pageIdx(a.pg), w.x, w.y);
-    const n = moveShapeNode(a.el0, a.node, l, a.l0, this.cam.z, Store.settings.vertexSnap !== false && !a.noSnap, !!a.noSnap);
+    const e0 = a.el0, snap = Store.settings.vertexSnap !== false && !a.noSnap; let n;
+    if (snap && (e0.kind === 'line' || e0.kind === 'arrow')) { /* v2.47: a ponta de uma linha pronta usa o mesmo ímã de quem está sendo desenhada */
+      const p1 = a.node.k === 'p1', o = p1 ? [e0.x2, e0.y2] : [e0.x1, e0.y1]; if (!a.ls) { a.ls = LineSnap.prep(this, this.pageIdx(a.pg), { skip: e0.id }); a.ls.on = true; } const t = LineSnap.tip(a.ls, o[0], o[1], l.x, l.y); n = p1 ? { ...e0, x1: r2(t.x2), y1: r2(t.y2) } : { ...e0, x2: r2(t.x2), y2: r2(t.y2) };
+    } else n = moveShapeNode(e0, a.node, l, a.l0, this.cam.z, snap, !!a.noSnap);
     this.selTf = { ox: 0, oy: 0, sx: 1, sy: 1, dx: 0, dy: 0, free: true, node: n }; this.requestRender();
   },
   drawVEdit(box) {

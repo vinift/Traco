@@ -298,9 +298,10 @@ const Editor = {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (dom) {
       skipPages = new Set(); if (skip.size) for (const p of note.pages) if (p.elements.some((e) => skip.has(e.id))) skipPages.add(p.id);
-      const mh = this._mvHold; if (mh && (this.action || now - mh.t > 900)) this._mvHold = null; else if (mh) for (const id of mh.pids) skipPages.add(id); /* v2.28.3: seleção solta, Android ainda sem a página nova */
+      const mh = this._mvHold; if (mh && ((this.action && this.action.kind === 'draw') || now - mh.t > 1500)) this._mvHold = null; else if (mh) for (const id of mh.pids) skipPages.add(id); /* v2.28.3: seleção solta, Android ainda sem a página nova */
       allDone = this.drawDom(vis, st, skipPages);
-      if (mh && this._mvHold && allDone) { this._mvHold = null; this.requestRender(); } else if (this._mvHold) setTimeout(() => this.requestRender(), 30);
+      /* a camada de cima só sai quando os blocos novos estão NA TELA do Android (fence), não só enviados */
+      if (mh && this._mvHold && allDone) { if (!mh.f) { mh.f = 1; const go = () => { if (this._mvHold === mh) { this._mvHold = null; this.requestRender(); } }; if (typeof NatPage !== 'undefined' && NatPage.on()) NatPage.fence().then(go, go); else requestAnimationFrame(go); } } else if (this._mvHold && !this._mvHold.f) setTimeout(() => this.requestRender(), 30);
       const needOv = skipPages.size || this.sel || this.msel || this.flash || this.guides || pv || this._tg || (typeof Spell !== 'undefined' && Spell.need()); /* v2.15: ondinha do corretor / completar palavra */
       this._wantMain = !!(needOv || this.crop || this.textEl || this.action); if (this._wantMain) this.mainOn(); /* v0.58.3: a liberação é agendada no fim do draw */
       if (needOv || this._ovDirty) ctx.clearRect(0, 0, this.cMain.width, this.cMain.height);
@@ -800,8 +801,8 @@ const Editor = {
     if (base.tool === 'highlighter' && Store.settings.hlSnapPdf !== false) { const pg = this.note.pages[pi]; if (pg && pg.pdf) PdfText.prefetch(pg.pdf); } // lê o texto do PDF enquanto você passa o marca-texto
     const S0 = Store.settings;
     if (((base.tool === 'pen' && S0.straightAlways) || (base.tool === 'highlighter' && S0.hlStraight)) && !a.snap) { // sempre linhas retas
-      const q = a.pts; a.straight = true;
-      a.shape = { id: uid(), type: 'shape', kind: 'line', x1: q[0], y1: q[1], x2: q[0], y2: q[1], color: a.color, width: a.width, fill: null, dash: a.dash };
+      const q = a.pts; a.straight = true; a.ls = LineSnap.prep(this, pi, { only: a.tool === 'highlighter' }); const [x0, y0] = LineSnap.start(a.ls, q[0], q[1]); a.sx = x0; a.sy = y0;
+      a.shape = { id: uid(), type: 'shape', kind: 'line', x1: x0, y1: y0, x2: x0, y2: y0, color: a.color, width: a.width, fill: null, dash: a.dash };
     }
     if (a.tool === 'pen' && e.pointerType === 'pen' && a.inc && !a.fade && !a.snap && !a.straight && Native.inkOk()) { if (this.pxSnap) this.pxSnap(pi); a.nat = Native.inkGo(this, a); } /* v1.0: app nativo — a tinta ao vivo é desenhada pelo Android */
     this.drawLiveStroke();
@@ -843,7 +844,7 @@ const Editor = {
       const n = a.pts.length; r = { kind: 'line', x1: a.pts[0], y1: a.pts[1], x2: a.pts[n - 3], y2: a.pts[n - 2] };
     }
     if (!r) return;
-    if (r.kind === 'line') [r.x2, r.y2] = snapAngle(r.x1, r.y1, r.x2, r.y2);
+    if (r.kind === 'line') { a.ls = LineSnap.prep(this, a.pi, { only: a.tool === 'highlighter' }); [a.sx, a.sy] = LineSnap.start(a.ls, r.x1, r.y1); Object.assign(r, LineSnap.tip(a.ls, a.sx, a.sy, r.x2, r.y2)); } /* v2.47: ímã das retas (linesnap.js) */
     a.shape = { id: uid(), type: 'shape', color: a.color, width: a.width /* v0.31.1: sempre a espessura selecionada (antes 0,9×) */, fill: null, dash: a.dash, ...r };
     a.shapeAnchor = r.kind === 'line' ? null : { x1: r.x1, y1: r.y1 };
     if (a.shape.bk) { /* v0.31: colchete parecido com o último e ponto de partida para seguir a caneta sem entortar */
@@ -860,7 +861,7 @@ const Editor = {
   },
   /* v0.31: conectar a forma do "segurar" às formas da página (connectShape em geom.js; desliga em S.shapeConnect) */
   connectHeld() {
-    const a = this.action; if (!a || !a.shape || a.tool === 'highlighter' || Store.settings.shapeConnect === false) return;
+    const a = this.action; if (!a || !a.shape || a.tool === 'highlighter' || a.shape.kind === 'line' /* a reta tem o ímã dela */ || Store.settings.shapeConnect === false) return;
     const page = this.note.pages[a.pi]; if (!page) return;
     let sh = connectShape(a.shape, page.elements, this.cam.z);
     if (sh._srcStyle) { /* v0.34.1: conectou noutro colchete → fica com o MESMO formato dele (ponta e curva), uma vez; depois a ponta ainda segue a caneta */
@@ -893,13 +894,13 @@ const Editor = {
       const B = a.polyBase, k = clamp(Math.hypot(l.x - B.cx, l.y - B.cy) / B.d, 0.2, 6);
       a.shape = { ...s, pts: B.pts.map((v, i) => r2(i % 2 ? B.cy + (v - B.cy) * k : B.cx + (v - B.cx) * k)) }; return;
     }
-    let x2 = l.x, y2 = l.y; if (s.kind === 'line') [x2, y2] = snapAngle(s.x1, s.y1, x2, y2);
-    else { const w = Math.abs(x2 - s.x1), h = Math.abs(y2 - s.y1); if (w && h && Math.abs(w - h) / Math.max(w, h) < 0.1 && (s.kind === 'rect' || s.kind === 'ellipse' || s.kind === 'diamond')) { const m = Math.max(w, h); x2 = s.x1 + Math.sign(x2 - s.x1) * m; y2 = s.y1 + Math.sign(y2 - s.y1) * m; } }
+    let x2 = l.x, y2 = l.y; if (s.kind === 'line') { if (!a.ls) { a.ls = LineSnap.prep(this, a.pi, { only: a.tool === 'highlighter' }); a.sx = s.x1; a.sy = s.y1; } a.shape = { ...s, ...LineSnap.tip(a.ls, a.sx, a.sy, x2, y2) }; return; }
+    { const w = Math.abs(x2 - s.x1), h = Math.abs(y2 - s.y1); if (w && h && Math.abs(w - h) / Math.max(w, h) < 0.1 && (s.kind === 'rect' || s.kind === 'ellipse' || s.kind === 'diamond')) { const m = Math.max(w, h); x2 = s.x1 + Math.sign(x2 - s.x1) * m; y2 = s.y1 + Math.sign(y2 - s.y1) * m; } }
     a.shape = { ...s, x2, y2 };
   },
   drawLiveStroke() {
     this.liveOn(); const a = this.action, c = this.lctx;
-    if (a.shape) { this.clearLive(); this.pageTf(c, a.pi); drawElement(c, a.tool === 'highlighter' ? this.hlLine(a) : (a.fade ? { ...a.shape, fade: { c: a.fade.c, p: a.fade.p, o: a.fade.o } } : a.shape)); return; }
+    if (a.shape) { this.clearLive(); this.pageTf(c, a.pi); drawElement(c, a.tool === 'highlighter' ? this.hlLine(a) : (a.fade ? { ...a.shape, fade: { c: a.fade.c, p: a.fade.p, o: a.fade.o } } : a.shape)); if (a.ls && a.shape.kind === 'line') LineSnap.draw(c, a.ls, a.shape); return; }
     this.pageTf(c, a.pi);
     if (a.fade) { this.clearLive(); this.pageTf(c, a.pi); drawElement(c, { type: 'stroke', tool: 'pen', pen: a.pen, nib: a.nib, color: a.color, width: a.width, dash: a.dash !== 'solid' ? a.dash : undefined, pts: a.pts, fade: a.fade }); return; } /* v0.38: degradê */
     if (a.tool === 'pen' && a.dash !== 'solid') {
@@ -1206,14 +1207,14 @@ const Editor = {
   },
   moveShape(w) {
     const a = this.action, l = this.local(a.pi, w.x, w.y); let { x, y } = l; const e = a.el;
-    if (e.kind === 'line' || e.kind === 'arrow') [x, y] = snapAngle(e.x1, e.y1, x, y);
+    const ln = e.kind === 'line' || e.kind === 'arrow'; if (ln) { if (!a.ls) { a.ls = LineSnap.prep(this, a.pi); [a.sx, a.sy] = LineSnap.start(a.ls, e.x1, e.y1); } a.el = { ...e, ...LineSnap.tip(a.ls, a.sx, a.sy, x, y) }; }
     else if (Store.settings.angleSnap !== false) { // quase quadrado/círculo/equilátero → exato, preso no canto inicial
       const w = Math.abs(x - e.x1), h = Math.abs(y - e.y1), sx = Math.sign(x - e.x1) || 1, sy = Math.sign(y - e.y1) || 1;
       if (e.kind === 'triangle') { const eq = w * 0.866; if (w && Math.abs(h - eq) / eq < 0.1) y = e.y1 + sy * eq; }
       else if (w && h && Math.abs(w - h) / Math.max(w, h) < 0.1) { const m = Math.max(w, h); x = e.x1 + sx * m; y = e.y1 + sy * m; }
     }
-    a.el = { ...e, x2: x, y2: y };
-    this.liveOn(); this.clearLive(); this.pageTf(this.lctx, a.pi); drawElement(this.lctx, a.el);
+    if (!ln) a.el = { ...e, x2: x, y2: y };
+    this.liveOn(); this.clearLive(); this.pageTf(this.lctx, a.pi); drawElement(this.lctx, a.el); if (ln) LineSnap.draw(this.lctx, a.ls, a.el);
   },
   endShape(a) {
     this.clearLive(); const e = a.el;

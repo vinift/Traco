@@ -283,7 +283,7 @@ Object.assign(Editor, {
       const pc = this.pageCache(page); this.attachPreview(page, pc); this.keepVisible(pc, page, o, vis);
       if (this.hiQ() && !inf && (!pc.preview || pc.preview.stale) && (lvl == null || this.gesture || this._inertia)) needPrev.push([page, pc]); // só na qualidade alta: criar miniatura no meio do gesto aloca memória
       const f = this._frDivs.get(page.id); if (f) f.classList.toggle('direct', skipPages.has(page.id));
-      if (skipPages.has(page.id)) return; // esta página está sendo desenhada direto na camada de cima
+      if (skipPages.has(page.id) && !(this._mvHold && this._mvHold.pids.has(page.id) && !this.selTf)) return; // esta página está sendo desenhada direto na camada de cima (v2.47: segurada depois de soltar = os blocos são refeitos por baixo dela)
       if (lvl == null) { allDone = false; fbNeeded = true; return; }
       const lv = pc.levels.get(lvl) || (pc.levels.set(lvl, new Map()), pc.levels.get(lvl));
       const x0 = Math.max(inf ? -Infinity : 0, vis.x - o.x), y0 = Math.max(inf ? -Infinity : 0, vis.y - o.y), x1 = Math.min(inf ? Infinity : page.w, vis.x - o.x + vis.w), y1 = Math.min(inf ? Infinity : page.h, vis.y - o.y + vis.h);

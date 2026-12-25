@@ -67,7 +67,7 @@ O Client Secret é opcional, mas recomendado. Sem ele, o Google pede para recone
 | Espessura e cor | Na segunda barra, espessuras (com o número) e cores ficam lado a lado. Tocar numa espessura muda só a espessura; numa cor, só a cor. **Arraste** para cima ou para baixo para reordenar. **+** salva a atual; segure um item parado para mostrar o × e remover |
 | Grupos de predefinições | Botão com o nome do grupo no topo da segunda barra: troque de grupo, crie um grupo por matéria ou defina o padrão da pasta. Na biblioteca: menu da pasta → Grupo de predefinições |
 | Tipo de linha | Ícone de curva na segunda barra (caneta e formas): sólida, pontilhada, traço longo/curto, ponto e traço, mistos |
-| Linhas retas | Segure a caneta parada no fim do traço, ou ligue "Sempre fazer linhas retas" no painel da caneta. Linhas grudam a cada 15° (0°, 15°, 30°, 45°…). O marca-texto tem as mesmas opções no painel dele |
+| Linhas retas | Segure a caneta parada no fim do traço, ou ligue "Sempre fazer linhas retas" no painel da caneta. A reta aceita qualquer ângulo, com preferência por 0°, 30°, 45°, 60° e 90°, e se ajusta às linhas vizinhas (ponta, paralela, perpendicular). O marca-texto tem as mesmas opções no painel dele |
 | Ajustes da ferramenta | Toque de novo na ferramenta ativa (ou no ícone de ajustes): espessura com − / + de 0,5, pressão, estabilização e mais |
 | Rabiscar para apagar | Com a caneta, rabisque em vai-e-volta sobre o que quer apagar: tudo dentro da área some |
 | Selecionar | Laço: contorne os itens ou toque em um. Arraste para mover, bolinha do canto para redimensionar e alça de cima para girar, com a caneta ou com o dedo |
@@ -153,6 +153,13 @@ Em **Configurações → Ferramentas próprias**, você cria ferramentas em Java
 Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet baixa a nova versão na próxima vez que o app for aberto com internet. Suas notas não são afetadas.
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
+
+## Novidades da v2.47.0
+
+- **Linhas retas em qualquer ângulo.** Antes a reta sempre pulava para o múltiplo de 15° mais próximo. Agora ela segue a caneta e só é puxada de leve perto dos ângulos comuns (0°, 90° e 45° com mais força; 30° e 60° com menos). Continuou girando, ela solta.
+- **A reta se ajusta às linhas já feitas:** gruda na ponta de outra linha, para em cima dela, fica paralela ou perpendicular e começa ou termina junto com a de cima. A linha usada como referência acende e um tracejado mostra o alinhamento.
+- Vale para a reta de segurar a caneta, "Sempre fazer linhas retas", linha e seta da ferramenta de formas e a ponta de uma linha pronta. O marca-texto segue só os ângulos.
+- **A forma não pisca mais ao soltar um ponto ou uma aresta.** Acontecia depois de "Verificar atualização": por um instante ela aparecia em pedaços, uma parte nova e outra antiga.
 
 ## Novidades da v2.46.0
 

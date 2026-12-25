@@ -775,13 +775,6 @@ function rotateEl(e, ang, cx, cy) {
   }
   return n;
 }
-/* Alinha linhas a 0°, 45°, 90°… quando estão perto desses ângulos */
-function snapAngle(x1, y1, x2, y2, tolDeg = 8) { // linhas retas grudam a cada 15° (0°, 15°, 30°, 45°…)
-  if (Store.settings.angleSnap === false) return [x2, y2];
-  const ang = Math.atan2(y2 - y1, x2 - x1), step = Math.PI / 12, sn = Math.round(ang / step) * step;
-  if (Math.abs(ang - sn) > tolDeg * Math.PI / 180) return [x2, y2];
-  const L = Math.hypot(x2 - x1, y2 - y1); return [x1 + L * Math.cos(sn), y1 + L * Math.sin(sn)];
-}
 /* Tipos de linha */
 const LINE_TYPES = [['solid', 'Sólida'], ['dot', 'Pontilhada'], ['long', 'Traço longo'], ['short', 'Traço curto'], ['dashdot', 'Ponto e traço'], ['mixed', 'Traços mistos']];
 function dashPattern(dash, w) {

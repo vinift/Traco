@@ -575,19 +575,19 @@ const UI = {
     if (t === 'highlighter') p.append(...this.sliderRows('Opacidade', st.opacity ?? 0.4, 0.1, 0.9, 0.05, (v) => Math.round(v * 100) + '%', (v) => { st.opacity = v; this.save(); upd(); }, false));
     if (t === 'pen') {
       p.append(this.switchRow('Pressione e segure para desenhar forma', 'Desenhe e segure a caneta parada no fim', S.shapeHold, (v) => { S.shapeHold = v; this.save(); }));
-      p.append(this.switchRow('Conectar formas', 'A forma gruda nas pontas das outras e o colchete fica na mesma reta vertical do vizinho', S.shapeConnect !== false, (v) => { S.shapeConnect = v; this.save(); }));
+      p.append(this.switchRow('Conectar formas', 'Retas e formas se ajustam às vizinhas: pontas, paralelas e colchete na mesma vertical', S.shapeConnect !== false, (v) => { S.shapeConnect = v; this.save(); }));
       p.append(this.switchRow('Sempre fazer linhas retas', 'Cada traço vira uma linha reta do início ao fim', S.straightAlways, (v) => { S.straightAlways = v; this.save(); }));
-      p.append(this.switchRow('Alinhar linhas a cada 15°', 'Linhas retas grudam em 0°, 15°, 30°, 45°… (horizontal, vertical e diagonais)', S.angleSnap !== false, (v) => { S.angleSnap = v; this.save(); }));
+      p.append(this.switchRow('Preferir os ângulos comuns', 'A reta aceita qualquer ângulo e é puxada por 0°, 30°, 45°, 60° e 90°', S.angleSnap !== false, (v) => { S.angleSnap = v; this.save(); }));
       p.append(this.switchRow('Rabiscar para apagar', 'Rabisque em vai-e-volta por cima do que quer apagar', S.scribbleErase, (v) => { S.scribbleErase = v; this.save(); }));
       p.append(...this.sliderRows('Sensibilidade à pressão', S.pressureSens ?? 0.6, 0, 1, 0.05, (v) => (v === 0 ? 'Sem' : Math.round(v * 100) + '%'), (v) => { S.pressureSens = v; S.pressure = v > 0; this.save(); upd(); }, false));
     }
-    if (t === 'shape') p.append(this.switchRow('Alinhar linhas a cada 15°', null, S.angleSnap !== false, (v) => { S.angleSnap = v; this.save(); }));
+    if (t === 'shape') p.append(this.switchRow('Preferir os ângulos comuns', 'Linha e seta aceitam qualquer ângulo e são puxadas por 0°, 30°, 45°, 60° e 90°', S.angleSnap !== false, (v) => { S.angleSnap = v; this.save(); }));
     if (t === 'highlighter') {
       p.append(this.switchRow('Segure para ficar reto', 'Segure a caneta parada no fim do traço', S.hlHold !== false, (v) => { S.hlHold = v; this.save(); }));
       p.append(this.switchRow('Sempre reto', 'Cada traço vira uma faixa reta do início ao fim', S.hlStraight, (v) => { S.hlStraight = v; this.save(); }));
       p.append(this.switchRow('Grudar no texto do PDF', 'Em páginas de PDF, a marcação fica reta e na altura exata da linha', S.hlSnapPdf !== false, (v) => { S.hlSnapPdf = v; this.save(); }));
       p.append(this.switchRow('Grudar na escrita', 'Sobre a sua letra (caneta), a marcação fica reta e na altura das palavras', S.hlSnapInk !== false, (v) => { S.hlSnapInk = v; this.save(); }));
-      p.append(this.switchRow('Alinhar a cada 15°', 'Faixas retas grudam em 0°, 15°, 30°, 45°…', S.angleSnap !== false, (v) => { S.angleSnap = v; this.save(); }));
+      p.append(this.switchRow('Preferir os ângulos comuns', 'A faixa aceita qualquer ângulo e é puxada por 0°, 30°, 45°, 60° e 90°', S.angleSnap !== false, (v) => { S.angleSnap = v; this.save(); }));
     }
     if (t === 'pen') { const pt = st.type || 'ball', nm = (PEN_TYPES.find((x) => x[0] === pt) || [, 'caneta'])[1];
       p.append(...this.sliderRows('Estabilização · ' + nm, stabLevel('pen', pt), 0, STAB_MAX, 1, (v) => (v === 0 ? 'Desligada' : v > 10 ? v + ' · forte' : String(v)), (v) => { S.stabPen = { ...(S.stabPen || {}), [pt]: v }; this.save(); }, false)); }

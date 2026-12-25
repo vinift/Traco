@@ -1,6 +1,6 @@
 ---
 paths:
-  - "js/{editor,tables,align,bucket,geom,render,navigation,natpage,tiles,native,toolbar,shapeedit,crop,fade,colorpicker,split,beautify,ocr,spell,spellink,handmodel,palmcal,bugreport,richtext,textbox}.js"
+  - "js/{editor,tables,align,linesnap,bucket,geom,render,navigation,natpage,tiles,native,toolbar,shapeedit,crop,fade,colorpicker,split,beautify,ocr,spell,spellink,handmodel,palmcal,bugreport,richtext,textbox}.js"
   - "android/**"
 ---
 # Nota (escrita, formas, gestos): decisões dele e cuidados
@@ -11,6 +11,8 @@ paths:
 - **Caixa de texto** (v2.42.0, pedido de 24/12/2026: "mudar o tamanho" e "a caixa sempre de acordo com a escrita"): canto = tamanho da letra, lado = largura, altura sempre a do texto; nunca caixa com sobra ou texto para fora. Com o dedo, 1º toque seleciona e 2º edita (para ajustar sem abrir o teclado). O botão T da seleção abre só a barra; o teclado só vem ao tocar no texto (v2.42.1).
 - **Tabela** = formato `tv: 2` (v2.6).
 - **Alinhamento:** o antigo (`snap1`/`setGuides`) saiu de vez (v2.4). Com a caneta e com o 2º dedo, mover é sempre livre (v0.25; confirmado em 23/12/2026: a caneta não alinha). Escrita à mão não gruda em formas, só no meio da página e na célula da tabela (v1.77).
+- **Linhas retas** (v2.47.0, pedido de 25/12/2026): qualquer ângulo é permitido; os comuns (0/90, 45, 30/60) e as outras linhas (ponta, em cima, paralela, perpendicular) só têm preferência, como um alinhamento. Nunca voltar a travar em passos de 15° (`js/linesnap.js`).
+- **Escrita nativa:** a camada de cima só pode sair depois que o Android confirma (`_mvHold`, `NatInk.ready`). O número dele (`applied`) sobrevive à recarga da página: por isso o `NatInk.resync`.
 - **Corretor da escrita** (v2.45.0, escolhas de 25/12/2026): na dúvida NÃO marca (só erro claro); "Ignorar" vale para a nota inteira, não para sempre; nunca marca nome próprio (maiúscula no meio da frase) nem termo técnico/estrangeiro; confere ao mudar de linha ou depois de 3 s sem escrever; fórmula de lógica e conjuntos fica fora. Ele não escolheu tirar abreviações nem palavras curtas.
 - **Barra de sugestões** solta, onde ele deixar, com tema e cores nas Configurações (v2.45.0; dentro da barra de espessuras "ficou ruim"). Não pode piscar: largura fixa, a caneta só apaga as palavras.
 - **Corretor e sugestões** são dois botões na barra lateral, numa cápsula que ocupa 1,5 botão. Janelinha de segurar só abre ao soltar (`UI.holdBtn`).
