@@ -48,7 +48,7 @@ class Bridge(private val a: MainActivity) {
 
     @JavascriptInterface fun info(): String = JSONObject()
         .put("app", "nativo").put("ver", BuildConfigLite.version(a)).put("sdk", Build.VERSION.SDK_INT)
-        .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).put("pgInk", a.pageOk).put("pdfIdx", true).put("rec", true).put("clip", true).toString() /* v2.20: escrita nativa */
+        .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).put("pgInk", a.pageOk).put("pdfIdx", true).put("rec", true).put("lm", 1).put("clip", true).toString() /* v2.20: escrita nativa */
 
     /* v1.88: cor do fundo da abertura (próxima vez que o app abrir) */
     @JavascriptInterface fun bootBg(c: String) { try { val k = Color.parseColor(c); a.getSharedPreferences("traco", android.content.Context.MODE_PRIVATE).edit().putString("bootBg", c).apply()
@@ -130,6 +130,14 @@ class Bridge(private val a: MainActivity) {
     private val inkRec by lazy { io.github.vinift.traco.nativo.ink.InkRec() }
     @JavascriptInterface fun recModel(id: Int, download: Boolean, wifiOnly: Boolean) { a.runOnUiThread { try { inkRec.model(download, wifiOnly) { reply(id, it) } } catch (e: Throwable) { reply(id, JSONObject().put("ok", 0).put("erro", e.message ?: "falhou")) } } }
     @JavascriptInterface fun recInk(id: Int, json: String) { a.runOnUiThread { try { inkRec.recognize(json) { reply(id, it) } } catch (e: Throwable) { reply(id, JSONObject().put("ok", 0).put("erro", e.message ?: "falhou")) } } }
+    /* v2.48: modelo de linguagem das sugestões (ink/Lm.kt, cpp/lm.c); respostas por Native._cb */
+    val lm by lazy { io.github.vinift.traco.nativo.ink.Lm(a.applicationContext) }
+    @Volatile var lmUsed = false
+    @JavascriptInterface fun lmState(id: Int, m: String) { reply(id, lm.state(m)) }
+    @JavascriptInterface fun lmGet(id: Int, m: String, url: String, sha: String, size: Double, wifiOnly: Boolean) = lm.get(m, url, sha, size.toLong(), wifiOnly) { reply(id, it) }
+    @JavascriptInterface fun lmDrop(id: Int) { lm.drop { reply(id, it) } }
+    @JavascriptInterface fun lmReset() = lm.reset()
+    @JavascriptInterface fun lmAsk(id: Int, json: String) { lmUsed = true; lm.ask(json) { reply(id, it) } }
     @JavascriptInterface fun inkDebug(): String = a.ink.debugJson()
     @JavascriptInterface fun inkPts(id: Int): String = a.ink.ptsJson(id)
     @JavascriptInterface fun inkEnd(id: Int, x: Double, y: Double) = a.ink.endFrom(id, x.toFloat(), y.toFloat())

@@ -19,6 +19,8 @@ android {
         versionName = vName
         ndk { abiFilters += listOf("arm64-v8a") } /* v2.21: o ML Kit traz bibliotecas para 4 processadores (+34 MB); o Pad 7 é arm64 */
     }
+    ndkVersion = "27.0.12077973"
+    externalNativeBuild { ndkBuild { path = file("src/main/cpp/Android.mk") } } /* v2.48: modelo das sugestões (cpp/lm.c) */
     signingConfigs {
         if (ksPath != null) create("release") {
             storeFile = file(ksPath)

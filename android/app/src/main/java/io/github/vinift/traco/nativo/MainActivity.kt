@@ -181,7 +181,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() { super.onStart(); web.onResume() }
     override fun onStop() { web.onPause(); super.onStop() }
     /* v1.45.10: aviso de memória do sistema vai para o relatório de bug (5 moderada, 10 baixa, 15 crítica, 20 app escondido…) */
-    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (::bridge.isInitialized && loaded) bridge.event("trim", level.toString()) }
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (::bridge.isInitialized && loaded) bridge.event("trim", level.toString())
+        if (::bridge.isInitialized && bridge.lmUsed && (level == 15 || level >= 40)) bridge.lm.trim() } /* v2.48: solta os ~200 MB do modelo das sugestões */
 
     /* tela cheia "fixa": as barras do sistema aparecem por cima ao puxar da borda e somem sozinhas (sem empurrar a tela) */
     private fun immersive() {
