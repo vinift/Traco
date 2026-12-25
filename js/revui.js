@@ -32,7 +32,7 @@ const RevUI = {
     if (typeof Tec === 'undefined') return; if (this.page) this.page.remove(); this.mode = mode; this.sk = sk; this.min = min; this.tk = null; this.qf = 'all'; this._o = new Set();
     this.names = el('div', { class: 'ru-names', role: 'group', 'aria-label': 'Matérias' }); this.seg = el('div', { class: 'np-seg ru-seg', role: 'group', 'aria-label': 'Como mostrar' }, ...[['dia', 'Por dia'], ['all', 'Por matéria']].map(([k, n]) => el('button', { class: 'td-p', 'data-k': k, onclick: () => { if (this.mode === k) return; this.mode = k; this.tk = null; Reread._pv = null; this.paint(k === 'all' ? 1 : -1); } }, n)));
     this.list = el('nav', { class: 'cf-nav ru-list np-sc', 'aria-label': 'Temas' }); this.main = el('section', { class: 'cf-main np-sc' });
-    this.page = el('div', { class: 'settings-page cf-page ru-page', 'aria-label': 'Revisão' }, el('header', { class: 'cf-hd' }, Pane.btn('back', 'Voltar', () => this.close(), 'cf-back'), this.names, this.seg, Pane.btn('more', 'Mais opções', (e) => this.more(e.currentTarget))), el('div', { class: 'cf-body' }, this.list, this.main));
+    this.page = el('div', { class: 'settings-page cf-page ru-page', 'aria-label': 'Revisão' }, el('header', { class: 'cf-hd' }, Pane.btn('back', 'Voltar', () => this.close(), 'cf-back'), this.names, typeof StudyTimer !== 'undefined' ? StudyTimer.widget() : null /* v2.52.1: cronômetro também aqui */, this.seg, Pane.btn('more', 'Mais opções', (e) => this.more(e.currentTarget))), el('div', { class: 'cf-body' }, this.list, this.main));
     document.body.append(this.page); this.paint(1);
   },
   close() { if (this.page) this.page.remove(); this.page = null; },

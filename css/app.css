@@ -2878,6 +2878,7 @@ button.ia-sb{cursor:pointer}
 .ru-names::-webkit-scrollbar{display:none}
 .ru-names .np-tab{flex:none;font-size:28px!important;white-space:nowrap;display:flex;align-items:center;gap:12px}
 .ru-names .td-dot{width:13px;height:13px;transition:transform .28s cubic-bezier(.34,1.5,.64,1);transform:scale(.7)}.ru-names [aria-current=page] .td-dot{transform:none}
+.ru-page .cf-hd .tm-wid{flex:none;margin:0 4px 0 12px}
 .ru-seg{flex:none;margin:0 4px 0 12px;flex-wrap:nowrap}.ru-seg button{padding:0 14px}
 .ru-page .cf-body{gap:48px;margin-top:14px}
 .ru-list{width:390px;margin-left:0;margin-right:-14px;padding-right:14px;overflow-x:hidden}

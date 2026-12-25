@@ -378,7 +378,7 @@ const Cards = {
         if (!L.length) L = this.ahead((c) => (c.sb || '~') === k && !inS.has(c.id));
         { const now = Date.now(); L = L.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { if (!wait.some((x) => x.c === c)) wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco esperam o tempo */
         if (L.length) { q.push(...this.shuf(L)); curK = k; if (quiet) return true; toast('Próxima matéria: ' + this.subj(L[0]).name + ` (${L.length} ${L.length === 1 ? 'cartão' : 'cartões'})`, 2200); return true; } } return false; };
-    if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; if (sb && !Array.isArray(sb) && sb !== '~') T.setSubj(sb); T.setQ('v'); if (!T.st.running) T.start(); } catch (_) {} }
+    if (opt.rev && typeof StudyTimer !== 'undefined') { try { const T = StudyTimer; T.review('v', sb && !Array.isArray(sb) ? sb : null); if (!T.st.running) T.start(); } catch (_) {} }
     let i = 0, flip = false, ok = 0, wait = [], wt = 0; const hist = [], seen = new Set(); /* wait = [{c, at}]: cartões de "Não lembrei" esperando o tempo */
     if (chain) { q = []; if (!nextSubj(true) && !wait.length) return toast('Nenhum flashcard ainda', 2000); } else { const now = Date.now(); q = q.filter((c) => { if (c.l > 0 && c.due > now && c.u && c.due - c.u <= 4 * 3600e3) { wait.push({ c, at: c.due }); return false; } return true; }); } /* errados há pouco (sessão anterior) esperam o resto do tempo */
     /* v2.33.0 (protótipo R): a pergunta sobe e continua à vista com a resposta; faixa, verso e próximos cartões na cor da matéria (não tirar) */

@@ -300,7 +300,7 @@ function subjectOfNote(id) {
 const HomeTop = {
   refreshPlan() { Today.refresh(); },
   go(o, btn, timerOnly) {
-    const T = StudyTimer, cur = () => `${T.st.subj || ''}|${T.st.q}`, was = cur(); T.setSubj(o.f || T.st.subj); T.setQ(o.k === 'r' ? 'r' : o.k === 'v' ? 'v' : o.k === 'q');
+    const T = StudyTimer, cur = () => `${T.st.subj || ''}|${T.st.q}`, was = cur(); if (o.k === 'r' || o.k === 'v') T.review(o.k, o.f); else { T.setSubj(o.f || T.st.subj); T.setQ(o.k === 'q'); }
     if (!T.idle() && cur() !== was) T.restartView(); /* v1.84: etapa nova → o mostrador recomeça (o tempo de antes continua gravado) */
     if (!T.st.running) T.start();
     toast(`Cronômetro: ${o.k === 'r' ? 'caderno de erros' : !o.f ? 'revisão geral' : subjectOfNote('f:' + o.f).name + (o.k === 'q' ? ' · questões' : o.k === 'v' ? ' · revisão' : ' · estudo')}`, 1600);

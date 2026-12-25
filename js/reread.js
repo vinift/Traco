@@ -136,8 +136,8 @@ const Reread = {
     document.body.append(E.root); this._ck = Date.now(); clearInterval(this._iv); this._iv = setInterval(() => this.tick(), 1000); this.show(0);
   },
   cur() { return this.run && this.run.L[this.run.i]; },
-  /* o cronômetro vai junto: revisão, na matéria do tema */
-  timer(u) { const T = StudyTimer; try { if (T.st.subj !== u.sk) T.setSubj(u.sk); if (T.st.q !== 'v') T.setQ('v'); if (!T.st.running) T.start(); } catch (e) { logError(e, 'releitura: cronômetro'); } },
+  /* o cronômetro vai junto: revisão geral, ou a da matéria se ela tem revisão própria no plano de hoje */
+  timer(u) { const T = StudyTimer; try { T.review('v', u.sk); if (!T.st.running) T.start(); } catch (e) { logError(e, 'releitura: cronômetro'); } },
   show(dir) {
     const R = this.run, E = R.E, u = this.cur(), nx = R.L[R.i + 1], sb = nx && subjectOfNote('f:' + nx.sk); this.timer(u); R.warn = (R.s.get(u.key) || 0) >= u.min * 60; Today.set(E.pos, `${R.i + 1} de ${R.L.length}`); E.segs.innerHTML = ''; R.L.forEach((x, i) => { const s = el('i', { class: i < R.i ? 'ok' : i === R.i ? 'at' : '' }); s.style.setProperty('--sc', subjectOfNote('f:' + x.sk).color); s.style.flexGrow = x.min; E.segs.append(s); });
     E.pv.disabled = R.i === 0; E.op.textContent = u.q ? 'Abrir a questão' : 'Abrir na nota'; E.nx.innerHTML = ''; E.nx.append(el('span', {}, el('b', {}, nx ? 'Li, próximo' : 'Li, terminar'), nx ? el('small', {}, (nx.sk !== u.sk ? sb.name + ': ' : '') + nx.n) : null)); E.nx.insertAdjacentHTML('beforeend', nx ? rlSvg('right') : tdSvg('check')); E.nx.classList.toggle('go', R.warn);

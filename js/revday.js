@@ -91,7 +91,7 @@ const RevDay = {
   /* vai para a parte, com o cronômetro no tipo certo */
   go(k, f = '*', btn, timerOnly, now) {
     clearTimeout(this._nt); if (this._n) { this._n.remove(); this._n = null; } const rec = this.today(), p = rec && this.part(rec, k, f), min = p ? Math.max(1, Math.round((p.g - p.d) / 60000)) : 0, m = f === '*' ? null : f; StudyTimer.close(true); if (k !== 'c' && Cards._study) Cards._study.close(); if (k !== 'l' && Reread.run) Reread.close(); if (k !== 'l' && RevUI.page) RevUI.close();
-    if (k === 'c') return Cards.study(m, { rev: true }); if (k === 'l' && !timerOnly) { if (now) return Reread.begin(); if (StudyTimer.st.running) { StudyTimer.setQ('v'); if (m) StudyTimer.setSubj(m); } return RevUI.open({ mode: 'dia' }); } /* v2.52: parado, o cronômetro só liga ao começar a ler; andando, já passa para revisão */ HomeTop.go({ k: k === 'e' ? 'r' : 'v', f: m, min }, btn, timerOnly);
+    if (k === 'c') return Cards.study(m, { rev: true }); if (k === 'l' && !timerOnly) { if (now) return Reread.begin(); if (StudyTimer.st.running) StudyTimer.review('v', m); return RevUI.open({ mode: 'dia' }); } /* v2.52: parado, o cronômetro só liga ao começar a ler; andando, já passa para revisão */ HomeTop.go({ k: k === 'e' ? 'r' : 'v', f: m, min }, btn, timerOnly);
   },
   /* parte em que o cronômetro está agora */
   cur(rec) { const s = StudyTimer.st, q = s.running && s.segQ === 'r' ? 'r' : s.q; if (q === 'r') return this.part(rec, 'e'); if (q !== 'v') return null; const k = StudyTimer.curSubj().key, f = rec.s[k] ? k : '*'; return rec.s[f] ? this.part(rec, StudyTimer.cardsOn() ? 'c' : 'l', f) : null; },

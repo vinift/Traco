@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.52.1
+
+- **Reler, cartões e erros contam como revisão geral**, e não mais como revisão da matéria que estava no cronômetro. Só contam na matéria quando o plano do dia tem revisão dela. Ao voltar para Estudo, a matéria de antes volta.
+- **Cronômetro no topo das telas de revisão** (Por dia e Por matéria). Tocar em ▶ ali já começa como revisão.
+
 ## Novidades da v2.52.0
 
 - **Releitura guiada pelos cartões que você não lembrou.** Cada cartão sabe de que página do caderno saiu, então o app leva você direto a ela, com o trecho marcado. Depois vêm as páginas dos temas que você errou nas questões e, se sobrar tempo, o que você escreveu ontem e hoje.
