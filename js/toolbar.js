@@ -120,6 +120,16 @@ const UI = {
     const p = b.querySelector('path'), W = 252, up = H.top > 110; p.style.stroke = st.color; p.style.strokeWidth = clamp((st.width || 2) * Editor.cam.z, 0.8, 34); p.style.opacity = t === 'highlighter' ? 0.5 : 1;
     b.style.left = clamp(r.left + r.width / 2 - W / 2, 8, innerWidth - W - 8) + 'px'; b.style.top = (up ? H.top - 90 : H.bottom + 12) + 'px'; b.classList.add('on'); clearTimeout(this._pvT); this._pvT = setTimeout(() => b.classList.remove('on'), 1100);
   },
+  /* v2.45: botão com toque e segurar. A janelinha do segurar só abre quando o dedo SOLTA, e o toque inteiro fica preso no botão: antes ela abria com o
+     dedo ainda na tela, e a soltura caía no que estivesse embaixo (relato de 25/12: "toques que vão para além do botão quando segura") */
+  holdBtn(b, tap, hold) {
+    let id = null, t = 0, held = false, x = 0, y = 0; const off = () => { clearTimeout(t); id = null; b.classList.remove('held'); };
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (id != null) return; id = e.pointerId; held = false; x = e.clientX; y = e.clientY; try { b.setPointerCapture(id); } catch (_) {} t = setTimeout(() => { held = true; b.classList.add('held'); if (navigator.vibrate) navigator.vibrate(12); }, 420); });
+    b.addEventListener('pointermove', (e) => { if (e.pointerId === id && Math.hypot(e.clientX - x, e.clientY - y) > 18) off(); });
+    b.addEventListener('pointerup', (e) => { e.stopPropagation(); if (e.pointerId !== id) return; e.preventDefault(); const h = held; off(); b._up = Date.now(); if (h) setTimeout(hold, 30); else tap(); });
+    b.addEventListener('pointercancel', (e) => { if (e.pointerId === id) off(); }); b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (e.detail === 0 && Date.now() - (b._up || 0) > 700) tap(); }); /* detail 0 = teclado */
+  },
   buildToolbar() {
     const r = $('#rail'), was = this._hiTool !== Editor.tool ? this.hiRect(r, '.cbtn.on') : null; this._hiTool = Editor.tool; r.innerHTML = '';
     const S = Store.settings;
@@ -129,13 +139,14 @@ const UI = {
     B('undo', 'Desfazer (toque com 2 dedos)', () => Editor.undo(), 'keep').id = 'btnUndo';
     B('redo', 'Refazer (toque com 3 dedos)', () => Editor.redo(), 'keep').id = 'btnRedo';
     /* v1.56.0: bloquear o lado da mão (toque = liga/desliga; segurar = quanto da tela) */
-    const sb = B('sideBlock', 'Bloquear toques no lado direito (segure para ajustar)', () => { if (sb._held) { sb._held = false; return; } S.sideBlock = !S.sideBlock; this.save(); sb.classList.toggle('soft-on', !!S.sideBlock); this.flashSideBlock(); }, S.sideBlock ? 'soft-on' : '');
+    const sb = B('sideBlock', 'Bloquear toques no lado direito (segure para ajustar)', null, S.sideBlock ? 'soft-on' : '');
     sb.id = 'btnSideBlock';
-    { let t = 0; sb.addEventListener('pointerdown', () => { clearTimeout(t); sb._held = false; t = setTimeout(() => { sb._held = true; this.sideBlockPop(sb); }, 450); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) sb.addEventListener(ev, () => clearTimeout(t)); }
-    /* v2.15: corretor da escrita (toque = liga/desliga; segurar = completar palavra e minha letra) */
-    const spb = B('spell', 'Corretor e sugestões ao escrever (segure: ajustes e minha letra)', () => { if (spb._held) { spb._held = false; return; } const on = !(S.spell !== false || S.wordComplete !== false); S.spell = on; S.wordComplete = on; this.save(); if (typeof Spell !== 'undefined') { if (!on) Spell.clearMarks(); else this.renderOptions(); Spell.syncBtn(); } toast(on ? 'Corretor e sugestões ligados' : 'Corretor e sugestões desligados', 1400); }, S.spell !== false || S.wordComplete !== false ? 'soft-on' : ''); /* v2.22.6: o toque liga/desliga os DOIS juntos (algum ligado → desliga os dois) */
-    spb.id = 'btnSpell';
-    { let t = 0; spb.addEventListener('pointerdown', () => { clearTimeout(t); spb._held = false; t = setTimeout(() => { spb._held = true; if (typeof Spell !== 'undefined') Spell.menu(spb); }, 450); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) spb.addEventListener(ev, () => clearTimeout(t)); }
+    this.holdBtn(sb, () => { S.sideBlock = !S.sideBlock; this.save(); sb.classList.toggle('soft-on', !!S.sideBlock); this.flashSideBlock(); }, () => this.sideBlockPop(sb));
+    /* v2.45 (pedido de 25/12): um botão para o corretor e outro para as sugestões, numa cápsula só (1,5 vez a altura de um botão). Tocar liga/desliga; segurar = ajustes */
+    if (typeof Spell !== 'undefined') {
+      const duo = el('div', { class: 'rail-duo' }), D = (id, ic, title, key, hold) => { const b = B(ic, title, null, S[key] !== false ? 'soft-on' : ''); b.id = id; b.setAttribute('aria-pressed', String(S[key] !== false)); duo.append(b); this.holdBtn(b, () => { S[key] = S[key] === false; this.save(); if (key === 'spell') { if (!S.spell) Spell.clearMarks(); } else Spell.hideStrip(true); Spell.syncBtn(); const on = S[key]; toast((key === 'spell' ? 'Corretor ' : 'Sugestões ') + (on ? (key === 'spell' ? 'ligado' : 'ligadas') : key === 'spell' ? 'desligado' : 'desligadas'), 1200); }, () => hold(b)); };
+      D('btnSpell', 'spell', 'Corretor: ondinha na palavra errada (segure para os ajustes)', 'spell', (b) => Spell.menu(b)); D('btnSug', 'suggest', 'Sugestões enquanto escreve (segure para a aparência da barra)', 'wordComplete', (b) => Spell.barMenu(b)); r.append(duo);
+    }
     const fb = B('hand', 'Escrever com o dedo', () => { S.fingerDraws = !S.fingerDraws; this.save(); fb.classList.toggle('soft-on', S.fingerDraws); toast(S.fingerDraws ? 'Dedo escreve (2 dedos movem a página)' : 'Dedo só navega', 1600); }, S.fingerDraws ? 'soft-on' : '');
     fb.id = 'btnFinger';
     r.append(el('div', { class: 'sep' }));
@@ -345,7 +356,7 @@ const UI = {
       if (pt && pt.renderBar) { try { pt.renderBar(hb, Plugins.api(Editor.currentPageIndex(), pt.owner)); } catch (e) { console.error(e); } }
     }
     this.addGrip(); this.addHGrip();
-    if (t === 'pen' && typeof Spell !== 'undefined') { const sg = Spell.barEl(); if (sg) { hb.prepend(sg, el('div', { class: 'sep' })); this.placeHbar(); } } /* v2.22.4: sugestões ao escrever à esquerda da alça */
+    if (typeof Spell !== 'undefined') Spell.barSync(); /* v2.45: a barra solta das sugestões aparece com a caneta */
     if (wasW) this.glide(hb, '.wchip.sel', wasW);
   },
   /* v1.92: botões T1 (título) e T2 (subtítulo) — cor + espessura guardadas em S.titleStyles. Tocar: a caneta passa a escrever com o

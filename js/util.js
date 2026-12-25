@@ -62,6 +62,7 @@ const ICONS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   sideBlock: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/><path d="M12 9l5-5M12 14l9-9M12 19l9-9M16 20l5-5"/>',
+  suggest: '<rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M8.6 8v8M15.4 8v8"/>',
   spell: '<path d="M3 15.5 6.5 5l3.5 10.5M4.3 11.8h4.4"/><path d="M12.5 5v10.5M12.5 11c.6-1.1 1.6-1.6 2.6-1.6 1.6 0 2.8 1.3 2.8 3s-1.2 3-2.8 3c-1 0-2-.5-2.6-1.6"/><path d="M13.5 20.2l2.2 2 4.8-5"/>',
   hand: '<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
   grid: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',

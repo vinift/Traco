@@ -77,7 +77,7 @@ const Conf = {
     S.ocr = S.ocr || { enabled: true, lang: 'pt_BR' }; S.penMap = S.penMap || {};
     const SNAPS = ['snapPage', 'snapObjects', 'snapTable', 'snapAngle', 'snapRatio', 'angleSnap', 'vertexSnap', 'alignGap', 'alignSize', 'alignGrid'], sigs = (a) => Object.entries(S.penMap).filter(([, v]) => v === a).map(([g]) => g), sigT = (g) => (/^[^:]+:[^:]+:2$/.test(g) ? sigLabel(g.slice(0, -2)) + ' ×2' : sigLabel(g));
     const zApply = () => ed(() => { Editor.clampCam(); Editor.requestRender(); }), adv = () => { if (typeof AdvBtn !== 'undefined') AdvBtn.sync(); }, LANG = [['pt_BR', 'Português (Brasil)'], ['pt_PT', 'Português (Portugal)'], ['en', 'Inglês'], ['es', 'Espanhol'], ['fr', 'Francês'], ['it', 'Italiano'], ['de', 'Alemão'], ['la', 'Latim']];
-    const spell = (k, n, d) => ({ ...B(k, n, d, true, (v) => { if (!v) Spell.clearMarks(); else if (k === 'wordComplete' && Editor.note) UI.renderOptions(); Spell.syncBtn(); }) });
+    const spell = (k, n, d) => ({ ...B(k, n, d, true, (v) => { if (!v) Spell.clearMarks(); if (k === 'wordComplete') Spell.barSync(); Spell.syncBtn(); }) });
     const lb = nat && typeof LocalBak !== 'undefined' && LocalBak.ok(), T = typeof StudyTimer !== 'undefined' ? StudyTimer : null, dt = (t) => new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
     return [
       { k: 'pen', n: 'Caneta e escrita', s: () => `Pressão ${S.pressureSens === 0 ? 'desligada' : Math.round((S.pressureSens ?? 0.6) * 100) + '%'}, melhorar escrita ${autoBeautifyLevel() || 'desligado'}`, o: [
@@ -140,10 +140,12 @@ const Conf = {
       { k: 'ocr', n: 'Leitura da escrita', s: () => (S.ocr.enabled !== false ? 'Automática, ' : 'Desligada, ') + (LANG.find((x) => x[0] === (S.ocr.lang || 'pt_BR')) || LANG[0])[1], o: [
         { k: 'ocr', n: 'Ler sozinho', d: 'Para a busca achar o que você escreve. Usa o serviço gratuito do Google, com internet', x: 'ocr', t: 'sw', def: true, get: () => S.ocr.enabled !== false, set: (v) => { S.ocr.enabled = v; save(); } },
         { k: 'lang', n: 'Idioma da escrita', t: 'sel', o: LANG, def: 'pt_BR', get: () => S.ocr.lang || 'pt_BR', set: (v) => { S.ocr.lang = v; save(); } },
-        spell('spell', 'Corrigir ortografia', 'Ondinha vermelha na palavra escrita errada'),
-        spell('wordComplete', 'Sugerir palavras', 'Faixa com até 3 palavras enquanto você escreve; arraste para mudar o lugar'),
+        spell('spell', 'Corrigir ortografia', 'Ondinha vermelha só no erro claro; confere quando você muda de linha ou para de escrever'),
+        spell('wordComplete', 'Sugerir palavras', 'Barra solta com até 3 palavras enquanto você escreve; arraste para mudar o lugar'),
+        { k: 'splbar', n: 'Barra de sugestões', d: 'Tema, cores, transparência e tamanho', x: 'cor fundo aparencia', t: 'sub', v: 'Ajustar', el: () => Spell.barConf() },
         { k: 'cwait', n: 'Espera das sugestões', d: 'Tempo depois de parar a caneta', t: 'sl', r: [0.1, 3, 0.05], f: (v) => String(Math.round(v * 100) / 100).replace('.', ',') + ' s', def: 1, get: () => S.completeWait ?? 1, set: (v) => { S.completeWait = v; save(); } },
         go('hand', 'Minha letra', 'As letras que o app aprendeu com você', 'Conferir', () => Spell.handPage()),
+        go('words', 'Palavras aceitas', 'As que você adicionou ao dicionário e as ignoradas na nota aberta', 'Ver', () => Spell.wordsPage()),
         go('ocrall', 'Ler todas as notas agora', '', 'Ler', () => this.readAll()),
       ] },
       { k: 'tec', n: 'Questões e concurso', s: () => (PFoco.on() ? PFoco.prof().name : 'Foco desligado'), o: [

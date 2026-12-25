@@ -1572,16 +1572,52 @@ html.booting,html.booting body{background:var(--home)}
 @keyframes libHold { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 /* v2.20: desenho nativo da nota — barras em vidro SEM desfoque (a pedido: o liga/desliga da v2.19.1 ficou estranho). O backdrop-filter do WebView lê a nota nativa a cada quadro: sem ele, pinça 21–26% → 4–6% de quadros travados */
 html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-topright .cpill,.ch-topleft>.cbtn.round,.ch-topright>.cbtn.round){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-/* v2.22.4: sugestões ao escrever na parte esquerda da barra de espessuras (Spell.barEl) — mesmo visual dos chips de espessura, sem o halo do texto; largura fixa (a barra não pula) */
-#editor .hbar .hb-sug{display:flex;align-items:center;gap:2px;flex:none}
-#editor .hbar .hb-sg{width:88px;height:calc(var(--wch,40px) + 2px);border:0;background:transparent;color:var(--chfg);font:inherit;font-size:13px;font-weight:500;padding:0 6px;border-radius:calc(var(--cb,40px) / 3.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;cursor:pointer;text-shadow:none}
-#editor .hbar .hb-sg.sel{background:var(--chacc-soft);color:var(--chacc);font-weight:700}
-#editor .hbar .hb-sg.next:not(.sel){color:var(--chacc)}
-#editor .hbar .hb-sg.empty,#editor .hbar .hb-sug.old .hb-sg{pointer-events:none}
-#editor .hbar .hb-sug.old .hb-sg{background:transparent;opacity:.35}
-#editor .hbar .hb-sg{transition:opacity .25s ease,background-color .25s ease,color .25s ease}
-#editor .hbar .hb-sug.fade .hb-sg{opacity:0;transition-duration:.15s}
-#editor .hbar .hb-sg:active{transform:scale(.94)}
+/* v2.45: barra solta das sugestões (Spell.barSync). Variáveis postas por Spell.skin a partir de S.splBar */
+:root{--splon:#fff}
+:root[data-theme="dark"]{--splon:#0c242a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--splon:#0c242a}}
+.spl-strip{display:flex;align-items:center;gap:calc(3px * var(--sk,1));padding:calc(4px * var(--sk,1)) calc(6px * var(--sk,1)) calc(4px * var(--sk,1)) calc(2px * var(--sk,1));border-radius:999px;width:max-content;background:color-mix(in srgb,var(--sb) var(--so,72%),transparent);color:var(--sf);box-shadow:0 2px 10px rgba(0,0,0,.12),inset 0 0 0 1px color-mix(in srgb,var(--sf) 12%,transparent);transition:opacity .45s ease,box-shadow .3s ease;touch-action:none;user-select:none;-webkit-user-select:none}
+#splBar{position:fixed;z-index:30}
+.spl-grip{flex:none;width:calc(24px * var(--sk,1));height:calc(34px * var(--sk,1));background:radial-gradient(circle,currentColor calc(1.5px * var(--sk,1)),transparent calc(1.9px * var(--sk,1))) center/calc(6px * var(--sk,1)) calc(6px * var(--sk,1));opacity:.4;-webkit-mask:linear-gradient(#000,#000) center/calc(12px * var(--sk,1)) calc(18px * var(--sk,1)) no-repeat;mask:linear-gradient(#000,#000) center/calc(12px * var(--sk,1)) calc(18px * var(--sk,1)) no-repeat;cursor:grab}
+.spl-chip{flex:none;width:calc(112px * var(--sk,1));height:calc(36px * var(--sk,1));border:0;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:calc(15px * var(--sk,1));font-weight:500;padding:0 calc(8px * var(--sk,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .25s ease,background-color .25s ease,color .25s ease,transform .12s ease}
+.spl-chip.sm{font-size:calc(13px * var(--sk,1))}
+.spl-chip.xs{font-size:calc(11.5px * var(--sk,1));padding:0 calc(4px * var(--sk,1))}
+.spl-chip.next:not(.best){color:color-mix(in srgb,var(--sh) 80%,var(--sf))}
+.spl-chip.best{background:var(--sh);color:var(--sht);font-weight:650}
+.spl-strip[data-st=suave] .spl-chip.best{background:color-mix(in srgb,var(--sh) 20%,transparent);color:color-mix(in srgb,var(--sh) 72%,var(--sf))}
+.spl-strip[data-st=letra] .spl-chip.best{background:transparent;color:color-mix(in srgb,var(--sh) 80%,var(--sf));font-weight:750}
+.spl-chip:active{transform:scale(.95)}
+.spl-strip.old .spl-chip{opacity:.38;background:transparent;color:inherit}
+.spl-strip.old,.spl-strip.idle{pointer-events:none} /* sem sugestão valendo, a caneta escreve através da barra; só a alça pega */
+.spl-strip.old .spl-grip{pointer-events:auto}
+.spl-strip.fade .spl-chip{opacity:0;transition-duration:.15s}
+.spl-strip.idle{opacity:var(--si,.16)}
+.spl-strip.drag{opacity:1;box-shadow:0 8px 24px rgba(0,0,0,.22);cursor:grabbing}
+.rail-duo{display:flex;flex-direction:column;flex:none;gap:2px;border-radius:calc(var(--cb,40px) / 3.4);box-shadow:inset 0 0 0 1px var(--chline)}
+#editor .rail .rail-duo .cbtn{height:calc(var(--cb,40px) * .76)}
+#editor .rail .rail-duo .cbtn svg.ic{width:calc(var(--ci,22px) * .9);height:calc(var(--ci,22px) * .9)}
+.rail .cbtn.held{transform:scale(1.12);background:var(--chacc-soft)}
+.spl-look{min-width:350px;max-width:380px}
+.spl-conf{display:flex;flex-direction:column;gap:10px;max-width:460px}
+.spl-conf button{border:0}
+.spl-conf .np-seg{display:flex;gap:2px;padding:3px;border-radius:999px;background:rgba(127,127,127,.12)}
+.spl-conf .np-seg button{height:32px;min-height:0;padding:0 12px;border-radius:999px;background:transparent;color:inherit;font-size:13px;font-weight:550}
+.spl-conf .np-seg button[aria-pressed=true]{background:var(--chacc);color:var(--splon)}
+.spl-conf .cf-go,.spl-conf .cf-go span{font-size:13px}
+.spl-conf .cf-go{height:36px;min-height:0;padding:0 12px;border-radius:999px;background:rgba(127,127,127,.12);color:inherit;font-size:13px;font-weight:550}
+.spl-conf .cf-sl{min-width:0;gap:4px;height:36px;padding:0}
+.spl-conf .cf-sl .np-tr{width:150px}
+.spl-conf .cf-sl .cf-v{min-width:44px;font-size:13px;text-align:right}
+.spl-prev .spl-strip{zoom:.84}
+.spl-prev{display:flex;justify-content:center;align-items:center;min-height:92px;border-radius:14px;overflow:hidden;background:#fff repeating-linear-gradient(transparent 0 27px,#e8edf0 27px 28px)}
+.spl-cr{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.spl-cr>span{font-size:14px;font-weight:550}
+.spl-cr>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spl-dot{width:30px;height:30px;border-radius:50%;border:0;padding:0;box-shadow:inset 0 0 0 1px rgba(127,127,127,.45);position:relative}
+.spl-dot.on{outline:2.5px solid var(--accent);outline-offset:2px}
+.spl-dot.au{background:linear-gradient(135deg,#fcfbf7 50%,#25231f 50%)!important}
+.spl-w{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 10px 7px 14px;background:var(--panel2,rgba(127,127,127,.12));color:inherit;font:inherit}
+.spl-w svg.ic{width:14px;height:14px;opacity:.6}
 /* v2.28.1: Revisão de ontem e hoje — temas para reler */
 /* v2.28.1: aba Sessões — linhas em dois andares, linha do tempo do dia e ajuste rápido */
 .rp-sess .rp-shead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
