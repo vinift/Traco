@@ -304,7 +304,7 @@ const HomeTop = {
     if (!T.idle() && cur() !== was) T.restartView(); /* v1.84: etapa nova → o mostrador recomeça (o tempo de antes continua gravado) */
     if (!T.st.running) T.start();
     toast(`Cronômetro: ${o.k === 'r' ? 'caderno de erros' : !o.f ? 'revisão geral' : subjectOfNote('f:' + o.f).name + (o.k === 'q' ? ' · questões' : o.k === 'v' ? ' · revisão' : ' · estudo')}`, 1600);
-    if (o.k === 'v') { this.refreshPlan(); if (timerOnly || typeof RevPlan === 'undefined') return; return o.f ? RevPlan.open(o.f, { min: o.min }) : RevPlan.recent(); } /* v1.85: revisão da matéria → plano de revisão (temas, páginas para reler, questões) */
+    if (o.k === 'v') { this.refreshPlan(); if (timerOnly || typeof RevPlan === 'undefined') return; return o.f ? RevPlan.open(o.f, { min: o.min }) : RevPlan.recent({ min: o.min }); } /* v1.85: revisão da matéria → plano de revisão (temas, páginas para reler, questões) */
     this.openFor(o, btn); this.refreshPlan();
   },
   /* v1.59: abre a nota do item do plano — questões → caderno da matéria; caderno de erros → o do TEC (senão a lista);

@@ -74,13 +74,14 @@ const Cards = {
   FC_SHARE: 0.65,
   pace() { return clamp(+Store.settings.fcPace || 20, 6, 90); },
   quotaLeft(sb) {
+    { const r = typeof RevDay !== 'undefined' && RevDay.today(); if (r) { const S = r.s, one = sb != null && !Array.isArray(sb) ? sb : null, f = one && S[one] ? one : S['*'] ? '*' : null, L = f ? [f] : Object.keys(S); return L.reduce((n, k) => { const p = RevDay.part(r, 'c', k); return n + (p.hit ? 0 : Math.max(0, p.of - p.n)); }, 0); } } /* v2.50: a parte dos cartões na divisão do dia */
     const now = Date.now(), t0 = this.d0(now); let it = []; try { it = ((typeof StudyPlan !== 'undefined' && StudyPlan.dayItems0(now)) || []).filter((x) => x.k === 'v'); } catch (_) {}
     const one = sb != null && !Array.isArray(sb) ? sb : null, mine = one ? it.filter((x) => x.f === one) : [], sum = (L) => L.reduce((n, x) => n + (+x.min || 0), 0);
     const min = mine.length ? sum(mine) : it.length ? sum(it) : 15, done = this.D ? this.D.list.filter((c) => c.r + c.l > 0 && (c.u || 0) >= t0 && /* v2.40.9: cartão criado hoje e ainda não visto não gasta a cota */ (!mine.length || (c.sb || '~') === one)).length : 0;
     return Math.max(0, Math.floor((min * 60 * this.FC_SHARE) / this.pace()) - done);
   },
   /* v2.33.0: quantos cartões cabem no tempo de revisão daquele dia (gráfico da aba Cartões) */
-  capOn(t) { let m = 0; try { m = ((typeof StudyPlan !== 'undefined' && StudyPlan.dayItems0(t)) || []).filter((x) => x.k === 'v').reduce((n, x) => n + (+x.min || 0), 0); } catch (_) {} return Math.floor(((m || 15) * 60 * this.FC_SHARE) / this.pace()); },
+  capOn(t) { { const v = typeof RevDay !== 'undefined' ? RevDay.cardMin(t) : null; if (v != null) return Math.floor((v * 60) / this.pace()); } let m = 0; try { m = ((typeof StudyPlan !== 'undefined' && StudyPlan.dayItems0(t)) || []).filter((x) => x.k === 'v').reduce((n, x) => n + (+x.min || 0), 0); } catch (_) {} return Math.floor(((m || 15) * 60 * this.FC_SHARE) / this.pace()); },
   /* v2.28.0: espalha a volta — o intervalo vira uma faixa (×0,88 a ×1,25) e o cartão cai no dia com menos cartões marcados nela
      (empate: sorteio). Cartões feitos juntos não voltam todos no mesmo dia. */
   spread(iv) { if (!(iv >= 3) || !this.D) return iv; const lo = Math.max(2, Math.round(iv * 0.88)), hi = Math.max(lo, Math.round(iv * 1.25)), t0 = this.d0(Date.now()), cnt = new Map();

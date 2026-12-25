@@ -276,5 +276,5 @@ const RevPlan = {
   },
   /* v2.37.0: a tela é o RevUI (js/revui.js): sk = matéria, opt.min = minutos do plano de hoje; recent = as de ontem e hoje */
   open(sk, opt = {}) { return RevUI.open({ sk, min: opt.min || 0 }); },
-  recent() { return RevUI.open({ mode: 'rec' }); },
+  recent(opt = {}) { return RevUI.open({ mode: 'rec', min: Math.round(opt.min || 0) }); },
 };

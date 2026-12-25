@@ -328,10 +328,11 @@ null);
     const now = Date.now(); if (this._pace && now - this._pace.t < 6e5) return this._pace.v; const a = now - 21 * 864e5, iv = []; let ms = 0, n = 0;
     try { for (const [x, d] of StudyReport.within(a, now)) if (x.r) { ms += d; iv.push([x.s, x.e]); } } catch (_) {}
     if (iv.length) for (const x of (StudyTimer.log && StudyTimer.log.qa) || []) if (x[0] >= a && x[6] === 'tec' && iv.some((r) => x[0] >= r[0] && x[0] <= r[1])) n++;
-    const v = n >= 8 && ms > 0 ? clamp(ms / n, 90e3, 15 * 60e3) : 5 * 60e3; this._pace = { t: now, v }; return v;
+    const v = n >= 8 && ms > 0 ? clamp(ms / n, 30e3, 15 * 60e3) : 5 * 60e3; this._pace = { t: now, v }; return v;
   },
-  errMin(t = Date.now()) { let min = 30; try { const it = typeof StudyPlan !== 'undefined' && StudyPlan.dayItems0(t); const r = it ? it.filter((x) => x.k === 'r') : []; if (r.length) min = r.reduce((s, x) => s + x.min, 0); } catch (_) {} return min; },
-  errQuota() { const now = Date.now(); let done = 0; try { done = StudyPlan.rDone(now); } catch (_) {} return Math.max(0, Math.round((this.errMin(now) * 60000 - done) / this.errPace())); }, /* v2.28.1: arredonda (ceil dava "1 erro para hoje" com segundos sobrando de um tempo já cumprido) */
+  errMin(t = Date.now()) { const r0 = this.rv(t); if (r0) return Math.round(r0.e); let min = 30; try { const it = typeof StudyPlan !== 'undefined' && StudyPlan.dayItems0(t); const r = it ? it.filter((x) => x.k === 'r') : []; if (r.length) min = r.reduce((s, x) => s + x.min, 0); } catch (_) {} return min; },
+  rv(t = Date.now()) { return typeof RevDay !== 'undefined' && StudyPlan.dk(t) === StudyPlan.dk(Date.now()) ? RevDay.today() : null; }, /* v2.50: a divisão da revisão de hoje */
+  errQuota() { { const r = this.rv(); if (r) { const p = RevDay.part(r, 'e'); return p.hit ? 0 : Math.max(0, p.of - p.n); } } const now = Date.now(); let done = 0; try { done = StudyPlan.rDone(now); } catch (_) {} return Math.max(0, Math.round((this.errMin(now) * 60000 - done) / this.errPace())); }, /* v2.28.1: arredonda (ceil dava "1 erro para hoje" com segundos sobrando de um tempo já cumprido) */
   /* cap para o build: a cota; cota já cumprida e ainda há pendentes → 5 a mais (Atualizar é um pedido explícito) */
   errCap() { const q = this.errQuota(); return { cap: q > 0 ? q : 5, extra: q <= 0 }; },
   errMsg(n, c) { return c.extra ? `Tempo de erros de hoje já cumprido: vieram ${n} a mais` : `${n} ${n === 1 ? 'questão' : 'questões'} para hoje (~${Math.round((n * this.errPace()) / 60000)} min)`; },

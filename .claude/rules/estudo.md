@@ -1,11 +1,13 @@
 ---
 paths:
-  - "js/{cards,coach,ai,aitools,aihub,tec,tecui,estr,revplan,revui,studyplan,planui,pfoco}.js"
+  - "js/{cards,coach,ai,aitools,aihub,tec,tecui,estr,revplan,revui,revday,studyplan,planui,pfoco}.js"
 ---
 # Estudo: decisões dele (não desfazer sem perguntar)
 
 - **Flashcards:** estudar SÓ pelo painel inicial (não espalhar botões). FSRS (`FSRS` no util.js) com lembrança-alvo 85%; novo acertado ≥ 7 dias; volta espalhada (`Cards.spread`: faixa ×0,88–×1,25, dia mais vazio) para não repetir o dia de uma semana antes.
-- **Revisão e erros pelo TEMPO do plano** (v2.28): cota diária = minutos do plano ÷ ritmo medido (flashcards: 65% do tempo de revisão, `S.fcPace`; erros: `Tec.errPace`); o que não cabe fica para os próximos dias. Revisão = flashcards + reler notas (questões saíram da revisão).
+- **Revisão e erros pelo TEMPO do plano** (v2.28): cota diária = minutos ÷ ritmo medido (`S.fcPace`, `Tec.errPace`); o que não cabe fica para os próximos dias.
+- **Cartões, erros e releitura** (v2.50.0, escolha de 25/12/2026, `js/revday.js`): Revisão + Erros do plano são UM tempo só, perto de 40/40/20, ajustado pelo pendente, nunca acima do total do dia. Avisa ao bater cada parte (quantidade ou tempo), sem parar o cronômetro. Reler é sempre a menor parte. Ele não quis botão para espalhar a revisão do Foco: ajusta à mão.
+- **Ciclo** (v2.50.0): 3 semanas de Foco e 1 de Recuperação; começa sozinho quando o período de férias acaba.
 - **Caderno de erros:** errou volta em 3 dias, acertou com dúvida em 7, acertou sem dúvida SAI de vez (sem FSRS nas questões); pega a cota no 1º acesso do dia (`bank.day`). Caderno do TEC montado se refaz ao sair só com as não respondidas (`Tec.leave`/`autoTrim`).
 - **Onde abre** (v2.40.6): caderno refeito ao sair → 1ª questão por fazer; nota olhada pelo flashcard/revisão/busca sem escrever → última página escrita.
 - **Grupos de itens** (v2.48.1): ao abrir o caderno, cada grupo começa no 1º item por fazer, nunca no último visto (`Tec.gFirst`).

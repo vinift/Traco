@@ -22,7 +22,9 @@ const StudyPlan = {
   weeksBetween(a, b) { return Math.round((Date.parse(b + 'T12:00') - Date.parse(a + 'T12:00')) / 6048e5); },
   plan(id) { const P = this.data(); return (P && P.plans.find((p) => p.id === id)) || null; },
   planDays(p, mon) { const h = (p.hist || []).find((x) => mon <= x.until); return h ? h.days : p.days; },
-  active() { const P = this.data(); return !!(P && P.cycle && P.cycle.start && P.cycle.seq.length); },
+  active() { return !!(this.data() && this.cycleStart() && this.data().cycle.seq.length); },
+  /* v2.50: sem data de início, o ciclo começa sozinho quando o 1º período (férias) acaba; C.off = ele desligou o ciclo */
+  cycleStart() { const P = this.data(), C = (P && P.cycle) || {}; if (C.start || C.off) return C.start || null; const L = this.periods().filter((x) => x.to && this.plan(x.plan)).map((x) => this.monOf(StudyReport.addDays(Date.parse(x.to + 'T12:00'), 1))).sort(); return L[0] || null; },
   subjects() { return Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')); },
   /* informação da semana de t: {mon, pos, n, pid, name, days, custom} — null = sem plano (valem as metas antigas) */
   /* v1.48: períodos (ex.: férias) — {id, name, from, to ('AAAA-MM-DD', inclusive), plan}; nos dias deles vale o plano do período */
@@ -30,12 +32,12 @@ const StudyPlan = {
   periodAt(t) { const k = this.dk(t); return this.periods().find((x) => x.from && x.to && x.from <= k && k <= x.to && this.plan(x.plan)) || null; },
   week(t) {
     const P = this.data(); if (!P || !P.plans.length) return null;
-    const mon = this.monOf(t), C = P.cycle || {}, W = (P.weeks || {})[mon], n = (C.seq || []).length;
+    const mon = this.monOf(t), C = P.cycle || {}, W = (P.weeks || {})[mon], n = (C.seq || []).length, st = this.cycleStart();
     let pos = null, pid = null;
-    if (C.start && n && mon >= C.start) {
+    if (st && n && mon >= st) {
       /* depois de um período o ciclo recomeça da 1ª semana (segunda da semana em que o período termina + 1 dia) */
       const after = this.periods().filter((x) => x.to).map((x) => ({ from: this.monOf(StudyReport.addDays(Date.parse(x.to + 'T12:00'), 1)), pos: 0 }));
-      const A = [{ from: C.start, pos: 0 }, ...(C.anchors || []), ...after].filter((a) => a.from <= mon && a.from >= C.start).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)).pop();
+      const A = [{ from: st, pos: 0 }, ...(C.anchors || []), ...after].filter((a) => a.from <= mon && a.from >= st).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)).pop();
       pos = (((A.pos + this.weeksBetween(A.from, mon)) % n) + n) % n; pid = C.seq[pos];
     }
     if (W && W.plan) pid = W.plan;
@@ -91,7 +93,7 @@ const StudyPlan = {
   rDone(t) { const d = this.dateOf(t); d.setHours(0, 0, 0, 0); const a = d.getTime(); let v = 0; for (const [x, ms] of StudyReport.within(a, StudyReport.addDays(a, 1))) if (x.r) v += ms; return v; },
   rEmpty(t) { const today = this.dk(t) === this.dk(Date.now()), rec = this.qEnded(t, '*', 'r'); if (!today) return rec;
     const L = StudyTimer.log; if (!L || !L.errs) return rec; const now = !this.pending().length; if (now !== rec) this.setQEnd(t, '*', now, 'r'); return now; },
-  dayItems(t) { const it = this.dayItems0(t); if (!it || !it.some((x) => x.k === 'r') || !this.rEmpty(t)) return it;
+  dayItems(t) { const it = this.dayItems0(t), rv = typeof RevDay !== 'undefined' ? RevDay.apply(t, it) : null; if (rv) return rv; /* v2.50: revisão + erros já divididos em cartões, erros e releitura */ if (!it || !it.some((x) => x.k === 'r') || !this.rEmpty(t)) return it;
     let left = this.rDone(t) / 60000; return it.map((x) => { if (x.k !== 'r') return x; const m = Math.min(x.min, left); left -= m; return { ...x, min: m, end: 1 }; }); },
   dayItems0(t) { const k = this.dk(t), raw = this.rawItems(t), D = this.defs();
     const ex = D.filter((d) => d.to === k).flatMap((d) => { const r = this.defRest(d); if (r <= 0.5) return []; const it = { id: 'dfr-' + d.id, f: d.f, k: d.k, min: r, dfr: d.from }; if (!d.end) return [it];

@@ -154,6 +154,16 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.50.0
+
+- **Revisão dividida em três: Cartões, Erros e Reler.** O tempo de revisão e de erros do plano vira um só e o app divide: perto de 40% cartões, 40% erros e 20% releitura, ajustando pelo que está pendente. Nunca passa do total do dia. Em matéria com revisão própria, os botões Cartões e Reler aparecem na linha dela.
+- **Avisa quando você bate cada parte** ("Cartões de hoje feitos: 42 em 14 min"), com um toque curto, vibração e o botão para ir à próxima. Não para o cronômetro. Vale pela quantidade ou pelo tempo, o que vier primeiro.
+- **Quanto falta da atividade atual:** uma linha fina na pílula do cronômetro e, ao tocar nela, a barra com o feito, quanto falta e a que horas termina. Na revisão, as três partes, e tocar em uma leva até ela. No Hoje, o tempo que falta fica ao lado do relógio.
+- **Mais erros por dia:** o app supunha no mínimo 1 min e meio por questão; agora usa o seu ritmo de verdade.
+- **O ciclo começa sozinho quando as férias acabam**, na 1ª semana. Antes, sem uma data de início, o app ficaria sem plano.
+- Trocar de tipo com o cronômetro andando (de revisão para erros) grava certo na hora. Antes, até 1 minuto ia para o tipo anterior.
+- Acabou de reler antes do tempo? ⋮ da linha Revisar › "Dar a releitura por feita".
+
 ## Novidades da v2.49.1
 
 - **Sigla no tamanho certo:** em palavra toda em maiúsculas (NBTC), o final sugerido saía quase duas vezes maior. Agora sai na mesma altura das letras que você escreveu, na folha e na barra. A próxima palavra depois de uma sigla também.

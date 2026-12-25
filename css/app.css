@@ -2530,6 +2530,34 @@ button.ia-sb{cursor:pointer}
 .tmc-kd button[aria-pressed=true]{background:var(--side-on);color:var(--td-on)}
 .tmc-kd span{display:grid}
 .tmc-kd svg{width:22px;height:22px}
+/* v2.50: progresso da atividade atual (painel e pílula) */
+.tmc-acs{margin:10px -12px 0;display:flex;flex-direction:column;gap:2px}
+.tmc-acs:empty{display:none}
+.tmc-ac{display:block;width:100%;padding:8px 12px 10px;border:0;border-radius:14px;background:transparent;color:var(--muted);font:inherit;font-size:14.5px;text-align:left}
+.tmc-ac>span{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.tmc-ac b{font-weight:600;font-size:15.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis}
+.tmc-ac small{font-size:14px}
+.tmc-ac em{margin-left:auto;font-style:normal}
+.tmc-ac.on em{color:var(--text)}
+.tmc-ac.ok em{color:var(--td-ok)}
+.tmc-ac>i{display:block;margin-top:7px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--text) 14%,var(--tile));overflow:hidden}
+.tmc-ac>i>i{display:block;height:100%;border-radius:3px;background:color-mix(in srgb,var(--accent) 50%,var(--tile));transform-origin:0 50%}
+.tmc-ac.on>i>i,.tmc-acs.one .tmc-ac>i>i{background:var(--accent)}
+.tmc-ac.ok>i>i,.tmc-acs.one .tmc-ac.ok>i>i{background:var(--td-ok)}
+.note-timer,.timer-pill{position:relative}
+.tm-pb{position:absolute;left:12px;right:12px;bottom:3px;height:2.5px;border-radius:2px;background:rgba(255,255,255,.32);overflow:hidden;pointer-events:none}
+.tm-pb i{display:block;height:100%;background:#fff;border-radius:2px;transform-origin:0 50%}
+.lib-top .tm-pb{left:18px;right:18px;bottom:6px;height:3px}
+/* v2.50: aviso "cartões feitos", "erros feitos" */
+#rvNote{position:fixed;left:50%;top:84px;z-index:960;min-height:64px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:8px 8px 8px 20px;border-radius:32px;background:var(--text);color:var(--bg);display:flex;align-items:center;gap:14px;white-space:nowrap;box-shadow:0 14px 40px rgba(0,0,0,.3);transform:translate(-50%,-24px);opacity:0;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s ease-out}
+#rvNote.on{transform:translate(-50%,0);opacity:1}
+#rvNote>i{display:grid;color:color-mix(in srgb,var(--td-ok,#16a34a) 60%,var(--bg))}
+#rvNote svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#rvNote>span{display:flex;flex-direction:column;gap:1px;min-width:0;overflow:hidden}
+#rvNote b{font-size:16px;font-weight:650;overflow:hidden;text-overflow:ellipsis}
+#rvNote small{font-size:14px;opacity:.72;overflow:hidden;text-overflow:ellipsis}
+#rvNote button{flex:none;height:48px;padding:0 16px;border:0;border-radius:24px;background:transparent;color:inherit;font:inherit;font-size:15px;font-weight:650;opacity:.8}
+#rvNote button.go{background:var(--accent);color:var(--td-ink,#fff);opacity:1}
 .tmc-lks{margin:4px -12px -4px;display:flex;flex-wrap:wrap}
 .tmc-lk{height:48px;padding:0 12px;border-radius:16px;background:transparent;color:var(--td-on)!important;font-size:15px!important;font-weight:600!important;display:flex;align-items:center;gap:6px}
 .tmc-lk svg{width:18px;height:18px;transition:transform .2s}
@@ -3049,3 +3077,6 @@ button.ia-sb{cursor:pointer}
 .fd-pop{width:310px}.fd-pick{display:flex;flex-direction:column;gap:12px}.fd-dots{display:grid;grid-template-columns:repeat(8,1fr);justify-items:center;gap:9px 4px;padding:4px 0}
 .fd-dots .fr-c{width:31px;height:31px}.fd-plus{display:grid;place-items:center;background:transparent;border:1.5px dashed var(--muted);color:inherit}.fd-plus svg{width:16px;height:16px}
 .fd-t{font-size:14px;color:var(--muted)}
+:root[data-theme="dark"] #rvNote button.go{color:#0e1a1d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #rvNote button.go{color:#0e1a1d}}
+@media (prefers-reduced-motion:reduce){#rvNote{transition:none}}

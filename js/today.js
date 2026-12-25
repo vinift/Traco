@@ -98,21 +98,28 @@ const Today = {
     if (gv) rv.its.push(gv); if (er) rv.its.push(er);
     /* v2.44.1 (decisão dele, 24/12/2026): revisão, erros e cartões seguem o plano — sem o item no dia, não aparecem; cartões = parte do tempo de revisão
        (somem quando ele acaba). Só sem plano nenhum continuam como atalho. */
+    const rec = its && typeof RevDay !== 'undefined' ? RevDay.today() : null; /* v2.50: com a divisão do dia, os cartões e a releitura são botões do próprio item de revisão */
     const vs = L.filter((o) => o.k === 'v'), vOpen = vs.some((o) => !o.hit && !o.end && !o.def);
-    if (!its) { if (pend) rv.extra.push('err'); if (fc) rv.extra.push('fc'); } else if (vOpen && (fc || (gv && any))) rv.extra.push('fc');
+    if (!its) { if (pend) rv.extra.push('err'); if (fc) rv.extra.push('fc'); } else if (!rec && vOpen && (fc || (gv && any))) rv.extra.push('fc');
     if (rv.its.length || rv.extra.length) show.push(rv);
     let left = 0; for (const o of L) if (!o.def && !o.end) left += Math.max(0, o.goal - o.done);
     const bars = [...rows, { key: 'rev', color: RW_SUBJ.color, its: rv.its }].map((r) => ({ key: r.key, color: r.color, goal: r.its.reduce((n, o) => n + o.goal, 0), done: r.its.reduce((n, o) => n + Math.min(o.done, o.goal), 0) })).filter((b) => b.goal > 0);
-    return { its, rows: show, away, left, bars, pend, fc };
+    return { its, rows: show, away, left, bars, pend, fc, rec };
   },
   acts(r, M, hot) {
     const T = StudyTimer, run = T.st.running, LB = { e: ['book', 'Estudar'], q: ['pen', 'Questões'], v: ['hist', 'Revisar'], r: ['redo', 'Erros'] }, out = [];
     for (const o of r.its) {
-      const st = o.end ? 'end' : o.def ? 'def' : o.hit && !o.on ? 'done' : o.on ? 'on' : o === hot ? 'hot' : '', [ic, lb] = LB[o.k], rest = o.goal - o.done;
+      if (o.k === 'v' && !o.end && !o.def && !o.dfr && M.rec && M.rec.s[o.f || '*']) { /* v2.50: revisão = cartões + releitura, cada um com o tempo dele */
+        const f = o.f || '*', C = RevDay.part(M.rec, 'c', f), R = RevDay.part(M.rec, 'l', f), here = o.on ? (T.cardsOn() ? 'c' : 'l') : '', h1 = o === hot ? (!C.hit && C.g > 0 ? 'c' : 'l') : '';
+        for (const p of [C, R]) { if (!(p.g > 30000) && !(p.d > 30000) && !(p.hit && p.n)) continue; const s1 = p.hit ? 'done' : here === p.k ? 'on' : h1 === p.k ? 'hot' : '', n = Math.max(0, p.of - p.n);
+          out.push({ key: o.key + ':' + p.k, st: s1, dim: run && s1 !== 'on' && s1 !== 'done', ic: s1 === 'done' ? 'check' : RevDay.IC[p.k], lb: RevDay.NAME[p.k], sub: p.k === 'c' && !p.hit && n ? String(n) : '', val: p.hit ? this.dur(p.d) : this.dur(Math.max(60000, p.g - p.d)), cool: p.k === 'c', fill: p.hit ? 0 : Math.min(1, Math.max(p.d / Math.max(1, p.g), p.of ? p.n / p.of : 0)), aria: `${RevDay.NAME[p.k]}, ${o.sb.name}, ${this.dur(p.d)} de ${this.dur(p.g)}`, run: (b) => RevDay.go(p.k, f, b) }); }
+        continue; }
+      const st = o.end ? 'end' : o.def ? 'def' : (o.hit || (o.k === 'r' && M.rec && M.rec.he > 1)) && !o.on ? 'done' : o.on ? 'on' : o === hot ? 'hot' : '', [ic, lb] = LB[o.k], rest = o.goal - o.done;
       const val = st === 'done' || st === 'end' ? (o.done >= 60000 ? this.dur(o.done) : '') : st === 'def' ? 'amanhã' : o.on ? 'abrir' : this.dur(o.done >= 60000 ? Math.max(60000, rest) : o.goal);
       out.push({ key: o.key, st, dim: run && !o.on && st !== 'done' && st !== 'end', ic: st === 'done' || st === 'end' ? 'check' : st === 'def' ? 'later' : ic, lb: st === 'done' ? 'Feito' : st === 'end' ? (o.k === 'q' ? 'Acabaram' : 'Encerrado') : st === 'def' ? 'Adiado' : o.gv ? 'Revisão' : lb, sub: o.dfr ? 'de ontem' : o.k === 'r' && M.pend && !['done', 'end', 'def'].includes(st) ? String(M.pend) : '', val, warm: o.k === 'r' && !!M.pend, fill: st === 'done' || st === 'end' || st === 'def' ? 0 : o.goal ? Math.min(1, o.done / o.goal) : 0,
         aria: `${lb}, ${o.sb.name}, ${this.dur(o.done)} de ${this.dur(o.goal)}`, run: (b) => HomeTop.go(o, b) });
     }
+    if (M.rec) { const i = out.findIndex((x) => x.key === 'v:*:l'); if (i >= 0) out.push(out.splice(i, 1)[0]); } /* cartões, erros, reler */
     for (const x of r.extra || []) out.push(x === 'err' ? { key: 'err', st: '', dim: run, ic: 'redo', lb: 'Erros', val: String(M.pend), warm: true, fill: 0, aria: `${M.pend} erros para hoje`, run: () => StudyPlan.redoPop() }
       : { key: 'fc', st: '', dim: run && T.st.q !== 'v', ic: 'cards', lb: 'Cartões', val: M.fc ? String(M.fc) : '', cool: true, fill: 0, aria: `${M.fc} flashcards para hoje`, run: () => (r.its.some((o) => o.gv) ? Cards.study(null, { rev: true }) : Cards.study(null)) }); /* com revisão no plano, os cartões ligam o cronômetro em revisão */
     return out;
@@ -145,7 +152,7 @@ const Today = {
     $('#today').classList.toggle('live', live); this.hero(M);
     E.bar.classList.toggle('hidden', !M.bars.length);
     this.sync(E.bar, M.bars, () => el('i', {}, el('b', {})), (n, b) => { n.style.flexGrow = b.goal; n.style.setProperty('--c', b.color); n.firstChild.style.transform = `scaleX(${b.done / b.goal})`; });
-    const hot = live ? null : M.rows.flatMap((r) => r.its).find((o) => !o.hit && !o.end && !o.def);
+    const hot = live ? null : M.rows.flatMap((r) => r.its).find((o) => !o.hit && !o.end && !o.def && !(o.k === 'r' && M.rec && M.rec.he > 1));
     this.sync(E.list, M.rows, () => this.rowEl(), (n, r) => this.rowUpd(n, r, M, hot), true);
     E.foot.classList.toggle('hidden', !M.away.length); if (M.away.length) { E.foot.innerHTML = ''; E.foot.append(el('span', {}, 'Adiado para amanhã: ' + M.away.map((r) => r.name).join(', ')), el('button', { class: 'td-link', onclick: (e) => { const back = (r) => { for (const o of r.its) StudyPlan.setDefer(Date.now(), r.f, false, o.k); this.refresh(); }; if (M.away.length === 1) back(M.away[0]); else menu(e.currentTarget, M.away.map((r) => ({ label: r.name, icon: 'undo', run: () => back(r) }))); } }, 'Trazer de volta')); }
     this.fit();
@@ -169,7 +176,8 @@ const Today = {
   menuFor(r, M, anchor) {
     const P = StudyPlan, now = Date.now(), out = [], KN = { e: 'o estudo', q: 'as questões', v: 'a revisão' }, fin = () => this.refresh();
     if (!r.f) {
-      const gv = r.its.find((o) => o.gv); if (gv) out.push({ label: 'Só ligar o cronômetro da revisão', icon: 'timer', run: () => HomeTop.go(gv, anchor, true) }, { label: 'Ver o que revisar, sem cronômetro', icon: 'eye', run: () => RevPlan.recent() });
+      const gv = r.its.find((o) => o.gv); if (M && M.rec && M.rec.s['*'] && !M.rec.s['*'].hl) out.push({ label: 'Dar a releitura por feita', icon: 'check', run: () => { RevDay.endRead('*'); fin(); this.snack('Releitura de hoje dada por feita', () => { RevDay.backRead('*'); fin(); }); } });
+      if (gv) out.push({ label: 'Só ligar o cronômetro da revisão', icon: 'timer', run: () => HomeTop.go(gv, anchor, true) }, { label: 'Ver o que revisar, sem cronômetro', icon: 'eye', run: () => RevPlan.recent() });
       if (M && (M.pend || r.its.some((o) => o.k === 'r'))) out.push({ label: 'Lista de erros para refazer', icon: 'checklist', run: () => P.redoPop() }); return out;
     }
     const can = r.its.filter((o) => !o.dfr && !o.def && !o.end && !o.hit && !P.hasDfr(now, r.f, o.k)), many = r.its.filter((o) => !o.dfr).length > 1;
@@ -192,14 +200,19 @@ const Today = {
   hero(M) {
     const E = this.E, T = StudyTimer, s = T.st, live = !T.idle(); if (!live) return; const brk = s.mode === 'pomodoro' && s.phase !== 'focus';
     const cs = T.curSubj(), nm = s.q === 'r' ? 'Caderno de erros' : s.q === 'v' && this.gvOn(M && M.its) ? 'Revisão geral' : cs.name;
-    this.set(E.time, T.display()); this.set(E.who, nm); this.set(E.kind, brk ? T.phaseName() : (s.running ? '' : 'Pausado · ') + (s.q === 'r' ? 'Erros' : s.q === 'v' ? 'Revisão' : s.q ? 'Questões' : 'Estudo'));
+    this.set(E.time, T.display()); this.set(E.who, nm); this.set(E.kind, this.kindTx());
     this.set(E.left, M && M.its && M.left >= 30000 ? 'Faltam ' + this.long(M.left) : M && M.its && M.its.length ? 'Dia cumprido' : '');
     $('#today').classList.toggle('pz', !s.running); const k = s.running ? 'r' : 'p'; if (E.pp._k !== k) { E.pp._k = k; E.pp.title = s.running ? 'Pausar' : 'Continuar'; E.pp.setAttribute('aria-label', E.pp.title); E.pp.innerHTML = s.running ? '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.3"/><rect x="13.5" y="5" width="4" height="14" rx="1.3"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5.200v13.600a1 1 0 0 0 1.5.860l10.6-6.800a1 1 0 0 0 0-1.720L9.5 4.340A1 1 0 0 0 8 5.200Z"/></svg>'; }
   },
   /* chamado a cada segundo pelo StudyTimer.paint: mudou de estado → atualiza tudo; senão, só o relógio */
   tick() {
     if (!this.on() || !this.E) return; const s = StudyTimer.st, k = [StudyTimer.idle(), s.running, s.subj, s.q, s.mode, s.phase].join('|');
-    if (k !== this._tk) { this._tk = k; return this.refresh(); } if (!StudyTimer.idle()) this.set(this.E.time, StudyTimer.display());
+    if (k !== this._tk) { this._tk = k; return this.refresh(); } if (!StudyTimer.idle()) { this.set(this.E.time, StudyTimer.display()); this.set(this.E.kind, this.kindTx()); }
+  },
+  /* o que está rodando e quanto falta dele (v2.50) */
+  kindTx() {
+    const T = StudyTimer, s = T.st; if (s.mode === 'pomodoro' && s.phase !== 'focus') return T.phaseName(); const p = T.prog(), k = p && p.p ? p.p.k : '';
+    return (s.running ? '' : 'Pausado · ') + (s.q === 'r' ? 'Erros' : s.q === 'v' ? (k === 'c' ? 'Cartões' : k === 'l' ? 'Releitura' : 'Revisão') : s.q ? 'Questões' : 'Estudo') + (p && !p.tm ? (p.d < p.g ? `, ${this.dur(Math.max(60000, Math.ceil((p.g - p.d) / 60000) * 60000))} para acabar` : ', feito') : '');
   },
 
   /* ---------- parte de baixo: continuar, pastas, nova nota ---------- */
