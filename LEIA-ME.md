@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.48.1
+
+- **Questão de aula sem o texto:** algumas questões de Raciocínio Lógico vinham sem o texto de apoio (como a dos 11 passageiros, PF/2018), e o texto aparecia sozinho como se fosse outra questão. Agora ele vem junto. O caderno se arruma sozinho uma vez, ao abrir; respostas e escrita continuam.
+
 ## Novidades da v2.48.0
 
 - **As sugestões concordam com a frase.** Quem escolhe agora é um modelo de linguagem treinado só em português, que lê o título da nota, as linhas de cima e o que você já escreveu na linha. "As normas const…" destaca *constitucionais*, não *constitucional*. Medido em palavras das suas notas, com metade da palavra escrita: a destacada acerta 82% (antes 38%) e a certa está entre as três em 95% (antes 70%).

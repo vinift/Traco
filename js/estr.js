@@ -112,8 +112,8 @@ const Estr = {
         if (B.k === 'gab') { B.rows.push({ pg, L }); continue; }
         const cur = B.qs[B.qs.length - 1], nx = lines[li + 1]; let st = this.startOf(t);
         if (!st && nx && /^\d{1,3}\s*\.[\s\u200b]*\(/.test(t) && !/\)/.test(t) && nx[1] - L[1] < 2.2 * L[2]) { st = this.startOf(t + ' ' + nx[0].trim()); if (st) skip = true; } /* v1.80.1: banca quebrada em 2 linhas ("…Suprimento de Ben" / "Serviços/2024) A …") */
-        const nt = this.N(t).replace(/[^A-Z]/g, '');
-        if (/^TEXTOPARAAS?PROXIMAS?QUESTO/.test(nt) || /^TEXTOPARAASQUESTOES/.test(nt)) { if (cur) cur.closed = 1; B.pre = { at: [pg, L[1]], banca: null }; continue; }
+        const nt = this.N(t.replace(/^[\s\u200b]*\([^)]{2,40}\)\s*/, '')).replace(/[^A-Z]/g, ''); /* v2.48.1: "(PF/2018) Texto para as próximas questões" virava uma questão e a seguinte ficava sem o texto */
+        if (/^TEXTOS?PARAAS?PROXIMAS?QUEST[OA]/.test(nt) || /^TEXTOS?PARAAS?QUEST(OES|AO)/.test(nt)) { if (cur) { if (!st && B.k === 'list' && !cur.closed && !/^TEXTOPARA(AS?PROXIMAS?QUESTO|ASQUESTOES)/.test(nt)) cur.ox = [t]; cur.closed = 1; } B.pre = { at: [pg, L[1]], banca: null }; continue; } /* ox: até a v2.48.0 este texto ia grudado na questão de cima e entrava no id dela; guardado só para o id não mudar (as respostas ficam) */
         const can = st && (B.k === 'list' || !cur || cur.gt || (st.no && cur.no && +st.no === +cur.no + 1));
         if (can) {
           if (cur) cur.closed = 1;
@@ -145,7 +145,7 @@ const Estr = {
           if (B.pre) { if (B.pre.banca == null) B.pre.banca = st.banca; if (B.pre.banca === st.banca) { q.pre = B.pre.at; if (B.pre.x < q.x) q.x = B.pre.x; } else B.pre = null; }
           B.qs.push(q); continue;
         }
-        if (!cur || cur.closed && B.k === 'list') { if (B.k === 'list') { (B.orph = B.orph || []).push(t); if (B.orph.length > 3) B.orph.shift(); } if (B.pre && B.k === 'list') { if (L[3][0]) B.pre.x = Math.min(B.pre.x || 1e9, L[3][0][1]); continue; } /* v1.82: margem esquerda do texto comum (não cortar o começo das linhas) */ if (!cur) continue; }
+        if (!cur || cur.closed && B.k === 'list') { if (cur && cur.ox) cur.ox.push(t); if (B.k === 'list') { (B.orph = B.orph || []).push(t); if (B.orph.length > 3) B.orph.shift(); } if (B.pre && B.k === 'list') { if (L[3][0]) B.pre.x = Math.min(B.pre.x || 1e9, L[3][0][1]); continue; } /* v1.82: margem esquerda do texto comum (não cortar o começo das linhas) */ if (!cur) continue; }
         if (B.k === 'list') { if (cur.closed) continue; if (cur.bOnly === 1) cur.bOnly = [pg, L[1]]; const pe = cur.end; cur.ln.push(t); if (cur.lp) cur.lp.push([pg, L[1], L[2], t]); if (cur.ly) cur.ly.push([pg, L[1], L[2], t, L[3][0][1], this.rx(L)]); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); cur.rx = Math.max(cur.rx || 0, this.rx(L)); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) { cur.al.push(a[1].toUpperCase()); if (/^[cC]\s?\)\s*Cert/.test(t) || /^[eE]\s?\)\s*Errad/.test(t)) { cur.ceA = (cur.ceA || 0) + 1; if (!cur.ceCut) cur.ceCut = pe; } } continue; } /* v1.81.2: "C) Certo. / E) Errado." = Certo/Errado */
         /* comentadas: enunciado até "Comentário(s)"; comentário até "Gabarito: …" (inclusive) */
         if (cur.gt) continue;
@@ -182,7 +182,7 @@ const Estr = {
         if (!x.ln.length) return;
         let c = CB && CB.qs[i]; if (c && !same(c, x)) c = (CB.qs.find((y) => !used.has(y) && same(y, x))) || null; if (c) used.add(c);
         let g = c && c.g; if (!g && T) g = (x.no && T.num[x.no]) || T.seq[i] || null;
-        const k = this.key(x.ln.slice(x.cmd || 0)) || this.keyShort(x); if (!k) return; /* v1.84: enunciado curto ("Os saldos devedores somam R$ 89 mil.") não some */ /* sem o comando "Julgue…" (o mesmo id da v1.79 e da comentada) */
+        const k = this.key([...x.ln.slice(x.cmd || 0), ...(x.ox || [])]) || this.keyShort(x); if (!k) return; /* v1.84: enunciado curto ("Os saldos devedores somam R$ 89 mil.") não some */ /* sem o comando "Julgue…" (o mesmo id da v1.79 e da comentada) */
         const lst = x, fu = full(x, c); if (fu) x = { ...fu, no: lst.no, ass: lst.ass, cmd: 0, pre: null, ceA: 0, fromCom: 1 };
         const ceA = x.ceA === 2 && x.al.join('') === 'CE'; if (ceA && g) g = g.toUpperCase(); /* v1.81.2: alternativas C) Certo / E) Errado */
         const md = !ceA && (x.al.length >= 2 || /^[a-e]$/.test(g || '')) ? 'ae' : 'ce', mx = Math.max(4, ...x.al.map((a) => a.charCodeAt(0) - 65)), al = md === 'ae' ? 'ABCDE'.slice(0, Math.min(5, mx + 1)).split('') : null;
