@@ -154,6 +154,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.46.0
+
+- **"Minha letra" se escolhe sozinha.** O app passa pelas suas notas, separa as palavras em letras e fica com os exemplares mais bem feitos de cada uma, do jeito que você mais escreve. Letra mal separada, torta ou sem pingo não entra. Refaz sozinho toda semana, com o app parado.
+- **Não precisa mais apagar letras.** Não gostou de uma? Toque nela e entra outra no lugar. A que saiu não volta.
+- **O pingo do i e do j aparece.** Ele estava guardado, mas a tela não desenhava pingo feito com um toque só.
+- **Sugestões com o seu espaçamento:** a distância entre as letras e entre as palavras é a medida nas suas notas. Antes as letras saíam mais separadas do que você escreve.
+- **Palavra gerada com uma grossura só,** igual à da escrita em volta. Antes algumas letras saíam mais grossas que as vizinhas.
+
 ## Novidades da v2.45.0
 
 - **O corretor confere os seus traços antes de marcar.** Quase toda ondinha falsa vinha da leitura, que perdia o acento, o ç ou o pingo que você escreveu. Agora o app procura esses sinais na folha e compara as letras em dúvida com a sua "Minha letra". Na dúvida, não marca.

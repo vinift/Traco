@@ -1,6 +1,6 @@
 ---
 paths:
-  - "js/{editor,tables,align,bucket,geom,render,navigation,natpage,tiles,native,toolbar,shapeedit,crop,fade,colorpicker,split,beautify,ocr,spell,spellink,palmcal,bugreport,richtext,textbox}.js"
+  - "js/{editor,tables,align,bucket,geom,render,navigation,natpage,tiles,native,toolbar,shapeedit,crop,fade,colorpicker,split,beautify,ocr,spell,spellink,handmodel,palmcal,bugreport,richtext,textbox}.js"
   - "android/**"
 ---
 # Nota (escrita, formas, gestos): decisões dele e cuidados
@@ -14,5 +14,6 @@ paths:
 - **Corretor da escrita** (v2.45.0, escolhas de 25/12/2026): na dúvida NÃO marca (só erro claro); "Ignorar" vale para a nota inteira, não para sempre; nunca marca nome próprio (maiúscula no meio da frase) nem termo técnico/estrangeiro; confere ao mudar de linha ou depois de 3 s sem escrever; fórmula de lógica e conjuntos fica fora. Ele não escolheu tirar abreviações nem palavras curtas.
 - **Barra de sugestões** solta, onde ele deixar, com tema e cores nas Configurações (v2.45.0; dentro da barra de espessuras "ficou ruim"). Não pode piscar: largura fixa, a caneta só apaga as palavras.
 - **Corretor e sugestões** são dois botões na barra lateral, numa cápsula que ocupa 1,5 botão. Janelinha de segurar só abre ao soltar (`UI.holdBtn`).
+- **"Minha letra"** (v2.46.0, pedido de 25/12/2026): ele não quer apagar letra errada à mão; o app escolhe os modelos pelas notas dele (`js/handmodel.js`). Letra, espaço entre letras e entre palavras e grossura da escrita gerada seguem a escrita dele, medida.
 - `Spell`: não criar método `words`; o estado da barra é `sbar` (`strip` é tirar acento). Mudou a decisão (`verdict`, `inkOf`, `fit`)? Meça de novo com escrita real antes de publicar.
 - **Geometria em dois lugares:** mudou o traço/modelo na web (`geom.js` `penRadii`/`splinePts`/`buildRadiiPath`/`buildPolyPath`, `render.js` `drawTemplate`, `editor.js` `drawPageSep`) ou a estabilização (`addDrawPoint`/`mapPressure`/`penRadius`)? Mude também no Android (`page/InkLayer.kt`, `ink/StrokeFilter.kt`).
