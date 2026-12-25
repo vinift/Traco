@@ -43,10 +43,10 @@ const Report = {
   /* período de Ritmo: {a, b, live, label, bk: barras [{a, b, lab, long}]} */
   range(unit = this.unit, t = this.anchor) {
     const R = StudyReport, { a, b } = R.range(unit, t), now = Date.now(), A = new Date(a), Z = new Date(b - 1), live = now >= a && now < b, bk = [], y = A.getFullYear() !== new Date().getFullYear() ? ' de ' + A.getFullYear() : ''; let label;
-    if (unit === 'week') { const last = R.addDays(R.range('week', now).a, -7); label = live ? 'Esta semana' : a === last ? 'Semana passada' : A.getDate() + (A.getMonth() !== Z.getMonth() ? ' ' + RL_MO[A.getMonth()].slice(0, 3) : '') + ' a ' + Z.getDate() + ' ' + RL_MO[Z.getMonth()].slice(0, 3); for (let i = 0, d = a; i < 7; i++, d = R.addDays(d, 1)) bk.push({ a: d, b: R.addDays(d, 1), lab: RL_WD[i], long: RL_WL[i] + ', ' + new Date(d).getDate() }); }
+    if (unit === 'week') { const last = R.addDays(R.range('week', now).a, -7); label = live ? 'Esta semana' : a === last ? 'Semana passada' : a === R.range('week', now).b ? 'Próxima semana' : A.getDate() + (A.getMonth() !== Z.getMonth() ? ' ' + RL_MO[A.getMonth()].slice(0, 3) : '') + ' a ' + Z.getDate() + ' ' + RL_MO[Z.getMonth()].slice(0, 3); for (let i = 0, d = a; i < 7; i++, d = R.addDays(d, 1)) bk.push({ a: d, b: R.addDays(d, 1), lab: RL_WD[i], long: RL_WL[i] + ', ' + new Date(d).getDate() }); }
     else if (unit === 'month') { label = this.cap(RL_MO[A.getMonth()]) + y; for (let s = a; s < b; ) { const e = Math.min(b, R.addDays(s, 7 - this.dow(s))), d1 = new Date(s).getDate(), d2 = new Date(e - 1).getDate(); bk.push({ a: s, b: e, lab: d1 === d2 ? String(d1) : d1 + ' a ' + d2, long: d1 === d2 ? 'Dia ' + d1 : 'De ' + d1 + ' a ' + d2 }); s = e; } }
     else { label = String(A.getFullYear()); for (let m = 0; m < 12; m++) bk.push({ a: new Date(A.getFullYear(), m, 1).getTime(), b: new Date(A.getFullYear(), m + 1, 1).getTime(), lab: RL_MO[m].slice(0, 3), long: this.cap(RL_MO[m]) }); }
-    return { a, b, live, label, bk };
+    return { a, b, live, fut: a > now, label, bk };
   },
   first() { const s = (StudyTimer.log.sessions || [])[0]; return s ? s.s : Date.now(); },
   /* respostas das últimas 8 semanas: total, por semana, por parte do dia, por matéria e por assunto (impacto = quanto erra × quanto a matéria cai) */
@@ -100,7 +100,7 @@ const Report = {
   },
   /* período que a parte mostra: {a, b, label, prev, next…} */
   calc() {
-    const V = this.view, N = V === 'ritmo' ? this.range() : V === 'dias' ? { ...StudyReport.range('month', this.month) } : null; if (!N) return null; N.prev = N.a > this.first(); N.next = N.b <= Date.now();
+    const V = this.view, N = V === 'ritmo' ? this.range() : V === 'dias' ? { ...StudyReport.range('month', this.month) } : null; if (!N) return null; N.prev = N.a > this.first(); N.next = N.b <= Date.now() || (V === 'ritmo' && this.unit === 'week' && N.b < Date.now() + 56 * 864e5 && this.planOn(N.b + 432e5)); /* v2.51: com plano, as próximas semanas também abrem */
     if (V === 'dias') { const d = new Date(N.a); N.label = this.cap(RL_MO[d.getMonth()]) + (d.getFullYear() !== new Date().getFullYear() ? ' de ' + d.getFullYear() : ''); } return N;
   },
   /* nome do período e setas */
@@ -184,15 +184,15 @@ const Report = {
 
   /* ---------- Ritmo ---------- */
   mk_ritmo() {
-    const E = {}; E.big = el('b', {}); E.of = el('span', {}); E.s1 = el('p', { class: 'rl-say' }); E.s2 = el('p', { class: 'rl-sub' }); E.bars = el('div', { class: 'rl-bars', role: 'group', 'aria-label': 'Tempo por dia', 'data-ns': 1 }); E.read = el('p', { class: 'rl-read', 'aria-live': 'polite' }); E.tips = el('div', {}); E.subs = el('div', { class: 'rl-subs' }); E.leg = el('small', {}, 'A marca é o plano');
-    E.root = el('div', { class: 'rl-v' }, el('div', { class: 'rl-2' }, el('section', {}, el('p', { class: 'rl-big' }, E.big, E.of), E.s1, E.s2, E.bars, E.read), el('section', {}, this.h2('Merece atenção'), E.tips)), this.h2('Matérias', el('span', { class: 'td-sp' }), E.leg), E.subs);
-    const scrub = (e) => { if (e.type === 'pointermove' && !e.buttons) return; const b = E.bars.getBoundingClientRect(), n = E.bars.children.length, i = clamp(Math.floor(((e.clientX - b.left) / b.width) * n), 0, n - 1); if (i !== this._si) { this.sel = i; this.bars(E); } }; /* o dedo corre pelas barras e lê cada dia */
+    const E = {}; E.big = el('b', {}); E.of = el('span', {}); E.s1 = el('p', { class: 'rl-say' }); E.s2 = el('p', { class: 'rl-sub' }); E.bars = el('div', { class: 'rl-bars', role: 'group', 'aria-label': 'Tempo por dia', 'data-ns': 1 }); E.cur = el('i', { class: 'rl-cur', 'aria-hidden': 'true' }); E.bw = el('div', { class: 'rl-bw' }, E.cur, E.bars); E.dt = el('b', {}); E.ds = el('span', {}); E.dj = el('button', { class: 'rl-btn txt td-p rl-dj' }); E.dl = el('div', { class: 'rl-dl' }); E.day = el('div', { class: 'rl-day' }, el('div', { class: 'rl-dt' }, el('p', { 'aria-live': 'polite' }, E.dt, E.ds), el('span', { class: 'td-sp' }), E.dj), E.dl); E.tips = el('div', {}); E.subs = el('div', { class: 'rl-subs' }); E.leg = el('small', {}, 'A marca é o plano');
+    E.root = el('div', { class: 'rl-v' }, el('div', { class: 'rl-2' }, el('section', {}, el('p', { class: 'rl-big' }, E.big, E.of), E.s1, E.s2, E.bw, E.day), el('section', {}, this.h2('Merece atenção'), E.tips)), this.h2('Matérias', el('span', { class: 'td-sp' }), E.leg), E.subs);
+    const scrub = (e) => { if (e.type === 'pointermove' && !e.buttons) return; const b = E.bars.getBoundingClientRect(), n = E.bars.children.length, i = clamp(Math.floor(((e.clientX - b.left) / b.width) * n), 0, n - 1); if (i !== this._si) { const d = i - this._si; this.sel = i; this.bars(E, d); } }; /* o dedo corre pelas barras e abre cada dia */
     E.bars.addEventListener('pointerdown', scrub); E.bars.addEventListener('pointermove', scrub); return E;
   },
   up_ritmo(E) {
     const N = this.nav, A = this.agg(N.a, N.b), R = StudyReport, t0 = this.today(), now = Date.now(), set = Today.set.bind(Today), pl = this.planOn(Math.min(now, N.a + 432e5)) || this.planOn(), P = pl ? 'plano' : 'meta', do_ = pl ? 'do plano' : 'da meta', fm = this.fm.bind(this); this.A = A;
     if (this.hl && !A.rows.some((r) => r.key === this.hl)) this.hl = null;
-    set(E.big, fm(A.v)); set(E.of, A.g ? 'de ' + fm(A.g) : '');
+    set(E.big, fm(N.fut ? A.g : A.v)); set(E.of, N.fut ? 'no plano' : A.g ? 'de ' + fm(A.g) : '');
     /* está no ritmo? O dia de hoje só conta contra quando acaba */
     const past = N.live ? this.agg(N.a, t0) : A, D0 = N.live ? this.dayOf(t0) : null, cur = past.v - past.g; let s1, s2 = '';
     if (N.live && !past.g && !past.v) s1 = D0.g ? `${fm(D0.v)} de ${fm(D0.g)} hoje` : 'Começando agora'; else s1 = !A.g ? '' : Math.abs(cur) < 3e5 ? `No ritmo ${do_}` : `${fm(Math.abs(cur))} ${cur < 0 ? 'abaixo' : 'acima'} ${do_}${N.live ? ' até ontem' : ''}`;
@@ -203,30 +203,70 @@ const Report = {
     }
     { const pr = this.range(this.unit, N.a - 432e5), cut = N.live ? Math.min(pr.b, pr.a + (now - N.a)) : pr.b, v = R.within(pr.a, cut).reduce((s, x) => s + x[1], 0), df = A.v - v, ref = { week: 'semana', month: 'mês', year: 'ano' }[this.unit];
       if (v >= 6e4 && Math.abs(df) >= 6e4) s2 += `${fm(Math.abs(df))} a ${df < 0 ? 'menos' : 'mais'} que n${ref === 'semana' ? 'a' : 'o'} ${ref} ${N.live ? (ref === 'semana' ? 'passada' : 'passado') + ', até este ponto.' : 'anterior.'}`; }
-    if (!A.v && !A.g) s2 = 'O tempo conta com o cronômetro rodando.';
-    set(E.s1, s1); set(E.s2, s2); this.bars(E); this.tips(E); E.leg.classList.toggle('hidden', !A.rows.some((r) => r.gt));
+    if (N.fut) { const w = StudyPlan.week(N.a + 432e5), top = N.bk.map((b) => [b, this.dayOf(b.a).g]).sort((x, y) => y[1] - x[1])[0]; s1 = w ? w.name + (w.pos != null ? `, ${w.pos + 1}ª semana do ciclo` : '') : ''; s2 = top && top[1] ? `Dia mais cheio: ${top[0].long.split(',')[0].toLowerCase()}, ${fm(top[1])}.` : ''; } /* v2.51: semana que ainda vem = só o plano */
+    if (!N.fut && !A.v && !A.g) s2 = 'O tempo conta com o cronômetro rodando.';
+    set(E.s1, s1); set(E.s2, s2); this.bars(E); this.tips(E); E.leg.classList.toggle('hidden', N.fut || !A.rows.some((r) => r.gt));
     const mx = Math.max(1, ...A.rows.map((r) => Math.max(r.d, r.gt))), Q = this.acc().map, w = (v) => (v / mx) * 100;
     Today.sync(E.subs, A.rows, (r) => { const n = el('div', { class: 'rl-sr' }, el('button', { class: 'rl-sb td-p', onclick: this.tap(() => { this.hl = this.hl === r.key ? null : r.key; this.paint(); }) }, el('i', { class: 'td-dot' }), el('b', {}), el('span', { class: 'rl-tr' }, el('i', {}), el('u', {}), el('small', {})), el('span', { class: 'rl-sv' }, el('b', {}), el('small', {})), el('span', { class: 'rl-sp' })), el('button', { class: 'rl-btn td-p rl-see' })), b = n.firstChild; n._ = { b, dot: b.children[0], nm: b.children[1], bar: b.children[2].children[0], mk: b.children[2].children[1], det: b.children[2].children[2], v: b.children[3].firstChild, g: b.children[3].lastChild, p: b.children[4], see: n.lastChild }; return n; }, (n, r) => {
-      const _ = n._, on = this.hl === r.key, q = Q.get(r.key); n.className = 'rl-sr' + (on ? ' on' : this.hl ? ' dim' : ''); _.b.setAttribute('aria-pressed', on); _.dot.style.background = _.bar.style.background = r.color; set(_.nm, r.name); _.bar.style.width = `max(3px, ${w(r.d)}%)`; _.mk.style.display = r.gt ? '' : 'none'; _.mk.style.left = w(r.gt) + '%'; set(_.v, fm(r.d)); set(_.g, r.gt ? ' de ' + fm(r.gt) : '');
-      const kd = r.key === '_r' || r.key === '_v' ? [] : [['Estudo', r.e, r.ge], ['questões', r.q, r.gq], ['revisão', r.v, r.gv]].filter((x) => x[1] >= 30000 || x[2]); set(_.det, on ? this.cap(kd.map(([k, v, g]) => `${k} ${fm(v)}${g ? ' de ' + fm(g) : ''}`).join(', ')) : '');
+      const _ = n._, on = this.hl === r.key, q = Q.get(r.key); n.className = 'rl-sr' + (on ? ' on' : this.hl ? ' dim' : ''); _.b.setAttribute('aria-pressed', on); _.dot.style.background = _.bar.style.background = r.color; set(_.nm, r.name); _.bar.style.width = `max(3px, ${w(N.fut ? r.gt : r.d)}%)`; _.bar.style.opacity = N.fut ? 0.5 : ''; _.mk.style.display = r.gt && !N.fut ? '' : 'none'; _.mk.style.left = w(r.gt) + '%'; set(_.v, fm(N.fut ? r.gt : r.d)); set(_.g, r.gt && !N.fut ? ' de ' + fm(r.gt) : '');
+      const kd = r.key === '_r' || r.key === '_v' ? [] : [['Estudo', r.e, r.ge], ['questões', r.q, r.gq], ['revisão', r.v, r.gv]].filter((x) => x[1] >= 30000 || x[2]); set(_.det, on ? this.cap(kd.map(([k, v, g]) => N.fut ? `${k} ${fm(g)}` : `${k} ${fm(v)}${g ? ' de ' + fm(g) : ''}`).join(', ')) : '');
       const er = r.key === '_r' && typeof Tec !== 'undefined' ? StudyPlan.pending().length : 0, lab = r.key === '_r' ? (er ? `${er} para refazer` : 'Abrir') : r.key === '_v' ? 'O que revisar' : q && q.n ? `${q.p}% de acerto` : ''; set(_.p, r.key[0] === '_' ? (er ? lab : '') : lab); _.p.classList.toggle('hidden', on); _.see.classList.toggle('hidden', !on || !lab);
       if (on && lab) { _.see.innerHTML = ''; _.see.append(lab); _.see.insertAdjacentHTML('beforeend', rlSvg('right')); _.see.onclick = this.tap(() => (r.key === '_r' ? this.errBook() : r.key === '_v' ? RevPlan.recent() : this.go('acertos', r.key))); }
     });
     if (!A.rows.length) E.subs.append(this.none(Store.folders.some((f) => f.subject) ? 'Nada estudado neste período.' : 'Marque pastas como matéria (segure o nome da pasta, Mais, "Marcar como matéria") para ver o tempo de cada uma.')); else E.subs.querySelectorAll('.rl-none').forEach((n) => n.remove());
   },
   none(t) { return el('p', { class: 'rl-none' }, t); },
-  bars(E) {
-    const N = this.nav, H = 150, now = Date.now(), ni = N.bk.findIndex((b) => now >= b.a && now < b.b), hl = this.hl, fm = this.fm.bind(this), t0 = this.today(), si = this.sel != null && N.bk[this.sel] ? this.sel : ni >= 0 ? ni : N.bk.length - 1; this._si = si;
-    const D = N.bk.map((b) => this.agg(b.a, b.b)), mx = Math.max(1, ...D.map((d) => Math.max(d.v, d.g))) * 1.04, S = this.A.rows, base = hl ? [...S.filter((r) => r.key === hl), ...S.filter((r) => r.key !== hl)] : S; /* a matéria destacada vai para a base: aí dá para comparar os dias */
-    Today.sync(E.bars, N.bk.map((b, i) => ({ key: i, b, i })), (x) => el('button', { onclick: () => { if (this.sel !== x.i) { this.sel = x.i; this.bars(E); } } }, el('span', { class: 'rl-bg' }), el('span', { class: 'rl-st' }), el('u', {}), el('small', {})), (n, { b, i }) => {
-      const d = D[i], by = new Map(d.rows.map((r) => [r.key, r.d])), L = base.map((r) => [r, by.get(r.key) || 0]), top = L.map((x) => x[1] >= 30000).lastIndexOf(true); let y = 0; const G = new Map();
-      L.forEach(([r, v], j) => { const h = v >= 30000 ? Math.max(3, (v / mx) * H - 2) : 0; G.set(r.key, { key: r.key, c: r.color, y, h, r: j === top ? '5px 5px 0 0' : '0', o: hl && r.key !== hl ? 0.22 : 1 }); if (h) y += h + 2; });
+  /* dir = o usuário trocou de dia (anima); sem dir, só desenha */
+  bars(E, dir) {
+    const N = this.nav, H = 150, now = Date.now(), ni = N.bk.findIndex((b) => now >= b.a && now < b.b), hl = this.hl, fm = this.fm.bind(this), t0 = this.today(), si = this.sel != null && N.bk[this.sel] ? this.sel : ni >= 0 ? ni : N.fut ? 0 : N.bk.length - 1; this._si = si;
+    /* o que ainda falta fazer (de hoje em diante) entra na cor da matéria, mais claro, em cima do que já foi feito (v2.51) */
+    const D = N.bk.map((b) => this.agg(b.a, b.b)), F = N.bk.map((b, i) => { const f = b.a >= t0 ? D[i] : b.b > now ? this.agg(t0, b.b) : null; return new Map((f ? f.rows : []).map((r) => [r.key, Math.max(0, r.gt - r.d)])); }), sumF = F.map((m) => [...m.values()].reduce((n, v) => n + v, 0));
+    const mx = Math.max(1, ...D.map((d, i) => Math.max(d.v + sumF[i], d.g))) * 1.04, S = this.A.rows, base = hl ? [...S.filter((r) => r.key === hl), ...S.filter((r) => r.key !== hl)] : S; /* a matéria destacada vai para a base: aí dá para comparar os dias */
+    E.cur.style.setProperty('--n', N.bk.length); E.cur.style.setProperty('--i', si);
+    Today.sync(E.bars, N.bk.map((b, i) => ({ key: i, b, i })), (x) => el('button', { onclick: () => { if (this._si !== x.i) { const d = x.i - this._si; this.sel = x.i; this.bars(E, d); } } }, el('span', { class: 'rl-st' }), el('u', {}), el('small', {})), (n, { b, i }) => {
+      const d = D[i], by = new Map(d.rows.map((r) => [r.key, r.d])), L = [...base.map((r) => [r, by.get(r.key) || 0, 0]), ...base.map((r) => [r, F[i].get(r.key) || 0, 1])], top = L.map((x) => x[1] >= 30000).lastIndexOf(true); let y = 0; const G = new Map();
+      L.forEach(([r, v, f], j) => { const h = v >= 30000 ? Math.max(3, (v / mx) * H - 2) : 0; G.set(r.key + (f ? '~' : ''), { key: r.key + (f ? '~' : ''), c: r.color, y, h, r: j === top ? '5px 5px 0 0' : '0', o: (hl && r.key !== hl ? 0.22 : 1) * (f ? (b.a > t0 ? (i === si ? 0.6 : 0.38) : i === si ? 0.42 : 0.3) : 1) }); if (h) y += h + 2; });
       n.className = (i === si ? 'on' : '') + (N.bk.length > 7 ? ' thin' : ''); n.setAttribute('aria-pressed', i === si); n.setAttribute('aria-label', `${b.long}: ${fm(d.v)}${d.g ? ' de ' + fm(d.g) : ''}`);
-      Today.sync(n.children[1], S.map((r) => G.get(r.key)), () => el('i', {}), (s, g) => { s.style.background = g.c; s.style.bottom = g.y + 'px'; s.style.height = g.h + 'px'; s.style.borderRadius = g.r; s.style.opacity = g.o; });
-      const u = n.children[2]; u.style.bottom = 30 + (d.g / mx) * H - 1 + 'px'; u.style.opacity = d.g ? (b.a > t0 ? 0.3 : 0.75) : 0; Today.set(n.children[3], b.lab);
+      Today.sync(n.children[0], [...G.values()], () => el('i', {}), (s, g) => { s.style.background = g.c; s.style.bottom = g.y + 'px'; s.style.height = g.h + 'px'; s.style.borderRadius = g.r; s.style.opacity = g.o; });
+      const u = n.children[1]; u.style.bottom = 30 + (d.g / mx) * H - 1 + 'px'; u.style.opacity = d.g ? (b.a > t0 ? 0.3 : 0.75) : 0; Today.set(n.children[2], b.lab);
     });
-    const b = N.bk[si], d = D[si], fut = b.a > t0, P = d.rows.filter((r) => r.d >= 30000).sort((p, q) => q.d - p.d), h = hl && d.rows.find((r) => r.key === hl); E.read.innerHTML = '';
-    E.read.append(el('b', {}, `${b.long}: ` + (fut ? (d.g ? fm(d.g) + ' no plano.' : 'descanso.') : d.v ? fm(d.v) + (d.g ? ' de ' + fm(d.g) : '') + '.' : d.g ? 'nada de ' + fm(d.g) + '.' : 'descanso.')), ' ', fut ? '' : hl ? (h && (h.d >= 30000 || h.gt) ? `${h.name} ${fm(h.d)}${h.gt ? ' de ' + fm(h.gt) : ''}` : '') : P.map((r) => `${r.name} ${fm(r.d)}`).join(', '));
+    this.dayBox(E, D, si, dir);
+  },
+
+  /* ---------- v2.51: o dia da barra tocada, matéria por matéria (pedido de 25/12/2026: ver o que tem de fazer em cada dia, com as cores das matérias) ----------
+     Cada linha = uma barra na cor da matéria, um pedaço por tipo (na mesma ordem dos tempos à direita): cheio = feito, claro = falta. */
+  dayRows(b, d) {
+    const one = StudyReport.addDays(b.a, 1) === b.b, t0 = this.today(), hj = one && b.a === t0, rec = hj && typeof RevDay !== 'undefined' ? RevDay.today() : null, by = new Map(d.rows.map((r) => [r.key, r])), out = [], ord = one ? [...this.dayOf(b.a).rows.keys()] : d.rows.map((r) => r.key);
+    const seg = (k, ic, nm, dn, g, c) => ({ k, ic, nm, d: dn, g, c }), rv = (f, c, r) => { /* revisão de hoje já dividida em cartões e releitura */ if (!rec || !rec.s[f]) return r[0] >= 30000 || r[1] > 0 ? [seg('v', 'hist', 'revisão', r[0], r[1], c)] : []; return ['c', 'l'].map((k) => { const p = RevDay.part(rec, k, f); return seg(k, RevDay.IC[k], k === 'c' ? 'cartões' : 'releitura', p.d, p.hit ? Math.min(p.g, p.d) : p.g, c); }); };
+    for (const k of ord) { const r = by.get(k); if (!r || k === '_r' || k === '_v') continue; out.push({ key: k, name: r.name, color: r.color, segs: [seg('e', 'book', 'estudo', r.e, r.ge, r.color), seg('q', 'pen', 'questões', r.q, r.gq, r.color), ...rv(k, r.color, [r.v, r.gv])] }); }
+    const v = by.get('_v'), e = by.get('_r'); if (v || e) { const V = rv('*', RW_SUBJ.color, v ? [v.d, v.gt] : [0, 0]); out.push({ key: '_v', name: 'Revisar', color: RW_SUBJ.color, segs: [...V.slice(0, 1), ...(e ? [seg('r', 'redo', 'erros', e.d, e.gt, RV_SUBJ.color)] : []), ...V.slice(1)] }); }
+    for (const o of out) { o.segs = o.segs.filter((x) => x.d >= 30000 || x.g >= 30000); o.w = o.segs.reduce((n, x) => n + Math.max(x.d, x.g), 0); } return out.filter((o) => o.segs.length);
+  },
+  dayBox(E, D, si, dir) {
+    const N = this.nav, b = N.bk[si], d = D[si], fm = this.fm.bind(this), set = Today.set.bind(Today), t0 = this.today(), R = StudyReport, wk = this.unit === 'week', fut = b.a > t0, hj = wk && b.a === t0, L = this.dayRows(b, d), mx = Math.max(1, ...L.map((o) => o.w));
+    const rel = !wk ? '' : hj ? 'Hoje' : b.a === R.addDays(t0, 1) ? 'Amanhã' : b.a === R.addDays(t0, -1) ? 'Ontem' : '', left = Math.max(0, d.g - d.v), nm = wk ? b.long.replace(',', '') : b.long;
+    set(E.dt, rel ? `${rel}, ${nm.toLowerCase()}` : nm); set(E.ds, fut ? (d.g ? fm(d.g) + ' no plano' : 'descanso') : d.g ? `${d.v >= 30000 ? fm(d.v) : 'nada'} de ${fm(d.g)}${hj && left >= 30000 && d.v >= 30000 ? `, faltam ${fm(left)}` : ''}` : d.v >= 30000 ? fm(d.v) : 'descanso');
+    /* atalho: de hoje para amanhã (no domingo, abre a próxima semana); de qualquer outro dia, de volta para hoje */
+    const can = wk && (!hj || si < N.bk.length - 1 || N.next); E.dj.classList.toggle('hidden', !can); if (can) { const k = hj ? 'Amanhã' : 'Hoje'; if (E.dj._k !== k + fut) { E.dj._k = k + fut; E.dj.innerHTML = ''; E.dj.append(el('span', {}, k)); E.dj.insertAdjacentHTML(fut ? 'afterbegin' : 'beforeend', rlSvg(fut ? 'left' : 'right')); } E.dj.onclick = this.tap(() => this.toDay(E, hj ? R.addDays(t0, 1) : t0)); }
+    const calm = !dir || Today.calm(), was = new Map(); if (!calm) for (const n of E.dl.children) if (n._key) was.set(n._key, { y: n.offsetTop, s: new Map([...n._.b.children].map((g) => [g._key, [g.offsetLeft, g.offsetWidth]])) });
+    E.dl.style.minHeight = Math.max(1, ...N.bk.map((x, i) => this.dayRows(x, D[i]).length)) * 44 + 'px'; /* o resto da tela não pula de um dia para o outro */
+    E.dl.querySelectorAll('.rl-none').forEach((n) => n.remove());
+    Today.sync(E.dl, L, () => { const n = el('button', { class: 'rl-dr td-p' }, el('i', { class: 'td-dot' }), el('b', {}), el('span', { class: 'rl-db' }), el('span', { class: 'rl-dk' })); n._ = { dot: n.children[0], nm: n.children[1], b: n.children[2], k: n.children[3] }; return n; }, (n, o) => {
+      const _ = n._, on = this.hl === o.key; _.dot.style.background = o.color; set(_.nm, o.name); n.className = 'rl-dr td-p' + (this.hl && !on ? ' dim' : ''); n.setAttribute('aria-pressed', on); n.onclick = this.tap(() => { this.hl = on ? null : o.key; this.paint(); }); n.setAttribute('aria-label', `${o.name}: ` + o.segs.map((x) => `${x.nm} ${fut ? fm(x.g) : fm(x.d) + (x.g ? ' de ' + fm(x.g) : '')}`).join(', '));
+      Today.sync(_.b, o.segs.map((x) => ({ ...x, key: x.k })), () => el('i', {}, el('i', {})), (g, x) => { const w = Math.max(x.d, x.g); g.style.width = `max(6px, calc(${(w / mx) * 100}% - 3px))`; g.style.setProperty('--c', x.c); g.firstChild.style.transform = `scaleX(${fut ? 0 : clamp(x.d / w, 0, 1)})`; });
+      const tx = JSON.stringify(o.segs.map((x) => [x.k, Math.round(x.d / 6e4), Math.round(x.g / 6e4), fut])); if (_.k._t !== tx) { _.k._t = tx; _.k.innerHTML = ''; if (!wk) { const g = o.segs.reduce((n, x) => n + x.g, 0), v = o.segs.reduce((n, x) => n + x.d, 0); _.k.append(el('span', {}, el('b', {}, fm(fut ? g : v)), g && !fut ? el('small', {}, 'de ' + fm(g)) : '')); } /* mês e ano: só o total, senão a barra some */ else for (const x of o.segs) { const ok = !fut && x.g > 0 && reached(x.d, x.g), s = el('span', { class: ok ? 'ok' : '', html: rlSvg(x.ic) }); const so = fut || (hj && x.d < 30000), de = !so && !ok && x.g; s.append(el('b', {}, so ? fm(x.g) : de && Math.round(x.g / 6e4) < 60 ? String(Math.round(x.d / 6e4)) : fm(x.d)), de ? el('small', {}, 'de ' + fm(x.g)) : ''); _.k.append(s); } }
+    });
+    E.dl.style.removeProperty('--kw'); E.dl.style.setProperty('--kw', Math.max(0, ...[...E.dl.children].map((n) => (n._ ? n._.k.offsetWidth : 0))) + 'px'); /* tempos na mesma largura: as barras ficam na mesma escala */
+    E.dl.classList.toggle('fut', fut); if (!L.length) E.dl.append(this.none(fut ? 'Nada no plano para este dia.' : d.g ? 'Nada estudado.' : 'Dia de descanso.')); if (calm) return;
+    const ea = 'cubic-bezier(.2,.8,.2,1)', dx = dir > 0 ? 28 : -28, an = (n, k, ms, delay) => { n.getAnimations().forEach((a) => a.cancel()); n.animate(k, { duration: ms, delay, easing: ea, fill: 'backwards' }); };
+    /* matéria que continua desliza e a barra muda de tamanho; a que chega entra do lado para onde ele foi, com a barra crescendo */
+    [...E.dl.children].forEach((n, i) => { if (!n._key) return an(n, [{ opacity: 0 }, { opacity: 1 }], 200, 0); const w = was.get(n._key), t = Math.min(i, 6) * 28; if (w) { if (w.y !== n.offsetTop) an(n, [{ transform: `translateY(${w.y - n.offsetTop}px)` }, { transform: 'none' }], 260, 0); } else an(n, [{ opacity: 0, transform: `translateX(${dx}px)` }, { opacity: 1, transform: 'none' }], 260, t);
+      for (const g of n._.b.children) { const o = w && w.s.get(g._key), W = g.offsetWidth || 1; an(g, [{ transform: o ? `translateX(${o[0] - g.offsetLeft}px) scaleX(${o[1] / W})` : 'scaleX(0)' }, { transform: 'none' }], o ? 280 : 340, o ? 0 : t + 40); } if (w) an(n._.k, [{ opacity: 0.2 }, { opacity: 1 }], 220, 0); });
+  },
+  /* abre o dia t: na mesma semana, só troca a barra; fora dela, a página desliza */
+  toDay(E, t) {
+    const i = this.nav.bk.findIndex((b) => b.a === t); if (i >= 0) { const d = i - this._si; if (!d) return; this.sel = i; return this.bars(E, d); }
+    Slide.end(); const d = t > this.nav.a ? 1 : -1; this.anchor = t; this.sel = this.dow(t); this.pop = null; this.paint(d);
   },
 
   /* ---------- Merece atenção: até 3 avisos, sempre sobre agora; "Depois" guarda o aviso até amanhã ---------- */

@@ -154,6 +154,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.51.0
+
+- **Relatório › Ritmo: toque na barra de um dia e veja as matérias dele.** Embaixo do gráfico abre o dia, com uma barra na cor de cada matéria, dividida em estudo, questões e revisão, e o tempo de cada um. Cheio é o que já foi feito; claro é o que falta. Correr o dedo pelas barras passa de um dia para o outro.
+- **Os próximos dias já aparecem coloridos no gráfico**, mais claros, com o que o plano pede.
+- **Botão Amanhã** ao lado do dia de hoje. No domingo ele abre a segunda-feira seguinte.
+- **Próximas semanas:** a seta agora também vai para a frente, até 8 semanas, e mostra o plano de cada uma (Férias, Foco, Recuperação).
+- Tocar em uma matéria do dia destaca ela na semana toda.
+
 ## Novidades da v2.50.0
 
 - **Revisão dividida em três: Cartões, Erros e Reler.** O tempo de revisão e de erros do plano vira um só e o app divide: perto de 40% cartões, 40% erros e 20% releitura, ajustando pelo que está pendente. Nunca passa do total do dia. Em matéria com revisão própria, os botões Cartões e Reler aparecem na linha dela.
