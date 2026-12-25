@@ -158,6 +158,9 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 - **Questão de aula sem o texto:** algumas questões de Raciocínio Lógico vinham sem o texto de apoio (como a dos 11 passageiros, PF/2018), e o texto aparecia sozinho como se fosse outra questão. Agora ele vem junto. O caderno se arruma sozinho uma vez, ao abrir; respostas e escrita continuam.
 - **Questões com vários itens abrem no primeiro por fazer.** Antes, abriam no último item que tinha ficado na tela.
+- **Tabela no rascunho:** mover a tabela não arrasta mais os botões da questão. Os que já saíram do lugar voltam ao abrir o caderno.
+- **Cor da tabela** pelo botão de cor da barra de seleção: muda as linhas e o tom do título (se ele não tiver cor própria).
+- A barra de seleção não fica mais escondida atrás do enunciado preso.
 
 ## Novidades da v2.48.0
 

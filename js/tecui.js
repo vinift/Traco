@@ -112,7 +112,7 @@ const TecUI = {
     add({ s: 't', l: 1, t: left ? `Uns ${min} ${min === 1 ? 'minuto' : 'minutos'} no seu ritmo` : 'Atualize amanhã, ou veja se há mais em Matérias', z: 11.5, wt: 500, x, y: 77, w: 10, h: 16 }); add({ s: 'pb', x, y: 100, w: 300, h: 4.5, f: n ? k / n : 0 });
     const t = this.fit(B.mats && B.mats.length ? B.mats.join(', ') : 'Todas as matérias', 11.5, 600, 150), bw = 41 + this.mw(t, 11.5, 600); add({ a: 'mats', i: 'books', t, x: X.r - bw, y: 57, w: bw, h: 35, b: 'pale', c: 'teal' });
   },
-  same(a, b) { return !!a && !!b && a.pbox[3] === b.pbox[3] && String(a.tqs) === String(b.tqs) && JSON.stringify(a.tw) === JSON.stringify(b.tw); },
+  same(a, b) { return !!a && !!b && a.x === b.x && a.y === b.y /* v2.48.1: cartão que andou junto com uma tabela volta ao lugar */ && a.pbox[0] === b.pbox[0] && a.pbox[1] === b.pbox[1] && a.pbox[3] === b.pbox[3] && String(a.tqs) === String(b.tqs) && JSON.stringify(a.tw) === JSON.stringify(b.tw); },
 
   /* ---------- toque ---------- */
   hit(page, x, y) { const c = page.elements.find((e) => e.tqs != null && e.tw); if (!c) return null; const p = c.tw.find((o) => o.a && x >= o.x - 3 && x <= o.x + o.w + 3 && y >= o.y - 2 && y <= o.y + o.h + 2); return p ? { p, num: String(c.tqs) } : null; },

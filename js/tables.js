@@ -111,7 +111,7 @@ const Tables = {
   attached(page, e, exclude = new Set()) { // escrita e itens cujo centro está dentro da tabela
     const out = [];
     for (const x of page.elements) {
-      if (x === e || x.type === 'table' || exclude.has(x.id)) continue;
+      if (x === e || x.type === 'table' || uiTag(x) || exclude.has(x.id)) continue; /* v2.48.1: Certo/Errado marcado, resultado e linha do rascunho do caderno não são da tabela (iam junto ao mover) */
       if (e.noAtt && e.noAtt.includes(x.id)) continue; /* v1.44.2: estava na página antes de a tabela chegar por cima — não é dela */
       const b = elBBox(x); let cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       if (e.rot) { const c = rawCenter(e); [cx, cy] = rotPt(cx, cy, c.x, c.y, -e.rot); }
@@ -242,7 +242,7 @@ Object.assign(Editor, {
     const stack = []; /* post-its já vistos (de baixo para cima): cada item pertence ao post-it MAIS ALTO abaixo dele que o contém */
     for (const x of page.elements) {
       if (x.type === 'text' && x.sticky) { if (!x.folded) stack.push(x); continue; }
-      if (!stack.length || exclude.has(x.id) || x.type === 'table' || x.lock) continue;
+      if (!stack.length || exclude.has(x.id) || x.type === 'table' || x.lock || uiTag(x)) continue;
       for (let k = stack.length - 1; k >= 0; k--) if (inside(stack[k], x)) { if (sel.has(stack[k])) out.add(x.id); break; }
     }
     return out;

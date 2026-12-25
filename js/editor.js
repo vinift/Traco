@@ -430,7 +430,8 @@ const Editor = {
     if (bar.classList.contains('hidden') || bar.dataset.n !== bn) { try { UI.buildSelBar(); } catch (err) { logError(err, 'barra da seleção'); this.tsel = null; } } /* v2.7.1: erro na barra não apaga mais o desenho da nota */
     bar.classList.remove('hidden'); bar.dataset.n = bn; { const num = bar.querySelector('.sb-num'); if (num) { const e = this.selElements()[0]; if (e && e.type === 'text') { const v = fmtW(e.size); if (num.textContent !== v) num.textContent = v; } } }
     const bw = bar.offsetWidth, bh = bar.offsetHeight;
-    let y = box.y - bh - 52; if (y < 6) y = box.y + box.h + 16; if (y + bh > this.H - 6) y = clamp(box.y + 10, 6, this.H - bh - 6);
+    const pin = $('#tqPin:not(.out)'), top = pin ? pin.offsetTop + pin.offsetHeight + 6 : 6; /* v2.48.1: nunca por baixo do enunciado preso */
+    let y = box.y - bh - 52; if (y < top) y = box.y + box.h + 16; if (y + bh > this.H - 6) y = clamp(box.y + 10, top, Math.max(top, this.H - bh - 6));
     const lo = this.barsLeft(); bar.style.left = Math.max(lo, Math.min(box.x + box.w / 2 - bw / 2, this.W - bw - 6)) + 'px'; bar.style.top = y + 'px'; /* v2.6.7: nunca por baixo das barras da esquerda */
     if (pad && !this.readOnly && !this.selLocked() && !this.vEditEl() && !this.tableCells()) this.placePad(pad, box, { x: parseFloat(bar.style.left), y, w: bw, h: bh });
   },
@@ -1164,7 +1165,8 @@ const Editor = {
      alpha e mantém a transparência que a tinta já tinha */
   recolorSel(color, alpha) {
     const page = this.pageById(this.sel.pageId);
-    for (const e of this.selElements()) if (!e.lock && ['stroke', 'shape', 'text'].includes(e.type) && !e.sticky) { /* v1.7: post-it muda pela cor do papel */ const { fade, ...r } = e; this.recReplace(page, e, e.bucket ? { ...r, color: color.slice(0, 7), fill: color.slice(0, 7), fillA: alpha ?? r.fillA } : { ...r, color }); } /* v2.26.1: área da lata de tinta troca o preenchimento */ /* v0.38: cor nova tira o degradê */
+    for (const e of this.selElements()) if (e.type === 'table' && !e.lock) { const { fade, ...r } = Tables.up(e); this.recReplace(page, e, { ...r, bc: color }); } /* v2.48.1: na tabela, a cor das linhas (o título sem cor própria acompanha) */
+    else if (!e.lock && ['stroke', 'shape', 'text'].includes(e.type) && !e.sticky) { /* v1.7: post-it muda pela cor do papel */ const { fade, ...r } = e; this.recReplace(page, e, e.bucket ? { ...r, color: color.slice(0, 7), fill: color.slice(0, 7), fillA: alpha ?? r.fillA } : { ...r, color }); } /* v2.26.1: área da lata de tinta troca o preenchimento */ /* v0.38: cor nova tira o degradê */
     this.opCommit();
   },
   /* v1.84: preenchimento das formas selecionadas — patch {fill: cor|null, fillA: 0–1}; entra no desfazer */
