@@ -17,8 +17,9 @@ Object.assign(Spell, {
   },
   /* devolve '(' , ')' ou '' */
   isParen(o, xh, items) {
-    const b = o.b; if (b.h < 1.25 * xh || b.w > 0.42 * b.h) return ''; const f = this.arcOf(o); if (!f || f.st < 0.9 || f.inc > 0.3) return '';
+    const b = o.b; if (b.h < 1.25 * xh || b.w > 0.42 * b.h) return ''; const f = this.arcOf(o); if (!f || f.st < 0.87 || f.inc > 0.3) return '';
     const s = f.l >= 0.04 && f.r < 0.02 ? '(' : f.r >= 0.04 && f.l < 0.02 ? ')' : ''; if (!s) return '';
+    if (items) { const B = items.filter((q) => q !== o && q.b.h >= 0.6 * xh && q.b.h <= 1.4 * xh).map((q) => q.b.y + q.b.h).sort((p, q) => p - q); if (B.length && b.y > B[B.length >> 1] - 1.22 * xh) return ''; } /* o topo do parêntese passa bem acima das letras baixas; o do j não (um j de gancho simples virava ")" e sumia da leitura) */
     const cx = b.x + b.w / 2; if (items && items.some((q) => q !== o && q.b.x < cx && q.b.x + q.b.w > cx && q.b.y < b.y + b.h && q.b.y + q.b.h > b.y)) return ''; return s;
   },
   noParens(L) {

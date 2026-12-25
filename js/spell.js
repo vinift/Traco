@@ -100,9 +100,11 @@ const Spell = {
   },
   /* linha lida → palavras: t (texto), raw (como veio, com pontuação), alts (as outras leituras da mesma posição); mx = lugares com sinal de fórmula */
   async lineWords(L, page) {
-    L = this.noParens(L);
-    const c = await this.read(L, page), T0 = this.toks(c[0]), mx = this.mathMarks(L); if (!T0.length) return { c, W: [], mx, T0 };
+    /* v2.45: a linha é lida COM os parênteses (o reconhecedor acerta boa parte: 93 × 87 de 96 sem eles); as palavras é que ficam sem eles, então a que saiu
+       estranha ("lobrigatórias", metade dos dele) é relida só com as letras */
+    const N = this.noParens(L), ps = new Set(N.par ? L.items.filter((o) => !N.items.includes(o)) : []), c = await this.read(L, page), T0 = this.toks(c[0]), mx = this.mathMarks({ ...L, items: N.items, par: N.par }); if (!T0.length) return { c, W: [], mx, T0 };
     let W = this.splitN(L, T0.length); if (!W) { const g = this.splitLine(L); if (g.length !== T0.length) return { c, W: [], mx, T0 }; W = g; }
+    if (ps.size) W = W.map((w) => { const it = w.items.filter((o) => !ps.has(o)); return it.length && it.length < w.items.length ? this.mkWord(it, w.xh) : w; });
     W.forEach((w, i) => { w.t = this.tok(T0[i]); w.raw = T0[i]; if (/[=+{}<>|≡~^*√∪∩∧∨→↔∀∃]/.test(w.raw)) mx.push((w.x1 + w.x2) / 2); w.alts = []; for (const s of c.slice(1)) { const T = this.toks(s); if (T.length === T0.length) { const a = this.tok(T[i]); if (a && a !== w.t && !w.alts.includes(a)) w.alts.push(a); } } w.last = i === W.length - 1; });
     return { c, W, mx, T0 };
   },
