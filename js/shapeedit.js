@@ -40,7 +40,7 @@ function shapeNodes(e0) {
   }
   const P = e.kind === 'poly' || e.kind === 'path' ? shapeVerts(e) : shapeCorners(e);
   if (P.length > 30) return N; /* polígono com pontos demais (curva antiga): só mover */
-  P.forEach(([x, y], i) => N.push({ t: 'v', k: 'v' + i, i, x, y }));
+  P.forEach(([x, y], i) => N.push({ t: 'v', k: 'v' + i, i, x, y })); if (e.sm) return N; /* v2.60: curva fluida = só os nós por onde ela passa */
   const closed = e.kind === 'path' ? false : e.kind !== 'poly' || e.closed, m = closed ? P.length : P.length - 1;
   for (let i = 0; i < m; i++) { const a = P[i], c = P[(i + 1) % P.length]; N.push({ t: 'e', k: 'e' + i, i, x: (a[0] + c[0]) / 2, y: (a[1] + c[1]) / 2 }); }
   if (e.kind === 'path') for (let i = 1; i < P.length - 1; i++) { const h = pathCurveHandle(e, i); if (h) N.push({ t: 'c', k: 'c' + i, i, x: h.x, y: h.y }); }
@@ -76,7 +76,7 @@ function moveShapeNode(e0, nd, l, s, z, snap, edgeFree) {
     const rr = (e.rr || []).slice(); while (rr.length < e.pts.length / 2) rr.push(0); rr[nd.i] = r2(r); return { ...e, rr };
   }
   const p = e.kind === 'poly' || e.kind === 'path' ? e : shapeToPoly(e), n = { ...p, pts: Array.from(p.pts) }, L = n.pts.length / 2;
-  if (nd.t === 'v') { const q = snap ? snapVertex(shapeVerts(p), nd.i, l, p.kind !== 'path' && !!p.closed, z) : l; n.pts[nd.i * 2] = r2(q.x); n.pts[nd.i * 2 + 1] = r2(q.y); }
+  if (nd.t === 'v') { const q = snap && !p.sm ? snapVertex(shapeVerts(p), nd.i, l, p.kind !== 'path' && !!p.closed, z) : l; n.pts[nd.i * 2] = r2(q.x); n.pts[nd.i * 2 + 1] = r2(q.y); }
   else { let dx = l.x - s.x, dy = l.y - s.y; const j = (nd.i + 1) % L;
     if (!edgeFree) { /* v2.3.16: a aresta anda só na perpendicular dela (o retângulo não entorta); 2º dedo = livre */
       const ex = p.pts[j * 2] - p.pts[nd.i * 2], ey = p.pts[j * 2 + 1] - p.pts[nd.i * 2 + 1], el = Math.hypot(ex, ey);
@@ -93,14 +93,14 @@ function insertVertex(e0, i, x, y) {
   if (e.kind !== 'poly' && e.kind !== 'path') return null;
   if (e.kind === 'path') { delete e.x1; delete e.y1; delete e.x2; delete e.y2; }
   const pts = Array.from(e.pts); pts.splice((i + 1) * 2, 0, r2(x), r2(y)); const n = { ...e, pts };
-  if (e.kind === 'path') { const rr = (e.rr || []).slice(); while (rr.length < e.pts.length / 2) rr.push(0); rr.splice(i + 1, 0, 0); n.rr = rr; }
+  if (e.kind === 'path' && !e.sm) { const rr = (e.rr || []).slice(); while (rr.length < e.pts.length / 2) rr.push(0); rr.splice(i + 1, 0, 0); n.rr = rr; }
   return n;
 }
 function removeVertex(e0, i) {
   const e = asPath(e0); if (e.kind !== 'poly' && e.kind !== 'path') return null;
   const n = e.pts.length / 2, min = e.kind === 'poly' && e.closed ? 4 : 3; if (n < min) return null;
   const pts = Array.from(e.pts); pts.splice(i * 2, 2); const out = { ...e, pts };
-  if (e.kind === 'path') { const rr = (e.rr || []).slice(); rr.splice(i, 1); rr[0] = 0; rr[rr.length - 1] = 0; out.rr = rr; }
+  if (e.kind === 'path' && !e.sm) { const rr = (e.rr || []).slice(); rr.splice(i, 1); rr[0] = 0; rr[rr.length - 1] = 0; out.rr = rr; }
   return out;
 }
 Object.assign(Editor, {
@@ -115,7 +115,7 @@ Object.assign(Editor, {
       const v = e.kind === 'line' ? [[e.x1, e.y1], [e.x2, e.y2]] : e.kind === 'poly' || e.kind === 'path' ? shapeVerts(asPath(e)) : e.kind === 'ellipse' ? null : shapeCorners(e); if (!v) return;
       const closed = e.kind !== 'line' && e.kind !== 'path' && !(e.kind === 'poly' && !e.closed) && !(e.kind === 'poly' && e.br);
       let best = null, bd = 14 / this.cam.z;
-      for (let i = 0; i < v.length - (closed ? 0 : 1); i++) { const a = v[i], b = v[(i + 1) % v.length], dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((l.x - a[0]) * dx + (l.y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0.05, 0.95), q = [a[0] + dx * t, a[1] + dy * t], d = Math.hypot(q[0] - l.x, q[1] - l.y); if (d < bd) { bd = d; best = { i, q }; } }
+      if (e.sm) { const S = pathSamples(e); let k = 0; for (const q of S) { if (k < v.length - 1 && k + 1 < v.length && Math.hypot(q[0] - v[k + 1][0], q[1] - v[k + 1][1]) < 0.02) k++; const d = Math.hypot(q[0] - l.x, q[1] - l.y); if (d < bd && k < v.length - 1) { bd = d; best = { i: k, q }; } } } else for (let i = 0; i < v.length - (closed ? 0 : 1); i++) { const a = v[i], b = v[(i + 1) % v.length], dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((l.x - a[0]) * dx + (l.y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0.05, 0.95), q = [a[0] + dx * t, a[1] + dy * t], d = Math.hypot(q[0] - l.x, q[1] - l.y); if (d < bd) { bd = d; best = { i, q }; } }
       if (best) n = insertVertex(e, best.i, best.q[0], best.q[1]);
     }
     if (!n) return;
@@ -151,7 +151,7 @@ Object.assign(Editor, {
     ctx.save(); ctx.strokeStyle = VEDIT_COLOR; ctx.lineWidth = 1.2; ctx.setLineDash([6, 4]); ctx.strokeRect(box.x, box.y, box.w, box.h); ctx.setLineDash([]);
     if (t && !t.node) { if (t.rot != null) { ctx.restore(); return; } e = transformEl(base, t); } /* v2.7.1: mover/redimensionar a forma inteira — os pontos laranjas acompanham (antes ficavam no lugar antigo até soltar) */
     const N = this.vNodesScreen(e);
-    if (e.kind === 'poly' && !e.br || e.kind === 'path' || e.kind === 'rect' || e.kind === 'diamond' || e.kind === 'triangle') { /* contorno fino ligando os vértices */
+    if (e.kind === 'poly' && !e.br || (e.kind === 'path' && !e.sm) || e.kind === 'rect' || e.kind === 'diamond' || e.kind === 'triangle') { /* contorno fino ligando os vértices */
       const V = N.filter((n) => n.t === 'v'); if (V.length > 1) { ctx.beginPath(); V.forEach((n, i) => (i ? ctx.lineTo(n.sx, n.sy) : ctx.moveTo(n.sx, n.sy))); if ((e.kind !== 'poly' && e.kind !== 'path') || e.closed) ctx.closePath(); ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 1.5; }
     }
     for (const n of N) {

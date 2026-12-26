@@ -41,7 +41,7 @@ async function open(o = {}) {
     async pen(P, op = {}) {
       const ev = (type, [x, y]) => c.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, pointerType: 'pen', force: op.force || 0.5, clickCount: 1 });
       const pts = P.length === 2 && !op.raw ? Array.from({ length: 12 }, (_, i) => [P[0][0] + (P[1][0] - P[0][0]) * i / 11, P[0][1] + (P[1][1] - P[0][1]) * i / 11]) : P;
-      await ev('mousePressed', pts[0]); for (const q of pts.slice(1)) { await ev('mouseMoved', q); await wait(op.dt ?? 8); } await ev('mouseReleased', pts[pts.length - 1]); await wait(op.after ?? 600);
+      await ev('mousePressed', pts[0]); for (const q of pts.slice(1)) { await ev('mouseMoved', q); await wait(op.dt ?? 8); } if (op.hold) await wait(op.hold); /* segura parada: vira forma (850 ms) */ await ev('mouseReleased', pts[pts.length - 1]); await wait(op.after ?? 600);
     },
     /* dedo (raio 5 px, senão o gesto não anda) */
     async tap(x, y, ms = 60) { const tp = [{ x, y, radiusX: 5, radiusY: 5 }]; await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp }); await wait(ms); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(300); },

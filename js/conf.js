@@ -103,7 +103,8 @@ const Conf = {
         nat ? null : B('lowLatency', 'Baixa latência', 'A tinta aparece mais rápido; feche e abra o app depois de mudar', false),
       ] },
       { k: 'fit', n: 'Formas e alinhamento', s: () => `${S.shapeHold !== false ? 'Formas ao segurar' : 'Sem formas'}, ${SNAPS.filter((k) => (k === 'alignGrid' ? !!S[k] : S[k] !== false)).length} de ${SNAPS.length} guias`, o: [
-        B('shapeHold', 'Formas ao segurar', 'Segurar a caneta parada no fim do traço vira reta, círculo ou seta', true),
+        B('shapeHold', 'Formas ao segurar', 'Segurar a caneta parada no fim do traço vira reta, curva, círculo ou colchete', true),
+        { k: 'curveFluid', n: 'Fluidez das curvas', d: 'Mais alta: curva mais simples e lisa. Mais baixa: segue mais de perto o que você desenhou', t: 'sl', r: [0, 10, 1], f: (v) => String(v), def: 5, get: () => S.curveFluid ?? 5, set: (v) => { S.curveFluid = v; save(); } },
         B('shapeConnect', 'Ligar as formas', 'Retas, pontas e colchetes se ajustam às linhas e formas vizinhas', true),
         B('snapObjects', 'Alinhar com outros objetos', 'Guias nas bordas e centros do que está na tela', true),
         B('snapPage', 'Alinhar com a página', 'Bordas e meio da folha', true),

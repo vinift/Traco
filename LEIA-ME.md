@@ -154,6 +154,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.60.0
+
+- **Curvas fluidas ao segurar a caneta:** S, onda, espiral, chave e setas curvas viram uma curva só, lisa. Antes viravam várias retas com cantos arredondados.
+- **O que é reto continua reto:** cotovelo, L, degrau e colchete seguem com lados retos e cantos no arredondamento que você desenhou. Arco de círculo continua arco perfeito.
+- **Curvas lisas com zoom:** arcos e cantos grandes não aparecem mais em pedacinhos, inclusive nas formas que você já tinha.
+- **Ajustar depois:** em Editar pontos, a curva tem poucos pontos, e ela passa por todos. Toque duplo na linha cria um ponto; num ponto, tira.
+- **Fluidez das curvas:** novo ajuste em Configurações › Formas e alinhamento, de 0 (segue de perto o que você desenhou) a 10 (mais lisa).
+
 ## Novidades da v2.59.1
 
 - **Barra da tabela menor:** acompanha o tamanho das outras barras (Configurações › Tela e zoom › Tamanho das barras da nota).

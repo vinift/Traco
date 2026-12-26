@@ -196,7 +196,7 @@ function elBBox(e) {
     b = { x: x1 - m, y: y1 - m, w: x2 - x1 + 2 * m, h: y2 - y1 + 2 * m };
   } else if (e.type === 'shape') {
     let x1, y1, x2, y2;
-    if (e.kind === 'poly' || e.kind === 'path') { x1 = y1 = Infinity; x2 = y2 = -Infinity; for (let i = 0; i < e.pts.length; i += 2) { x1 = Math.min(x1, e.pts[i]); x2 = Math.max(x2, e.pts[i]); y1 = Math.min(y1, e.pts[i + 1]); y2 = Math.max(y2, e.pts[i + 1]); } }
+    if (e.kind === 'poly' || e.kind === 'path') { x1 = y1 = Infinity; x2 = y2 = -Infinity; if (e.sm) for (const [x, y] of pathSamples(e)) { x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); } /* v2.60: a curva passa um pouco dos nós */ else for (let i = 0; i < e.pts.length; i += 2) { x1 = Math.min(x1, e.pts[i]); x2 = Math.max(x2, e.pts[i]); y1 = Math.min(y1, e.pts[i + 1]); y2 = Math.max(y2, e.pts[i + 1]); } }
     else { const g = shapeGeom(e); x1 = g.x1; y1 = g.y1; x2 = g.x2; y2 = g.y2; }
     const m = e.width / 2 + (e.kind === 'arrow' ? e.width * 4 : 0);
     b = { x: x1 - m, y: y1 - m, w: x2 - x1 + 2 * m, h: y2 - y1 + 2 * m };
@@ -402,15 +402,111 @@ function pathCorner(e, i) {
   const t = r / tn, bl = Math.hypot(ux + vx, uy + vy) || 1, bxs = (ux + vx) / bl, bys = (uy + vy) / bl, dc = r / Math.sin(th / 2);
   return { r, t, th, bx, by, ux, uy, vx, vy, bisx: bxs, bisy: bys, cx: bx + bxs * dc, cy: by + bys * dc, rmax: tmax * tn };
 }
+/* ===== v2.60.0: curva fluida (path com sm: 1) =====
+   Relato: "as curvas não ficam fluidas, ficam quebradas em várias retinhas". pts = poucos nós; a linha é uma spline cúbica natural que passa por
+   todos (curvatura contínua, sem emenda visível). Sem rr. Serve para S, onda, espiral, seta curva: o que não é arco nem reta com cantos. */
+function splineSolve(T, Y) { /* segunda derivada em cada nó; nas pontas a curva segue com a curvatura do nó vizinho (não endireita no fim do traço) */
+  const n = T.length, M = new Array(n).fill(0); if (n < 3) return M; const c = new Array(n).fill(0), d = new Array(n).fill(0);
+  for (let i = 1; i < n - 1; i++) { const h0 = T[i] - T[i - 1], h1 = T[i + 1] - T[i], b = 2 * (h0 + h1) + (i === 1 ? h0 : 0) + (i === n - 2 ? h1 : 0) - h0 * c[i - 1], r = 6 * ((Y[i + 1] - Y[i]) / h1 - (Y[i] - Y[i - 1]) / h0); c[i] = i === n - 2 ? 0 : h1 / b; d[i] = (r - h0 * d[i - 1]) / b; }
+  for (let i = n - 2; i > 0; i--) M[i] = d[i] - c[i] * M[i + 1]; M[0] = M[1]; M[n - 1] = M[n - 2]; return M;
+}
+function splineAt(T, Y, M, i, t) { const h = T[i + 1] - T[i], a = (T[i + 1] - t) / h, b = (t - T[i]) / h; return a * Y[i] + b * Y[i + 1] + ((a * a * a - a) * M[i] + (b * b * b - b) * M[i + 1]) * h * h / 6; }
+/* cs = nós que são quina viva (bico da chave "{", ponta do coração): cada trecho entre eles é uma curva própria */
+function smoothSamples(P, cs, fine = 0.08) {
+  const n0 = P.length / 2, cut = [0, ...(cs || []).filter((k) => k > 0 && k < n0 - 1), n0 - 1], out = [[P[0], P[1]]];
+  for (let c = 1; c < cut.length; c++) {
+    const X = [], Y = [], T = []; for (let i = cut[c - 1]; i <= cut[c]; i++) { const k = X.length, x = P[i * 2], y = P[i * 2 + 1], d = k ? Math.hypot(x - X[k - 1], y - Y[k - 1]) : 0; if (k && d < 0.01) continue; T.push(k ? T[k - 1] + d : 0); X.push(x); Y.push(y); }
+    const n = X.length; if (n < 2) continue; if (n === 2) { out.push([X[1], Y[1]]); continue; } const A = splineSolve(T, X), B = splineSolve(T, Y);
+    for (let i = 0; i < n - 1; i++) { /* passos pela curvatura: desvio de no máximo ~0,01 da folha, liso em qualquer zoom */
+      const h = T[i + 1] - T[i], q = Math.max(Math.hypot(A[i], B[i]), Math.hypot(A[i + 1], B[i + 1])), k = clamp(Math.ceil(h * Math.sqrt(q / fine)), 2, 160);
+      for (let j = 1; j <= k; j++) { const t = T[i] + (h * j) / k; out.push(j === k ? [X[i + 1], Y[i + 1]] : [splineAt(T, X, A, i, t), splineAt(T, Y, B, i, t)]); }
+    }
+  }
+  return out;
+}
+/* distância do traço (Q, pontos a distâncias iguais) à linha S; procura só perto da mesma altura do caminho (as duas correm juntas) */
+function polyErr(Q, S) {
+  const n = S.length, cum = new Float64Array(n); for (let j = 1; j < n; j++) cum[j] = cum[j - 1] + Math.hypot(S[j][0] - S[j - 1][0], S[j][1] - S[j - 1][1]); const L = cum[n - 1] || 1, w = L * 0.09; let mx = 0, s2 = 0, a = 1;
+  for (let i = 0; i < Q.length; i++) { const x = Q[i][0], y = Q[i][1], at = (L * i) / (Q.length - 1); while (a < n - 1 && cum[a] < at - w) a++; let d = Infinity;
+    for (let j = a; j < n; j++) { const ax = S[j - 1][0], ay = S[j - 1][1], dx = S[j][0] - ax, dy = S[j][1] - ay, l = dx * dx + dy * dy; let t = l ? ((x - ax) * dx + (y - ay) * dy) / l : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = x - ax - t * dx, ey = y - ay - t * dy, q = ex * ex + ey * ey; if (q < d) d = q; if (cum[j] > at + w) break; }
+    s2 += d; if (d > mx) mx = d; }
+  return { max: Math.sqrt(mx), rms: Math.sqrt(s2 / Q.length) };
+}
+/* traço em m pontos a distâncias iguais, sem o amontoado de quando a caneta fica parada no fim */
+function resampleInk(P0, z, m) {
+  const P = [P0[0]], E = P0[P0.length - 1]; let n = P0.length - 1; while (n > 1 && Math.hypot(P0[n - 1][0] - E[0], P0[n - 1][1] - E[1]) < 2.5 / z) n--;
+  for (let i = 1; i < n; i++) { const q = P[P.length - 1]; if (Math.hypot(P0[i][0] - q[0], P0[i][1] - q[1]) > 0.3 / z) P.push(P0[i]); } P.push(E); if (P.length < 4) return null;
+  const S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = S[S.length - 1], Q = [];
+  for (let i = 0, k = 0; i < m; i++) { const s = (L * i) / (m - 1); while (k < P.length - 2 && S[k + 1] < s) k++; const f = clamp((s - S[k]) / (S[k + 1] - S[k] || 1), 0, 1); Q.push([P[k][0] + (P[k + 1][0] - P[k][0]) * f, P[k][1] + (P[k + 1][1] - P[k][1]) * f]); }
+  Q.len = L; return Q;
+}
+/* quinas vivas: a virada continua grande mesmo olhando de bem perto (numa curva ela diminui junto com a janela) */
+function inkCorners(Q, z) {
+  const m = Q.length, st = Q.len / (m - 1), w = Math.max(3, Math.round(Math.max(9 / z, Q.len * 0.05) / st)), h = Math.max(2, Math.round(w / 2)), C = [];
+  const turn = (i, k) => { const a = Q[Math.max(0, i - k)], b = Q[i], c = Q[Math.min(m - 1, i + k)]; let d = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]); while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d); };
+  for (let i = w; i < m - w; i++) { const t = turn(i, w); if (t < 0.85 || turn(i, h) < Math.max(0.75, t * 0.72)) continue; const l = C[C.length - 1]; if (l && i - l.i < w * 1.2) { if (t > l.t) { l.i = i; l.t = t; } } else C.push({ i, t }); }
+  return C.map((c) => c.i);
+}
+/* um trecho sem quina → curva com o MENOR número de nós que acompanha o traço. Mínimos quadrados: o tremido da mão some e sobra o gesto */
+function fitSpline(Q, tight, loose) {
+  const m = Q.length, A = Q[0], B = Q[m - 1]; let dev = 0; for (const q of Q) dev = Math.max(dev, distSeg(q[0], q[1], A[0], A[1], B[0], B[1])); if (dev <= tight * 0.8 || m < 4) return { pts: [...A, ...B], max: dev };
+/* nós mais juntos onde a curva vira mais: W = caminho andado, metade por distância e metade por virada */
+  const V = Q.map((_, i) => { const w = Math.min(4, i, m - 1 - i); if (w < 1) return 0; let d = Math.atan2(Q[i + w][1] - Q[i][1], Q[i + w][0] - Q[i][0]) - Math.atan2(Q[i][1] - Q[i - w][1], Q[i][0] - Q[i - w][0]); while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d / w; });
+  let turn = 0; const vs = V.map((_, i) => { let a = 0, c = 0; for (let q = Math.max(0, i - 3); q <= Math.min(m - 1, i + 3); q++) { a += V[q]; c++; } a = Math.abs(a / c); turn += a; return a; }), W = [0]; for (let i = 1; i < m; i++) W.push(W[i - 1] + 1 / (m - 1) + (0.5 * (vs[i] + vs[i - 1])) / Math.max(1.5, turn)); const at = (f) => { const t = f * W[m - 1]; let i = 1; while (i < m - 1 && W[i] < t) i++; return (i - 1 + clamp((t - W[i - 1]) / (W[i] - W[i - 1] || 1), 0, 1)) / (m - 1); };
+  let best = null; for (let n = clamp(Math.ceil(turn / 2) + 1, 3, 12); n <= Math.min(18, m - 1); n++) {
+    let T = Array.from({ length: n }, (_, i) => (i === n - 1 ? 1 : at(i / (n - 1)))), U = Q.map((_, i) => i / (m - 1)), top = null;
+    for (let it = 0; it < 7; it++) {
+      const C = T.map((_, j) => { const y = T.map((__, i) => (i === j ? 1 : 0)), M = splineSolve(T, y); let a = 0; return U.map((t) => { while (a < n - 2 && t > T[a + 1]) a++; return splineAt(T, y, M, a, t); }); });
+      const G = Array.from({ length: n }, () => new Array(n + 2).fill(0)); for (let i = 0; i < m; i++) { const w = i === 0 || i === m - 1 ? 500 : 1; for (let a = 0; a < n; a++) { const ca = C[a][i] * w; for (let b = 0; b < n; b++) G[a][b] += ca * C[b][i]; G[a][n] += ca * Q[i][0]; G[a][n + 1] += ca * Q[i][1]; } }
+      let bad = false; for (let a = 0; a < n; a++) { let p = a; for (let r = a + 1; r < n; r++) if (Math.abs(G[r][a]) > Math.abs(G[p][a])) p = r; [G[a], G[p]] = [G[p], G[a]]; if (Math.abs(G[a][a]) < 1e-9) { bad = true; break; } for (let r = 0; r < n; r++) if (r !== a) { const f = G[r][a] / G[a][a]; for (let k = a; k < n + 2; k++) G[r][k] -= f * G[a][k]; } } if (bad) break;
+      const X = G.map((g, a) => [g[n] / g[a], g[n + 1] / g[a]]); X[0] = A.slice(); X[n - 1] = B.slice();
+      /* o desenho mede os nós pela distância entre eles: a próxima volta usa a mesma régua, e cada ponto do traço vai para o lugar mais perto da curva. Fica a melhor volta */
+      const D = [0]; for (let a = 1; a < n; a++) D.push(D[a - 1] + Math.max(1e-6, Math.hypot(X[a][0] - X[a - 1][0], X[a][1] - X[a - 1][1]))); T = D.map((d) => d / D[n - 1]);
+      const xs = X.map((p) => p[0]), ys = X.map((p) => p[1]), Mx = splineSolve(T, xs), My = splineSolve(T, ys), K = 180, R = []; for (let q = 0, a = 0; q <= K; q++) { const t = q / K; while (a < n - 2 && t > T[a + 1]) a++; R.push([splineAt(T, xs, Mx, a, t), splineAt(T, ys, My, a, t)]); }
+      let k = 0, mx = 0; U = Q.map((p, i) => { if (!i) return 0; if (i === m - 1) return 1; let bd = Infinity, b = k; for (let q = k; q <= Math.min(K, k + 14); q++) { const d = (R[q][0] - p[0]) ** 2 + (R[q][1] - p[1]) ** 2; if (d < bd) { bd = d; b = q; } } k = b; if (bd > mx) mx = bd; return b / K; });
+      if (!top || mx < top.mx) top = { X, mx }; else if (it > 2 && mx > top.mx * 1.5) break;
+    }
+    if (!top) continue; const pts = top.X.flat().map(r2), e = polyErr(Q, smoothSamples(pts, null, tight * 0.8)); if (e.max <= tight) return { pts, max: e.max }; if (e.max <= loose && (!best || e.max < best.max * 0.75)) best = { pts, max: e.max };
+  }
+  return best;
+}
+/* o traço inteiro: quinas vivas separam os trechos; cada um vira reta ou curva. null = não cabe (fica a tinta como está) */
+function fitSmooth(Q, diag, z) {
+  const fl = clamp(typeof Store !== 'undefined' && Store.settings ? Store.settings.curveFluid ?? 5 : 5, 0, 10), k = Math.pow(2, (fl - 5) / 5), tight = k * Math.max(1.3 / z, Math.min(diag * 0.01, 3.5 / z)), loose = Math.max(2.4 / z, Math.min(diag * 0.022, 10 / z)) * Math.max(1, k);
+  const I = [0, ...inkCorners(Q, z), Q.length - 1]; if (I.length > 8) return null; const pts = Q[0].map(r2), cs = [];
+  for (let c = 1; c < I.length; c++) { const f = fitSpline(Q.slice(I[c - 1], I[c] + 1), tight, loose); if (!f) return null; pts.push(...f.pts.slice(2).map(r2)); if (c < I.length - 1) cs.push(pts.length / 2 - 1); }
+  const n = pts.length / 2; if (n > 26) return null; return { kind: 'path', pts, sm: 1, ...(cs.length ? { cs } : {}) };
+}
+/* reta com cantos (cotovelo, L, degrau): das medidas grossa à fina fica a que melhor acompanha o traço; o raio de cada canto é acertado nele */
+function fitCorners(Q, diag, z) {
+  let best = null; const seen = new Set();
+  for (const f of [0.06, 0.045, 0.032, 0.022, 0.014]) { const c = fitPath(Q, diag, z, [f], 6); if (!c) continue; const k = c.pts.map((v) => Math.round((v * z) / 3)).join(); if (seen.has(k)) continue; seen.add(k);
+    if (straightPart(c) < 0.25) continue; let e = polyErr(Q, pathSamples(c)); for (let i = 1; i < c.rr.length - 1; i++) { const q = pathCorner(c, i), mx = q && q.rmax ? q.rmax : diag / 2; for (const r of [0, 0.08, 0.16, 0.28, 0.45, 0.7, 1].map((x) => x * mx)) { const t = { kind: 'path', pts: c.pts, rr: c.rr.map((v, j) => (j === i ? r2(r) : v)) }, g = polyErr(Q, pathSamples(t)); if (g.rms < e.rms - 1e-6) { e = g; c.rr = t.rr; } } }
+    const s = (e.rms + 0.25 / z) * (1 + 0.16 * c.rr.length); if (!best || s < best.s) best = { c, e, s }; }
+  return best;
+}
+/* retas de verdade: parte do comprimento (0–1) em lados que sozinhos têm ≥ 16% da linha (7% com até 2 cantos: o meio de um cotovelo é curto). Uma curva imitada com muitos cantos só tem lados curtos */
+function straightPart(e) { const n = e.pts.length / 2, D = []; let all = 0; const cut = new Array(n).fill(0); for (let i = 1; i < n - 1; i++) { const c = pathCorner(e, i); if (c && c.r) { cut[i] = c.t; all += c.r * (Math.PI - c.th); } } for (let i = 1; i < n; i++) { const d = Math.max(0, Math.hypot(e.pts[i * 2] - e.pts[i * 2 - 2], e.pts[i * 2 + 1] - e.pts[i * 2 - 1]) - cut[i] - cut[i - 1]); D.push(d); all += d; } return all ? D.filter((d) => d >= all * (n <= 4 ? 0.07 : 0.16)).reduce((a, d) => a + d, 0) / all : 1; }
+/* traço aberto que não é colchete: arco de círculo, retas com cantos ou curva fluida — vence o que acompanha melhor o traço; empate = o mais simples */
+function openShape(P, diag, z, old) {
+  const Q = resampleInk(P, z, 90); if (!Q) return old; const arc = fitArc(P, diag, z), sm = fitSmooth(Q, diag, z), es = sm ? polyErr(Q, pathSamples(sm)) : null;
+  if (arc && (!es || polyErr(Q, pathSamples(arc)).rms <= es.rms * 2 + 1.2 / z)) return arc;
+  const co = fitCorners(Q, diag, z); if (!sm) return co && co.e.max <= Math.max(4 / z, diag * 0.03) ? co.c : null; if (!co) return sm;
+  const V = co.c.rr.length; /* cada canto a mais tem de se justificar: imitar uma curva com muitas retinhas não vale */
+  return straightPart(co.c) >= (V <= 4 ? 0.66 : 0.72) && co.e.rms <= es.rms * (V <= 4 ? 1.5 : V === 5 ? 1.15 : 1) + 0.3 / z ? co.c : sm;
+}
+/* a ponta (ou as duas) anda e o resto da curva acompanha aos poucos, sem quina */
+function bendSmooth(P, d0, d1) { const n = P.length / 2; return P.map((v, i) => { const t = (i >> 1) / (n - 1), a = i % 2; return r2(v + d0[a] * (1 - t) * (1 - t) + d1[a] * t * t); }); }
 const _pathSmpCache = new WeakMap();
 function pathSamples(e) {
   let out = _pathSmpCache.get(e); if (out) return out;
+  if (e.sm) { out = smoothSamples(e.pts, e.cs); _pathSmpCache.set(e, out); return out; }
   const P = e.pts, n = P.length / 2; out = [[P[0], P[1]]];
   for (let i = 1; i < n - 1; i++) {
     const c = pathCorner(e, i); if (!c || !c.r) { out.push([P[i * 2], P[i * 2 + 1]]); continue; }
     const a1 = Math.atan2(c.by + c.uy * c.t - c.cy, c.bx + c.ux * c.t - c.cx), a2 = Math.atan2(c.by + c.vy * c.t - c.cy, c.bx + c.vx * c.t - c.cx);
     let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-    const k = Math.max(4, Math.min(24, Math.ceil(Math.abs(d) * Math.sqrt(c.r) * 1.6)));
+    const k = clamp(Math.ceil(Math.abs(d) * Math.sqrt(c.r / 0.08)), 4, 160); /* v2.60: desvio de ~0,01 da folha (antes até 24 pedaços: curva grande ficava facetada com zoom) */
     for (let j = 0; j <= k; j++) { const a = a1 + (d * j) / k; out.push([c.cx + c.r * Math.cos(a), c.cy + c.r * Math.sin(a)]); }
   }
   out.push([P[n * 2 - 2], P[n * 2 - 1]]); _pathSmpCache.set(e, out); return out;
@@ -491,7 +587,7 @@ function bracketFit(P, diag, z) {
   const m = mergeBracketCorners(pth, P, z), br2 = m && snapBracketPath(m); if (br2 && br2 !== m) return br2;
   return pth;
 }
-function fitPath(P, diag, z) {
+function fitPath(P, diag, z, F = [0.06, 0.045, 0.032, 0.022], maxV = 0) { /* maxV: só a 1ª estimativa (fitCorners acerta os raios e mede de novo) */
   const fitLine = (a, b) => { /* reta pelos pontos do meio do lado (sem as curvas das pontas) */
     const n = b - a, i0 = a + Math.floor(n * 0.2), i1 = b - Math.floor(n * 0.2); if (i1 - i0 < 2) return null;
     let mx = 0, my = 0, c = 0; for (let i = i0; i <= i1; i++) { mx += P[i][0]; my += P[i][1]; c++; } mx /= c; my /= c;
@@ -501,7 +597,7 @@ function fitPath(P, diag, z) {
   const cross = (L1, L2) => { const den = L1.dx * L2.dy - L1.dy * L2.dx; if (Math.abs(den) < 0.08) return null; const t = ((L2.x - L1.x) * L2.dy - (L2.y - L1.y) * L2.dx) / den; return [L1.x + L1.dx * t, L1.y + L1.dy * t]; };
   const proj = (L, q) => { const t = (q[0] - L.x) * L.dx + (q[1] - L.y) * L.dy; return [L.x + L.dx * t, L.y + L.dy * t]; };
   const tol = Math.max(2.5 / z, diag * 0.045);
-  for (const f of [0.06, 0.045, 0.032, 0.022]) {
+  for (const f of F) {
     const eps = Math.max(1.5 / z, diag * f), idx = rdpIdx(P, eps); if (idx.length < 3 || idx.length > 7) continue;
     const lines = []; for (let s = 0; s < idx.length - 1; s++) lines.push(fitLine(idx[s], idx[s + 1]));
     const V = idx.map((k) => P[k].slice());
@@ -517,7 +613,7 @@ function fitPath(P, diag, z) {
     }
     const S = pathSamples(e); let err = 0;
     for (let i = 0; i < P.length; i += 2) { let d = Infinity; for (let j = 1; j < S.length; j++) d = Math.min(d, distSeg(P[i][0], P[i][1], S[j - 1][0], S[j - 1][1], S[j][0], S[j][1])); err = Math.max(err, d); }
-    if (err <= tol) return { kind: 'path', pts, rr: e.rr };
+    if (maxV ? V.length <= maxV && err <= tol * 2.5 : err <= tol) return { kind: 'path', pts, rr: e.rr };
   }
   return null;
 }
@@ -535,7 +631,7 @@ function fitArc(P, diag, z) {
   if (Math.abs(sw) < 0.45 || Math.abs(sw) > 5.6) return null;
   const k = Math.ceil(Math.abs(sw) / 1.75), a0 = ang(A), h = sw / (2 * k), pts = [], rr = [];
   for (let j = 0; j <= k; j++) { const b = a0 + (sw * j) / k; pts.push(r2(cx + R * Math.cos(b)), r2(cy + R * Math.sin(b))); rr.push(0); if (j < k) { const m = b + h, q = R / Math.cos(h); pts.push(r2(cx + q * Math.cos(m)), r2(cy + q * Math.sin(m))); rr.push(r2(R)); } }
-  return { kind: 'path', pts, rr };
+  return { kind: 'path', pts, rr, arc: 1 };
 }
 function rdpIdx(P, eps) { /* RDP devolvendo os índices */
   const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; const st = [[0, P.length - 1]];
@@ -593,7 +689,7 @@ function quickBracket(P, z) {
   const S = pathSamples(out); let err = 0; for (let i = 0; i < n; i += 2) { let d = Infinity; for (let j = 1; j < S.length; j++) d = Math.min(d, distSeg(P[i][0], P[i][1], S[j - 1][0], S[j - 1][1], S[j][0], S[j][1])); err = Math.max(err, d); }
   return err <= Math.max(6 / z, h * 0.09) ? evenBracket(out) : null;
 }
-function recognizeShape(flat, z = 1) {
+function recognizeShape(flat, z = 1, onlyBk = false) { /* onlyBk: só interessa se é colchete (tentativa cedo) */
   const P = []; for (let i = 0; i < flat.length; i += 3) P.push([flat[i], flat[i + 1]]);
   if (P.length < 3) return null;
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity, len = 0;
@@ -604,14 +700,16 @@ function recognizeShape(flat, z = 1) {
   if (chord / len > 0.9) {
     let dev = 0; for (const p of P) dev = Math.max(dev, distSeg(p[0], p[1], a[0], a[1], b[0], b[1]));
     if (dev >= 5 / z && diag * z >= 18) { const br = bracketFit(P, diag, z); if (br && br.bk) return br; } /* v0.28.1: reta comprida com um ganchinho numa ponta ("└") é colchete, não linha */
+    const soft = dev < Math.max(chord * 0.1, 2 / z) && dev >= Math.max(chord * 0.065, 6 / z) && !onlyBk ? openShape(P, diag, z, null) : null; /* v2.60: quase reta só deixa de ser reta se for curva ou degrau claro */
+    if (soft && (soft.sm || soft.arc || soft.pts.length >= 8)) return soft;
     if (dev < Math.max(chord * 0.1, 2 / z)) return { kind: 'line', x1: a[0], y1: a[1], x2: b[0], y2: b[1] }; /* linha curta: tremido de até 2 px de tela */
   }
-  if (chord > diag * 0.3) { if (diag * z < 18) return null; const br = bracketFit(P, diag, z); return br && br.bk ? br : fitArc(P, diag, z) || br; } /* v0.25.1: aberto → linha com cantos/curva (colchete, arco, "L"…); v0.28.1: colchete alinhado na vertical */
+  if (chord > diag * 0.3) { if (diag * z < 18) return null; const br = bracketFit(P, diag, z), bk = br && br.bk; if (onlyBk && !bk) return null; const o = openShape(P, diag, z, bk ? null : br); return bk && !(o && (o.sm || o.arc)) ? br : o; } /* v2.60: curva larga não vira colchete */ /* v0.25.1: aberto → linha com cantos/curva (colchete, arco, "L"…); v0.28.1: colchete alinhado na vertical */
   const simp = rdp(P, diag * 0.06);
   const corners = simp.length - 1; // primeiro == ~último
   const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, rx = (x2 - x1) / 2, ry = (y2 - y1) / 2;
   let eErr = 0; for (const p of P) { const d = Math.hypot((p[0] - cx) / (rx || 1), (p[1] - cy) / (ry || 1)); eErr += Math.abs(d - 1); } eErr /= P.length;
-  if (corners === 3) return snapTriangle(simp.slice(0, 3));
+  if (corners === 3) { const q = simp.slice(0, 3), Q = resampleInk(P, z, 90), T = q.concat([q[0]]); let d2 = 0; if (Q) for (const p of Q) { let d = Infinity; for (let i = 0; i < 3; i++) d = Math.min(d, distSeg(p[0], p[1], T[i][0], T[i][1], T[i + 1][0], T[i + 1][1])); d2 += d * d; } if (!Q || Math.sqrt(d2 / Q.length) <= Math.max(3 / z, diag * 0.042)) return snapTriangle(q); } /* v2.60: gota e feijão não viram triângulo */
   if (corners === 4 && eErr > 0.08) {
     // retângulo alinhado se os lados forem quase horizontais/verticais
     let aligned = true;

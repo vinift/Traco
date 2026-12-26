@@ -844,7 +844,7 @@ const Editor = {
     const a = this.action; if (!a || a.kind !== 'draw' || a.pts.length < 9 /* 3 pontos */ || a.shape) return;
     if (onlyBracket && a.tool !== 'pen') return;
     if (a.tool === 'pen' && Store.settings.scribbleErase && a.rawPts) { const pg = this.note.pages[a.pi]; if (pg && scribbleCross(pg.elements.filter((e) => !uiTag(e)), a.rawPts, this.cam.z).length) return; } /* v2.41.1: parou a caneta no fim do rabisco: não vira forma */
-    let r = recognizeShape(a.pts, this.cam.z);
+    let r = recognizeShape(a.pts, this.cam.z, onlyBracket); if (r && r.arc) { const { arc, ...q } = r; r = q; }
     if (onlyBracket && !(r && r.bk)) return; /* tentativa cedo: só vale se for colchete */
     if (a.tool === 'highlighter') { // marca-texto: segurar só endireita a linha
       const n = a.pts.length; r = { kind: 'line', x1: a.pts[0], y1: a.pts[1], x2: a.pts[n - 3], y2: a.pts[n - 2] };
@@ -870,6 +870,7 @@ const Editor = {
     const a = this.action; if (!a || !a.shape || a.tool === 'highlighter' || a.shape.kind === 'line' /* a reta tem o ímã dela */ || Store.settings.shapeConnect === false) return;
     const page = this.note.pages[a.pi]; if (!page) return;
     let sh = connectShape(a.shape, page.elements, this.cam.z);
+    if (sh.sm && sh !== a.shape) { const p = a.shape.pts, q = sh.pts, k = p.length; sh = { ...sh, pts: bendSmooth(p, [q[0] - p[0], q[1] - p[1]], [q[k - 2] - p[k - 2], q[k - 1] - p[k - 1]]) }; } /* v2.60: a curva inteira acompanha a ponta que grudou */
     if (sh._srcStyle) { /* v0.34.1: conectou noutro colchete → fica com o MESMO formato dele (ponta e curva), uma vez; depois a ponta ainda segue a caneta */
       const st = sh._srcStyle; delete sh._srcStyle;
       if (!a.bkSrc) { sh = applyBracketStyle(sh, { ...st, force: true }); a.bkSrc = true; const P = sh.pts, k = P.length / 2 - 1; if (a.bkBase) { a.bkBase.len = Math.abs(P[k * 2] - P[k * 2 - 2]) || a.bkBase.len; if (a.raw) { a.bkBase.px = a.raw.x; a.bkBase.py = a.raw.y; } } }
@@ -885,6 +886,7 @@ const Editor = {
       else { P[k * 2] = prev[0]; P[k * 2 + 1] = r2(B.y + (l.y - B.py)); }
       a.shape = { ...s, pts: P }; return;
     }
+    if (s.kind === 'path' && s.sm) { const B = a.smBase || (a.smBase = { pts: s.pts, x: l.x, y: l.y }); a.shape = { ...s, pts: bendSmooth(B.pts, [0, 0], [l.x - B.x, l.y - B.y]) }; return; } /* v2.60 */
     if (s.kind === 'path') { const P = s.pts.slice(); P[P.length - 2] = r2(l.x); P[P.length - 1] = r2(l.y); a.shape = { ...s, pts: P }; return; } /* v0.25.1: a ponta final acompanha a caneta (onde a linha termina) */
     if (s.kind === 'poly') { /* v0.25: forma reconhecida continua mudando enquanto segura a caneta */
       if (s.br) { /* colchete: a ponta onde a caneta está (fim do traço) acompanha a caneta — comprimento e o rabinho */
