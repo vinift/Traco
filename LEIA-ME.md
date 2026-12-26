@@ -154,6 +154,15 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.59.0
+
+- **Tamanho da folha:** Padrão (3480 × 4000), Alta, Larga, Grande, Deitada ou a sua medida, de quadradinho em quadradinho. Na nota nova, em ⋮ › Folha e modelo (nota toda ou só a página) e em Configurações › Folha das notas novas.
+- **A letra não muda de tamanho:** a nota abre sempre no mesmo zoom, com qualquer folha. A folha maior só tem mais espaço.
+- **Notas que já existem:** em Configurações › Folha das notas que já existem, ou no menu Mais da pasta, você muda uma pasta ou tudo, com Desfazer. O que está escrito fica no lugar, e diminuir nunca corta escrita.
+- **Igualar o tamanho da letra:** para notas que vieram de uma folha de outra largura e ficaram com a letra maior ou menor que as outras.
+- **PDF:** Alta e Grande têm a proporção da A4 e enchem a folha impressa.
+- Os "Modelos do Notewise" agora são **Modelos prontos**, e o primeiro é a grade padrão.
+
 ## Novidades da v2.58.0
 
 - **Duas ou mais escritas na mesma célula da tabela:** botão **Escritas** (1 a 4 linhas), para as células escolhidas ou para a tabela toda. A altura é dividida em partes iguais, cada uma com a sua guia; se faltar espaço, a linha da tabela cresce só o que falta. O que já estava escrito sobe para a primeira guia.

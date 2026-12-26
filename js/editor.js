@@ -81,9 +81,9 @@ const Editor = {
     this.desk = getComputedStyle(document.documentElement).getPropertyValue('--desk').trim() || '#d9dde3';
     this.computeLayout(); this.resize(true); Store.compactLater(note);
     if (pre && pre.cam) { this.cam = { x: pre.cam.x, y: pre.cam.y, z: pre.cam.z }; this.clampCam(); }
-    else { const views = (await DB.get('meta', 'views')) || {}; const v = views[note.id] || note.view; /* continua de onde parou */ if (v) { this.cam = { ...v }; this.clampCam(); } else { this.fitWidth(); this._fitAfter = true; } }
+    else { const views = (await DB.get('meta', 'views')) || {}; const v = views[note.id] || note.view; /* continua de onde parou */ if (v) { this.cam = { ...v }; this.clampCam(); } else { this.fitHome(); this._fitAfter = true; } }
     if (!(pre && pre.fast)) { applyBarSize(); UI.buildToolbar(); UI.renderOptions(); }
-    this._mg = null; if (this._fitAfter) { this._fitAfter = false; this.fitWidth(); } else this.clampCam(); /* margens medidas com as barras já montadas */
+    this._mg = null; if (this._fitAfter) { this._fitAfter = false; this.fitHome(); } else this.clampCam(); /* margens medidas com as barras já montadas */
     this.updateUndoBtns(); Instruments.sync(); Focus.restore(); setTimeout(() => this.placeScroll(), 80);
     this.requestRender();
     return true;
@@ -142,7 +142,7 @@ const Editor = {
     if (!this._peek || this.undoStack.length) return { ...this.cam, page: this.currentPageIndex(), at: Date.now() };
     const n = this.note; if (n.mode === 'infinite' || n.tec) return prev || null; let i = n.pages.length - 1, b = 0;
     for (; i >= 0; i--) { b = 0; for (const e of n.pages[i].elements) { const r = elBBox(e); if (r) b = Math.max(b, r.y + r.h); } if (b > 0) break; } if (i < 0 || !this.layout[i]) return prev || null;
-    const m = this.barMargins(), z = prev ? prev.z : clamp((this.W - m.mL - m.mR) / this.maxW, 0.2, 3), o = this.layout[i];
+    const m = this.barMargins(), z = prev ? prev.z : this.homeZ(), o = this.layout[i];
     return { x: prev ? prev.x : -this.maxW / 2 - m.mL / z, y: Math.max(o.y - 16 / z, o.y + Math.min(b, n.pages[i].h) - (this.H * 0.6) / z), z, page: i, at: Date.now() };
   },
   async saveView() { // posição de leitura salva à parte (não dispara backup no Drive)
@@ -171,6 +171,10 @@ const Editor = {
     this._mg = null; if (this.placeScroll) this.placeScroll(); /* margens e rolagem rápida medidas de novo só quando a tela muda */
     if (!silent) { this.clampCam(); this.requestRender(); Instruments.redraw(); }
   },
+  /* v2.59.0: zoom de sempre = o que encaixa a folha PADRÃO (1000) na tela, seja qual for a folha da nota: a letra sai do mesmo tamanho em todas.
+     Com PDF e caderno de questões continua encaixando a página. O botão "Largura" encaixa a folha de verdade (fitWidth). */
+  homeZ() { const m = this.barMargins(), n = this.note, own = n && !n.tec && !n.pages.some((p) => p.pdf); return clamp((this.W - m.mL - m.mR) / (own ? 1000 : this.maxW), 0.2, 3); },
+  fitHome() { if (this.note.mode === 'infinite') return this.fitWidth(); const m = this.barMargins(), z = this.homeZ(); this.cam = { z, x: -this.maxW / 2 - m.mL / z, y: -16 / z }; this.clampCam(); this.requestRender(); },
   fitWidth() {
     if (this.note.mode === 'infinite') { this.cam = { x: -40, y: -40, z: 1 }; return this.requestRender(); }
     const m = this.barMargins(), z = clamp((this.W - m.mL - m.mR) / this.maxW, 0.2, 3); this.cam.z = z; /* v0.25.1: largura = área entre as barras e a margem */
@@ -499,7 +503,7 @@ const Editor = {
     if (this.crop) return this.cancelCrop(); // desfazer durante o recorte: só cancela o recorte
     this.commitText(); const op = this.undoStack.pop(); if (!op) return; let pg = false;
     for (let j = op.changes.length - 1; j >= 0; j--) {
-      const c = op.changes[j]; if (c.k === 'tpl') { this.tplApply(c.a); continue; }
+      const c = op.changes[j]; if (c.k === 'tpl') { this.tplApply(c.a); continue; } if (c.k === 'size') { Sheet.put(c.a); continue; }
       if (c.k === 'pages') { this.note.pages = c.a.slice(); pg = true; continue; }
       const page = this.pageById(c.p); if (!page) continue; const els = page.elements;
       if (c.k === 'add') { const i = els.findIndex((e) => e.id === c.el.id); if (i >= 0) els.splice(i, 1); }
@@ -512,7 +516,7 @@ const Editor = {
     if (this.crop) return;
     const op = this.redoStack.pop(); if (!op) return; let pg = false;
     for (const c of op.changes) {
-      if (c.k === 'tpl') { this.tplApply(c.b); continue; }
+      if (c.k === 'tpl') { this.tplApply(c.b); continue; } if (c.k === 'size') { Sheet.put(c.b); continue; }
       if (c.k === 'pages') { this.note.pages = c.b.slice(); pg = true; continue; }
       const page = this.pageById(c.p); if (!page) continue; const els = page.elements;
       if (c.k === 'add') els.splice(Math.min(c.i, els.length), 0, c.el);

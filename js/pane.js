@@ -81,7 +81,7 @@ const NavPane = {
       { label: 'Ver em tela cheia e mudar a ordem', icon: 'pages', run: () => { close(); PageManager.open(); } },
       { label: 'Inserir PDF no fim', icon: 'file', run: async () => { await PageManager.insertPdf(); Editor.afterPagesChanged(); this.render(); } },
       { label: 'Inserir imagem como página', icon: 'imgPage', run: async () => { if (await ImgPage.insert()) { Editor.afterPagesChanged(); this.render(); } } },
-      { label: 'Modelo da página', icon: 'pageTpl', run: () => { close(); templateModal(); } },
+      { label: 'Folha e modelo', icon: 'pageTpl', run: () => { close(); templateModal(); } },
     ].filter(Boolean));
   },
 
@@ -199,7 +199,7 @@ const NoteMenu = {
     const T = n.tec, built = T && T.built && !n.bank, tpl = pg.template || n.template || {}, srcs = built ? T.srcs || [] : [], cards = !T && typeof Cards !== 'undefined';
     const rows = [
       cards ? row('sparkle', 'Gerar flashcards', go(() => AIHub.ask('fc', [n.id]))) : null,
-      row('pageTpl', 'Modelo da página', go(() => templateModal()), pg.pdf ? 'PDF' : ((TPL_TYPES.find((x) => x[0] === tpl.type) || [])[1] || '')),
+      row('pageTpl', 'Folha e modelo', go(() => templateModal()), pg.pdf ? 'PDF' : [(TPL_TYPES.find((x) => x[0] === tpl.type) || [])[1], Sheet.can(n) ? Sheet.label(pg.w, pg.h) : ''].filter(Boolean).join(', ')),
       row('eye', 'Modo leitura', () => { Pane.close(); Editor.setReadOnly(!Editor.readOnly); }, Editor.readOnly ? 'Ligado' : ''),
       inf ? row('home', 'Voltar ao centro', () => { Pane.close(); Editor.goHome(); }) : null,
       T ? row('checklist', 'Questões do caderno', go(() => TecUI.open()), `${Object.keys(T.ans).length} de ${Object.keys(T.q).length}`) : null,

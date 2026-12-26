@@ -174,6 +174,7 @@ const Library = {
       f.subject ? { label: 'Deixar de ser matéria', icon: 'timer', run: () => { this.setSubject([f], false);  } } : { label: 'Marcar como matéria', icon: 'timer', run: () => { this.setSubject([f], true); hint('subject', `"${f.name}" agora é uma matéria: o tempo de estudo das notas dela conta separado`, 2600); } },
       ...(this.children(f.id).length ? [{ label: 'Transformar as subpastas em matérias', icon: 'timer', run: async () => { const kids = this.children(f.id); if (!(await confirmBox('Subpastas viram matérias', `As ${kids.length} pastas dentro de "${f.name}" (${kids.slice(0, 5).map((k) => k.name).join(', ')}${kids.length > 5 ? '…' : ''}) passam a contar tempo de estudo separado.`, 'Transformar'))) return; this.setSubject(kids, true);  } }] : []),
       { label: 'Cores e títulos…', icon: 'duo', run: () => Groups.open({ f }) },
+      { label: 'Tamanho das folhas…', icon: 'pageTpl', run: () => Sheet.bulk(f.id) },
     ].map((x) => ({ ...x, run: () => { Shelf.done(); x.run(); } })));
   },
   noteMenu(anchor, h) {

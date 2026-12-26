@@ -72,12 +72,7 @@ const NW_BASE = { spacing: 100 * NW_SCALE, thickness: 0.95, color: '#f1f1f1', op
 const NOTEWISE_TEMPLATES = { grid: { ...NW_BASE, type: 'grid', nwDensity: 6 }, grid7: { ...NW_BASE, type: 'grid', spacing: 80 * NW_SCALE, nwDensity: 7 }, lines: { ...NW_BASE, type: 'lines' }, dots: { ...NW_BASE, type: 'dots', thickness: 1.6, color: '#c9c9c9' }, blank: { ...NW_BASE, type: 'blank' } };
 const NOTEWISE_PAPERS = [['#ffffff', 'Branco'], ['#f8f6e9', 'Creme'], ['#d8c5a4', 'Bege'], ['#dbe3ee', 'Azul-claro'], ['#2e2e2e', 'Cinza-escuro'], ['#000000', 'Preto']];
 const isDarkPaper = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return false; const n = parseInt(m[1], 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 110; };
-const PAGE_SIZES = {
-  notewise: { label: 'Notewise (3480 × 4000)', w: 1000, h: 4000 * NW_SCALE },
-  a4: { label: 'A4 retrato', w: 794, h: 1123 }, a4l: { label: 'A4 paisagem', w: 1123, h: 794 },
-  letter: { label: 'Carta', w: 816, h: 1056 }, a5: { label: 'A5', w: 559, h: 794 },
-  wide: { label: 'Widescreen 16:9', w: 1280, h: 720 }, custom: { label: 'Personalizado', w: 900, h: 1200 },
-};
+/* tamanhos da folha: js/sheet.js (v2.59.0) */
 const DEFAULT_SETTINGS = {
   fingerDraws: false, palmGuard: true, penTriple: true, pressure: true, pressureSens: 0.6, stabilizer: 0.55, shapeHold: true, shapeConnect: true, scribbleErase: true, lowLatency: false, theme: 'auto',
   colorPresets: {
@@ -106,7 +101,7 @@ const DEFAULT_SETTINGS = {
     pen: [{ color: '#111827', width: 2 }, { color: '#2563eb', width: 2.5 }, { color: '#dc2626', width: 2.5 }, { color: '#16a34a', width: 4 }],
     highlighter: [{ color: '#fde047', width: 18 }, { color: '#86efac', width: 18 }, { color: '#f9a8d4', width: 18 }],
   },
-  template: { ...NOTEWISE_TEMPLATES.grid }, pageSize: 'notewise', layout: 'pages',
+  template: { ...NOTEWISE_TEMPLATES.grid }, sheet: null /* [largura, altura] das notas novas; null = 3480 × 4000 (Sheet.def) */, layout: 'pages',
   myTemplates: [],
   drive: { clientId: '', clientSecret: '', enabled: false, folderId: null, lastSync: 0, auto: true, pdf: true, layout: 2 },
   plugins: [],
@@ -141,7 +136,7 @@ const Store = {
     if (!S.stabV8) { if ((S.stabilizer ?? 0) < 0.55) S.stabilizer = 0.55; S.stabV8 = true; this.saveSettings(); } // v0.8: estabilização mais forte por padrão
     for (const t of ['pen', 'shape']) if (!S.tools[t].dash) S.tools[t].dash = 'solid';
     if (S.nwDefaultSet && S.template && S.template.nw && (S.template.color === '#e8e8e8' || S.template.thickness === 1.25)) { S.template.color = '#f1f1f1'; S.template.thickness = 0.95; }
-    if (!S.nwDefaultSet) { S.template = clone(NOTEWISE_TEMPLATES.grid); S.pageSize = 'notewise'; S.layout = 'pages'; S.nwDefaultSet = true; this.saveSettings(); } // modelo Notewise como padrão
+    if (!S.nwDefaultSet) { S.template = clone(NOTEWISE_TEMPLATES.grid); S.layout = 'pages'; S.nwDefaultSet = true; this.saveSettings(); } // modelo Notewise como padrão
   },
   saveSettings: debounce(function () { DB.put('meta', clone(Store.settings), 'settings'); }, 300),
   saveHeads() { return DB.put('meta', this.heads, 'heads'); },

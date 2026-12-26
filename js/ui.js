@@ -147,20 +147,20 @@ const Instruments = {
 
 /* ===== Editor de modelos de página ===== */
 const TPL_TYPES = [['blank', 'Em branco'], ['lines', 'Linhas'], ['grid', 'Grade'], ['dots', 'Pontos']];
-function templateEditor(tplIn, size = { w: 794, h: 1123 }, { onNotewise } = {}) {
+function templateEditor(tplIn, size = { w: 1000, h: 4000 * NW_SCALE }) {
   const tpl = { ...DEFAULT_TEMPLATE, ...clone(tplIn) };
   const root = el('div', {});
-  // modelos prontos do Notewise
+  // modelos prontos (o primeiro é o padrão das notas novas)
   const nwRow = el('div', { class: 'nw-row' });
   const syncPick = () => $$('button', pick).forEach((b, i) => b.classList.toggle('on', TPL_TYPES[i][0] === tpl.type));
-  for (const [k, n] of [['grid', 'Grade · densidade 6'], ['grid7', 'Grade · densidade 7'], ['lines', 'Linha'], ['dots', 'Ponto'], ['blank', 'Em branco']]) {
+  for (const [k, n] of [['grid', 'Grade padrão'], ['grid7', 'Grade menor'], ['lines', 'Linhas'], ['dots', 'Pontos'], ['blank', 'Em branco']]) {
     nwRow.append(el('button', { type: 'button', class: 'btn', onclick: () => {
       const paper = tpl.paper; Object.assign(tpl, clone(NOTEWISE_TEMPLATES[k])); tpl.paper = paper || '#ffffff';
       if (isDarkPaper(tpl.paper)) tpl.color = '#3a3a3a';
-      syncPick(); buildFields(); redraw(); onNotewise && onNotewise();
+      syncPick(); buildFields(); redraw();
     } }, n));
   }
-  // papéis do Notewise
+  // papéis
   const papers = el('div', { class: 'nw-papers' });
   const paintPapers = () => $$('.swatch', papers).forEach((sw) => sw.classList.toggle('sel', sw.dataset.c.toLowerCase() === (tpl.paper || '').toLowerCase()));
   for (const [c, n] of NOTEWISE_PAPERS) {
@@ -183,8 +183,8 @@ function templateEditor(tplIn, size = { w: 794, h: 1123 }, { onNotewise } = {}) 
     } catch (e) { console.error(e); impInfo.textContent = 'Não consegui ler o PDF: ' + e.message; }
     imp.disabled = false;
   } }, 'Importar de um PDF…');
-  root.append(el('div', { class: 'field' }, el('label', {}, 'Modelos do Notewise (folha 3480 × 4000)'), nwRow),
-    el('div', { class: 'field' }, el('label', {}, 'Modelo idêntico ao do Notewise: exporte em PDF uma nota vazia, só com o modelo de fundo, e importe aqui'), el('div', {}, imp), impInfo),
+  root.append(el('div', { class: 'field' }, el('label', {}, 'Modelos prontos'), nwRow),
+    el('div', { class: 'field' }, el('label', {}, 'Copiar o modelo de um PDF: exporte uma nota vazia, só com o fundo, e escolha o arquivo aqui'), el('div', {}, imp), impInfo),
     el('div', { class: 'field' }, el('label', {}, 'Cor do papel'), papers));
   setTimeout(paintPapers, 0);
   const pick = el('div', { class: 'tpl-pick' });
@@ -214,7 +214,7 @@ function templateEditor(tplIn, size = { w: 794, h: 1123 }, { onNotewise } = {}) 
       fields.append(el('div', { class: 'row' }, num(tpl.type === 'dots' ? 'Distância entre pontos' : 'Espaçamento / densidade', 'spacing', 6, 120, 1, 'px'), num(tpl.type === 'dots' ? 'Tamanho do ponto' : 'Espessura da linha', 'thickness', 0.25, 6, 0.25, 'px')));
       fields.append(el('div', { class: 'row' }, num('Intensidade', 'opacity', 0.1, 1, 0.05, '0–1'), color('Cor da linha', 'color'), color('Cor do papel', 'paper')));
       const ce = el('input', { type: 'checkbox' }); ce.checked = !!tpl.center; ce.addEventListener('change', () => { tpl.center = ce.checked; redraw(); });
-      fields.append(el('label', { class: 'chk', style: { margin: '0 0 12px' } }, ce, 'Centralizar na folha (como no Notewise)'));
+      fields.append(el('label', { class: 'chk', style: { margin: '0 0 12px' } }, ce, 'Centralizar na folha'));
       if (tpl.type === 'lines') {
         const m = el('input', { type: 'checkbox' }); m.checked = !!tpl.margin; m.addEventListener('change', () => { tpl.margin = m.checked; redraw(); });
         fields.append(el('div', { class: 'row' }, num('Margem superior', 'top', 0, 300, 2, 'px'), el('div', { class: 'field' }, el('label', {}, 'Margem lateral'), el('label', { class: 'chk' }, m, 'Mostrar linha vermelha')), color('Cor da margem', 'marginColor')));
@@ -280,14 +280,7 @@ async function newNoteDialog(folderId) {
   const S = Store.settings;
   const title = el('input', { type: 'text', value: '', placeholder: defaultNoteTitle() });
   let layout = S.layout || 'pages';
-  const sizeSel = el('select', {}, ...Object.entries(PAGE_SIZES).map(([k, v]) => el('option', { value: k }, v.label)));
-  sizeSel.value = S.pageSize || 'a4';
-  const wI = el('input', { type: 'number', min: 200, max: 4000, value: PAGE_SIZES[sizeSel.value].w });
-  const hI = el('input', { type: 'number', min: 200, max: 6000, step: 'any', value: Math.round(PAGE_SIZES[sizeSel.value].h * 100) / 100 });
-  const te = templateEditor(S.template, { w: +wI.value, h: +hI.value }, { onNotewise: () => { sizeSel.value = 'notewise'; wI.value = PAGE_SIZES.notewise.w; hI.value = Math.round(PAGE_SIZES.notewise.h * 100) / 100; te.setSize(+wI.value, +hI.value); } });
-  const sizeRow = el('div', { class: 'row' }, el('div', { class: 'field' }, el('label', {}, 'Tamanho da página'), sizeSel), el('div', { class: 'field' }, el('label', {}, 'Largura (px)'), wI), el('div', { class: 'field' }, el('label', {}, 'Altura (px)'), hI));
-  sizeSel.addEventListener('change', () => { const s = PAGE_SIZES[sizeSel.value]; wI.value = s.w; hI.value = Math.round(s.h * 100) / 100; te.setSize(s.w, s.h); });
-  for (const i of [wI, hI]) i.addEventListener('change', () => { sizeSel.value = 'custom'; te.setSize(+wI.value, +hI.value); });
+  const [w0, h0] = Sheet.def(), te = templateEditor(S.template, { w: Sheet.px(w0), h: Sheet.px(h0) }), pk = Sheet.picker(w0, h0, (a, b) => te.setSize(Sheet.px(a), Sheet.px(b))), sizeRow = Sheet.field(pk); /* v2.59.0 */
   const lay = UI.seg([['pages', 'Páginas'], ['infinite', 'Tela infinita']], layout, (v) => { layout = v; sizeRow.style.display = v === 'pages' ? '' : 'none'; });
   sizeRow.style.display = layout === 'pages' ? '' : 'none';
   const def = el('input', { type: 'checkbox' });
@@ -298,9 +291,8 @@ async function newNoteDialog(folderId) {
     el('label', { class: 'chk' }, def, 'Usar estas opções como padrão para novas notas'));
   const ok = await openModal({ title: 'Nova nota', body, wide: true, buttons: [{ label: 'Cancelar', value: false }, { label: 'Criar nota', cls: 'primary', value: true }] });
   if (!ok) return null;
-  const tpl = te.get(); const ps = PAGE_SIZES[sizeSel.value];
-  const w = clamp(+wI.value || 794, 200, 4000), h0 = clamp(+hI.value || 1123, 200, 6000), h = ps && Math.abs(ps.h - h0) < 0.01 ? ps.h : h0;
-  if (def.checked) { S.template = tpl; S.layout = layout; S.pageSize = sizeSel.value; Store.saveSettings(); }
+  const tpl = te.get(), [W, H] = pk.get(), w = Sheet.px(W), h = Sheet.px(H);
+  if (def.checked) { S.template = tpl; S.layout = layout; S.sheet = [W, H]; Store.saveSettings(); }
   const note = newNote({ title: title.value.trim() || defaultNoteTitle(), folderId, mode: layout, w, h, template: tpl });
   await Store.putNote(note);
   return note;
@@ -309,20 +301,25 @@ async function newNoteDialog(folderId) {
 /* ===== Modelo de página ===== */
 async function templateModal(pageIdx = null) {
   const n = Editor.note, cur = pageIdx ?? Editor.currentPageIndex(), curPage = n.pages[cur];
-  const te = templateEditor(curPage.template || n.template, { w: curPage.w, h: curPage.h });
+  const te = templateEditor(curPage.template || n.template, { w: curPage.w, h: curPage.h }), T0 = JSON.stringify(te.get());
+  /* v2.59.0: o tamanho da folha fica junto do modelo */
+  let eq = false, def = false, touched = false; const ref = Sheet.can(n) ? (curPage.pdf ? Sheet.first(n) : curPage) : null, D0 = ref ? Sheet.dim(ref.w, ref.h) : null, pk = ref ? Sheet.picker(...D0, (a, b) => { touched = true; if (!curPage.pdf) te.setSize(Sheet.px(a), Sheet.px(b)); }) : null, k = ref ? Sheet.scaleOf(n, ref) : 1;
+  const eqRow = k !== 1 ? Sheet.eqRow(`Esta nota veio de uma folha de outra largura: a letra está ${Math.round(Math.abs(1 / k - 1) * 100)}% ${k < 1 ? 'maior' : 'menor'} que nas outras, no mesmo zoom`, false, (v) => (eq = v)) : null, dc = el('input', { type: 'checkbox' }); dc.addEventListener('change', () => (def = dc.checked));
   let scope = pageIdx != null ? 'cur' : 'all';
   const opts = [['all', 'Todas as páginas'], ['cur', `Só a página ${cur + 1}`]];
-  const body = el('div', {}, te.el, n.mode === 'pages' ? el('div', { class: 'field' }, el('label', {}, 'Aplicar em'), UI.seg(opts, scope, (v) => (scope = v))) : null);
-  const ok = await openModal({ title: 'Modelo de página', body, wide: true, buttons: [{ label: 'Cancelar', value: false }, { label: 'Aplicar', cls: 'primary', value: true }] });
+  const body = el('div', {}, pk ? Sheet.field(pk) : null, eqRow, te.el, n.mode === 'pages' ? el('div', { class: 'field' }, el('label', {}, 'Aplicar em'), UI.seg(opts, scope, (v) => (scope = v))) : null, pk ? el('label', { class: 'chk' }, dc, 'Usar este tamanho nas notas novas') : null);
+  const ok = await openModal({ title: 'Folha e modelo', body, wide: true, buttons: [{ label: 'Cancelar', value: false }, { label: 'Aplicar', cls: 'primary', value: true }] });
   if (!ok) return;
-  const t = te.get();
+  const t = te.get(), u0 = Editor.undoStack.length;
+  if (pk) { const [W, H] = pk.get(); if (def) { Store.settings.sheet = [W, H]; Store.saveSettings(); } if (eq || touched) Sheet.live(W, H, { eq, ids: scope === 'all' ? null : new Set([curPage.id]) }); }
+  if (JSON.stringify(t) === T0) return; /* só o tamanho mudou: as páginas com modelo próprio continuam com o delas */
   Editor.recTemplate(() => { if (scope === 'all' || n.mode === 'infinite') { n.template = t; n.pages.forEach((p) => { if (!p.pdf) p.template = null; }); } else curPage.template = t; });
-  
+  if (Editor.undoStack.length > u0 + 1) { const b = Editor.undoStack.pop(); Editor.undoStack[Editor.undoStack.length - 1].changes.push(...b.changes); } /* tamanho + modelo = um desfazer só */
 }
 
 /* ===== Caixa de páginas (estilo Notewise) ===== */
 const PageThumbs = new Map();
-function pageSig(p, n) { const L = p.elements.length; return [L, L ? p.elements[L - 1].id : '', JSON.stringify(p.template || n.template), p.pdf ? p.pdf.index : ''].join('|'); }
+function pageSig(p, n) { const L = p.elements.length; return [L, p.w, p.h, L ? p.elements[L - 1].id : '', JSON.stringify(p.template || n.template), p.pdf ? p.pdf.index : ''].join('|'); }
 async function pageThumb(n, p) {
   const sig = pageSig(p, n), c = PageThumbs.get(p.id); if (c && c.sig === sig) return c.url;
   const cv = await renderPageCanvas(n, p, 1, { maxW: 180 }); const url = cv.toDataURL('image/jpeg', 0.7);
