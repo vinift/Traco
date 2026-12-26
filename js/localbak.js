@@ -102,7 +102,7 @@ const LocalBak = {
     if (names.has('biblioteca.json')) {
       try { const j = await (await get('biblioteca.json')).json();
         for (const f of j.folders || []) if (!Store.folders.find((x) => x.id === f.id)) Store.folders.push(f);
-        if (j.groups) for (const g of j.groups) if (!Store.settings.presetGroups.find((x) => x.id === g.id)) Store.settings.presetGroups.push(g);
+        if (j.groups) for (const g of j.groups) if (!(Store.settings.groupGone || {})[g.id] && !Store.settings.presetGroups.find((x) => x.id === g.id)) Store.settings.presetGroups.push(g);
         if (typeof Drive !== 'undefined') Drive.mergeFades(j);
         await DB.put('meta', Store.folders, 'folders'); Store.saveSettings();
       } catch (e) { console.warn('biblioteca da cópia', e); }

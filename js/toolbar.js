@@ -198,15 +198,15 @@ const UI = {
     return n;
   },
   /* v1.42.3: tela "Limpar cores" — todas as cores de todos os grupos, com em quantos grupos cada uma está; marcar e tirar de todos */
-  cleanColors(t = 'pen') {
+  cleanColors(t = 'pen', g0) {
     /* v1.42.6: gerenciador de cores — escolhe o grupo (ou todos), marca e tira várias, adiciona cor */
     const S = Store.settings, G = S.presetGroups || [], sel = new Set(), body = el('div', { class: 'cc-body' });
-    let k = t === 'highlighter' ? 'highlighter' : 'pen', gid = this.group().id, go = null; /* gid '*' = todos os grupos */
+    let k = t === 'highlighter' ? 'highlighter' : 'pen', gid = g0 || this.group().id, go = null; /* gid '*' = todos os grupos */
     const grp = () => G.find((g) => g.id === gid) || this.group();
     const listOf = (g) => { g.colors = g.colors || {}; return g.colors[k] || (g.colors[k] = []); };
     const stats = () => { const m = new Map(); for (const g of G) for (const c of ((g.colors || {})[k] || [])) { if (Fades.isKey(c)) continue; const l = c.toLowerCase(); m.set(l, (m.get(l) || 0) + 1); } return m; };
     const label = () => gid === '*' ? 'Tirar de todos os grupos' : `Tirar de "${grp().name}"`;
-    const done = () => { this.save(); this.refresh(); render(); };
+    const done = () => { this.save(); if (Editor.note) this.refresh(); render(); };
     const render = () => {
       const m = stats(), all = G.length, list = gid === '*' ? [...m.keys()] : [...new Set(listOf(grp()).filter((c) => !Fades.isKey(c)).map((c) => c.toLowerCase()))]; body.innerHTML = '';
       for (const c of [...sel]) if (!list.includes(c)) sel.delete(c);
@@ -250,60 +250,14 @@ const UI = {
     const walk = (pid, d) => { for (const g of kids(pid)) { out.push([g, d]); if (d < 6) walk(g.id, d + 1); } };
     walk(null, 0); return out;
   },
-  /* organizar: renomear, mover para dentro de outro grupo, subir/descer e excluir — sem precisar ativar o grupo */
-  groupManager() {
-    const S = Store.settings, body = el('div', { class: 'gm-list' });
-    const desc = (id) => { const out = new Set([id]); let grew = true; while (grew) { grew = false; for (const g of S.presetGroups) if (g.parentId && out.has(g.parentId) && !out.has(g.id)) { out.add(g.id); grew = true; } } return out; };
-    const sibs = (g) => S.presetGroups.filter((x) => (x.parentId || null) === (g.parentId || null));
-    const done = () => { this.save(); this.refresh(); render(); };
-    const render = () => {
-      body.innerHTML = '';
-      for (const [g, d] of this.groupTree()) {
-        const B = (ic, title, fn, dis) => { const b = el('button', { class: 'cbtn', title, disabled: !!dis, onclick: fn }); b.innerHTML = icon(ic); return b; };
-        const parentSel = el('select', { title: 'Dentro de…' }, el('option', { value: '' }, '— nível principal —'));
-        const no = desc(g.id); for (const [o, od] of this.groupTree()) if (!no.has(o.id)) parentSel.append(el('option', { value: o.id }, '\u2003'.repeat(od) + o.name));
-        parentSel.value = g.parentId || ''; parentSel.onchange = () => { if (parentSel.value) g.parentId = parentSel.value; else delete g.parentId; done(); };
-        const ss = sibs(g), i = ss.indexOf(g);
-        const move = (k) => { const a = S.presetGroups.indexOf(g), b = S.presetGroups.indexOf(ss[i + k]); [S.presetGroups[a], S.presetGroups[b]] = [S.presetGroups[b], S.presetGroups[a]]; done(); };
-        body.append(el('div', { class: 'gm-row', style: { paddingLeft: 6 + d * 22 + 'px' } },
-          el('span', { class: 'gm-name' }, (d ? '↳ ' : '') + g.name),
-          B('up', 'Subir', () => move(-1), i <= 0), B('down', 'Descer', () => move(1), i >= ss.length - 1),
-          B('rename', 'Renomear', async () => { const n = await askText('Renomear grupo', g.name); if (n) { g.name = n; done(); } }),
-          g.id === 'default' ? null : parentSel,
-          g.id === 'default' ? null : B('trash', 'Excluir', async () => {
-            if (!(await confirmBox('Excluir grupo', `Excluir "${g.name}"? Os subgrupos sobem um nível; notas e pastas que o usam voltam para "Geral".`, 'Excluir', true))) return;
-            for (const x of S.presetGroups) if (x.parentId === g.id) { if (g.parentId) x.parentId = g.parentId; else delete x.parentId; }
-            S.presetGroups = S.presetGroups.filter((x) => x !== g); for (const f of Store.folders) if (f.groupId === g.id) delete f.groupId;
-            if (Editor.note && Editor.note.groupId === g.id) { delete Editor.note.groupId; Editor.markChanged(); } await Store.saveFolders(); done();
-          })));
-      }
-    };
-    render();
-    openModal({ title: 'Grupos de cores', wide: true, body: el('div', {}, el('p', { class: 'muted', style: { marginTop: 0 } }, 'Escolha em "Dentro de…" para transformar um grupo em subgrupo de outro (ou voltar ao nível principal). As setas mudam a ordem.'), body), buttons: [{ label: 'Pronto', cls: 'primary' }] });
-  },
+  /* v2.54: botão do grupo → escolher o grupo (a lista rola, as ações ficam sempre embaixo). Criar, renomear, ordenar e excluir: tela Cores e títulos (Groups, js/groups.js) */
   groupMenu(anchor) {
-    const S = Store.settings, note = Editor.note, cur = this.group(), folder = Store.folderOf(note);
-    const items = this.groupTree().map(([g, d]) => ({ label: (g.id === cur.id ? '✓ ' : '   ') + '\u2003'.repeat(d) + (d ? '↳ ' : '') + g.name, run: () => { note.groupId = g.id; Editor.markChanged(); this.refresh();  } }));
-    items.push('-');
-    const mk = async (parentId, title) => {
-      const n = await askText(title, '', 'Nome (ex.: Direito Penal)'); if (!n) return;
-      const g = { id: uid(), name: n, colors: clone(cur.colors || {}), widths: clone(cur.widths || {}) }; if (parentId) g.parentId = parentId;
-      S.presetGroups.push(g); note.groupId = g.id; this.save(); Editor.markChanged(); this.refresh();
-    };
-    items.push({ label: 'Novo grupo (cópia do atual)…', icon: 'plus', run: () => mk(null, 'Novo grupo de predefinições') });
-    items.push({ label: 'Novo subgrupo dentro de "' + cur.name + '"…', icon: 'folder', run: () => mk(cur.id, 'Novo subgrupo de "' + cur.name + '"') });
-    if (cur.parentId) items.push({ label: 'Tirar "' + cur.name + '" de dentro do grupo', icon: 'up', run: () => { const p = S.presetGroups.find((g) => g.id === cur.parentId); cur.parentId = p && p.parentId ? p.parentId : undefined; if (!cur.parentId) delete cur.parentId; this.save(); this.refresh(); } });
-    items.push({ label: 'Organizar grupos e subgrupos…', icon: 'list', run: () => this.groupManager() });
-    items.push({ label: 'Gerenciar cores…', icon: 'trash', run: () => this.cleanColors(Editor.tool === 'highlighter' ? 'highlighter' : 'pen') });
-    items.push({ label: 'Renomear "' + cur.name + '"…', icon: 'pen', run: async () => { const n = await askText('Renomear grupo', cur.name); if (n) { cur.name = n; this.save(); this.refresh(); } } });
-    if (folder) items.push({ label: 'Usar como padrão da pasta "' + folder.name + '"', icon: 'folder', run: async () => { folder.groupId = cur.id; delete note.groupId; await Store.saveFolders(); Editor.markChanged(); toast('Padrão da pasta atualizado', 1300); } });
-    if (cur.id !== 'default') items.push({ label: 'Excluir "' + cur.name + '"', icon: 'trash', danger: true, run: async () => {
-      if (!(await confirmBox('Excluir grupo', `Excluir o grupo "${cur.name}"? As notas e pastas que o usam voltam para "Geral".`, 'Excluir', true))) return;
-      for (const g of S.presetGroups) if (g.parentId === cur.id) { if (cur.parentId) g.parentId = cur.parentId; else delete g.parentId; } // subgrupos sobem um nível
-      S.presetGroups = S.presetGroups.filter((g) => g.id !== cur.id); for (const f of Store.folders) if (f.groupId === cur.id) delete f.groupId;
-      if (note.groupId === cur.id) delete note.groupId; await Store.saveFolders(); this.save(); Editor.markChanged(); this.refresh();
-    } });
-    menu(anchor, items);
+    const note = Editor.note, cur = this.group(), folder = Store.folderOf(note), done = () => { Editor.markChanged(); this.refresh(); if (typeof Outline !== 'undefined') Outline.titleLater(); };
+    const list = el('div', { class: 'gm-l np-sc' }, ...this.groupTree().map(([g, d]) => el('button', { class: 'gm-i td-p', 'aria-pressed': String(g.id === cur.id), style: { paddingLeft: 12 + d * 18 + 'px' }, onclick: () => { closePop(); note.groupId = g.id; done(); } }, el('span', {}, g.name), Groups.dots(Groups.look(g)))));
+    const A = (ic, t, fn) => el('button', { class: 'gm-a td-p', onclick: () => { closePop(); fn(); } }, iconEl(ic), el('span', {}, t));
+    openPop(anchor, el('div', { class: 'pu gm' }, list, el('div', { class: 'gm-f' }, A('duo', 'Cores e títulos…', () => Groups.open({ g: cur.id })),
+      folder && folder.groupId !== cur.id ? A('folder', `Usar em toda a pasta ${folder.name}`, async () => { folder.groupId = cur.id; delete note.groupId; await Store.saveFolders(); done(); }) : null)));
+    const on = list.querySelector('[aria-pressed=true]'); if (on) list.scrollTop = on.offsetTop - list.clientHeight / 2;
   },
 
   /* ---------- sub-trilho: predefinições de espessura e cor ---------- */
@@ -378,18 +332,24 @@ const UI = {
     }
   },
   titlePop(anchor, lv) {
-    const S = Store.settings, n = Editor.note, L = typeof Outline !== 'undefined' ? Outline.tList(n, true) : [], nm = lv === 1 ? 'Título' : 'Subtítulo', box = el('div', { class: 'toc-pop ttl-pop' });
-    const cur = () => L.find((x) => x && x.lv === lv), set = (patch) => { const i = L.findIndex((x) => x && x.lv === lv), base = cur() || { lv, c: (S.tools.pen || {}).color || '#111827', w: (S.tools.pen || {}).width || 2 }; const v = { ...base, ...patch }; if (i < 0) L.push(v); else L[i] = v; Editor.markChanged(); draw(); this.refresh(); if (typeof Outline !== 'undefined') Outline.titleLater(); };
+    const S = Store.settings, n = Editor.note, G = this.group(), nm = lv === 1 ? 'Título' : 'Subtítulo', box = el('div', { class: 'toc-pop ttl-pop' }), later = () => { if (typeof Outline !== 'undefined') Outline.titleLater(); };
+    /* v2.54: a nota segue o grupo até alguém mudar o estilo só nela */
+    let L = Outline.tList(n); const own = () => Array.isArray(n.titleStyles), mine = () => { if (!own()) n.titleStyles = clone(L); L = n.titleStyles; };
+    const cur = () => L.find((x) => x && x.lv === lv), set = (patch) => { mine(); const i = L.findIndex((x) => x && x.lv === lv), base = cur() || { lv, c: (S.tools.pen || {}).color || '#111827', w: (S.tools.pen || {}).width || 2 }; const v = { ...base, ...patch }; if (i < 0) L.push(v); else L[i] = v; Editor.markChanged(); draw(); this.refresh(); later(); };
+    const toGroup = () => { const u = Groups.snap(), o = clone(n.titleStyles), a = L.find((x) => x.lv === 1), b = L.find((x) => x.lv === 2), l = Groups.look(G); Groups.set(G, { t1: a ? a.c : l.t1, w1: a ? a.w : l.w1, t2: b ? b.c : l.t2, w2: b ? b.w : l.w2 }); delete n.titleStyles; Editor.markChanged(); Groups.save(); closePop(); Today.snack(`Todas as notas de ${G.name} usam estes títulos`, () => { n.titleStyles = o; Editor.markChanged(); u(); }); };
     const draw = () => {
       const c = cur(), cols = (this.groupColors ? this.groupColors() : []).slice(0, 12), ws = [...new Set((this.widthList ? this.widthList('pen') : []).map(Number).filter((x) => x > 0))].sort((a, b) => a - b);
       if (c && !ws.some((x) => Math.abs(x - c.w) < 0.01)) ws.push(c.w); ws.sort((a, b) => a - b);
       box.innerHTML = '';
       box.append(el('b', {}, (lv === 1 ? 'T1 · ' : 'T2 · ') + nm),
-        el('small', { class: 'tm-hint' }, `Só nesta nota: o que você escrever nesta cor e espessura (com o botão ${lv === 1 ? 'T1' : 'T2'} ou à mão) entra no Meu sumário como ${lv === 1 ? 'título (nível 1)' : 'subtítulo (nível 2)'}. Entrou algo errado? Toque no item do sumário → Remover.`),
+        el('small', { class: 'tm-hint' }, own() || !G.ttl ? `Só nesta nota: o que você escrever nesta cor e espessura entra no Meu sumário como ${lv === 1 ? 'título (nível 1)' : 'subtítulo (nível 2)'}. Entrou algo errado? Toque no item do sumário → Remover.` : `Vem do grupo ${G.name}. Mudar aqui vale só para esta nota.`),
         el('div', { class: 'qk-srow' }, el('small', {}, 'cor'), ...cols.map((cc) => el('button', { class: 'qk-dot' + (c && c.c.toLowerCase() === cc.toLowerCase() ? ' on' : ''), title: cc, style: { background: cc }, onclick: () => set({ c: cc }) }))),
         el('div', { class: 'qk-srow' }, el('small', {}, 'espessura'), ...ws.map((w) => { const bt = el('button', { class: 'qk-chip qk-w' + (c && Math.abs(c.w - w) < 0.01 ? ' on' : ''), title: String(w).replace('.', ',') + ' px', onclick: () => set({ w }) }); bt.append(el('i', { style: { height: Math.max(1, Math.min(8, w)) + 'px' } }), el('small', {}, String(Math.round(w * 10) / 10).replace('.', ','))); return bt; })),
         el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost', onclick: () => { const p = S.tools.pen || {}; set({ c: p.color || '#111827', w: p.width || 2 }); } }, 'Usar a caneta atual'),
-          c ? el('button', { class: 'btn ghost danger', onclick: () => { const i = L.findIndex((x) => x && x.lv === lv); if (i >= 0) L.splice(i, 1); Editor.markChanged(); closePop(); this.refresh(); if (typeof Outline !== 'undefined' && Editor.note) Outline.syncTitles(Editor.note); } }, 'Desligar') : null));
+          own() && L.length ? el('button', { class: 'btn ghost', onclick: toGroup }, 'Usar no grupo todo') : null,
+          own() && G.ttl ? el('button', { class: 'btn ghost', onclick: () => { delete n.titleStyles; L = Outline.tList(n); Editor.markChanged(); draw(); this.refresh(); later(); } }, 'Voltar ao do grupo') : null,
+          !own() && G.ttl ? el('button', { class: 'btn ghost', onclick: () => { closePop(); Groups.open({ g: G.id }); } }, 'Mudar no grupo') : null,
+          c ? el('button', { class: 'btn ghost danger', onclick: () => { mine(); const i = L.findIndex((x) => x && x.lv === lv); if (i >= 0) L.splice(i, 1); Editor.markChanged(); closePop(); this.refresh(); if (typeof Outline !== 'undefined' && Editor.note) Outline.syncTitles(Editor.note); } }, 'Desligar') : null));
     };
     if (!cur()) set({}); draw(); openPop(anchor, box);
   },

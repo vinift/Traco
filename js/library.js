@@ -162,7 +162,7 @@ const Library = {
   },
   async renameFolder(f) { const n = await askText('Renomear pasta', f.name); if (n) { f.name = n; await Store.saveFolders(); Drive.schedule(); this.render(); } },
   async renameNote(h) { const t = await askText('Renomear nota', h.title); if (t) { const n = await Store.getNote(h.id); n.title = t; n.updated = Date.now(); await Store.putNote(n); this.render(); } },
-  folderColor(anchor, f) { colorPop(anchor, f.color || FOLDER_COLORS[0], async (c) => { f.color = c; Shelf.done(); await Store.saveFolders(); this.render(); }, FOLDER_COLORS.concat(['#111827', '#a16207', '#be185d', '#1d4ed8', '#15803d', '#b91c1c'])); },
+  folderColor(anchor, f) { colorPop(anchor, f.color || FOLDER_COLORS[0], async (c) => { const u = Groups.snap(); f.color = c; const g = Groups.follow(f); Shelf.done(); if (g) Store.saveSettings(); await Store.saveFolders(); this.render(); if (g) Today.snack('Títulos e degradê acompanharam a capa', u); }, FOLDER_COLORS.concat(['#111827', '#a16207', '#be185d', '#1d4ed8', '#15803d', '#b91c1c'])); },
   /* v2.30: "Mais" da barra de seleção (Renomear, Cor, Mover e Excluir ficam na própria barra) */
   folderMenu(anchor, f) {
     menu(anchor, [
@@ -173,11 +173,7 @@ const Library = {
       { label: 'Nova matéria dentro', icon: 'timer', run: () => this.newFolder(f.id, true) },
       f.subject ? { label: 'Deixar de ser matéria', icon: 'timer', run: () => { this.setSubject([f], false);  } } : { label: 'Marcar como matéria', icon: 'timer', run: () => { this.setSubject([f], true); hint('subject', `"${f.name}" agora é uma matéria: o tempo de estudo das notas dela conta separado`, 2600); } },
       ...(this.children(f.id).length ? [{ label: 'Transformar as subpastas em matérias', icon: 'timer', run: async () => { const kids = this.children(f.id); if (!(await confirmBox('Subpastas viram matérias', `As ${kids.length} pastas dentro de "${f.name}" (${kids.slice(0, 5).map((k) => k.name).join(', ')}${kids.length > 5 ? '…' : ''}) passam a contar tempo de estudo separado.`, 'Transformar'))) return; this.setSubject(kids, true);  } }] : []),
-      { label: 'Grupo de predefinições…', icon: 'layers', run: async () => {
-        const G = Store.settings.presetGroups; const sel = el('select', {}, el('option', { value: '' }, '(herdar da pasta de cima)'), ...G.map((g) => el('option', { value: g.id }, g.name))); sel.value = f.groupId || '';
-        const ok = await openModal({ title: 'Grupo da pasta "' + f.name + '"', body: el('div', { class: 'field' }, el('label', {}, 'Cores e espessuras usadas nas notas desta pasta (e das pastas dentro dela)'), sel, el('p', { class: 'lbl-sm' }, 'Crie e edite grupos dentro de uma nota, no botão do grupo no topo da barra de predefinições.')), buttons: [{ label: 'Cancelar', value: false }, { label: 'Salvar', cls: 'primary', value: true }] });
-        if (ok) { if (sel.value) f.groupId = sel.value; else delete f.groupId; await Store.saveFolders();  }
-      } },
+      { label: 'Cores e títulos…', icon: 'duo', run: () => Groups.open({ f }) },
     ].map((x) => ({ ...x, run: () => { Shelf.done(); x.run(); } })));
   },
   noteMenu(anchor, h) {

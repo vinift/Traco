@@ -197,7 +197,7 @@ const Fades = {
     walk(S.presetGroups); walk(S.colorPresets); delete this.all()[id];
   },
   create(firstColor) {
-    const id = 'f' + uid().slice(0, 8);
+    let id = 'f' + uid().slice(0, 8); while (this.all()[id]) id = 'f' + uid(); /* v2.54: vários no mesmo instante tinham o mesmo id */
     this.all()[id] = { c: [firstColor && !this.isKey(firstColor) ? firstColor : '#7c3aed', '#e11d48', '#2563eb'], m: 'len', p: 200, s: 3, o: 0, n: 0 };
     return id;
   },

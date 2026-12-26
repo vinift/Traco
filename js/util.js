@@ -148,6 +148,7 @@ const ICONS = {
   sticky: '<path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9l7-7V5a2 2 0 0 0-2-2h-3"/><path d="M14 21v-5a2 2 0 0 1 2-2h5"/>',
   bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  duo: '<circle cx="9" cy="9" r="6"/><circle cx="15" cy="15" r="6"/>', /* cores e títulos do grupo */
   layers: '<path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
   checkSq: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/>',
   up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
@@ -313,6 +314,7 @@ function openPop(anchor, content, { onClose } = {}) {
   const pop = el('div', { class: 'pop' }, content);
   const root = $('#popRoot'); root.append(back, pop);
   const r = anchor.getBoundingClientRect();
+  if (pop.offsetHeight > innerHeight - 16) pop.classList.add('tall'); /* v2.54: mais alto que a tela → rola por dentro (antes os botões de baixo ficavam fora) */
   const pw = pop.offsetWidth, ph = pop.offsetHeight;
   let x = r.left + r.width / 2 - pw / 2, y = r.bottom + 8;
   if (anchor.closest && anchor.closest('#subrail,#rail')) { x = r.right + 12; y = clamp(r.top - 12, 8, innerHeight - ph - 8); } // barras laterais: abre à direita

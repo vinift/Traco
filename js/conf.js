@@ -86,6 +86,7 @@ const Conf = {
         B('palmGuard', 'Ignorar a palma', 'A mão apoiada não rola nem risca', true),
         nat ? B('inkPredict', 'Previsão do traço', 'A tinta vai um pouco à frente para colar na ponta da caneta', true) : null,
         { k: 'finger', n: 'Dedo', d: 'O que um dedo faz na página', t: 'sg', o: [[false, 'Rolar'], [true, 'Escrever']], def: false, get: () => !!S.fingerDraws, set: (v) => { S.fingerDraws = v; save(); } },
+        go('groups', 'Cores e títulos', 'As cores, o Título 1, o Título 2 e o degradê de cada disciplina', 'Abrir', () => Groups.open()),
         B('scribbleErase', 'Rabiscar para apagar', 'Zigue-zague da caneta por cima do que quer apagar', !!DEFAULT_SETTINGS.scribbleErase),
       ], m: [
         { k: 'hand', n: 'Mão que escreve', d: 'Os toques de 2 e 3 dedos (desfazer e refazer) valem só do outro lado', t: 'sg', o: [['right', 'Destro'], ['left', 'Canhoto'], ['none', 'Tela toda']], def: 'right', get: () => S.hand || 'right', set: (v) => { S.hand = v; save(); } },

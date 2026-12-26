@@ -150,8 +150,8 @@ const Outline = {
      página + 1º traço da linha. "Remover" no item → não volta (note.tocTsOff). Roda ao abrir o sumário e 2 s depois de mexer na nota. */
   /* v2.4: estilos POR NOTA (pedido: "o título 1 e 2 deve ser por nota, uso cores distintas em cada") → note.titleStyles.
      Nota sem os seus herda o estilo global antigo (S.titleStyles) só se já tinha títulos dele no sumário; as outras começam vazias. */
-  tList(n, mk) { if (!n) return []; if (Array.isArray(n.titleStyles)) return n.titleStyles; const g = Store.settings.titleStyles, inh = g && g.length && (n.toc || []).some((x) => x.ts) ? clone(g) : []; if (mk) n.titleStyles = inh; return inh; },
-  titleStyles(n) { return this.tList(n === undefined ? (typeof Editor !== 'undefined' ? Editor.note : null) : n).filter((x) => x && x.c && x.w > 0); },
+  tList(n, mk) { if (!n) return []; if (Array.isArray(n.titleStyles)) return n.titleStyles; const g = Store.settings.titleStyles, d = typeof Groups !== 'undefined' ? Groups.titles(n) : null, inh = g && g.length && !d && (n.toc || []).some((x) => x.ts) ? clone(g) : d ? clone(d) : []; /* v2.54: sem estilo próprio, a nota usa o do grupo */ if (mk) n.titleStyles = inh; return inh; },
+  titleStyles(n) { if (n === undefined) n = typeof Editor !== 'undefined' ? Editor.note : null; const L = this.tList(n), w = n && !Array.isArray(n.titleStyles) && typeof Groups !== 'undefined' ? Groups.was(n) : []; /* v2.54: títulos escritos nas cores antigas do grupo continuam no sumário */ return [...L, ...w].filter((x) => x && x.c && x.w > 0); },
   isTitleStroke(e, st) { return e.type === 'stroke' && e.tool === 'pen' && (e.color || '').toLowerCase() === st.c.toLowerCase() && Math.abs((e.width || 0) - st.w) < 0.051; },
   syncTitles(n) {
     if (!n || n !== Editor.note || n.mode === 'infinite' || typeof OCR === 'undefined') return false; const T = this.titleStyles(n);

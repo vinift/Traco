@@ -636,7 +636,7 @@ const Drive = {
       lib = libs.find((x) => Object.keys(x.j.heads || {}).length) || libs[0] || null; best = lib ? Object.keys(lib.j.heads || {}).length : -1; r.libs = libs.length;
       for (const x of libs) {
         for (const f of x.j.folders || []) if (!Store.folders.find((y) => y.id === f.id)) Store.folders.push(f);
-        if (x.j.groups) for (const g of x.j.groups) if (!Store.settings.presetGroups.find((y) => y.id === g.id)) Store.settings.presetGroups.push(g);
+        if (x.j.groups) for (const g of x.j.groups) if (!(Store.settings.groupGone || {})[g.id] && !Store.settings.presetGroups.find((y) => y.id === g.id)) Store.settings.presetGroups.push(g);
       }
       if (libs.length) { await DB.put('meta', Store.folders, 'folders'); Store.saveSettings(); }
       /* v1.90.4: relato (print): cadernos voltaram fora das pastas e notas apagadas voltaram. O Drive guarda o .traco de TODA nota que já

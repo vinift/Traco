@@ -401,6 +401,7 @@ Object.assign(Editor, {
       if (cur) { const o = {}; for (const k of QK_KEYS) if (S[k] !== undefined) o[k] = snap(S[k]); by[cur] = o; }
       const nw = by[gid];
       if (nw) for (const k of QK_KEYS) { if (nw[k] === undefined) delete S[k]; else S[k] = snap(nw[k]); }
+      else if (cur && g.ttl && typeof Groups !== 'undefined') { const o = {}; for (const k of QK_KEYS) if (S[k] !== undefined) o[k] = S[k]; const c = Groups.recolor(o, Groups.get(cur), g); for (const k in c) S[k] = c[k]; } /* v2.54: grupo novo → mesmos atalhos, nas cores dele */
       S.quickGroupCur = gid; Store.saveSettings();
     } catch (e) { console.warn('atalhos por grupo', e); }
   },

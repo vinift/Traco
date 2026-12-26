@@ -55,6 +55,7 @@ const Shelf = {
     const L = Library, S = Store.settings, so = S.libSort || { by: 'name', dir: 1 }, n = L.trashGroups().length, set = (by, dir) => { S.libSort = { by, dir }; Store.saveSettings(); L.render(); };
     const go = (v) => { L.query = ''; $('#libSearch').value = ''; L.selecting = false; L.selected.clear(); L.view = v; L.render(); }, a = (by) => (so.by === by ? (so.dir > 0 ? '✓ ' : '✓ (invertida) ') : '');
     menu(b, [{ label: a('name') + 'Ordenar por nome', icon: 'text', run: () => set('name', so.by === 'name' ? -so.dir : 1) }, { label: a('date') + 'Ordenar por data', icon: 'clock', run: () => set('date', so.by === 'date' ? -so.dir : 1) }, '-',
+      ...(L.view === 'home' ? [{ label: 'Cores e títulos…', icon: 'duo', run: () => { const f = L.folder && Store.folders.find((x) => x.id === L.folder); Groups.open(f && f.parentId && f.groupId ? { f } : {}); } }] : []),
       { label: 'Selecionar', icon: 'checkSq', run: () => { L.selecting = true; L.selected.clear(); this.paint(); } }, '-',
       { label: 'Com marcadores', icon: 'bookmark', run: () => go('marked') }, { label: 'Lixeira' + (n ? ` (${n})` : ''), icon: 'trash', run: () => go('trash') }]);
   },

@@ -179,7 +179,7 @@ const Store = {
   },
   purgeOldTrash() { const lim = Date.now() - this.TRASH_DAYS * 864e5; return this.purgeTrash((x) => x.at < lim); },
   saveFolders() { this.markLib(); const t = Date.now(); for (const f of this.folders) this.dirty.folders[f.id] = t; this.saveDirty(); return DB.put('meta', this.folders, 'folders'); },
-  group(id) { const G = this.settings.presetGroups; return G.find((g) => g.id === id) || G[0]; },
+  group(id) { const G = this.settings.presetGroups, X = this.settings.groupGone || {}; let g = G.find((g) => g.id === id), n = 0; while (!g && X[id] && n++ < 20) { id = X[id]; g = G.find((y) => y.id === id); } /* v2.54: grupo excluído → o que ficou no lugar */ return g || G[0]; },
   folderOf(note) { return note && note.folderId ? this.folders.find((f) => f.id === note.folderId) : null; },
   folderChain(id) { const out = []; let f = this.folders.find((x) => x.id === id), guard = 0; while (f && guard++ < 50) { out.unshift(f); f = this.folders.find((x) => x.id === f.parentId); } return out; },
   activeGroup(note) { // grupo da nota → da pasta → das pastas acima → "Geral"
