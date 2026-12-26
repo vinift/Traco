@@ -10,7 +10,8 @@ const Shelf = {
   order(list) {
     const L = Library, sj = new Map(list.map((f) => [f.id, f.subject || L.descendants(f.id).some((x) => x.subject) ? 0 : 1]));
     const nm = (f) => f.name.replace(/^[^\p{L}\p{N}]+/u, '') || f.name; /* emoji na frente não conta */
-    return list.sort((a, b) => (a.ord || 0) - (b.ord || 0) || sj.get(a.id) - sj.get(b.id) || nm(a).localeCompare(nm(b), 'pt-BR', { numeric: true, sensitivity: 'base' }));
+    const man = Mesa.man() || !!Mesa.page, o = (f) => (man ? f.ord || 0 : Math.min(0, f.ord || 0)); /* v2.54: na ordem por nome só vale o "Colocar em primeiro" (negativo); a ordem arrastada (1, 2, 3…) é da "Minha ordem" */
+    return list.sort((a, b) => o(a) - o(b) || sj.get(a.id) - sj.get(b.id) || nm(a).localeCompare(nm(b), 'pt-BR', { numeric: true, sensitivity: 'base' }));
   },
   loose() { const ids = new Set(Store.folders.map((f) => f.id)); return Object.values(Store.heads).filter((h) => !h.folderId || !ids.has(h.folderId)); },
   place() { const L = Library; if (L.folder && !Store.folders.some((f) => f.id === L.folder)) L.folder = null; if (L.folder || !this.loose().length) L.atRoot = false; },
@@ -54,27 +55,29 @@ const Shelf = {
   more(b) {
     const L = Library, S = Store.settings, so = S.libSort || { by: 'name', dir: 1 }, n = L.trashGroups().length, set = (by, dir) => { S.libSort = { by, dir }; Store.saveSettings(); L.render(); };
     const go = (v) => { L.query = ''; $('#libSearch').value = ''; L.selecting = false; L.selected.clear(); L.view = v; L.render(); }, a = (by) => (so.by === by ? (so.dir > 0 ? '✓ ' : '✓ (invertida) ') : '');
-    menu(b, [{ label: a('name') + 'Ordenar por nome', icon: 'text', run: () => set('name', so.by === 'name' ? -so.dir : 1) }, { label: a('date') + 'Ordenar por data', icon: 'clock', run: () => set('date', so.by === 'date' ? -so.dir : 1) }, '-',
+    menu(b, [...(L.view === 'home' && !L.atRoot && (!L.folder || L.children(L.folder).length > 1) ? [{ label: a('man') + (L.folder ? 'Arrumar as pastas à mão' : 'Arrumar a mesa à mão'), icon: 'mesa', run: () => Mesa.open(L.folder) }] : []), ...(so.by !== 'man' && S.mesa ? [{ label: 'Voltar à minha ordem', icon: 'undo', run: () => { S.libSort = { by: 'man', dir: 1 }; Store.saveSettings(); L.render(); } }] : []), { label: a('name') + 'Ordenar por nome', icon: 'text', run: () => set('name', so.by === 'name' ? -so.dir : 1) }, { label: a('date') + 'Ordenar por data', icon: 'clock', run: () => set('date', so.by === 'date' ? -so.dir : 1) }, '-',
       ...(L.view === 'home' ? [{ label: 'Cores e títulos…', icon: 'duo', run: () => { const f = L.folder && Store.folders.find((x) => x.id === L.folder); Groups.open(f && f.parentId && f.groupId ? { f } : {}); } }] : []),
       { label: 'Selecionar', icon: 'checkSq', run: () => { L.selecting = true; L.selected.clear(); this.paint(); } }, '-',
       { label: 'Com marcadores', icon: 'bookmark', run: () => go('marked') }, { label: 'Lixeira' + (n ? ` (${n})` : ''), icon: 'trash', run: () => go('trash') }]);
   },
 
   /* ---------- conteúdo ---------- */
-  kids(c) { const L = Library, so = L.S.libSort || { by: 'name', dir: 1 }, k = L.children(c ? c.id : null); return so.by === 'name' && so.dir > 0 ? this.order(k) : L.sortItems(k, (x) => x.name, (x) => L.folderStats(x).latest); },
+  kids(c) { const L = Library, so = L.S.libSort || { by: 'name', dir: 1 }, k = L.children(c ? c.id : null); return so.by === 'man' || (so.by === 'name' && so.dir > 0) ? this.order(k) : L.sortItems(k, (x) => x.name, (x) => L.folderStats(x).latest); },
   notes(c) { return Library.sortItems(c ? Object.values(Store.heads).filter((h) => h.folderId === c.id) : this.loose(), (x) => x.title, (x) => x.updated); },
   /* a mesa: duas colunas (a larga e a estreita); cada pasta vai para a coluna mais baixa, na ordem de sempre */
   table(B) {
     const L = Library, W = B.clientWidth - 2 * parseFloat(getComputedStyle(B).paddingLeft), CELL = 146, two = W >= 960, tops = this.kids(null).map((f) => ({ f, fs: this.kids(f), ns: this.notes(f) })), lo = this.loose(); if (lo.length) tops.push({ f: null, fs: [], ns: this.notes(null) });
     if (!tops.length) return void B.append(el('p', { class: 'shf-none' }, 'Nada aqui ainda. Toque em Novo para criar a primeira pasta ou nota.'));
     const side = two && tops.length > 1 ? 340 : 0, C = [{ w: side ? W - side - 20 : W, h: 0, max: 4 }, ...(side ? [{ w: side, h: 0, max: 2 }] : [])].map((c) => ({ ...c, n: c.w === side ? 2 : Math.max(2, Math.floor((c.w - 44 + 16) / (CELL + 16))), el: el('div', { class: 'shf-col' }) }));
+    /* v2.54: arrumada à mão (Mesa) → colunas, larguras e ordem dele; senão, a coluna mais baixa */
+    const hand = Mesa.cols(tops.map((t) => Mesa.key(t.f)), W), home = new Map(); if (hand) { C.splice(0, C.length, ...hand.map((h) => ({ w: h.w, h: 0, max: h.w > 600 ? 4 : 3, n: Math.max(2, Math.floor((h.w - 44 + 16) / (CELL + 16))), el: el('div', { class: 'shf-col' }) }))); hand.forEach((h, i) => h.ks.forEach((k, j) => home.set(k, [i, j]))); tops.sort((a, b) => home.get(Mesa.key(a.f))[1] - home.get(Mesa.key(b.f))[1]); } const auto = C.map(() => []);
     for (const t of tops) {
-      const c = C.reduce((a, b) => (b.h < a.h ? b : a)), all = t.fs.length + t.ns.length, room = Math.max(c.n * (t.f ? c.max : 1), t.fs.length + 1), cut = all > room, ns = cut ? [...t.ns].sort((a, b) => b.updated - a.updated).slice(0, room - 1 - t.fs.length) : t.ns; /* não coube tudo: ficam as mexidas por último */
+      const c = hand ? C[home.get(Mesa.key(t.f))[0]] : C.reduce((a, b) => (b.h < a.h ? b : a)); auto[C.indexOf(c)].push(Mesa.key(t.f)); const all = t.fs.length + t.ns.length, room = Math.max(c.n * (t.f ? c.max : 1), t.fs.length + 1), cut = all > room, ns = cut ? [...t.ns].sort((a, b) => b.updated - a.updated).slice(0, room - 1 - t.fs.length) : t.ns; /* não coube tudo: ficam as mexidas por último */
       const open = () => { if (t.f) return this.open(t.f.id); if (L.selecting) return; L.atRoot = true; L.render(); }, tab = el('button', { class: 'shf-pt td-p', title: 'Abrir ' + (t.f ? t.f.name : 'Sem pasta') }, el('i', { class: 'td-dot' }), el('span', {}, t.f ? t.f.name : 'Sem pasta')); if (t.f) this.hold(tab, 'f:' + t.f.id, open); else tab.onclick = open;
       const items = [...t.fs.map((f) => this.folder(f)), ...ns.map((h) => this.note(h, {}))]; if (cut) { const n = all - t.fs.length - ns.length, m = el('button', { class: 'shf-it shf-mo td-p', 'aria-label': `Ver mais ${n} notas` }, el('span', { class: 'shf-th no' }, '+' + n), el('b', {}, 'Ver todas')); m.onclick = open; items.push(m); }
       const pn = el('section', { class: 'shf-pn', 'aria-label': t.f ? t.f.name : 'Sem pasta' }, tab, el('div', { class: 'shf-pb' }, ...(items.length ? items : [el('p', { class: 'shf-info' }, 'Vazia')]))); pn.style.setProperty('--n', c.n); pn.style.setProperty('--c', t.f ? t.f.color || FOLDER_COLORS[0] : '#8a8378'); c.el.append(pn); c.h += 90 + 150 * Math.ceil(Math.max(1, items.length) / c.n);
     }
-    B.append(el('div', { class: 'shf-tb' + (side ? ' two' : '') }, ...C.map((c) => c.el)));
+    if (!hand) this._auto = auto; if (hand) for (const c of C) c.el.style.cssText = `flex:${c.w} 1 0`; B.append(el('div', { class: 'shf-tb' + (hand ? (C.length > 1 ? ' hand' : '') : side ? ' two' : '') }, ...C.filter((c) => c.el.childElementCount).map((c) => c.el)));
     const rec = (L.S.recent || []).map((id) => Store.heads[id]).filter((h) => h && !L.hid(h)).slice(0, 10); if (rec.length) B.append(el('h2', {}, 'Abertas por último'), el('div', { class: 'shf-rc' }, ...rec.map((h) => { const b = this.note(h, { rec: 1 }), t = el('span', { class: 'shf-rt' }, ...[...b.children].slice(1)); b.append(t); return b; })));
   },
   fill(B, c) {
@@ -127,7 +130,7 @@ const Shelf = {
     const A = (ic, txt, fn, keep) => { const b = el('button', { class: 'td-p', title: txt, onclick: () => { if (!keep) this.done(); fn(b); } }); b.innerHTML = icon(ic) + `<span>${txt}</span>`; return b; };
     bar.innerHTML = ''; bar.append(el('b', {}, !ids.length ? 'Toque para escolher' : one ? '1 selecionado' : ids.length + ' selecionados'));
     if (ids.length) bar.append(A('move', 'Mover', () => L.moveSelected(), 1));
-    if (f) bar.append(A('pen', 'Renomear', () => L.renameFolder(f)), A('palette', 'Cor', (b) => L.folderColor(b, f), 1), A('more', 'Mais', (b) => L.folderMenu(b, f, true), 1));
+    if (f) bar.append(...(L.children(f.parentId).length > 1 ? [A('mesa', 'Posição', () => Mesa.open(f.parentId && Store.folders.some((x) => x.id === f.parentId && x.parentId) ? f.parentId : null))] : []), A('pen', 'Renomear', () => L.renameFolder(f)), A('palette', 'Cor', (b) => L.folderColor(b, f), 1), A('more', 'Mais', (b) => L.folderMenu(b, f, true), 1));
     if (h) bar.append(A('pen', 'Renomear', () => L.renameNote(h)), A('palette', 'Capa', () => L.coverDialog(h)), A('sidebar', 'Ao lado', () => SplitView.openFromLibrary(h.id)), A('more', 'Mais', (b) => L.noteMenu(b, h, true), 1));
     if (ids.length) bar.append(A('trash', 'Excluir', () => L.deleteSelected(), 1));
     bar.append(el('button', { class: 'shf-x td-p', title: 'Sair da seleção', html: tdSvg('x'), onclick: () => this.done() }));

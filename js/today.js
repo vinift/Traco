@@ -14,7 +14,7 @@ const TD_IC = {
   read: '<path d="M2.500 15a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0-7.400 0M14.100 15a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0-7.400 0M9.900 14.500c1-1 3.200-1 4.200 0M2.700 14L5 6.500l2-.7M21.300 14L19 6.500l-2-.7"/>', /* óculos = reler; hist = revisão; um desenho por função */
   chart: '<path d="M5 20V11M12 20V4M19 20v-6"/>', check: '<path class="td-ckp" d="M5 12.500l4.5 4.500L19 7.5"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', bin: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', later: '<path d="M5 12h13M13 6.500l5.5 5.5-5.5 5.5"/>',
   folder: '<path d="M3.5 7.500V18a1.500 1.500 0 0 0 1.500 1.500h14a1.500 1.500 0 0 0 1.500-1.500V9A1.500 1.500 0 0 0 19 7.500h-7L10 5H5a1.500 1.500 0 0 0-1.500 1.500z"/>',
-  to: '<path d="M4.5 5v5.500a4 4 0 0 0 4 4H20M15 9.500l5 5-5 5"/>', dots: '<path d="M12 6h.01M12 12h.01M12 18h.01" stroke-width="2.8"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  to: '<path d="M4.5 5v5.500a4 4 0 0 0 4 4H20M15 9.500l5 5-5 5"/>', grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="2.8"/>', dots: '<path d="M12 6h.01M12 12h.01M12 18h.01" stroke-width="2.8"/>', plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const tdSvg = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${TD_IC[n]}</svg>`;
 const Today = {

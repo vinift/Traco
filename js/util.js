@@ -65,6 +65,7 @@ const ICONS = {
   suggest: '<rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M8.6 8v8M15.4 8v8"/>',
   spell: '<path d="M3 15.5 6.5 5l3.5 10.5M4.3 11.8h4.4"/><path d="M12.5 5v10.5M12.5 11c.6-1.1 1.6-1.6 2.6-1.6 1.6 0 2.8 1.3 2.8 3s-1.2 3-2.8 3c-1 0-2-.5-2.6-1.6"/><path d="M13.5 20.2l2.2 2 4.8-5"/>',
   hand: '<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
+  mesa: '<rect x="3" y="3" width="10.500" height="18" rx="2"/><rect x="16.500" y="3" width="4.500" height="7.500" rx="1.5"/><rect x="16.500" y="13.500" width="4.500" height="7.500" rx="1.5"/>', /* arrumar a mesa */
   grid: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
   pen: '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/><path d="m15 5 3 3"/>',

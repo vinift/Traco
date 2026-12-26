@@ -3247,3 +3247,30 @@ button.ia-sb{cursor:pointer}
 .gc-col{width:52px;height:40px;flex:none;border-radius:14px;box-shadow:inset 0 0 0 1px rgba(127,127,127,.25)}
 .gc-fd{width:112px;height:26px;border-radius:10px;flex:none}
 @media (max-width:900px){.gc-body{flex-direction:column;gap:14px;overflow-y:auto}.gc-left{width:auto;margin:0}.gc-nav,.gc-main{flex:none;overflow:visible}.gc-nav{max-height:none}.gc-main{margin:0;padding:0 0 40px}}
+/* v2.54: arrumar a mesa (js/mesa.js) */
+.shf-tb.hand{flex-direction:row}
+.shf-tb.hand>.shf-col{min-width:0}
+.ms-top{flex:none;margin-top:16px;display:flex;flex-wrap:wrap;gap:4px 34px}
+.ms-o{display:flex;align-items:center;gap:14px;font-size:17px;font-weight:500}
+.ms-o .np-seg{margin:0;flex-wrap:nowrap}
+.ms-b{flex:1;min-height:0;margin:0 -14px;padding:0 14px 40px}
+.ms-tip{margin:14px 0 16px}
+.ms-cs{display:flex;gap:20px;align-items:stretch}
+.ms-col{flex:1 1 0;min-width:0;min-height:200px;padding-bottom:40px;display:flex;flex-direction:column;gap:14px;border-radius:24px}
+.ms-c{padding:6px 16px 16px;border-radius:22px;background:color-mix(in srgb,var(--c) 14%,color-mix(in srgb,var(--text) 4%,var(--home)));touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.ms-c header{height:52px;display:flex;align-items:center;gap:12px}
+.ms-c header b{font-size:20px;font-weight:700;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-c header small{flex:1;font-size:14px;color:var(--muted);white-space:nowrap}
+.ms-c .td-dot{background:var(--c)}
+.ms-gr{color:var(--muted);display:grid}.ms-gr svg{width:22px;height:22px}
+.ms-fs{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
+.ms-f,.ms-fs .ms-hole{border-radius:16px}
+.ms-f{min-height:58px;box-sizing:border-box;padding:8px 12px;background:var(--home);display:flex;align-items:center;gap:11px;touch-action:none}
+.ms-f svg{display:block;width:34px;height:28px;flex:none}
+.ms-f b{min-width:0;font-size:14.5px;line-height:1.22;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ms-c.one{background:transparent;padding:0}.ms-c.one .ms-f{background:color-mix(in srgb,var(--text) 5%,var(--home));min-height:72px}.ms-c.one .ms-fs{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.ms .gone{display:none}
+.ms-hole{display:block;border-radius:22px;box-sizing:border-box;border:2px dashed color-mix(in srgb,var(--accent) 60%,var(--home));background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.ms-g>*{height:100%;box-sizing:border-box;transition:transform .2s cubic-bezier(.34,1.5,.64,1),box-shadow .2s ease-out}
+.ms-g.up>*{transform:scale(1.03) rotate(-.8deg);box-shadow:0 16px 40px rgba(0,0,0,.28)}
+@media (max-width:760px){.ms-cs{gap:10px}}

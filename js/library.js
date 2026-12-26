@@ -30,7 +30,7 @@ const Library = {
     const S = this._fst; return { n: (S.sub.get(f.id) || 0) + (S.own.get(f.id) || 0), latest: S.latest.get(f.id) ?? (f.created || 0) };
   },
   sortItems(list, getName, getDate) {
-    const { by, dir } = this.S.libSort || { by: 'name', dir: 1 };
+    let { by, dir } = this.S.libSort || { by: 'name', dir: 1 }; if (by === 'man') { by = 'name'; dir = 1; } /* v2.54: "Minha ordem" vale para as pastas; notas pelo nome */
     return list.sort((a, b) => (by === 'name' ? getName(a).localeCompare(getName(b), 'pt-BR', { numeric: true, sensitivity: 'base' }) : getDate(b) - getDate(a)) * (by === 'name' ? dir : dir));
   },
   render() {
