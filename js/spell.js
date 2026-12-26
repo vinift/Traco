@@ -216,7 +216,7 @@ const Spell = {
     const R = []; for (const s of [c1[0], w.t, c1[1], c1[2], w.alts[0]]) { const t = this.tok(s); if (t && !/\s/.test(t) && !R.includes(t)) R.push(t); }
     if (!R.length) return this.relit();
     this.keepLine(page.id, L, r.c[0]); const ctx = this.ctxOf(page, L, r.W, wi), C = await this.rankCands(R, prev, w, ctx); if (gone()) return; if (!C.length) return this.hideStrip(); /* v2.23.2: sem sugestão para esta palavra: as antigas (apagadinhas) saem */
-    const est = this.est(w, R[0]), gaps = []; for (let i = 1; i < r.W.length; i++) { const g = r.W[i].x1 - r.W[i - 1].x2; if (g > 0) gaps.push(g); } gaps.sort((a, b) => a - b);
+    const est = this.est(w, R[0], this.refXh(page.id, r.W, wi)), gaps = []; for (let i = 1; i < r.W.length; i++) { const g = r.W[i].x1 - r.W[i - 1].x2; if (g > 0) gaps.push(g); } gaps.sort((a, b) => a - b);
     const mg = this.wordGap(), wg = (gaps.reduce((a, g) => a + clamp(g / est.xh, 0.6 * mg, 1.5 * mg), 2 * mg) / (gaps.length + 2)) * est.xh; /* v2.46: o espaço entre palavras dele (medido nas notas) puxado pelos vãos desta linha. Antes, com 2 vãos valia o maior */
     this.note({ t: R.join(' / '), bad: [], n: 1, sug: C.map((c) => c.w) });
     this.showStrip({ pg: page.id, C, ctx, r0: R[0], w: { ids: w.items.map((o) => o.e.id), box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: est.xh, items: w.items }, est, st: this.styleOf(w.items), fit: this.fitOf([this.sxOf(w, R[0], est.xh), this.sxOf(w, R[0], est.xh), ...r.W.slice(Math.max(0, wi - 6), wi).map((x) => this.sxOf(x, x.t, this.est(x, x.t).xh))]), wg, x2: w.x2, top: Math.min(w.y1, est.base - est.xh) });
@@ -429,10 +429,19 @@ const Spell = {
   bodyOf(S) { let h = 0, b = 0; for (const q of S) { let y1 = Infinity, y2 = -Infinity; for (let i = 1; i < q.length; i += 3) { y1 = Math.min(y1, q[i]); y2 = Math.max(y2, q[i]); } if (y2 - y1 > h) { h = y2 - y1; b = y2; } } return { h, b }; },
   /* maiúscula de sigla: todas com a mesma altura (CAP) e o pé na linha, venha a amostra de onde vier */
   capG(g) { if (!g) return g; const { h, b } = this.bodyOf(g.s); if (!(h > 0.3)) return g; const k = this.CAP / h; return { w: g.w * k, s: g.s.map((q) => q.map((v, i) => (i % 3 === 0 ? v * k : i % 3 === 1 ? (v - b) * k : v))) }; },
-  est(w, t) {
+  /* v2.61.2 (relato: "A sugestão fica pequena depois de colocar um acento"): em "é" sozinho a lista de alturas é [acento, e] e a medida caía no ACENTO
+     (0,39 do tamanho). markless tira o que está acima do traço mais alto (acento, til, pingo). Uma letra só: "O", "É" e "3" têm a altura da maiúscula, não a do x
+     (saía 1,6×); ref = corpo das palavras vizinhas (refXh), que decide quando a leitura troca "o" por "O" */
+  markless(w) { let m = w.items[0]; for (const o of w.items) if (o.b.h > m.b.h) m = o; return w.items.filter((o) => o === m || o.b.y + o.b.h / 2 >= m.b.y); },
+  refXh(pg, W, wi) {
+    const A = []; for (let i = wi - 1; i >= 0 && A.length < 5; i--) { const s = (W[i].t || '').length > 1 && this.seg(W[i], W[i].t); if (s) A.push(s.xh); }
+    if (A.length) { const xh = A.sort((a, b) => a - b)[A.length >> 1]; this._xr = { pg, xh }; return xh; } return this._xr && this._xr.pg === pg ? this._xr.xh : 0; /* começo da linha: vale a última medida desta página */
+  },
+  est(w, t, ref) {
     if (this.allCap(t)) { const mx = Math.max(...w.items.map((o) => o.b.h)), A = w.items.filter((o) => o.b.h >= 0.6 * mx), md = (L) => L.sort((a, b) => a - b)[L.length >> 1], rad = penRadius((w.items[0].e && w.items[0].e.width) || 1, 1), cap = Math.max(2, md(A.map((o) => o.b.h)) - 2 * rad); return { xh: cap / this.CAP, base: md(A.map((o) => o.b.y + o.b.h)) - rad, cap }; }
     const s = t && this.seg(w, t); if (s) return { xh: s.xh, base: s.base };
-    const xh = this.xhOf(w), big = w.items.filter((o) => o.b.h >= xh * 0.5).map((o) => o.b.y + o.b.h).sort((a, b) => a - b); return { xh, base: big.length ? big[big.length >> 1] : w.y2 }; /* v2.15.5: tamanho da PRÓPRIA palavra (antes o da linha: palavra maior/menor que as vizinhas → complemento errado) */
+    const items = this.markless(w), h = this.xhOf({ items }), big = items.filter((o) => o.b.h >= h * 0.5).map((o) => o.b.y + o.b.h).sort((a, b) => a - b), c = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), up = /^(\p{Lu}|\d+)$/u.test(c);
+    const alta = (up || /^[ocsuvwxz]$/.test(c)) && (ref ? h > ref * Math.sqrt(this.CAP) : up), xh = alta ? h / this.CAP : h; return { xh, base: big.length ? big[big.length >> 1] : w.y2 }; /* v2.15.5: tamanho da PRÓPRIA palavra (antes o da linha: palavra maior/menor que as vizinhas → complemento errado) */
   },
   /* v2.21.2 (pedido de 17/12: "me preocupo se está copiando letras que apaguei em seguida"): a palavra lida só vira amostra da sua letra
      depois de 20 s, e só se TODOS os traços dela continuam na folha sem mudança (apagar, desfazer, mover ou trocar pela correção → não aprende).

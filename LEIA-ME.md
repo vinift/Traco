@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.61.2
+
+- **Sugestão do tamanho certo depois de "é":** depois de uma letra sozinha com acento, a próxima palavra saía com menos da metade do tamanho. O acento não entra mais na medida.
+- **Também depois de maiúscula ou número sozinhos** ("O", "É", "3", "2023"): ali a sugestão saía grande demais.
+
 ## Novidades da v2.61.1 (com app novo)
 
 - **Rolagem mais leve em folhas grandes:** o app não prepara mais a folha inteira enquanto você rola; cuida só do que está na tela e em volta.
