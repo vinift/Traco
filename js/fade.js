@@ -48,7 +48,7 @@ const Fades = {
   _geo: new WeakMap(),
   geo(e) {
     let g = this._geo.get(e); if (g && g.pts === e.pts) return g;
-    const P = e.pts, kind = penKind(e), r = penRadii(P, e.width, kind), q = Array.from(P); for (let i = 0; i < r.length; i++) q[i * 3 + 2] = r[i];
+    const P = inkPts(e), kind = penKind(e), r = penRadii(P, e.width, kind), q = Array.from(P); for (let i = 0; i < r.length; i++) q[i * 3 + 2] = r[i];
     const sp = splinePts(q), n = sp.length / 3, d = new Float32Array(n); let same = true;
     for (let i = 1; i < n; i++) { d[i] = d[i - 1] + Math.hypot(sp[i * 3] - sp[i * 3 - 3], sp[i * 3 + 1] - sp[i * 3 - 2]); if (Math.abs(sp[i * 3 + 2] - sp[2]) > 1e-6) same = false; }
     g = { pts: e.pts, sp, d, n, same, k: 1 }; const L = this.len(P); if (L > 0.01 && d[n - 1] > 0.01) g.k = d[n - 1] / L; /* v1.42.14: ponto (comprimento 0) dava 0/0 → cor NaN → preto */ this._geo.set(e, g); return g;

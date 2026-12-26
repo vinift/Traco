@@ -158,6 +158,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 - **Sugestão do tamanho certo depois de "é":** depois de uma letra sozinha com acento, a próxima palavra saía com menos da metade do tamanho. O acento não entra mais na medida.
 - **Também depois de maiúscula ou número sozinhos** ("O", "É", "3", "2023"): ali a sugestão saía grande demais.
+- **Letras redondas de verdade:** as palavras completadas ou corrigidas pelo app não ficam mais com quinas quando o zoom está grande. Vale também para o que já está escrito nas suas notas.
 
 ## Novidades da v2.61.1 (com app novo)
 

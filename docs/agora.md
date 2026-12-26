@@ -2,8 +2,8 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.61.2 pronta no branch, ESPERANDO ele autorizar a `main`:** tamanho da sugestão depois de "é", "O" ou número sozinhos (`Spell.est`, `markless`, `refXh`). Só web. `main` = **v2.61.1** (26/12/2026). APK mais novo **1.0.54**, já instalado.
-- **Rolagem com o 1.0.54:** o relatório de 26/12 14h16 (assunto era outro) mostra 30 s sem quadro lento nem tarefa longa e `gfx` 279–318 MB (antes 500–630), mas só no zoom 7,5. Se ele relatar de novo: comparar com o de 13h43; depois `OV_WHOLE`/`IDLE_MS`, `NatInk.sprites` e a ponte (`docs/ponte.md`).
+- **v2.61.2 pronta no branch, ESPERANDO ele autorizar a `main`** (ele quis juntar mais ajustes): (1) tamanho da sugestão depois de "é", "O" ou número sozinhos (`Spell.est`, `markless`, `refXh`); (2) quinas nas letras que o app escreve (`inkPts`/`roundPts` no geom.js, só no desenho). Só web. `main` = **v2.61.1** (26/12/2026). APK mais novo **1.0.54**, já instalado.
+- **Rolagem com o 1.0.54:** os relatórios de 26/12 14h16 e 15h19 (outros assuntos) não têm quadro lento, mas o das 15h19, com zoom e volta, ainda tem `gfx` 494–745 MB. Se ele relatar de novo: comparar com o de 13h43; depois `OV_WHOLE`/`IDLE_MS`, `NatInk.sprites` e a ponte (`docs/ponte.md`).
 - **Notas das matérias para a folha Extra** (4480 × 6300): quem muda é ele, em Folha e modelo ou em Mais da pasta; Contabilidade já foi.
 - **Feito em 25 e 26/12, não visto no tablet daqui** (sem reclamação dele = resolvido). Se relatar algo, comece por:
   - v2.61 juntar folhas: quebra ou espaço ruim → `Reflow.run` (`brk`, `gap`, `force`). v2.59 tamanho da folha/zoom ao abrir → `Sheet`, `Editor.homeZ`.

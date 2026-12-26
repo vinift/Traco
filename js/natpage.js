@@ -224,9 +224,9 @@ const NatInk = {
     if (!this.elOk(e)) { const bb = this.sprBox(e); this.head(w, 4, 0, 1, 0, 0, 0, bb, []); this.i(w, oid(e)); return 1; } /* figurinha: o Android cola a imagem que a página desenhou (spr) */
     const bb = elBBox(e);
     if (e.type === 'stroke') {
-      if (e.tool === 'pen' && e.dash && e.dash !== 'solid') { this.head(w, 2, this.argb(e.color), e.opacity ?? 1, e.width, 0, 0, bb, dashPattern(e.dash, e.width)); this.i(w, 1); this.i(w, 0); this.i(w, e.pts.length); this.arr(w, e.pts); return 1; }
-      if (e.tool === 'pen' && e.pen === 'fine') { this.head(w, 2, this.argb(e.color), e.opacity ?? 1, e.width, 0, 0, bb, []); this.i(w, 0); this.i(w, 0); this.i(w, e.pts.length); this.arr(w, e.pts); return 1; }
-      if (e.tool === 'pen') { this.head(w, 1, this.argb(e.color), e.opacity ?? 1, e.width, this.PEN[penKind(e)] ?? 1, e.nib ?? 45, bb, []); this.i(w, 1); this.i(w, 0); this.i(w, e.pts.length); this.arr(w, e.pts); return 1; }
+      if (e.tool === 'pen' && e.dash && e.dash !== 'solid') { this.head(w, 2, this.argb(e.color), e.opacity ?? 1, e.width, 0, 0, bb, dashPattern(e.dash, e.width)); this.i(w, 1); this.i(w, 0); const P = inkPts(e); this.i(w, P.length); this.arr(w, P); return 1; }
+      if (e.tool === 'pen' && e.pen === 'fine') { this.head(w, 2, this.argb(e.color), e.opacity ?? 1, e.width, 0, 0, bb, []); this.i(w, 0); this.i(w, 0); const P = inkPts(e); this.i(w, P.length); this.arr(w, P); return 1; }
+      if (e.tool === 'pen') { this.head(w, 1, this.argb(e.color), e.opacity ?? 1, e.width, this.PEN[penKind(e)] ?? 1, e.nib ?? 45, bb, []); this.i(w, 1); this.i(w, 0); const P = inkPts(e); this.i(w, P.length); this.arr(w, P); return 1; }
       const cap = e.cap === 'butt' ? 0 : e.cap === 'square' ? 2 : 1; /* marca-texto (multiply) */
       this.head(w, 2, this.argb(e.color), e.opacity ?? 0.4, e.width, 0, 0, bb, []); this.i(w, cap); this.i(w, 1); this.i(w, e.pts.length); this.arr(w, e.pts); return 1;
     }
@@ -260,7 +260,7 @@ const NatInk = {
   },
   remember(page, E, rs, map, sig) { this.sent.set(page.id, { sig, rs, order: E.map((e) => oid(e)), map }); },
   full(note, page, pnum, sep, tpl, area) {
-    let np = 0; for (const e of page.elements) np += e.pts ? e.pts.length : 16;
+    let np = 0; for (const e of page.elements) np += e.type === 'stroke' ? inkPts(e).length : e.pts ? e.pts.length : 16;
     const w = this.W(1024 + np * 4 + page.elements.length * 80); w.o = 16;
     this.fl(w, page.w); this.fl(w, page.h); this.i(w, this.argb(tpl.paper || '#ffffff', 0xffffffff)); this.i(w, sep);
     this.i(w, this.tplCode[tpl.type || 'blank'] ?? 0); this.fl(w, +tpl.spacing || 32); this.fl(w, +tpl.thickness || 1); this.fl(w, +tpl.opacity || 1); this.i(w, this.argb(tpl.color || '#000000'));

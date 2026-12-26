@@ -82,7 +82,7 @@ function drawElement(ctx, e) {
     if (e.tool === 'pen' && e.fade && e.fade.c && typeof Fades !== 'undefined') Fades.draw(ctx, e); /* v0.38: cor em degradê */
     else if (e.tool === 'pen' && e.dash && e.dash !== 'solid') {
       ctx.globalAlpha = e.opacity ?? 1; ctx.strokeStyle = e.color; ctx.lineWidth = e.width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.setLineDash(dashPattern(e.dash, e.width)); ctx.stroke(buildPolyPath(e.pts));
+      ctx.setLineDash(dashPattern(e.dash, e.width)); ctx.stroke(buildPolyPath(inkPts(e)));
     } else if (e.tool === 'pen' && e.pen === 'fine') { ctx.globalAlpha = e.opacity ?? 1; ctx.strokeStyle = e.color; ctx.lineWidth = e.width; ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.stroke(elPath(e)); }
     else if (e.tool === 'pen') { const p = elPath(e); ctx.globalAlpha = e.opacity ?? 1; if (p.strokeW) { ctx.strokeStyle = e.color; ctx.lineWidth = p.strokeW; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(p); } else { ctx.fillStyle = e.color; ctx.fill(p, 'nonzero'); } }
     else {
