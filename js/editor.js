@@ -852,7 +852,7 @@ const Editor = {
     if (!r) return;
     if (r.kind === 'line') { a.ls = LineSnap.prep(this, a.pi, { only: a.tool === 'highlighter' }); [a.sx, a.sy] = LineSnap.start(a.ls, r.x1, r.y1); Object.assign(r, LineSnap.tip(a.ls, a.sx, a.sy, r.x2, r.y2)); } /* v2.47: ímã das retas (linesnap.js) */
     a.shape = { id: uid(), type: 'shape', color: a.color, width: a.width /* v0.31.1: sempre a espessura selecionada (antes 0,9×) */, fill: null, dash: a.dash, ...r };
-    a.shapeAnchor = r.kind === 'line' ? null : { x1: r.x1, y1: r.y1 };
+    a.heldAt = a.raw ? { x: a.raw.x, y: a.raw.y } : { x: a.pts[a.pts.length - 3], y: a.pts[a.pts.length - 2] };
     if (a.shape.bk) { /* v0.31: colchete parecido com o último e ponto de partida para seguir a caneta sem entortar */
       a.shape = applyBracketStyle(a.shape, Store.settings.bracketStyle);
       const P = a.shape.pts, n = P.length / 2, k = n - 1, horiz = Math.abs(P[k * 2 + 1] - P[k * 2 - 1]) < 0.01;
@@ -878,6 +878,10 @@ const Editor = {
     a.shape = sh;
   },
   hlLine(a) { const sh = a.shape; return { id: sh.id, type: 'stroke', tool: 'highlighter', color: a.color, width: a.width, opacity: a.opacity, cap: 'round', pts: [r2(sh.x1), r2(sh.y1), 0.5, r2(sh.x2), r2(sh.y2), 0.5] }; },
+  /* forma fechada segura: cresce e diminui a partir do centro, com a distância da caneta até ele. d = distância na hora em que virou forma (nada pula);
+     os primeiros 4 px de tela não contam (mão parada não muda o tamanho) */
+  heldBase(cx, cy, b) { const q = (this.action && this.action.heldAt) || { x: b.x, y: b.y + b.h / 2 }; return { cx, cy, d: Math.max(Math.hypot(q.x - cx, q.y - cy), 0.3 * Math.max(b.w, b.h), 6 / this.cam.z) , d0: Math.hypot(q.x - cx, q.y - cy) }; },
+  heldScale(B, l) { const v = Math.hypot(l.x - B.cx, l.y - B.cy) - B.d0, m = 4 / this.cam.z, u = Math.abs(v) <= m ? 0 : v - Math.sign(v) * m; return clamp(1 + u / B.d, 0.15, 8); },
   updateHeldShape(l) {
     const a = this.action, s = a.shape;
     if (s.kind === 'path' && s.bk && a.bkBase) { /* v0.31: colchete — a ponta segue a caneta SEM sair do eixo (ponta horizontal / reta vertical) */
@@ -898,11 +902,14 @@ const Editor = {
       }
       /* outras formas fechadas (triângulo, quadrilátero): crescem/encolhem a partir do centro, seguindo a distância da caneta */
       const P = s.pts, n = P.length / 2; let cx = 0, cy = 0; for (let i = 0; i < P.length; i += 2) { cx += P[i]; cy += P[i + 1]; } cx /= n; cy /= n;
-      if (!a.polyBase) a.polyBase = { pts: P.slice(), cx, cy, d: Math.max(4, Math.hypot(l.x - cx, l.y - cy)) };
-      const B = a.polyBase, k = clamp(Math.hypot(l.x - B.cx, l.y - B.cy) / B.d, 0.2, 6);
+      if (!a.polyBase) a.polyBase = { pts: P.slice(), ...this.heldBase(cx, cy, elBBox(s)) }; const B = a.polyBase, k = this.heldScale(B, l);
       a.shape = { ...s, pts: B.pts.map((v, i) => r2(i % 2 ? B.cy + (v - B.cy) * k : B.cx + (v - B.cx) * k)) }; return;
     }
     let x2 = l.x, y2 = l.y; if (s.kind === 'line') { if (!a.ls) { a.ls = LineSnap.prep(this, a.pi, { only: a.tool === 'highlighter' }); a.sx = s.x1; a.sy = s.y1; } a.shape = { ...s, ...LineSnap.tip(a.ls, a.sx, a.sy, x2, y2) }; return; }
+    if (s.kind !== 'arrow') { /* v2.60.1: círculo, retângulo, losango e triângulo terminam onde começaram; usar a caneta como canto oposto fazia a forma encolher para o começo */
+      const B = a.boxBase || (a.boxBase = { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, ...this.heldBase((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2, elBBox(s)) }), k = this.heldScale(B, l), X = (v) => r2(B.cx + (v - B.cx) * k), Y = (v) => r2(B.cy + (v - B.cy) * k);
+      a.shape = { ...s, x1: X(B.x1), x2: X(B.x2), y1: Y(B.y1), y2: Y(B.y2) }; return;
+    }
     { const w = Math.abs(x2 - s.x1), h = Math.abs(y2 - s.y1); if (w && h && Math.abs(w - h) / Math.max(w, h) < 0.1 && (s.kind === 'rect' || s.kind === 'ellipse' || s.kind === 'diamond')) { const m = Math.max(w, h); x2 = s.x1 + Math.sign(x2 - s.x1) * m; y2 = s.y1 + Math.sign(y2 - s.y1) * m; } }
     a.shape = { ...s, x2, y2 };
   },

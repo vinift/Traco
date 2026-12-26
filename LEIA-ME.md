@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.60.1
+
+- **Mudar o tamanho da forma sem soltar a caneta:** círculo, elipse, retângulo, losango e triângulo agora crescem e diminuem a partir do centro. Afaste a caneta do centro para aumentar e aproxime para diminuir. Antes a forma encolhia para o ponto onde você tinha começado.
+
 ## Novidades da v2.60.0
 
 - **Curvas fluidas ao segurar a caneta:** S, onda, espiral, chave e setas curvas viram uma curva só, lisa. Antes viravam várias retas com cantos arredondados.
