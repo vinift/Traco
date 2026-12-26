@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.57.1
+
+- **A tabela se ajusta às sugestões:** a palavra que você toca (na barra ou apagadinha na folha) ou a correção do corretor faz a linha crescer, como quando você escreve. Se a palavra passar do lado, a coluna alarga.
+- A escrita da célula vizinha não é mais empurrada para abrir lugar: ela anda junto com a coluna dela.
+
 ## Novidades da v2.57.0
 
 - **Cor da tabela muda a tabela inteira:** a linha de título, o rodapé e a coluna de destaque agora acompanham, também com degradê. O que era claro continua claro, no tom da cor nova.

@@ -438,6 +438,24 @@ Object.assign(Editor, {
     const n = Tables.resizeRow(u, bl.r2, rh[bl.r2] + over + Math.max(4, rh[bl.r2] * 0.15)), pv = Tables.relayout(page, u, n, null, null, Tables.attached(page, u, new Set([el.id])));
     for (const [id, x] of pv.map) { const o = page.elements.find((y) => y.id === id); if (o) this.recReplace(page, o, x); }
   },
+  /* v2.57.1: palavra escrita pelo app (sugestão, apagadinha, corretor). A célula é a do começo da palavra (at = {x, y} no corpo dela); null = fora de tabela */
+  wordCell(page, at) {
+    const t = [...page.elements].reverse().find((e) => e.type === 'table' && !e.rot && !e.lock && at.x >= e.x && at.x <= e.x + e.w && at.y >= e.y && at.y <= e.y + e.h); if (!t) return null;
+    const u = Tables.up(t), c = Tables.cellAt(u, at.x, at.y); if (!c) return null; const I = Tables.info(u), bl = I.blocks.get(I.own[c.r][c.c]); if (!bl || I.gone.has(bl.k)) return null; const g = tableGrid(u);
+    return { u, bl, x1: g.xs[bl.c], x2: g.xs[bl.c2 + 1], y1: g.ys[bl.r], y2: g.ys[bl.r2 + 1] };
+  },
+  /* só o que está na mesma célula (abrir lugar para a palavra não empurra a escrita da célula vizinha) */
+  sameCell(page, at, els) { const C = this.wordCell(page, at); return !C ? els : els.filter((e) => { const b = elBBox(e), x = b.x + b.w / 2, y = b.y + b.h / 2; return x >= C.x1 && x <= C.x2 && y >= C.y1 && y <= C.y2; }); },
+  /* a tabela abre espaço, como faz com a caneta: passou do fundo → a linha cresce; passou do lado → a coluna alarga até a borda da folha. ids = o que fica parado (a palavra e o resto da célula) */
+  tableWord(page, ids, at) {
+    if (Store.settings.tableGrow === false) return; const set = new Set(ids);
+    for (const ax of ['c', 'r']) {
+      const C = this.wordCell(page, at), E = page.elements.filter((e) => set.has(e.id)); if (!C || !E.length) return; const { u, bl } = C, b = bboxUnion(E), { cw, rh } = Tables.dims(u); let n = null;
+      if (ax === 'c') { const pad = Math.min(10, rh[bl.r] * 0.2), over = Math.min(b.x + b.w + pad - C.x2, page.w - 2 - u.x - u.w); if (b.x + b.w > C.x2 - 1 && over > 0.5) n = Tables.resizeCol(u, bl.c2, cw[bl.c2] + over); }
+      else { const over = b.y + b.h - C.y2; if (over > Math.max(2, rh[bl.r2] * 0.06)) n = Tables.resizeRow(u, bl.r2, rh[bl.r2] + over + Math.max(4, rh[bl.r2] * 0.15)); }
+      if (n) for (const [id, x] of Tables.relayout(page, u, n, null, null, Tables.attached(page, u, set)).map) { const o = page.elements.find((y) => y.id === id); if (o) this.recReplace(page, o, x); }
+    }
+  },
   /* v2.6: a guia da célula onde você escreve fica mais forte; v2.6.1: CONTINUA acesa depois de levantar a caneta, até escrever em
      outro lugar (antes apagava a cada traço e piscava). Guarda tabela + célula e recalcula a posição a cada desenho (a linha pode crescer). */
   tgStart(pi, w) {

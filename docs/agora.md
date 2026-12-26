@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.57.0 pronta no branch, esperando ele autorizar** (cor da tabela com título, `Tables.repaint`; aba Degradê em cartões, `Fades.picker`; degradês nos Recentes). `main` = **v2.56.0** (26/12/2026). APK mais novo **1.0.53** (v2.55.1, compartilhar imagens); até 25/12 ele tinha o 1.0.52, que segue funcionando sem o compartilhar.
+- **v2.57.1 (com a v2.57.0) pronta no branch, esperando ele autorizar** (tabela cresce com a sugestão, `Editor.tableWord`; cor da tabela com título, `Tables.repaint`; aba Degradê em cartões, `Fades.picker`; degradês nos Recentes). `main` = **v2.56.0** (26/12/2026). APK mais novo **1.0.53** (v2.55.1, compartilhar imagens); até 25/12 ele tinha o 1.0.52, que segue funcionando sem o compartilhar.
 - **Feito em 25/12 e ainda não visto no tablet daqui** (sem reclamação dele = resolvido). Se ele relatar algo, comece por:
   - Sugestões pelo modelo (v2.48): lentas ou erradas → painel "última conta: N ms" e `docs/nativo.md`, "Modelo das sugestões".
   - Palavra apagadinha na folha (v2.49, `js/ghost.js`): erra demais ou aparece pouco → `SURE` e `Spell.chance` (medidos com frases públicas, não com a letra dele).
