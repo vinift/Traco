@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.53.0 pronta no branch da sessão, esperando ele autorizar a publicação** (bloco com seta no Hoje). `main` = **v2.52.1** (25/12/2026). APK **1.0.52**, instalado por ele em 25/12; tudo depois da v2.48.0 é só parte web.
+- **v2.53.0 pronta no branch da sessão, esperando ele autorizar a publicação** (no Hoje: bloco com seta do tempo que virou revisão, ✓ na hora em que bate a meta, ícone próprio de Reler). Falta só publicar; testada no navegador, não no tablet. `main` = **v2.52.1** (25/12/2026). APK **1.0.52**, instalado por ele em 25/12; tudo depois da v2.48.0 é só parte web.
 - **Feito em 25/12 e ainda não visto no tablet daqui** (sem reclamação dele = resolvido). Se ele relatar algo, comece por:
   - Sugestões pelo modelo (v2.48): lentas ou erradas → painel "última conta: N ms" e `docs/nativo.md`, "Modelo das sugestões".
   - Palavra apagadinha na folha (v2.49, `js/ghost.js`): erra demais ou aparece pouco → `SURE` e `Spell.chance` (medidos com frases públicas, não com a letra dele).
