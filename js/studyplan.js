@@ -15,7 +15,7 @@ const StudyPlan = {
     if (!L.plan) { const f = { id: uid(), name: 'Foco', days: {} }, r = { id: uid(), name: 'Recuperação', days: {} }; L.plan = { plans: [f, r], cycle: { start: null, seq: [f.id, f.id, f.id, r.id], anchors: [] }, weeks: {} }; }
     return L.plan;
   },
-  save() { StudyTimer.saveLog(); },
+  save() { StudyTimer._gh = StudyTimer._pg = null; /* o que falta no cronômetro muda na hora */ StudyTimer.saveLog(); },
   dk(t) { return StudyTimer.dayKey(typeof t === 'string' ? Date.parse(t + 'T12:00') : t); },
   dateOf(t) { return typeof t === 'string' ? new Date(t + 'T12:00') : new Date(t); },
   monOf(t) { const d = this.dateOf(t); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return StudyTimer.dayKey(d.getTime()); },
@@ -97,8 +97,8 @@ const StudyPlan = {
     let left = this.rDone(t) / 60000; return it.map((x) => { if (x.k !== 'r') return x; const m = Math.min(x.min, left); left -= m; return { ...x, min: m, end: 1 }; }); },
   dayItems0(t) { const k = this.dk(t), raw = this.rawItems(t), D = this.defs();
     const ex = D.filter((d) => d.to === k).flatMap((d) => { const r = this.defRest(d); if (r <= 0.5) return []; const it = { id: 'dfr-' + d.id, f: d.f, k: d.k, min: r, dfr: d.from }; if (!d.end) return [it];
-      const m = Math.min(r, this.dfrDone(d)), out = [{ ...it, min: m, end: 1 }]; if (d.comp && r - m > 0.5) out.push({ id: 'dcmp-' + d.id, f: d.comp === 'e' ? d.f : '*', k: d.comp, min: r - m, cmp: d.f }); return out; }); /* v2.14: adiado que acabou/encerrou (d.end) e o resto convertido (d.comp) */
-    const L0 = StudyTimer.log; for (const [f, c] of Object.entries((L0 && L0.qComp && L0.qComp[k]) || {})) { if (!this.qEnded(t, f)) continue; const r = this.compRest(t, f); if (r > 0.5) ex.push({ id: 'cmp-' + f, f: c === 'e' ? f : '*', k: c, min: r, cmp: f }); } /* v1.69; v2.14: 'v' = revisão geral */
+      const m = Math.min(r, this.dfrDone(d)), out = [{ ...it, min: m, end: 1 }]; if (d.comp && r - m > 0.5) out.push({ id: 'dcmp-' + d.id, f: d.comp === 'e' ? d.f : '*', k: d.comp, min: r - m, cmp: d.f, ck: d.k, cy: 1 }); return out; }); /* v2.14: adiado que acabou/encerrou (d.end) e o resto convertido (d.comp) */
+    const L0 = StudyTimer.log; for (const [f, c] of Object.entries((L0 && L0.qComp && L0.qComp[k]) || {})) { if (!this.qEnded(t, f)) continue; const r = this.compRest(t, f); if (r > 0.5) ex.push({ id: 'cmp-' + f, f: c === 'e' ? f : '*', k: c, min: r, cmp: f, ck: 'q' }); } /* v1.69; v2.14: 'v' = revisão geral */
     if (!raw && !ex.length) return null;
     return (raw || []).map((x) => { if (!('eqv'.includes(x.k) && x.f && x.f !== '*')) return x;
       const d = D.find((d) => d.from === k && d.f === x.f && d.k === x.k); if (d) { const st = this.defState(d); return st === 'fail' ? { ...x, def: st } : { ...x, min: Math.min(x.min, this.qDone(t, x.f, x.k) / 60000), def: st }; }

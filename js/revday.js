@@ -21,7 +21,7 @@ const RevDay = {
     const P = StudyPlan, k = P.dk(t), R = this.recs(), rec = R[k]; if (k !== P.dk(Date.now())) return rec || null; const p = this.pool(it === undefined ? P.dayItems0(t) : it);
     if (p.t < 1) { if (rec) delete R[k]; return null; } const ready = typeof Cards !== 'undefined' && !!Cards.D;
     if (rec && Math.abs(rec.t - p.t) < 0.6 && !(rec.p && ready) && [...p.v.keys()].every((f) => rec.s[f])) return rec;
-    const nw = this.make(p, ready); R[k] = nw; this._d = null; const ks = Object.keys(R).sort(); while (ks.length > 200) delete R[ks.shift()]; this.settle(nw, true); StudyTimer.saveLog(); return nw;
+    const nw = this.make(p, ready); if (rec) this.keepRead(rec, nw); R[k] = nw; this._d = null; const ks = Object.keys(R).sort(); while (ks.length > 200) delete R[ks.shift()]; this.settle(nw, true); StudyTimer.saveLog(); return nw;
   },
   today() { try { return typeof StudyPlan !== 'undefined' && StudyTimer.log ? this.of(Date.now()) : null; } catch (e) { logError(e, 'divisão da revisão'); return null; } },
   make(p, ready) {
@@ -31,7 +31,9 @@ const RevDay = {
     const nc = sc.map(([f]) => Math.max(0, have(f))), needC = nc.reduce((a, n) => a + n, 0) * pc, ne = StudyPlan.pending().length + done.ne, needE = ne * pe;
     const f = !isFinite(needC) ? 0.5 : needC + needE > 0 ? clamp(needC / (needC + needE), this.MIN, 1 - this.MIN) : 0.5, w = T < this.SHORT ? 1 : this.W;
     let c = Math.min(T * w * f, needC), e = Math.min(T * w * (1 - f), needE), left = T * w - c - e; { const a = Math.min(left, needC - c); c += a; left -= a; e += Math.min(left, needE - e); }
-    c = Math.round(Math.max(c, Object.values(done.c).reduce((a, b) => a + b, 0) / 60000)); e = Math.min(T, Math.round(Math.max(e, done.e / 60000))); c = Math.min(c, T - e); const l = T - c - e, S = {};
+    c = Math.round(Math.max(c, Object.values(done.c).reduce((a, b) => a + b, 0) / 60000)); e = Math.min(T, Math.round(Math.max(e, done.e / 60000))); const sc1 = Object.values(done.c).reduce((a, b) => a + b, 0) / 60000; e = Math.max(Math.min(e, T - sc1), Math.min(T, done.e / 60000)); c = Math.min(c, T - e);
+    { let ov = Object.values(done.l).reduce((a, b) => a + b, 0) / 60000 - (T - c - e); const cut = (g, d) => { const x = clamp(ov, 0, Math.max(0, g - d)); ov -= x; return g - x; }; if (ov > 0) { e = cut(e, done.e / 60000); c = cut(c, sc1); } } /* v2.53: o que já foi relido a mais também conta — o tempo mudou depois de tudo feito, nada reabre */
+    const l = T - c - e, S = {};
     /* cada origem (geral, matéria) fica com a parte dela; sem cartões para a parte, vira releitura */
     let cl = c; const part = sc.map(([, v]) => (only ? 1 : v / V)), cs = part.map((q, i) => { const a = Math.min(c * q, nc[i] * pc); cl -= a; return a; }); part.forEach((q, i) => { const a = Math.min(cl, nc[i] * pc - cs[i], (c + l) * q - cs[i]); if (a > 0) { cs[i] += a; cl -= a; } });
     sc.forEach(([g, v], i) => { const m = (c + l) * part[i], a = Math.min(cs[i], m); S[g] = { v, c: r2(a), l: r2(m - a), nc: a > 0.3 ? Math.max(1, Math.min(nc[i], Math.round(a / pc))) : 0 }; });
@@ -74,9 +76,13 @@ const RevDay = {
     if (document.hidden || (this._t && Date.now() - this._t < 2000)) return; this._t = Date.now(); const rec = this.today(); if (!rec) return; if (rec.he && Object.values(rec.s).every((s) => s.hc && s.hl)) return;
     const N = this.settle(rec); if (!N.length) return; StudyTimer._gh = StudyTimer._pg = null; StudyTimer.saveLog(); this.say(rec, N[N.length - 1]); if (typeof Today !== 'undefined') Today.refresh(); StudyTimer.renderPanel();
   },
+  /* v2.53: o tempo do dia mudou (questões viraram revisão, voltou às questões): a releitura já dada por feita continua feita; só entra a parte do tempo novo */
+  keepRead(old, nw) {
+    const D = this.sums(nw); for (const f in nw.s) { const o = old.s[f], s = nw.s[f]; if (!o || !(o.dl > 0)) continue; const d = (D.l[f] || 0) / 60000; s.dl = o.dl; s.l0 = s.l; s.l = r2(Math.min(s.l, Math.max(d, s.l - o.dl))); if (s.l - d < 0.5) s.hl = Date.now(); }
+  },
   /* dar a releitura de hoje por feita (não há como o app saber que acabou) */
-  endRead(f) { const rec = this.today(), s = rec && rec.s[f]; if (!s) return; s.l0 = s.l; s.l = r2(this.part(rec, 'l', f).d / 60000); s.hl = Date.now(); this._d = null; StudyTimer._gh = StudyTimer._pg = null; StudyTimer.saveLog(); },
-  backRead(f) { const rec = this.today(), s = rec && rec.s[f]; if (!s || s.l0 == null) return; s.l = s.l0; delete s.l0; delete s.hl; this._d = null; StudyTimer._gh = StudyTimer._pg = null; StudyTimer.saveLog(); },
+  endRead(f) { const rec = this.today(), s = rec && rec.s[f]; if (!s) return; s.l0 = s.l; s.l = r2(Math.min(s.l, this.part(rec, 'l', f).d / 60000)); s.dl = Math.max(0, s.l0 - s.l); s.hl = Date.now(); this._d = null; StudyTimer._gh = StudyTimer._pg = null; StudyTimer.saveLog(); },
+  backRead(f) { const rec = this.today(), s = rec && rec.s[f]; if (!s || s.l0 == null) return; s.l = s.l0; delete s.l0; delete s.dl; delete s.hl; this._d = null; StudyTimer._gh = StudyTimer._pg = null; StudyTimer.saveLog(); },
   sbj(f) { return f === '*' ? '' : ' de ' + subjectOfNote('f:' + f).name; },
   txt(k, f, n, min) { const m = Math.max(1, Math.round(min)) + ' min'; return k === 'l' ? `Releitura${this.sbj(f)} feita: ${m}` : `${k === 'c' ? 'Cartões' + this.sbj(f) : 'Erros'} de hoje feitos: ${n ? `${n} em ${m}` : m}`; },
   /* aviso no alto, sem parar nada: o que foi batido e a próxima parte */

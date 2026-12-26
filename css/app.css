@@ -1746,9 +1746,23 @@ html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-t
 .td-list{position:relative;margin-top:8px}
 .td-rin{display:flex;align-items:center;gap:12px;min-height:var(--rh,84px);padding:3px 0;box-sizing:border-box;border-bottom:1px solid var(--line)}
 .td-row:last-child .td-rin{border-bottom-color:transparent}
-.td-nm{flex:1;min-width:120px;display:flex;align-items:center;gap:14px;transition:opacity .25s ease-out}
+.td-nm{flex:1;min-width:120px;display:flex;align-items:center;gap:14px;}
+.td-nm :is(b,.td-dot){transition:opacity .25s ease-out}
 .td-nm b{font-size:21px;line-height:1.2;font-weight:600;letter-spacing:-.01em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.td-row.fin .td-nm{opacity:.55}
+.td-nt{min-width:0}
+.td-from{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:5px}
+.td-from:empty{display:none}
+.td-from span{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px 0 7px;border-radius:12px;font-size:13px;font-weight:600;white-space:nowrap;color:color-mix(in srgb,var(--c) 60%,var(--text));background:color-mix(in srgb,var(--c) 14%,var(--home))}
+.td-from svg.ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* v2.53: tempo que virou outra coisa: seta, ícone do destino na cor dele, minutos e ✓ */
+.td-act.cv{background:color-mix(in srgb,var(--c) 14%,var(--home))}
+.td-act.cv .td-ic{display:flex;align-items:center;gap:10px;color:color-mix(in srgb,var(--c) 70%,var(--text))}
+.td-act.cv .td-ic svg:first-child{color:var(--muted)}
+.td-act.cv .td-fill{background:var(--c)}
+.td-act.cv .td-v{color:var(--text);font-weight:600}
+.td-act.cv.done{background:color-mix(in srgb,var(--td-ok) 12%,var(--home))}
+.td-act.cv.done :is(.td-ic,.td-v){color:var(--td-ok)}
+.td-row.fin :is(.td-dot,.td-nm b){opacity:.55}
 .td-dot{width:14px;height:14px;flex:none;border-radius:5px}
 .td-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px 12px}
 .td-act{position:relative;overflow:hidden;width:var(--aw,216px);height:56px;padding:0 20px 0 16px;border:0;border-radius:18px;background:var(--td-b);color:var(--text);font:inherit;font-size:16px;font-weight:600;display:flex;align-items:center;gap:12px;cursor:pointer;text-align:left}
@@ -1774,7 +1788,7 @@ html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-t
 .td-act.on .td-fill{opacity:.32}
 .td-act.done,.td-act.end{background:transparent;color:var(--td-ok)}
 .td-act.def{background:transparent;color:var(--muted)}
-.td-act.done .td-ic,.td-act.done .td-v,.td-act.end .td-ic{color:inherit}
+.td-act.done .td-ic,.td-act.done .td-v,.td-act.end .td-ic,.td-act.end .td-v{color:inherit}
 .td-act.dim{opacity:.45}
 .td-ic.draw .td-ckp{stroke-dasharray:26;animation:tdCk .3s ease-out}
 @keyframes tdCk{from{stroke-dashoffset:26}to{stroke-dashoffset:0}}

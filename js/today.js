@@ -13,7 +13,7 @@ const TD_IC = {
   hist: '<path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.400M4.5 3.500V8H9M12 8v4.500l3 1.7"/>',
   chart: '<path d="M5 20V11M12 20V4M19 20v-6"/>', check: '<path class="td-ckp" d="M5 12.500l4.5 4.500L19 7.5"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', bin: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', later: '<path d="M5 12h13M13 6.500l5.5 5.5-5.5 5.5"/>',
   folder: '<path d="M3.5 7.500V18a1.500 1.500 0 0 0 1.500 1.500h14a1.500 1.500 0 0 0 1.500-1.500V9A1.500 1.500 0 0 0 19 7.500h-7L10 5H5a1.500 1.500 0 0 0-1.500 1.500z"/>',
-  dots: '<path d="M12 6h.01M12 12h.01M12 18h.01" stroke-width="2.8"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  to: '<path d="M3.5 12h.01" stroke-width="3.4"/><path d="M8 12h12.5M15 6.500l5.5 5.5-5.5 5.5"/>', dots: '<path d="M12 6h.01M12 12h.01M12 18h.01" stroke-width="2.8"/>', plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const tdSvg = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${TD_IC[n]}</svg>`;
 const Today = {
@@ -104,7 +104,22 @@ const Today = {
     if (rv.its.length || rv.extra.length) show.push(rv);
     let left = 0; for (const o of L) if (!o.def && !o.end) left += Math.max(0, o.goal - o.done);
     const bars = [...rows, { key: 'rev', color: RW_SUBJ.color, its: rv.its }].map((r) => ({ key: r.key, color: r.color, goal: r.its.reduce((n, o) => n + o.goal, 0), done: r.its.reduce((n, o) => n + Math.min(o.done, o.goal), 0) })).filter((b) => b.goal > 0);
-    return { its, rows: show, away, left, bars, pend, fc, rec };
+    const M = { its, rows: show, away, left, bars, pend, fc, rec }; M.cv = []; try { M.cv = this.convs(M, L); } catch (e) { logError(e, 'tempo convertido'); } return M;
+  },
+  /* v2.53: tempo encerrado que virou outra coisa (questões → revisão geral, erros ou estudo): M.cv = [{cmp: matéria de origem, ck: tipo de origem, k: destino, min, rest: ms que faltam}].
+     Vira um bloco com seta ao lado do botão de origem (acts) e, na linha Revisar, a marca "+22 min" na cor da matéria (rowUpd). O que veio de fora é a ÚLTIMA parte do destino: falta dela = o que falta lá, até o tamanho dela */
+  convs(M, L) {
+    const cv = ((M.its && StudyPlan.dayItems0(Date.now())) || []).filter((x) => x.cmp && x.min >= 0.5), left = new Map(), sum = (A) => A.reduce((n, o) => n + (o.hit || o.end || o.def ? 0 : Math.max(0, o.goal - o.done)), 0);
+    const rest = (x) => (x.k === 'e' ? sum(L.filter((o) => o.k === 'e' && o.f === x.f && !o.dfr)) : M.rec ? RevDay.parts(M.rec).reduce((n, p) => n + (p.f === '*' && !p.hit ? Math.max(0, p.g - p.d) : 0), 0) : sum(L.filter((o) => o.gv || o.k === 'r')));
+    for (const x of [...cv].reverse()) { const k = x.k === 'e' ? x.f : '*', T = left.has(k) ? left.get(k) : rest(x); x.rest = Math.min(x.min * 60000, T); left.set(k, T - x.rest); } /* duas matérias no mesmo destino: cada uma com a sua parte do que falta */
+    return cv;
+  },
+  /* o bloco "→ revisão, 22 min ✓": tocar leva ao destino; concluído, abre as opções da linha (desfazer) */
+  convAct(r, x, M) {
+    const ok = x.rest < 30000, to = { e: 'estudo', v: 'revisão geral', r: 'revisão e erros' }[x.k], run = StudyTimer.st.running;
+    return { key: 'cv:' + x.id, cv: ok ? 'check' : '', st: ok ? 'done' : '', dim: run && !ok && !(x.k === 'e' ? !StudyTimer.st.q && StudyTimer.st.subj === r.f : StudyTimer.st.q === 'v' || StudyTimer.st.q === 'r'), ic: { e: 'book', v: 'hist', r: 'redo' }[x.k], color: x.k === 'e' ? r.color : x.k === 'r' ? RV_SUBJ.color : RW_SUBJ.color, lb: '', val: this.dur(ok ? x.min * 60000 : x.rest), fill: ok ? 0 : 1 - x.rest / (x.min * 60000),
+      aria: `${this.dur(x.min * 60000)} de ${{ e: 'estudo', q: 'questões', v: 'revisão' }[x.ck]} de ${r.name} viraram ${to}, ${ok ? 'feito' : 'faltam ' + this.dur(x.rest)}`,
+      run: (b) => { if (ok) return menu(b, this.menuFor(r, this.M, b)); const n = x.k !== 'e' && M.rec && RevDay.parts(M.rec).filter((p) => p.f === '*' && !p.hit).sort((a, c) => (c.k === 'e') * (x.k === 'r') - (a.k === 'e') * (x.k === 'r'))[0]; n ? RevDay.go(n.k, '*', b) : HomeTop.go({ k: x.k, f: x.k === 'e' ? r.f : null }, b); } };
   },
   acts(r, M, hot) {
     const T = StudyTimer, run = T.st.running, LB = { e: ['book', 'Estudar'], q: ['pen', 'Questões'], v: ['hist', 'Revisar'], r: ['redo', 'Erros'] }, out = [];
@@ -116,8 +131,9 @@ const Today = {
         continue; }
       const st = o.end ? 'end' : o.def ? 'def' : (o.hit || (o.k === 'r' && M.rec && M.rec.he > 1)) && !o.on ? 'done' : o.on ? 'on' : o === hot ? 'hot' : '', [ic, lb] = LB[o.k], rest = o.goal - o.done;
       const val = st === 'done' || st === 'end' ? (o.done >= 60000 ? this.dur(o.done) : '') : st === 'def' ? 'amanhã' : o.on ? 'abrir' : this.dur(o.done >= 60000 ? Math.max(60000, rest) : o.goal);
-      out.push({ key: o.key, st, dim: run && !o.on && st !== 'done' && st !== 'end', ic: st === 'done' || st === 'end' ? 'check' : st === 'def' ? 'later' : ic, lb: st === 'done' ? 'Feito' : st === 'end' ? (o.k === 'q' ? 'Acabaram' : 'Encerrado') : st === 'def' ? 'Adiado' : o.gv ? 'Revisão' : lb, sub: o.dfr ? 'de ontem' : o.k === 'r' && M.pend && !['done', 'end', 'def'].includes(st) ? String(M.pend) : '', val, warm: o.k === 'r' && !!M.pend, fill: st === 'done' || st === 'end' || st === 'def' ? 0 : o.goal ? Math.min(1, o.done / o.goal) : 0,
+      out.push({ key: o.key, st, dim: run && !o.on && st !== 'done' && st !== 'end', ic: st === 'done' || st === 'end' ? 'check' : st === 'def' ? 'later' : ic, lb: st === 'done' || st === 'end' ? { e: 'Estudo', q: 'Questões', v: 'Revisão', r: 'Erros' }[o.k] /* v2.53: o ✓ já diz que está feito; o nome diz o quê */ : st === 'def' ? 'Adiado' : o.gv ? 'Revisão' : lb, sub: o.dfr ? 'de ontem' : o.k === 'r' && M.pend && !['done', 'end', 'def'].includes(st) ? String(M.pend) : '', val, warm: o.k === 'r' && !!M.pend, fill: st === 'done' || st === 'end' || st === 'def' ? 0 : o.goal ? Math.min(1, o.done / o.goal) : 0,
         aria: `${lb}, ${o.sb.name}, ${this.dur(o.done)} de ${this.dur(o.goal)}`, run: (b) => HomeTop.go(o, b) });
+      for (const x of M.cv) if (o.f && o.end && x.cmp === o.f && x.ck === o.k && !!x.cy === !!o.dfr) out.push(this.convAct(r, x, M));
     }
     if (M.rec) { const i = out.findIndex((x) => x.key === 'v:*:l'); if (i >= 0) out.push(out.splice(i, 1)[0]); } /* cartões, erros, reler */
     for (const x of r.extra || []) out.push(x === 'err' ? { key: 'err', st: '', dim: run, ic: 'redo', lb: 'Erros', val: String(M.pend), warm: true, fill: 0, aria: `${M.pend} erros para hoje`, run: () => StudyPlan.redoPop() }
@@ -160,15 +176,15 @@ const Today = {
   /* altura das linhas: de 64 a 96 px, para o dia caber sem rolar */
   fit() { const box = $('#today'), M = this.M; if (!M) return; const n = Math.max(1, M.rows.length), free = box.clientHeight - (box.classList.contains('live') ? 322 : 284) - (M.away.length ? 40 : 0); box.style.setProperty('--rh', clamp(Math.floor(free / n), 64, 96) + 'px'); },
   rowEl() {
-    const n = el('div', { class: 'td-row td-fold' }, el('div', {}, el('div', { class: 'td-rin' }, el('span', { class: 'td-nm' }, el('i', { class: 'td-dot' }), el('b', {})), el('span', { class: 'td-acts' }), el('button', { class: 'td-more td-p', title: 'Mais opções' })))), q = (s) => n.querySelector(s);
-    n._ = { dot: q('.td-dot'), nm: q('.td-nm b'), acts: q('.td-acts'), more: q('.td-more') }; n._.more.innerHTML = tdSvg('dots'); return n;
+    const n = el('div', { class: 'td-row td-fold' }, el('div', {}, el('div', { class: 'td-rin' }, el('span', { class: 'td-nm' }, el('i', { class: 'td-dot' }), el('span', { class: 'td-nt' }, el('b', {}), el('span', { class: 'td-from' }))), el('span', { class: 'td-acts' }), el('button', { class: 'td-more td-p', title: 'Mais opções' })))), q = (s) => n.querySelector(s);
+    n._ = { dot: q('.td-dot'), nm: q('.td-nm b'), from: q('.td-from'), acts: q('.td-acts'), more: q('.td-more') }; n._.more.innerHTML = tdSvg('dots'); return n;
   },
   rowUpd(n, r, M, hot) {
-    const _ = n._; _.dot.style.background = r.color; this.set(_.nm, r.name); const cn = (x) => x.its.length + (x.extra || []).length; n.style.setProperty('--gap', Math.max(0, Math.min(3, Math.max(...M.rows.map(cn))) - cn(r))); /* colunas alinhadas: Estudar embaixo de Estudar */ n.classList.toggle('fin', !!r.f && r.its.every((o) => o.hit || o.end));
+    const _ = n._; _.dot.style.background = r.color; this.set(_.nm, r.name); { const F = r.key === 'rev' ? M.cv.filter((x) => x.k !== 'e') : [], k = F.map((x) => x.id + Math.round(x.min)).join(); if (_.fk !== k) { _.fk = k; _.from.innerHTML = ''; for (const x of F) { const sb = subjectOfNote('f:' + x.cmp), t = `mais ${this.dur(x.min * 60000)} de ${sb.name}`, g = el('span', { title: t, 'aria-label': t, role: 'img', html: tdSvg({ e: 'book', q: 'pen', v: 'hist' }[x.ck]) }, '+' + this.dur(x.min * 60000)); g.style.setProperty('--c', sb.color); _.from.append(g); } } } const cn = (x) => (x.its.length + (x.extra || []).length) + (!M.cv.length ? 0 : x.f ? M.cv.filter((c) => c.cmp === x.f).length : x.its.some((o) => o.gv) && M.rec ? 1 : 0); n.style.setProperty('--gap', Math.max(0, Math.min(3, Math.max(...M.rows.map(cn))) - cn(r))); /* colunas alinhadas: Estudar embaixo de Estudar */ n.classList.toggle('fin', !!r.f && r.its.every((o) => o.hit || o.end));
     const opts = () => this.menuFor(r, this.M, _.more); _.more.style.visibility = opts().length ? '' : 'hidden'; _.more.setAttribute('aria-label', 'Mais opções de ' + r.name); _.more.onclick = () => menu(_.more, opts());
     this.sync(_.acts, this.acts(r, M, hot), () => { const b = el('button', { class: 'td-act td-p' }); b.innerHTML = '<i class="td-fill"></i><span class="td-ic"></span><span class="td-lb"><b></b><small></small></span><span class="td-v"></span>'; return b; }, (b, a) => {
-      const was = b._st; b._st = a.st; b.className = 'td-act td-p' + (a.st ? ' ' + a.st : '') + (a.dim ? ' dim' : '') + (a.warm ? ' warm' : '') + (a.cool ? ' cool' : '');
-      if (b._ic !== a.ic) { b._ic = a.ic; b.children[1].innerHTML = tdSvg(a.ic); b.children[1].classList.toggle('draw', a.ic === 'check' && was !== undefined); }
+      const was = b._st; b._st = a.st; b.className = 'td-act td-p' + (a.st ? ' ' + a.st : '') + (a.dim ? ' dim' : '') + (a.warm ? ' warm' : '') + (a.cool ? ' cool' : '') + (a.cv != null ? ' cv' : ''); if (a.color) b.style.setProperty('--c', a.color);
+      const ik = a.ic + (a.cv || ''); if (b._ic !== ik) { b._ic = ik; b.children[1].innerHTML = a.cv != null ? tdSvg('to') + tdSvg(a.ic) + (a.cv ? tdSvg('check') : '') : tdSvg(a.ic); b.children[1].classList.toggle('draw', a.ic === 'check' && was !== undefined); }
       this.set(b.children[2].firstChild, a.lb); this.set(b.children[2].lastChild, a.sub || ''); this.set(b.children[3], a.val); b.firstChild.style.transform = `scaleX(${a.fill})`; b.setAttribute('aria-label', a.aria); b.onclick = () => a.run(b);
     });
   },

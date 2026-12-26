@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.53.0
+
+- **Hoje: dá para ver o que virou revisão.** Quando as questões acabam e você manda o resto para outra coisa, aparece ao lado delas um bloco com uma setinha, o ícone do destino (revisão, estudo ou erros) e os minutos. Ele vai enchendo enquanto você faz e fica verde com ✓ quando conclui. Tocar nele leva ao que falta; concluído, abre o "Desfazer".
+- Na linha Revisar, uma etiqueta na cor da matéria mostra quanto veio dela ("+22 min").
+- **O que está feito diz o que é:** "Estudo ✓", "Questões ✓", "Erros ✓", em vez de só "Feito" ou "Acabaram".
+- Correções: a releitura dada por feita não volta mais quando você transforma ou desfaz as questões; revisão já concluída não reabre se você voltar às questões; o "faltam" do cronômetro muda na hora depois do Desfazer.
+
 ## Novidades da v2.52.1
 
 - **Reler, cartões e erros contam como revisão geral**, e não mais como revisão da matéria que estava no cronômetro. Só contam na matéria quando o plano do dia tem revisão dela. Ao voltar para Estudo, a matéria de antes volta.
