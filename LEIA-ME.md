@@ -154,6 +154,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.61.0
+
+- **Juntar o conteúdo nas folhas:** ao passar uma nota para uma folha maior, o que estava nas folhas de baixo sobe para encher a folha. Nenhuma seção é partida, título não fica sozinho no fim e cada linha continua na mesma linha da grade.
+- **Separação mantida:** os espaços dentro da folha não mudam; na emenda entra o espaço que a nota já usa entre as seções. Os riscos que separam as aulas vão até a borda nova.
+- **Acompanham junto:** sumário, marcadores, busca, lugar em que você parou e cartões.
+- **Onde:** em ⋮ › Folha e modelo (uma nota) e em Configurações › Folha das notas que já existem, ou no Mais da pasta (várias).
+- **Voltar às folhas de antes:** nas mesmas telas, a qualquer hora, com o que você escreveu depois.
+
 ## Novidades da v2.60.2
 
 - **Folha Extra (4480 × 6300):** novo tamanho pronto, com espaço ao lado do texto para esquemas e tabelas. Tem a proporção da A4 e enche a folha impressa.
