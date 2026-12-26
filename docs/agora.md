@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **Nada pendente de publicação.** `main` = **v2.55.1** (26/12/2026). APK mais novo **1.0.53** (v2.55.1, compartilhar imagens); até 25/12 ele tinha o 1.0.52, que segue funcionando sem o compartilhar.
+- **v2.56.0 pronta no branch, esperando ele autorizar** (Espelhar na barra de seleção: `mirrorEl`, `Editor.mirrorSel`). `main` = **v2.55.1** (26/12/2026). APK mais novo **1.0.53** (v2.55.1, compartilhar imagens); até 25/12 ele tinha o 1.0.52, que segue funcionando sem o compartilhar.
 - **Feito em 25/12 e ainda não visto no tablet daqui** (sem reclamação dele = resolvido). Se ele relatar algo, comece por:
   - Sugestões pelo modelo (v2.48): lentas ou erradas → painel "última conta: N ms" e `docs/nativo.md`, "Modelo das sugestões".
   - Palavra apagadinha na folha (v2.49, `js/ghost.js`): erra demais ou aparece pouco → `SURE` e `Spell.chance` (medidos com frases públicas, não com a letra dele).

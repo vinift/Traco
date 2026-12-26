@@ -797,6 +797,7 @@ const UI = {
     }
     if (Editor.selElements().some((e) => (e.type === 'stroke' || e.type === 'shape') && !e.lock)) { const wb = B('line', 'Espessura e tipo de linha', () => this.selWidthPop(wb)); }
     { const one = Editor.selElements(); if (one.length === 1 && one[0].type === 'shape') { const vb = B('nodes', 'Editar pontos: vértices, arestas e curvas (a espessura não muda)', () => Editor.toggleVEdit()); if (Editor.vEdit) vb.classList.add('vedit-on'); } }
+    if (Editor.selElements().some((e) => !e.lock && mirrorable(e)) || Editor.selElements().filter((e) => e.type === 'shape').length > 1) { const mb = B('mirror', 'Espelhar', () => this.mirrorPop(mb)); } /* v2.56 */
     if (Editor.selElements().some((e) => (e.type === 'text' && !e.sticky) || e.type === 'image')) { const fb = B('frame', 'Moldura (borda e cantos arredondados)', () => this.framePop(fb)); }
     if (Editor.note && Editor.note.mode !== 'infinite') { const tb = B('listPlus', 'Adicionar ao sumário (título, subtítulo, item)', () => Outline.addPop(tb)); } /* v1.84 */
     B('copy', 'Copiar', () => Editor.copySel());
@@ -862,6 +863,11 @@ const UI = {
       if (hasText) box.append(rng('Espaço entre o texto e a moldura', 'pad', 0, 30, 1, (x) => x));
     };
     render(); openPop(anchor, box);
+  },
+  /* v2.56.0: espelhar — dois botões que ficam abertos (dá para virar dos dois jeitos em seguida) */
+  mirrorPop(anchor) {
+    const O = (ic, t, v) => el('button', { class: 'mr-b td-p', onclick: () => { if (Editor.sel) Editor.mirrorSel(v); else closePop(); } }, iconEl(ic), el('span', {}, t));
+    const bar = $('#selBar').getBoundingClientRect(), p = openPop(anchor, el('div', { class: 'pu mr-pop' }, O('mirror', 'Lados', false), O('mirrorV', 'Cima e baixo', true))), y = bar.top - p.offsetHeight - 8; if (y >= 8) p.style.top = y + 'px'; /* em cima da barra: não cobre a forma enquanto ela vira */
   },
   selWidthPop(anchor) {
     const els = Editor.selElements().filter((e) => (e.type === 'stroke' || e.type === 'shape') && !e.lock); if (!els.length) return;

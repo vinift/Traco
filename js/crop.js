@@ -39,15 +39,18 @@ function cropFitRatio(c, ratio, IW, IH) {
   return { x: clamp(cx - nw / 2, 0, 1 - nw), y: clamp(cy - nh / 2, 0, 1 - nh), w: nw, h: nh };
 }
 
+/* recorte na imagem espelhada: fração vista ↔ fração do arquivo (é a mesma conta nos dois sentidos) */
+const cropFlip = (e, c) => ({ ...c, x: e.mx ? 1 - c.x - c.w : c.x, y: e.my ? 1 - c.y - c.h : c.y });
 Object.assign(Editor, {
   crop: null,
   async cropSel() {
     const els = this.selElements(); if (els.length !== 1 || els[0].type !== 'image' || els[0].lock) return;
     const e = els[0], page = this.pageById(this.sel.pageId);
-    const bmp = await ImgCache.load(e.blobId); if (!bmp) return toast('A imagem ainda não carregou. Tente de novo.', 2500);
+    let bmp = await ImgCache.load(e.blobId); if (!bmp) return toast('A imagem ainda não carregou. Tente de novo.', 2500);
     if (!this.sel || !this.sel.ids.has(e.id) || !page.elements.includes(e)) return;
     this.commitText();
-    const oc = e.crop || { x: 0, y: 0, w: 1, h: 1 }, fw = e.w / oc.w, fh = e.h / oc.h;
+    if (e.mx || e.my) { const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const x = c.getContext('2d'); x.translate(e.mx ? c.width : 0, e.my ? c.height : 0); x.scale(e.mx ? -1 : 1, e.my ? -1 : 1); x.drawImage(bmp, 0, 0); bmp = c; } /* v2.56: imagem espelhada — recorta como se vê (as frações voltam ao original no applyCrop) */
+    const oc = cropFlip(e, e.crop || { x: 0, y: 0, w: 1, h: 1 }), fw = e.w / oc.w, fh = e.h / oc.h;
     this.crop = {
       pageId: page.id, id: e.id, bmp, IW: bmp.width, IH: bmp.height, oc, c: { ...oc }, ratio: 0,
       F: { x: e.x - oc.x * fw, y: e.y - oc.y * fh, w: fw, h: fh }, // imagem inteira, no referencial sem giro
@@ -123,7 +126,7 @@ Object.assign(Editor, {
     const F = K.F; let nw = nc.w * F.w, nh = nc.h * F.h, nx = F.x + nc.x * F.w, ny = F.y + nc.y * F.h;
     if (cur.rot) { const q = rotPt(nx + nw / 2, ny + nh / 2, K.pc.x, K.pc.y, cur.rot); nx = q[0] - nw / 2; ny = q[1] - nh / 2; }
     const n = { ...cur, x: nx, y: ny, w: nw, h: nh };
-    if (nc.x < 1e-4 && nc.y < 1e-4 && nc.w > 0.9999 && nc.h > 0.9999) delete n.crop; else n.crop = nc;
+    if (nc.x < 1e-4 && nc.y < 1e-4 && nc.w > 0.9999 && nc.h > 0.9999) delete n.crop; else n.crop = cropFlip(cur, nc);
     this.recReplace(page, cur, n); this.opCommit();
     this.sel = { pageId: page.id, ids: new Set([cur.id]) }; UI.buildSelBar(); this.requestRender();
   },

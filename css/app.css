@@ -3284,3 +3284,8 @@ button.ia-sb{cursor:pointer}
 .cpk.fdon>:is(.cpk-top,.cpk-row,.cpk-allrow){display:none}
 .cpk .fd-dots{grid-template-columns:repeat(7,1fr)}
 .cpk .fd-pick .seg{flex-wrap:nowrap;align-self:stretch}.cpk .fd-pick .seg button{flex:1 1 auto;padding:0 8px;font-size:13.5px;justify-content:center}
+/* v2.56: espelhar */
+.pop>.mr-pop{width:auto;display:flex;gap:6px;padding:0}
+.mr-b{width:116px;height:68px;border:0;border-radius:18px;background:var(--td-b);color:var(--text);font:inherit;font-size:14.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.mr-b svg{width:26px;height:26px}
+.mr-b:active{background:var(--side-on);color:var(--td-on)}

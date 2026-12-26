@@ -1180,6 +1180,13 @@ const Editor = {
     for (const e of this.selElements()) if (!e.lock && ((e.type === 'text' && !e.sticky) || e.type === 'image')) { const f = fn(e.frame || null), n = { ...(f ? txAuto(e) : e) }; if (f) n.frame = f; else delete n.frame; this.recReplace(page, e, n); }
     this.opCommit(); this.requestRender();
   },
+  /* v2.56.0: espelhar a seleção no próprio lugar (v = cima ↔ baixo; senão, um lado ↔ outro). O que está dentro de uma tabela anda com ela, sem virar */
+  mirrorSel(v) {
+    if (!this.sel) return; const page = this.pageById(this.sel.pageId), els = this.selElements().filter((e) => !e.lock && !uiTag(e)), b = bboxUnion(els.map((e) => (e.type === 'text' ? txAuto(e) : e))); if (!b) return; const c = v ? b.y + b.h / 2 : b.x + b.w / 2, done = new Set();
+    for (const T of els.filter((e) => e.type === 'table')) { const n = mirrorEl(T, v, c), t = { ox: 0, oy: 0, sx: 1, sy: 1, dx: n.x - T.x, dy: n.y - T.y }; for (const x of Tables.attached(page, T)) if (!done.has(x.id)) { done.add(x.id); this.recReplace(page, x, transformEl(x, t)); } done.add(T.id); this.recReplace(page, T, n); }
+    for (const e of els) if (!done.has(e.id)) this.recReplace(page, e, mirrorEl(e.type === 'text' ? txAuto(e) : e, v, c));
+    this.opCommit(); this.requestRender();
+  },
   widthSel(fn) { // fn(largura atual) → nova largura; cada mudança entra no desfazer
     const page = this.pageById(this.sel.pageId);
     for (const e of this.selElements()) if (!e.lock && (e.type === 'stroke' || e.type === 'shape')) { const w = fn(e.width); if (w !== e.width) this.recReplace(page, e, { ...e, width: w }); }

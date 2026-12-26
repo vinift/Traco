@@ -775,6 +775,28 @@ function rotateEl(e, ang, cx, cy) {
   }
   return n;
 }
+/* v2.56.0: espelhar (pedido dele) em torno da reta x = c (v falso: troca os lados) ou y = c (v: troca cima e baixo). Não muda espessura nem tamanho.
+   Texto, post-it e tabela não viram do avesso: só vão para o lugar espelhado. Imagem guarda e.mx/e.my (virada no desenho; o arquivo não muda). */
+function mirrorEl(e, v, c) {
+  const n = { ...e }, X = (x) => (v ? x : 2 * c - x), Y = (y) => (v ? 2 * c - y : y), pts = (p, k) => { const o = p.slice(); for (let i = 0; i < o.length; i += k) { o[i] = r2(X(o[i])); o[i + 1] = r2(Y(o[i + 1])); } return o; };
+  const lin = (a) => { a = ((a % 360) + 360) % 360; n.fade = { ...e.fade, a: a % 180, c: a >= 180 ? e.fade.c.slice().reverse() : e.fade.c.slice() }; }, fa = e.type === 'shape' && e.fade && e.fade.lin ? (v ? -(e.fade.a || 0) : 180 - (e.fade.a || 0)) : null; if (fa != null) lin(fa); /* o degradê vira junto (meia-volta = cores ao contrário) */
+  if (e.type === 'stroke') { n.pts = pts(e.pts, 3); if (penKind(e) === 'calli') n.nib = 180 - (e.nib ?? 45); return n; }
+  if (e.type === 'shape' && (e.kind === 'poly' || e.kind === 'path')) {
+    if (e.br) { const b = e.br, axis = !!b.v === v; /* colchete ajustável: virar no sentido da reta troca as pontas; no outro, os rabinhos mudam de lado */
+      const g = bracketShape(axis ? { ...b, top: 2 * c - b.bot, bot: 2 * c - b.top, hT: b.hB, hB: b.hT, rT: b.rB, rB: b.rT, rev: !b.rev } : { ...b, sx: 2 * c - b.sx, hT: -b.hT, hB: -b.hB }); n.pts = g.pts; n.br = g.br; return n; }
+    n.pts = pts(e.pts, 2); if (e.holes) n.holes = e.holes.map((h) => pts(h, 2)); return n;
+  }
+  if (e.type === 'shape' && (e.kind === 'line' || e.kind === 'arrow')) { n.x1 = r2(X(e.x1)); n.x2 = r2(X(e.x2)); n.y1 = r2(Y(e.y1)); n.y2 = r2(Y(e.y2)); return n; }
+  const b = hasRot(e) ? rawBox(e) : elBBox(e), dx = v ? 0 : 2 * c - 2 * b.x - b.w, dy = v ? 2 * c - 2 * b.y - b.h : 0;
+  if (e.type === 'shape') { n.x1 = e.x1 + dx; n.x2 = e.x2 + dx; n.y1 = e.y1 + dy; n.y2 = e.y2 + dy; } else if (n.x != null) { n.x = e.x + dx; n.y = e.y + dy; if (e.pbox) n.pbox = [e.pbox[0] + dx, e.pbox[1] + dy, e.pbox[2], e.pbox[3]]; }
+  if (e.type !== 'shape' && e.type !== 'image') return n;
+  /* giro: o espelho inverte o sentido; o triângulo (igual dos dois lados) de cabeça para baixo = meia-volta */
+  const tri = v && e.kind === 'triangle'; let r = -(e.rot || 0) + (tri ? Math.PI : 0); if (tri && fa != null) lin(fa + 180); r = Math.atan2(Math.sin(r), Math.cos(r)); if (Math.abs(r) < 1e-4) delete n.rot; else n.rot = r;
+  if (e.type === 'image') { const k = v ? 'my' : 'mx'; if (e[k]) delete n[k]; else n[k] = 1; }
+  return n;
+}
+/* espelhar muda alguma coisa que se veja? (retângulo reto, por exemplo, fica igual) */
+const mirrorable = (e) => e.type === 'stroke' || e.type === 'image' || (e.type === 'shape' && (!['rect', 'ellipse', 'diamond'].includes(e.kind) || !!e.rot || !!(e.fade && e.fade.lin)));
 /* Tipos de linha */
 const LINE_TYPES = [['solid', 'Sólida'], ['dot', 'Pontilhada'], ['long', 'Traço longo'], ['short', 'Traço curto'], ['dashdot', 'Ponto e traço'], ['mixed', 'Traços mistos']];
 function dashPattern(dash, w) {

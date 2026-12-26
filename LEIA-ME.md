@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.56.0
+
+- **Espelhar na barra de seleção:** vira a forma de um lado para o outro ou de cima para baixo, sem sair do lugar. A janelinha fica aberta em cima da barra para você virar dos dois jeitos em seguida.
+- Vale para formas, setas, colchetes, traços da caneta, marca-texto e imagens, e para vários itens juntos. Texto, post-it e tabela só mudam de lugar, para continuarem legíveis.
+- O botão só aparece quando espelhar muda alguma coisa: um retângulo reto, por exemplo, ficaria igual.
+
 ## Novidades da v2.55.1
 
 - **Compartilhar imagem para o Traço** (precisa do APK novo): na galeria ou numa captura, Compartilhar › Traço. Você escolhe a pasta, ou uma nota que já existe para pôr no fim.

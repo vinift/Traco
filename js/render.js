@@ -125,9 +125,10 @@ function drawElement(ctx, e) {
     const fr = e.frame, rad = fr ? Math.min(fr.r || 0, e.w / 2, e.h / 2) : 0;
     if (rad > 0) { ctx.save(); ctx.beginPath(); ctx.roundRect(e.x, e.y, e.w, e.h, rad); ctx.clip(); } /* v0.27: cantos arredondados */
     if (bmp) {
+      const fl = e.mx || e.my; if (fl) { const cx = e.x + e.w / 2, cy = e.y + e.h / 2; ctx.save(); ctx.translate(cx, cy); ctx.scale(e.mx ? -1 : 1, e.my ? -1 : 1); ctx.translate(-cx, -cy); } /* v2.56: espelhada */
       const c = e.crop; // recorte: parte visível da imagem original (frações 0–1)
       if (c) { const W = bmp.width, H = bmp.height, sw = Math.max(1e-3, c.w) * W, sh = Math.max(1e-3, c.h) * H; ctx.drawImage(bmp, c.x * W, c.y * H, sw, sh, e.x, e.y, e.w, e.h); }
-      else ctx.drawImage(bmp, e.x, e.y, e.w, e.h);
+      else ctx.drawImage(bmp, e.x, e.y, e.w, e.h); if (fl) ctx.restore();
     }
     else { ctx.fillStyle = 'rgba(120,130,150,.15)'; ctx.fillRect(e.x, e.y, e.w, e.h); }
     if (rad > 0) ctx.restore();
