@@ -98,14 +98,25 @@ const Spell = {
     const r = ((await OCR.recognizeLine(D, order, pre, true)) || []).filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()); /* v2.21: pre = palavras antes (contexto) */
     this.cache.set(key, r); if (this.cache.size > 500) this.cache.delete(this.cache.keys().next().value); return r;
   },
+  /* v2.61.2 (relato: "Sugestão errando com hífen e abreviação nos lançamentos contábeis"): "D - Adi" volta do leitor colado, "D-Adi", e virava UMA palavra: a
+     sugestão saía de "dadi…" ("Dadinho"; "C-Cai" → "Cocainômano") e o tamanho, do D. Linha que começa com D ou C + traço + palavra: o D e o traço são uma
+     palavra ("D-") e o resto da linha, as outras */
+  LED: /^\s*([DCdc]|0(?=\s*[-–—]\s*\p{L}))\s*[-–—]+\s*(?=\p{L}{2})/u,
+  ledT(s) { const m = this.LED.exec(s || ''); return m ? [(m[1] === '0' ? 'D' : m[1].toUpperCase()) + '-', ...this.toks(s.slice(m[0].length))] : null; },
+  /* os traços até o hífen e os de depois dele; null = não achou o hífen na folha */
+  ledCut(L) {
+    const it = L.items.slice().sort((a, b) => a.b.x - b.b.x); for (let i = 1; i < Math.min(it.length - 1, 5); i++) {
+      const o = it[i].b, A = it.slice(0, i), H = Math.max(...A.map((q) => q.b.h)), y1 = Math.min(...A.map((q) => q.b.y)), x2 = Math.max(...A.map((q) => q.b.x + q.b.w)), r = 2 * penRadius((it[i].e && it[i].e.width) || 1, 1), cy = o.y + o.h / 2;
+      if (o.x + r / 2 < x2 - 0.1 * H || o.w > 1.3 * H || o.w - r < 0.08 * H || o.h - r > 0.5 * (o.w - r) || o.h > 0.5 * H || cy < y1 + 0.2 * H || cy > y1 + 0.85 * H) continue; const B = it.slice(i + 1); if (B[0].b.x + r / 2 < o.x + o.w - 0.15 * H) continue; return [it.slice(0, i + 1), B]; } return null;
+  },
   /* linha lida → palavras: t (texto), raw (como veio, com pontuação), alts (as outras leituras da mesma posição); mx = lugares com sinal de fórmula */
   async lineWords(L, page) {
     /* v2.45: a linha é lida COM os parênteses (o reconhecedor acerta boa parte: 93 × 87 de 96 sem eles); as palavras é que ficam sem eles, então a que saiu
        estranha ("lobrigatórias", metade dos dele) é relida só com as letras */
-    const N = this.noParens(L), ps = new Set(N.par ? L.items.filter((o) => !N.items.includes(o)) : []), c = await this.read(L, page), T0 = this.toks(c[0]), mx = this.mathMarks({ ...L, items: N.items, par: N.par }); if (!T0.length) return { c, W: [], mx, T0 };
-    let W = this.splitN(L, T0.length); if (!W) { const g = this.splitLine(L); if (g.length !== T0.length) return { c, W: [], mx, T0 }; W = g; }
+    const N = this.noParens(L), ps = new Set(N.par ? L.items.filter((o) => !N.items.includes(o)) : []), c = await this.read(L, page), LG = this.ledT(c[0]), cut = LG && this.ledCut(L), TK = (s) => (cut && this.ledT(s)) || this.toks(s), T0 = TK(c[0]), mx = this.mathMarks({ ...L, items: N.items, par: N.par }); if (!T0.length) return { c, W: [], mx, T0 };
+    let W = null; if (cut) { const xh = this.xhOf(L), R = { ...L, items: cut[1], x1: Math.min(...cut[1].map((o) => o.b.x)) }, V = this.splitN(R, T0.length - 1); if (V) W = [this.mkWord(cut[0], xh), ...V]; } if (!W) W = this.splitN(L, T0.length); if (!W) { const g = this.splitLine(L); if (g.length !== T0.length) return { c, W: [], mx, T0 }; W = g; }
     if (ps.size) W = W.map((w) => { const it = w.items.filter((o) => !ps.has(o)); return it.length && it.length < w.items.length ? this.mkWord(it, w.xh) : w; });
-    W.forEach((w, i) => { w.t = this.tok(T0[i]); w.raw = T0[i]; if (/[=+{}<>|≡~^*√∪∩∧∨→↔∀∃]/.test(w.raw)) mx.push((w.x1 + w.x2) / 2); w.alts = []; for (const s of c.slice(1)) { const T = this.toks(s); if (T.length === T0.length) { const a = this.tok(T[i]); if (a && a !== w.t && !w.alts.includes(a)) w.alts.push(a); } } w.last = i === W.length - 1; });
+    W.forEach((w, i) => { w.t = this.tok(T0[i]); w.raw = T0[i]; if (/[=+{}<>|≡~^*√∪∩∧∨→↔∀∃]/.test(w.raw)) mx.push((w.x1 + w.x2) / 2); w.alts = []; for (const s of c.slice(1)) { const T = TK(s); if (T.length === T0.length) { const a = this.tok(T[i]); if (a && a !== w.t && !w.alts.includes(a)) w.alts.push(a); } } w.last = i === W.length - 1; });
     return { c, W, mx, T0 };
   },
   /* v2.45: a palavra faz parte de uma fórmula? (n(C∪D) = n(C) + n(D), ∀x(A(x) → B(x)), p → q) */
@@ -244,6 +255,7 @@ const Spell = {
       const ph = L >= 3 && this.byPhon(n); if (ph && ph !== n) { const s = pr - 1.2, o = best.get(ph); if (!o || o.s < s) best.set(ph, { w: ph, s }); } /* mesmo som (xuva → chuva) */
       if (!lim) { const I = L >= 3 ? this.byPre.get(n.slice(0, 3)) || [] : null; if (I) { for (const k of I) { if (k >= N) break; if (this.words[k].startsWith(n)) test(this.words[k]); } } else for (let k = 0; k < 20000; k++) if (this.words[k].startsWith(n)) test(this.words[k]); }
       else for (let k = 0; k < N; k++) { if ((this._f0[k] !== a0 && this._f1[k] !== a1) || this.bits(mk & ~this._ms[k]) > lim) { if ((k & 8191) === 0 && performance.now() - t0 > 6) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } continue; } test(this.words[k]); if ((k & 2047) === 0 && performance.now() - t0 > 6) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } }
+      if (md && this.ledOn(ctx)) { const q = this.strip(n); for (const x of this.CONTAS) if (this.strip(x).startsWith(q)) test(x); } /* lançamento: conta que não está entre as 20 mil mais comuns (duplicatas) também entra com 2 letras */
       for (const x of VP) { if ((A[x[0]] || x[0]) !== a0 && (A[x[1]] || x[1]) !== a1) continue; test(x); }
     }
     const k0 = ok(n0) && this.known(n0); let out = await this.rankLM(best, n0, k0, prev, ctx, R[0]);
@@ -346,7 +358,7 @@ const Spell = {
      meta 'spellLM' = {at, u: {palavra: n}, b: {"ant prox": n}} (derivado, não vai no backup); S.completeFb = {palavra: −3…6} (aceitas/ignoradas, vai). */
   lm: null, _lmP: null,
   loadLM() {
-    if (!this._lmP) this._lmP = DB.get('meta', 'spellLM').then((m) => { if (m && m.u) this.setLM(m); if (!m || !m.k || m.v !== 2 || Date.now() - (m.at || 0) > 864e5) setTimeout(() => this.buildLM().catch((e) => logError(e, 'vocabulário do completar')), 20000); }).catch(() => {});
+    if (!this._lmP) this._lmP = DB.get('meta', 'spellLM').then((m) => { if (m && m.u) this.setLM(m); if (!m || !m.k || m.v !== 3 || Date.now() - (m.at || 0) > 864e5) setTimeout(() => this.buildLM().catch((e) => logError(e, 'vocabulário do completar')), 20000); }).catch(() => {});
     return this._lmP;
   },
   setLM(m) { this.lm = m; this._vp = null; this._docs = new Set(m.k || []);
@@ -356,7 +368,7 @@ const Spell = {
     if (this._lmBusy) return; this._lmBusy = 1;
     try {
       await this._p; const U = new Map(), B = new Map(), K = new Map(), RX = /[\p{L}]+(?:-[\p{L}]+)*/gu;
-      const add = (t, doc) => { let prev = null; for (const w0 of String(t || '').toLowerCase().normalize('NFC').match(RX) || []) { const w = w0; if (w.length < 2 && !/[aoeàéó]/.test(w)) { prev = null; continue; } /* v2.48: a, o, e, é contam: são elas que dizem o gênero e o número da próxima */ U.set(w, (U.get(w) || 0) + 1); if (doc && w.length > 3) K.set(w, (K.get(w) || 0) + 1); if (prev) { const k = prev + ' ' + w; B.set(k, (B.get(k) || 0) + 1); } prev = w; } };
+      const add = (t, doc) => { let prev = null; for (const w0 of String(t || '').replace(/(^|[\s(])[DC]\s?[-–—]\s?(?=\p{L}{3})/gu, '$1 ').toLowerCase().normalize('NFC').match(RX) || []) { const w = w0; if (w.length < 2 && !/[aoeàéó]/.test(w)) { prev = null; continue; } /* v2.48: a, o, e, é contam: são elas que dizem o gênero e o número da próxima */ U.set(w, (U.get(w) || 0) + 1); if (doc && w.length > 3) K.set(w, (K.get(w) || 0) + 1); if (prev) { const k = prev + ' ' + w; B.set(k, (B.get(k) || 0) + 1); } prev = w; } };
       const ids = Object.keys(Store.heads || {}); let n = 0;
       for (const id of ids) { const h = Store.heads[id]; if (!h) continue; add(h.title, 1); for (const t of h.texts || []) add(t[2], 1);
         let note = null; try { note = await DB.get('notes', id); } catch (_) {} /* só o registro da nota (com a leitura de cada página), sem carregar os traços; textos digitados vêm do h.texts */
@@ -364,7 +376,7 @@ const Spell = {
         if (++n % 5 === 0) await sleep(30); }
       for (const k of await DB.keys('meta')) { if (typeof k !== 'string' || !k.startsWith('pdftxt:')) continue; const I = await DB.get('meta', k); if (I && I.pages) for (const ls of Object.values(I.pages)) { add((ls || []).map((l) => l[0]).join(' '), 1); } await sleep(20); }
       const top = (M, min, max) => Object.fromEntries([...M.entries()].filter((x) => x[1] >= min).sort((a, b) => b[1] - a[1]).slice(0, max));
-      const m = { v: 2, at: Date.now(), u: top(U, 2, 40000), b: top(B, 2, 40000), k: [...K].filter(([w, n]) => n >= 3 && !(this.rank && this.rank.has(w)) && !this.en.has(w) && !this.inForms(w) && !this.accentOf(w) && !this.accForms(w).length).sort((a, b) => b[1] - a[1]).slice(0, 8000).map((x) => x[0]) }; /* v2.45: k = palavras digitadas ou dos PDFs que o dicionário não tem (aziendas…): valem como certas */ await DB.put('meta', m, 'spellLM'); this.setLM(m);
+      const m = { v: 3, at: Date.now(), u: top(U, 2, 40000), b: top(B, 2, 40000), k: [...K].filter(([w, n]) => n >= 3 && !(this.rank && this.rank.has(w)) && !this.en.has(w) && !this.inForms(w) && !this.accentOf(w) && !this.accForms(w).length).sort((a, b) => b[1] - a[1]).slice(0, 8000).map((x) => x[0]) }; /* v2.45: k = palavras digitadas ou dos PDFs que o dicionário não tem (aziendas…): valem como certas */ await DB.put('meta', m, 'spellLM'); this.setLM(m);
     } finally { this._lmBusy = 0; }
   },
   /* v2.22: só conta o que você ESCOLHEU (a faixa aparece sempre; seguir escrevendo não é "errado"). Os negativos antigos (fantasma ignorado) não pesam mais. */
@@ -409,12 +421,12 @@ const Spell = {
   styleOf(items) { const N = new Map(); let e = {}, mx = 0; for (const o of items) { const k = [o.e.color, o.e.width, o.e.pen].join(), n = (N.get(k) || 0) + 1; N.set(k, n); if (n > mx) { mx = n; e = o.e; } } const pr = this.presOf(items.map((o) => o.e.pts || [])); return { color: e.color || '#222', width: e.width || 1.5, pen: e.pen, ...(pr != null ? { pr } : {}) }; },
 
   /* ---------- minha letra ---------- */
-  seg(w, t) {
+  seg(w, t, any) {
     const ch = [...t]; if (ch.length < 2 || ch.length > 14) return null; const xh0 = w.xh, it = w.items.slice().sort((a, b) => a.b.x - b.b.x), C = [];
     const small = (o) => o.b.h < xh0 * 0.45 && o.b.w < xh0 * 0.7, grow = (k, o) => { k.items.push(o); k.x1 = Math.min(k.x1, o.b.x); k.x2 = Math.max(k.x2, o.b.x + o.b.w); k.y1 = Math.min(k.y1, o.b.y); k.y2 = Math.max(k.y2, o.b.y + o.b.h); };
     for (const o of it) { if (small(o)) continue; const k = C[C.length - 1]; if (k) { const ov = Math.min(k.x2, o.b.x + o.b.w) - Math.max(k.x1, o.b.x); if (ov > Math.min(k.x2 - k.x1, o.b.w) * 0.35) { grow(k, o); continue; } } C.push({ items: [o], x1: o.b.x, x2: o.b.x + o.b.w, y1: o.b.y, y2: o.b.y + o.b.h }); }
     for (const o of it) { if (!small(o)) continue; const cx = o.b.x + o.b.w / 2; let host = null, bd = Infinity; const cy = o.b.y + o.b.h / 2, up = cy < Math.min(...C.map((k) => k.y1)) + xh0 * 0.9; C.forEach((k, i) => { const c = C.length === ch.length ? ch[i].normalize('NFD') : '', quer = c && (up ? c.length > 1 && !/\u0327/.test(c) ? 1 : 'ijtf'.includes(c[0]) ? 1 : 0 : /\u0327/.test(c) ? 1 : 0), d = (cx < k.x1 ? k.x1 - cx : cx > k.x2 ? cx - k.x2 : 0) + (quer ? 0 : 0.3 * xh0); if (d < bd) { bd = d; host = k; } }); if (!host || bd > xh0 * 0.55) return null; grow(host, o); } /* v2.46: o sinal vai para a letra que pede sinal (o pingo um pouco à direita caía no "n" do lado, e o i ficava sem) */
-    if (C.length !== ch.length) return null;
+    if (C.length !== ch.length) return null; if (any) return { C, ch };
     const XL = 'acemnorsuvwxz', ref = C.filter((k, i) => XL.includes(ch[i])); if (!ref.length) return null;
     const med = (a) => a.sort((p, q) => p - q)[a.length >> 1], xh = med(ref.map((k) => k.y2 - k.y1)), base = med(ref.map((k) => k.y2)); if (xh < 1) return null;
     for (let i = 0; i < C.length; i++) { const k = C[i], c = ch[i], h = k.y2 - k.y1, ced = /[çÇ]/.test(c), acc = (c.normalize('NFD').length > 1 && c !== 'ç') || /[A-ZÀ-Ý0-9]/.test(c) || 'bdfhklt'.includes(c);
@@ -429,10 +441,17 @@ const Spell = {
   bodyOf(S) { let h = 0, b = 0; for (const q of S) { let y1 = Infinity, y2 = -Infinity; for (let i = 1; i < q.length; i += 3) { y1 = Math.min(y1, q[i]); y2 = Math.max(y2, q[i]); } if (y2 - y1 > h) { h = y2 - y1; b = y2; } } return { h, b }; },
   /* maiúscula de sigla: todas com a mesma altura (CAP) e o pé na linha, venha a amostra de onde vier */
   capG(g) { if (!g) return g; const { h, b } = this.bodyOf(g.s); if (!(h > 0.3)) return g; const k = this.CAP / h; return { w: g.w * k, s: g.s.map((q) => q.map((v, i) => (i % 3 === 0 ? v * k : i % 3 === 1 ? (v - b) * k : v))) }; },
-  /* v2.61.2 (relato: "A sugestão fica pequena depois de colocar um acento"): em "é" sozinho a lista de alturas é [acento, e] e a medida caía no ACENTO
-     (0,39 do tamanho). markless tira o que está acima do traço mais alto (acento, til, pingo). Uma letra só: "O", "É" e "3" têm a altura da maiúscula, não a do x
-     (saía 1,6×); ref = corpo das palavras vizinhas (refXh), que decide quando a leitura troca "o" por "O" */
+  /* v2.61.2 (4 relatos de 26/12: "fica pequena depois de colocar um acento", "por causa da primeira letra maiúscula"…): sem letra baixa no que está escrito
+     ("é", "Di", "Adi", "O") a medida caía no acento, na maiúscula ou na haste. Agora cada letra diz o tamanho pela proporção que ELA tem na letra dele (prof,
+     dos modelos da Minha letra) e vale a do meio; letras emendadas: pela altura do conjunto. markless tira o que está acima do traço mais alto (acento, til, pingo).
+     ref = corpo das palavras vizinhas (refXh), que decide quando a leitura troca "o" por "O" */
   markless(w) { let m = w.items[0]; for (const o of w.items) if (o.b.h > m.b.h) m = o; return w.items.filter((o) => o === m || o.b.y + o.b.h / 2 >= m.b.y); },
+  /* quanto a letra c sobe (a) e desce (d) da linha, em alturas do x, sem acento nem pingo */
+  prof(c) {
+    const L = (this.hand && this.hand.g[c]) || [], M = this._prof || (this._prof = new Map()), k = L.map((x) => x.src).join('|'), v = M.get(c); if (v && v.k === k) return v; const A = [], D = [];
+    for (const x of L) { let y1 = 0, y2 = -9; const r = penRadius(x.sw || 0.1, 1); for (const q of x.s) if (!this.small(q)) for (let i = 1; i < q.length; i += 3) { y1 = Math.min(y1, q[i]); y2 = Math.max(y2, q[i]); } if (y2 > -9) { A.push(r - y1); D.push(Math.max(0, y2 + r)); } }
+    const b = c.normalize('NFD')[0], md = (a) => a.sort((p, q) => p - q)[a.length >> 1], up = /[\p{Lu}\d]/u.test(b), o = A.length > 1 ? { k, a: md(A), d: md(D) } : { k, a: up ? this.CAP : 'bdfhkl'.includes(b) ? 1.7 : b === 't' ? 1.45 : 1, d: !up && 'gjpqy'.includes(b) ? 0.7 : 0 }; M.set(c, o); return o;
+  },
   refXh(pg, W, wi) {
     const A = []; for (let i = wi - 1; i >= 0 && A.length < 5; i--) { const s = (W[i].t || '').length > 1 && this.seg(W[i], W[i].t); if (s) A.push(s.xh); }
     if (A.length) { const xh = A.sort((a, b) => a - b)[A.length >> 1]; this._xr = { pg, xh }; return xh; } return this._xr && this._xr.pg === pg ? this._xr.xh : 0; /* começo da linha: vale a última medida desta página */
@@ -440,8 +459,11 @@ const Spell = {
   est(w, t, ref) {
     if (this.allCap(t)) { const mx = Math.max(...w.items.map((o) => o.b.h)), A = w.items.filter((o) => o.b.h >= 0.6 * mx), md = (L) => L.sort((a, b) => a - b)[L.length >> 1], rad = penRadius((w.items[0].e && w.items[0].e.width) || 1, 1), cap = Math.max(2, md(A.map((o) => o.b.h)) - 2 * rad); return { xh: cap / this.CAP, base: md(A.map((o) => o.b.y + o.b.h)) - rad, cap }; }
     const s = t && this.seg(w, t); if (s) return { xh: s.xh, base: s.base };
-    const items = this.markless(w), h = this.xhOf({ items }), big = items.filter((o) => o.b.h >= h * 0.5).map((o) => o.b.y + o.b.h).sort((a, b) => a - b), c = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), up = /^(\p{Lu}|\d+)$/u.test(c);
-    const alta = (up || /^[ocsuvwxz]$/.test(c)) && (ref ? h > ref * Math.sqrt(this.CAP) : up), xh = alta ? h / this.CAP : h; return { xh, base: big.length ? big[big.length >> 1] : w.y2 }; /* v2.15.5: tamanho da PRÓPRIA palavra (antes o da linha: palavra maior/menor que as vizinhas → complemento errado) */
+    let ch = [...String(t || '')].filter((c) => /[\p{L}\d]/u.test(c)); const md = (L) => L.sort((a, b) => a - b)[(L.length - 1) >> 1], raw = this.xhOf({ items: this.markless(w) }), big = this.markless(w).filter((o) => o.b.h >= raw * 0.5);
+    if (ch.length === 1 && ref && /^[ocsuvwxz]$/i.test(ch[0].normalize('NFD')[0])) ch = [Math.max(...big.map((o) => o.b.h)) > ref * Math.sqrt(this.CAP) ? ch[0].toUpperCase() : ch[0].toLowerCase()]; /* o ou O? a forma é a mesma: quem diz é o tamanho das vizinhas */
+    const z = ch.length === [...String(t || '')].length && ch.length > 1 && this.seg(w, ch.join(''), 1), P = ch.map((c) => this.prof(c));
+    if (z) { const A = z.C.map((k, i) => { const B = k.items.map((o) => o.b), mx = Math.max(...B.map((b) => b.h)), g = B.filter((b) => b.h >= 0.45 * mx), y1 = Math.min(...g.map((b) => b.y)), y2 = Math.max(...g.map((b) => b.y + b.h)); return { xh: (y2 - y1) / (P[i].a + P[i].d), y2, d: P[i].d }; }), xh = Math.max(2, (md(A.map((q) => q.xh)) + A.map((q) => q.xh).sort((p, q) => p - q)[A.length >> 1]) / 2); return { xh, base: md(A.map((q) => q.y2 - q.d * xh)) }; }
+    if (!P.length || !big.length) return { xh: raw, base: w.y2 }; const y1 = Math.min(...big.map((o) => o.b.y)), y2 = Math.max(...big.map((o) => o.b.y + o.b.h)), a = Math.max(...P.map((p) => p.a)), d = Math.max(...P.map((p) => p.d)), xh = Math.max(2, (y2 - y1) / (a + d)); return { xh, base: y2 - d * xh }; /* emendada ou mal separada: a altura do conjunto */
   },
   /* v2.21.2 (pedido de 17/12: "me preocupo se está copiando letras que apaguei em seguida"): a palavra lida só vira amostra da sua letra
      depois de 20 s, e só se TODOS os traços dela continuam na folha sem mudança (apagar, desfazer, mover ou trocar pela correção → não aprende).
