@@ -13,7 +13,7 @@ const TecUI = {
   /* desenhos em traço (24×24); os que também aparecem em botões do app vão para ICONS no fim do arquivo */
   I: {
     check: 'M20 6 9 17l-5-5', x: 'M18 6 6 18M6 6l12 12', ask: 'M7 8a5 4.700 0 1 1 7.700 4c-1.800 1.100-2.700 1.900-2.700 3.700M12 20.300h.01', word: 'M3.5 17 8 6l4.500 11M5 13.500h6M20 10v7M20 13.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM3.500 21h17',
-    draft: 'M5 4h14v16H5zM8 10c1.300-2 2.600-2 3.300 0s2 2 3.300 0M8 15h7', talk: 'M4 5h16v11H11l-5 4v-4H4z', loop: 'M5 8a8 8 0 1 1-1 6M4.500 3.500V8H9', hist: 'M12 20a8 8 0 1 0-8-8M4 7.500V12h4.500M12 8v4l3 2',
+    draft: 'M5 4h14v16H5zM8 10c1.300-2 2.600-2 3.300 0s2 2 3.300 0M8 15h7', talk: 'M4 5h16v11H11l-5 4v-4H4z', loop: 'M5 8a8 8 0 1 1-1 6M4.500 3.500V8H9', hist: 'M10.500 20H6V4h8l4 4v3.500M14 4v4h4M20.500 17H13M16 14l-3 3 3 3',
     split: 'M4 12h2.500M10.800 12h2.500M17.500 12H20M12 8V3M9.500 5.500 12 3l2.500 2.500M12 16v5M9.500 18.500 12 21l2.500-2.500', pin: 'M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8', books: 'M5 4v16M9.500 4v16M14 5l5 14.500',
   },
   _p: new Map(), path(k) { let p = this._p.get(k); if (!p) this._p.set(k, (p = new Path2D(this.I[k]))); return p; },

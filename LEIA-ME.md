@@ -160,6 +160,8 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 - Na linha Revisar, uma etiqueta na cor da matéria mostra quanto veio dela ("+22 min").
 - **O que está feito diz o que é:** "Estudo ✓", "Questões ✓", "Erros ✓", em vez de só "Feito" ou "Acabaram".
 - Correções: a releitura dada por feita não volta mais quando você transforma ou desfaz as questões; revisão já concluída não reabre se você voltar às questões; o "faltam" do cronômetro muda na hora depois do Desfazer.
+- **Feito na hora:** bateu a meta, o Hoje já marca ✓, mesmo com o cronômetro andando ou pausado naquela tarefa (antes esperava zerar). Enquanto ainda conta, o bloco fica com fundo azulado. O "Faltam" do dia também anda sozinho, a cada minuto.
+- **Ícone próprio para Reler** (óculos); o relógio com seta fica só para Revisão. "Como fiz antes", nos cadernos, também ganhou desenho próprio.
 
 ## Novidades da v2.52.1
 

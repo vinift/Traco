@@ -11,9 +11,10 @@ const TD_IC = {
   redo: '<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.400M19.5 3.500V8H15"/>',
   cards: '<path d="M6 7h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM8 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/>',
   hist: '<path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.400M4.5 3.500V8H9M12 8v4.500l3 1.7"/>',
+  read: '<path d="M2.500 15a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0-7.400 0M14.100 15a3.700 3.700 0 1 0 7.400 0a3.700 3.700 0 1 0-7.400 0M9.900 14.500c1-1 3.200-1 4.200 0M2.700 14L5 6.500l2-.7M21.300 14L19 6.500l-2-.7"/>', /* óculos = reler; hist = revisão; um desenho por função */
   chart: '<path d="M5 20V11M12 20V4M19 20v-6"/>', check: '<path class="td-ckp" d="M5 12.500l4.5 4.500L19 7.5"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', bin: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', later: '<path d="M5 12h13M13 6.500l5.5 5.5-5.5 5.5"/>',
   folder: '<path d="M3.5 7.500V18a1.500 1.500 0 0 0 1.500 1.500h14a1.500 1.500 0 0 0 1.500-1.500V9A1.500 1.500 0 0 0 19 7.500h-7L10 5H5a1.500 1.500 0 0 0-1.500 1.500z"/>',
-  to: '<path d="M3.5 12h.01" stroke-width="3.4"/><path d="M8 12h12.5M15 6.500l5.5 5.5-5.5 5.5"/>', dots: '<path d="M12 6h.01M12 12h.01M12 18h.01" stroke-width="2.8"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  to: '<path d="M4.5 5v5.500a4 4 0 0 0 4 4H20M15 9.500l5 5-5 5"/>', dots: '<path d="M12 6h.01M12 12h.01M12 18h.01" stroke-width="2.8"/>', plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const tdSvg = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${TD_IC[n]}</svg>`;
 const Today = {
@@ -127,11 +128,11 @@ const Today = {
       if (o.k === 'v' && !o.end && !o.def && !o.dfr && M.rec && M.rec.s[o.f || '*']) { /* v2.50: revisão = cartões + releitura, cada um com o tempo dele */
         const f = o.f || '*', C = RevDay.part(M.rec, 'c', f), R = RevDay.part(M.rec, 'l', f), here = o.on ? (T.cardsOn() ? 'c' : 'l') : '', h1 = o === hot ? (!C.hit && C.g > 0 ? 'c' : 'l') : '';
         for (const p of [C, R]) { if (!(p.g > 30000) && !(p.d > 30000) && !(p.hit && p.n)) continue; const s1 = p.hit ? 'done' : here === p.k ? 'on' : h1 === p.k ? 'hot' : '', n = Math.max(0, p.of - p.n);
-          out.push({ key: o.key + ':' + p.k, st: s1, dim: run && s1 !== 'on' && s1 !== 'done', ic: s1 === 'done' ? 'check' : RevDay.IC[p.k], lb: RevDay.NAME[p.k], sub: p.k === 'c' && !p.hit && n ? String(n) : '', val: p.hit ? this.dur(p.d) : this.dur(Math.max(60000, p.g - p.d)), cool: p.k === 'c', fill: p.hit ? 0 : Math.min(1, Math.max(p.d / Math.max(1, p.g), p.of ? p.n / p.of : 0)), aria: `${RevDay.NAME[p.k]}, ${o.sb.name}, ${this.dur(p.d)} de ${this.dur(p.g)}`, run: (b) => RevDay.go(p.k, f, b) }); }
+          out.push({ key: o.key + ':' + p.k, st: s1, now: run && p.hit && here === p.k, dim: run && s1 !== 'on' && s1 !== 'done', ic: s1 === 'done' ? 'check' : RevDay.IC[p.k], lb: RevDay.NAME[p.k], sub: p.k === 'c' && !p.hit && n ? String(n) : '', val: p.hit ? this.dur(p.d) : this.dur(Math.max(60000, p.g - p.d)), cool: p.k === 'c', fill: p.hit ? 0 : Math.min(1, Math.max(p.d / Math.max(1, p.g), p.of ? p.n / p.of : 0)), aria: `${RevDay.NAME[p.k]}, ${o.sb.name}, ${this.dur(p.d)} de ${this.dur(p.g)}`, run: (b) => RevDay.go(p.k, f, b) }); }
         continue; }
-      const st = o.end ? 'end' : o.def ? 'def' : (o.hit || (o.k === 'r' && M.rec && M.rec.he > 1)) && !o.on ? 'done' : o.on ? 'on' : o === hot ? 'hot' : '', [ic, lb] = LB[o.k], rest = o.goal - o.done;
+      const st = o.end ? 'end' : o.def ? 'def' : o.hit || (o.k === 'r' && M.rec && M.rec.he > 1) ? 'done' /* v2.53: bateu a meta = feito, mesmo com o cronômetro ainda nele (antes só depois de zerar) */ : o.on ? 'on' : o === hot ? 'hot' : '', [ic, lb] = LB[o.k], rest = o.goal - o.done;
       const val = st === 'done' || st === 'end' ? (o.done >= 60000 ? this.dur(o.done) : '') : st === 'def' ? 'amanhã' : o.on ? 'abrir' : this.dur(o.done >= 60000 ? Math.max(60000, rest) : o.goal);
-      out.push({ key: o.key, st, dim: run && !o.on && st !== 'done' && st !== 'end', ic: st === 'done' || st === 'end' ? 'check' : st === 'def' ? 'later' : ic, lb: st === 'done' || st === 'end' ? { e: 'Estudo', q: 'Questões', v: 'Revisão', r: 'Erros' }[o.k] /* v2.53: o ✓ já diz que está feito; o nome diz o quê */ : st === 'def' ? 'Adiado' : o.gv ? 'Revisão' : lb, sub: o.dfr ? 'de ontem' : o.k === 'r' && M.pend && !['done', 'end', 'def'].includes(st) ? String(M.pend) : '', val, warm: o.k === 'r' && !!M.pend, fill: st === 'done' || st === 'end' || st === 'def' ? 0 : o.goal ? Math.min(1, o.done / o.goal) : 0,
+      out.push({ key: o.key, st, now: run && o.on && st === 'done', dim: run && !o.on && st !== 'done' && st !== 'end', ic: st === 'done' || st === 'end' ? 'check' : st === 'def' ? 'later' : ic, lb: st === 'done' || st === 'end' ? { e: 'Estudo', q: 'Questões', v: 'Revisão', r: 'Erros' }[o.k] /* v2.53: o ✓ já diz que está feito; o nome diz o quê */ : st === 'def' ? 'Adiado' : o.gv ? 'Revisão' : lb, sub: o.dfr ? 'de ontem' : o.k === 'r' && M.pend && !['done', 'end', 'def'].includes(st) ? String(M.pend) : '', val, warm: o.k === 'r' && !!M.pend, fill: st === 'done' || st === 'end' || st === 'def' ? 0 : o.goal ? Math.min(1, o.done / o.goal) : 0,
         aria: `${lb}, ${o.sb.name}, ${this.dur(o.done)} de ${this.dur(o.goal)}`, run: (b) => HomeTop.go(o, b) });
       for (const x of M.cv) if (o.f && o.end && x.cmp === o.f && x.ck === o.k && !!x.cy === !!o.dfr) out.push(this.convAct(r, x, M));
     }
@@ -157,7 +158,7 @@ const Today = {
     for (const n of pick()) { was.set(n, n.getBoundingClientRect().top); if (n.parentNode === E.list) { n._y = n.offsetTop; n._h = n.offsetHeight; } } const sc = $('#today'), y = sc.scrollTop; fn(); if (sc.scrollTop !== y) return; const z = uiScale();
     for (const n of pick()) { if (!was.has(n) || !n.offsetHeight) continue; const dy = (was.get(n) - n.getBoundingClientRect().top) / z; if (Math.abs(dy) > 1) n.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
   },
-  refresh() { if (this.on() && this.E) this.flow(() => this.refresh0()); },
+  refresh() { if (this.on() && this.E && typeof RevDay !== 'undefined' && StudyTimer.st && StudyTimer.log) RevDay.tick(); /* cartões, erros ou releitura que acabaram com o cronômetro parado */ if (this.on() && this.E) this.flow(() => this.refresh0()); },
   refresh0() {
     if (!this.on() || !this.E) return; const E = this.E, d = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace('-feira', ''); this.set(E.date, d.charAt(0).toUpperCase() + d.slice(1));
     if (typeof StudyPlan === 'undefined' || !StudyTimer.st || !StudyTimer.log) { this.set(E.h1, 'Hoje'); if (StudyTimer._initP && !this._wp) { this._wp = 1; StudyTimer._initP.then(() => { this._wp = 0; this.refresh(); }); } return; } /* cronômetro ainda carregando */
@@ -183,7 +184,7 @@ const Today = {
     const _ = n._; _.dot.style.background = r.color; this.set(_.nm, r.name); { const F = r.key === 'rev' ? M.cv.filter((x) => x.k !== 'e') : [], k = F.map((x) => x.id + Math.round(x.min)).join(); if (_.fk !== k) { _.fk = k; _.from.innerHTML = ''; for (const x of F) { const sb = subjectOfNote('f:' + x.cmp), t = `mais ${this.dur(x.min * 60000)} de ${sb.name}`, g = el('span', { title: t, 'aria-label': t, role: 'img', html: tdSvg({ e: 'book', q: 'pen', v: 'hist' }[x.ck]) }, '+' + this.dur(x.min * 60000)); g.style.setProperty('--c', sb.color); _.from.append(g); } } } const cn = (x) => (x.its.length + (x.extra || []).length) + (!M.cv.length ? 0 : x.f ? M.cv.filter((c) => c.cmp === x.f).length : x.its.some((o) => o.gv) && M.rec ? 1 : 0); n.style.setProperty('--gap', Math.max(0, Math.min(3, Math.max(...M.rows.map(cn))) - cn(r))); /* colunas alinhadas: Estudar embaixo de Estudar */ n.classList.toggle('fin', !!r.f && r.its.every((o) => o.hit || o.end));
     const opts = () => this.menuFor(r, this.M, _.more); _.more.style.visibility = opts().length ? '' : 'hidden'; _.more.setAttribute('aria-label', 'Mais opções de ' + r.name); _.more.onclick = () => menu(_.more, opts());
     this.sync(_.acts, this.acts(r, M, hot), () => { const b = el('button', { class: 'td-act td-p' }); b.innerHTML = '<i class="td-fill"></i><span class="td-ic"></span><span class="td-lb"><b></b><small></small></span><span class="td-v"></span>'; return b; }, (b, a) => {
-      const was = b._st; b._st = a.st; b.className = 'td-act td-p' + (a.st ? ' ' + a.st : '') + (a.dim ? ' dim' : '') + (a.warm ? ' warm' : '') + (a.cool ? ' cool' : '') + (a.cv != null ? ' cv' : ''); if (a.color) b.style.setProperty('--c', a.color);
+      const was = b._st; b._st = a.st; b.className = 'td-act td-p' + (a.st ? ' ' + a.st : '') + (a.dim ? ' dim' : '') + (a.warm ? ' warm' : '') + (a.cool ? ' cool' : '') + (a.cv != null ? ' cv' : '') + (a.now ? ' now' : ''); if (a.color) b.style.setProperty('--c', a.color);
       const ik = a.ic + (a.cv || ''); if (b._ic !== ik) { b._ic = ik; b.children[1].innerHTML = a.cv != null ? tdSvg('to') + tdSvg(a.ic) + (a.cv ? tdSvg('check') : '') : tdSvg(a.ic); b.children[1].classList.toggle('draw', a.ic === 'check' && was !== undefined); }
       this.set(b.children[2].firstChild, a.lb); this.set(b.children[2].lastChild, a.sub || ''); this.set(b.children[3], a.val); b.firstChild.style.transform = `scaleX(${a.fill})`; b.setAttribute('aria-label', a.aria); b.onclick = () => a.run(b);
     });
@@ -222,13 +223,14 @@ const Today = {
   },
   /* chamado a cada segundo pelo StudyTimer.paint: mudou de estado → atualiza tudo; senão, só o relógio */
   tick() {
-    if (!this.on() || !this.E) return; const s = StudyTimer.st, k = [StudyTimer.idle(), s.running, s.subj, s.q, s.mode, s.phase].join('|');
+    if (!this.on() || !this.E) return; const s = StudyTimer.st, k = [StudyTimer.idle(), s.running, s.subj, s.q, s.mode, s.phase, this.hitNow(), s.running ? Math.floor(Date.now() / 60000) : 0].join('|'); /* v2.53: bater a meta e cada minuto também atualizam a tela */
     if (k !== this._tk) { this._tk = k; return this.refresh(); } if (!StudyTimer.idle()) { this.set(this.E.time, StudyTimer.display()); this.set(this.E.kind, this.kindTx()); }
   },
+  hitNow() { try { const p = StudyTimer.idle() ? null : StudyTimer.prog(); return !!(p && !p.tm && reached(p.d, p.g)); } catch (_) { return false; } },
   /* o que está rodando e quanto falta dele (v2.50) */
   kindTx() {
     const T = StudyTimer, s = T.st; if (s.mode === 'pomodoro' && s.phase !== 'focus') return T.phaseName(); const p = T.prog(), k = p && p.p ? p.p.k : '';
-    return (s.running ? '' : 'Pausado · ') + (s.q === 'r' ? 'Erros' : s.q === 'v' ? (k === 'c' ? 'Cartões' : k === 'l' ? 'Releitura' : 'Revisão') : s.q ? 'Questões' : 'Estudo') + (p && !p.tm ? (p.d < p.g ? `, ${this.dur(Math.max(60000, Math.ceil((p.g - p.d) / 60000) * 60000))} para acabar` : ', feito') : '');
+    return (s.running ? '' : 'Pausado · ') + (s.q === 'r' ? 'Erros' : s.q === 'v' ? (k === 'c' ? 'Cartões' : k === 'l' ? 'Releitura' : 'Revisão') : s.q ? 'Questões' : 'Estudo') + (p && !p.tm ? (!reached(p.d, p.g) ? `, ${this.dur(Math.max(60000, Math.ceil((p.g - p.d) / 60000) * 60000))} para acabar` : ', feito') : '');
   },
 
   /* ---------- parte de baixo: continuar, pastas, nova nota ---------- */

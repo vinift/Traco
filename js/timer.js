@@ -215,7 +215,7 @@ const StudyTimer = {
   pause() {
     const s = this.st, t = Date.now(); if (!s.running) return;
     this.evt('p', t); this.closeAway(t); /* v1.42.1: pausado fora do app (notificação): a saída termina aqui */
-    this.boundary(t); s.acc += t - s.runStart; s.running = false; this.save(); this.paint(); this.renderPanel();
+    this.boundary(t); s.acc += t - s.runStart; s.running = false; this._pg = this._gh = null; this.save(); if (typeof RevDay !== 'undefined') { RevDay._t = 0; RevDay.tick(); } /* v2.53: parou logo depois de acabar uma parte → já marca */ this.paint(); this.renderPanel();
   },
   reset() {
     this.pause(); const s = this.st; s.acc = 0; s.cycle = 0; s.phase = 'focus'; s.subj = null; s.segSubj = null; s.gen = 0; s.was = null; this.resetPhase(); this.save(); this.paint(); this.renderPanel();

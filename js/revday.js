@@ -11,7 +11,7 @@
    • Cartões × releitura no cronômetro: sessão de revisão com a tela de cartões aberta leva c: 1 (StudyTimer.cardsOn). */
 const RevDay = {
   W: 0.8, LMAX: 0.35, MIN: 0.375, SHORT: 15,
-  NAME: { c: 'Cartões', e: 'Erros', l: 'Reler' }, IC: { c: 'cards', e: 'redo', l: 'hist' },
+  NAME: { c: 'Cartões', e: 'Erros', l: 'Reler' }, IC: { c: 'cards', e: 'redo', l: 'read' },
   recs() { const L = StudyTimer.log; return L ? L.rv || (L.rv = {}) : {}; },
   /* o que entra na divisão: revisão e erros do dia, menos o que foi adiado, encerrado ou veio de ontem */
   pool(it) { const v = new Map(); let r = 0, t = 0; for (const x of it || []) { if (this.fix(x) || !(x.min > 0)) continue; if (x.k === 'v') v.set(x.f || '*', (v.get(x.f || '*') || 0) + x.min); else r += x.min; t += x.min; } return { v, r, t }; },

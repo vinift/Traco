@@ -1787,6 +1787,7 @@ html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-t
 .td-act.on .td-v,.td-act.on .td-ic{color:inherit}
 .td-act.on .td-fill{opacity:.32}
 .td-act.done,.td-act.end{background:transparent;color:var(--td-ok)}
+.td-act.done.now{background:var(--accent-soft)} /* feito, com o cronômetro ainda contando nele */
 .td-act.def{background:transparent;color:var(--muted)}
 .td-act.done .td-ic,.td-act.done .td-v,.td-act.end .td-ic,.td-act.end .td-v{color:inherit}
 .td-act.dim{opacity:.45}
