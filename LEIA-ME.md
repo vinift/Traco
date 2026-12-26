@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.61.1 (com app novo)
+
+- **Rolagem mais leve em folhas grandes:** o app não prepara mais a folha inteira enquanto você rola; cuida só do que está na tela e em volta.
+- **Zoom mais leve com imagens e tabelas:** ao parar o zoom, só as que estão perto da tela são refeitas.
+- Precisa das duas partes: **Verificar atualização** e o **app novo** (APK).
+
 ## Novidades da v2.61.0
 
 - **Juntar o conteúdo nas folhas:** ao passar uma nota para uma folha maior, o que estava nas folhas de baixo sobe para encher a folha. Nenhuma seção é partida, título não fica sozinho no fim e cada linha continua na mesma linha da grade.

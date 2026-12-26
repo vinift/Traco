@@ -2,6 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
+- **v2.61.1 pronta no branch, esperando ele autorizar; gera APK novo** (relatório de 26/12 13h43, "Rolagem travando bastante": `InkLayer.kt` `OV_WHOLE`/`IDLE_MS` e `NatInk.sprites` por área). Se ainda travar: medir pela ponte (`docs/ponte.md`).
 - **v2.61.0 publicada em 26/12/2026** (juntar o conteúdo nas folhas, `js/reflow.js`; quem muda as notas é ele, no app). Quebra ou espaço errado → `Reflow.run` (`brk`, `gap`, `force`).
 - **v2.60.2 publicada em 26/12/2026** (folha Extra 4480 × 6300 em `Sheet.P`).
 - **v2.60.1 publicada em 26/12/2026** (tamanho da forma fechada pelo centro, `Editor.heldScale`), **depois da v2.60.0** (curvas fluidas ao segurar, `openShape`/`fitSpline` no geom.js; barra da tabela no tamanho das outras). Curva errada → `straightPart`, `tight`/`loose` em `fitSmooth`, `S.curveFluid`.

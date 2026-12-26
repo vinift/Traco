@@ -271,31 +271,43 @@ const NatInk = {
   },
   /* ---- figurinhas (sprites): o item desenhado pela própria página (drawElement) na escala exata do nível, alinhado à grade de pixels
      da página — colado pelo Android na ordem dos itens, sai igual ao bloco. Refeita quando o zoom para noutra escala. ---- */
-  spr: new Map(), pend: false, MAXPX: 4e6,
+  spr: new Map(), pend: false, more: false, MAXPX: 4e6,
   sprBox(e) { const b = elBBox(e), m = 6; return { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m }; },
   sprKey(e) { return (typeof Fonts !== 'undefined' ? Fonts.ver : 0) + '|' + (Editor.imgEpoch || 0); },
-  /* manda as figurinhas que faltam (ou noutra escala) dos itens da página; s = px do aparelho por unidade (nível atual) ou null (zoom andando) */
-  sprites(note, page, s, budgetEnd) {
-    if (!NatPage.port) return; const pnum = this.num(page.id), key = this.sprKey(); this.jobs = this.jobs || new Map();
-    for (const e of page.elements) {
-      if (this.elOk(e)) continue; const id = oid(e), have = this.spr.get(id);
-      if (have && (s == null || (have.S === Math.min(s, have.cap) && have.k === key))) continue;
+  /* escala da figurinha. Imagem (v2.61.1): só 3 degraus da resolução dela (1/4, 1/2, inteira; o Android estica o resto), então mudar o zoom quase nunca
+     a refaz. Texto, tabela, post-it e degradê: a escala exata do nível, para ficarem nítidos */
+  sprScale(e, s) {
+    const bb = this.sprBox(e), px = Math.sqrt(this.MAXPX / Math.max(1, bb.w * bb.h));
+    if (e.type === 'image') { const bm = ImgCache.get(e.blobId), nat = bm && e.w > 0 ? (bm.width * (e.crop ? Math.max(1e-3, e.crop.w) : 1)) / e.w : 0; if (nat > 0) { const top = Math.max(nat, 1) * (e.frame ? 2 : 1); return Math.min(px, s <= top / 4 ? top / 4 : s <= top / 2 ? top / 2 : top); } }
+    return Math.min(s, px);
+  },
+  /* manda as figurinhas que faltam (ou noutra escala) dos itens da página; s = px do aparelho por unidade (nível atual) ou null (zoom andando).
+     v2.61.1 (relato "rolagem travando": a cada parada do zoom refazia todas as da folha, até 341): area = parte da folha que importa agora (coordenadas dela);
+     fora dela, as que já existem ficam como estão e as que faltam vão depois, em escala baixa (far). quick = dedo na tela: só o que falta e as pequenas */
+  sprites(note, page, s, budgetEnd, { area = null, quick = false, far = false } = {}) {
+    if (!NatPage.port) return; const pnum = this.num(page.id), key = this.sprKey(); this.jobs = this.jobs || new Map(); const todo = [], later = [];
+    for (const e of page.elements) { if (this.elOk(e)) continue; const id = oid(e), have = this.spr.get(id), near = !area || rectsHit(this.sprBox(e), area);
+      if (have && (s == null || have.k === key && (!near || have.S === this.sprScale(e, s)))) continue;
+      if (s == null) { if (near) this.pend = true; continue; } /* sem nenhuma ainda e o zoom andando: falta */
+      if (!near) { later.push([e, id, have]); continue; }
+      if (quick && have) { const b = this.sprBox(e), S = this.sprScale(e, s); if (b.w * b.h * S * S > 25e4) { this.more = true; continue; } }
+      todo.push([e, id, have]); }
+    if (later.length) { if (far && !todo.length) todo.push(...later); else this.more = true; } const low = !!(far && later.length && todo[0] === later[0]);
+    for (const [e, id] of todo) {
       if (s == null) { this.pend = true; continue; } /* sem nenhuma ainda e o zoom andando: falta */
-      if (performance.now() > budgetEnd) { this.pend = true; return; }
-      if (e.type === 'image' && !ImgCache.get(e.blobId)) { this.pend = true; continue; } /* imagem ainda carregando: espera (não manda o cinza provisório) */
-      const bb = this.sprBox(e); let cap = Math.sqrt(this.MAXPX / Math.max(1, bb.w * bb.h));
-      if (e.type === 'image') { const bm = ImgCache.get(e.blobId), nat = bm && e.w > 0 ? (bm.width * (e.crop ? Math.max(1e-3, e.crop.w) : 1)) / e.w : 0; if (nat > 0) cap = Math.min(cap, Math.max(2 * nat, 1)); } /* imagem: até 2× a resolução dela */
-      const S = Math.min(s, cap);
+      const wait = () => { if (low) this.more = true; else this.pend = true; }; if (performance.now() > budgetEnd) return wait();
+      if (e.type === 'image' && !ImgCache.get(e.blobId)) { wait(); continue; } /* imagem ainda carregando: espera (não manda o cinza provisório) */
+      const bb = this.sprBox(e), S = this.sprScale(e, low ? Math.min(s, Editor.dpr) : s);
       let J = this.jobs.get(id);
       if (!J || J.S !== S || J.k !== key) { /* desenha uma vez; os pedaços de 512 px saem aos poucos (getImageData de uma figurinha grande travava ~60 ms) */
         const fx = Math.floor(bb.x * S), fy = Math.floor(bb.y * S), W = Math.max(1, Math.ceil((bb.x + bb.w) * S) - fx), H = Math.max(1, Math.ceil((bb.y + bb.h) * S) - fy);
         const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', { willReadFrequently: true });
         c.setTransform(S, 0, 0, S, -fx, -fy); try { drawElement(c, e); } catch (err) { console.warn('natink spr', err); }
         const P = []; for (let y = 0; y < H; y += 512) for (let x = 0; x < W; x += 512) P.push([x, y]);
-        J = { S, cap, k: key, cv, c, fx, fy, P, i: 0 }; this.jobs.set(id, J);
+        J = { S, k: key, cv, c, fx, fy, P, i: 0 }; this.jobs.set(id, J);
       }
       while (J.i < J.P.length) {
-        if (J.i && performance.now() > budgetEnd) { this.pend = true; return; }
+        if (J.i && performance.now() > budgetEnd) return wait();
         const [x, y] = J.P[J.i], w = Math.min(512, J.cv.width - x), h = Math.min(512, J.cv.height - y);
         let im; try { im = J.c.getImageData(x, y, w, h); } catch (_) { break; }
         const buf = new ArrayBuffer(16 + 28 + w * h * 4), dv = new DataView(buf); dv.setInt32(0, pnum, true); dv.setInt32(4, id, true); dv.setInt32(8, (++this.seq) << 8, true); dv.setInt32(12, 20, true);
@@ -304,7 +316,7 @@ const NatInk = {
         try { NatPage.port.postMessage(buf, [buf]); } catch (err) { console.warn('natink spr', err); }
         J.i++;
       }
-      J.cv.width = J.cv.height = 0; this.jobs.delete(id); this.spr.set(id, { S: J.S, cap: J.cap, k: J.k, pnum, pid: page.id });
+      J.cv.width = J.cv.height = 0; this.jobs.delete(id); this.spr.set(id, { S: J.S, k: J.k, pnum, pid: page.id });
     }
   },
   /* figurinhas de páginas longe da tela saem (memória do Android); voltam quando a página voltar */

@@ -279,7 +279,7 @@ Object.assign(Editor, {
     const inkOn = this.natInkOn(); let inkVis = false; if (inkOn) NatInk.pend = false; const sprEnd = performance.now() + (this.gesture || this._inertia ? 4 : 14);
     n.pages.forEach((page, i) => {
       const o = this.layout[i]; if (!inf && !rectsHit({ x: o.x, y: o.y, w: page.w, h: page.h }, vis)) return;
-      if (inkOn && NatInk.pageOk(n, page)) { NatInk.sync(n, page, i); NatInk.sprites(n, page, lvl, sprEnd); this.natInkDrop(page); inkVis = true; return; } /* v2.20: escrita nativa (+ figurinhas na escala do nível; lvl null = zoom andando) */
+      if (inkOn && NatInk.pageOk(n, page)) { NatInk.sync(n, page, i); NatInk.sprites(n, page, lvl, sprEnd, { area: { x: vis.x - o.x, y: vis.y - o.y, w: vis.w, h: vis.h }, quick: !!(this.gesture || this._inertia) }); this.natInkDrop(page); inkVis = true; return; } /* v2.20: escrita nativa (+ figurinhas na escala do nível; lvl null = zoom andando) */
       const pc = this.pageCache(page); this.attachPreview(page, pc); this.keepVisible(pc, page, o, vis);
       if (this.hiQ() && !inf && (!pc.preview || pc.preview.stale) && (lvl == null || this.gesture || this._inertia)) needPrev.push([page, pc]); // só na qualidade alta: criar miniatura no meio do gesto aloca memória
       const f = this._frDivs.get(page.id); if (f) f.classList.toggle('direct', skipPages.has(page.id));
@@ -391,12 +391,13 @@ Object.assign(Editor, {
       if (!this.note || this.gesture || this._inertia || this.action) return this.schedulePrefetch();
       const s = this.cam.z * this.dpr, lvl = +s.toFixed(5), z = this.cam.z, m = this.pfMargin; // v0.23.3: 35% de uma tela acima e abaixo (antes 60%; a camada afastada cobre a rolagem)
       const vis = { x: this.cam.x - (this.W / z) * 0.15, y: this.cam.y - (this.H / z) * m, w: (this.W / z) * 1.3, h: (this.H / z) * (1 + 2 * m) };
+      if (this.natInkOn()) { NatInk.pend = false; NatInk.more = false; }
       const t0 = performance.now(); let n = 0; const near = new Set(); /* v2.20: páginas perto da tela (figurinhas das outras saem) */
       this.note.pages.forEach((page, i) => {
-        if (performance.now() - t0 > 12 || n >= 4) { if (this.natInkPage(page)) { const o = this.layout[i]; if (rectsHit({ x: o.x, y: o.y, w: page.w, h: page.h }, vis)) near.add(page.id); } return; }
+        if (performance.now() - t0 > 12 || n >= 4) { if (this.natInkPage(page)) { const o = this.layout[i]; if (rectsHit({ x: o.x, y: o.y, w: page.w, h: page.h }, vis)) { near.add(page.id); NatInk.more = true; } } return; }
         const o = this.layout[i], inf = this.note.mode === 'infinite';
         if (!inf && !rectsHit({ x: o.x, y: o.y, w: page.w, h: page.h }, vis)) return;
-        if (this.natInkPage(page)) { NatInk.sync(this.note, page, i); NatInk.sprites(this.note, page, lvl, t0 + 12); near.add(page.id); return; } /* v2.20: o Android pré-carrega sozinho; aqui só os dados e as figurinhas */
+        if (this.natInkPage(page)) { NatInk.sync(this.note, page, i); NatInk.sprites(this.note, page, lvl, t0 + 12, { area: { x: vis.x - o.x, y: vis.y - o.y, w: vis.w, h: vis.h }, far: true }); near.add(page.id); return; } /* v2.20: o Android pré-carrega sozinho; aqui só os dados e as figurinhas */
         const pc = this.pageCache(page); const lv = pc.levels.get(lvl) || (pc.levels.set(lvl, new Map()), pc.levels.get(lvl));
         const x0 = Math.max(inf ? -Infinity : 0, vis.x - o.x), y0 = Math.max(inf ? -Infinity : 0, vis.y - o.y), x1 = Math.min(inf ? Infinity : page.w, vis.x - o.x + vis.w), y1 = Math.min(inf ? Infinity : page.h, vis.y - o.y + vis.h);
         if (x1 <= x0 || y1 <= y0) return;
@@ -407,7 +408,7 @@ Object.assign(Editor, {
           this.putTile(lv, nt); if (this.domMode()) this.placeTile(nt, i); n++;
         }
       });
-      if (this.natInkOn()) { NatInk.sprTrim(near); if (NatInk.pend) n++;
+      if (this.natInkOn()) { NatInk.sprTrim(near); if (NatInk.pend || NatInk.more) n++;
         if (!n) for (let i = 0; i < this.note.pages.length; i++) { const pg = this.note.pages[i]; if (!NatInk.sent.has(pg.id) && NatInk.pageOk(this.note, pg)) { NatInk.sync(this.note, pg, i); n++; break; } } } /* v2.20: no ocioso, manda os pontos das outras páginas (uma por vez) — rolar até elas não empacota na hora */
       if (!n) n += this.refreshStale(t0); /* v2.3.14 */
       if (!n) n += this.prefetchOverview(t0); // v0.23.2: camada afastada (metade do zoom, área 2×) para tirar o zoom sem desfoque
