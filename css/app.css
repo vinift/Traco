@@ -3293,12 +3293,13 @@ button.ia-sb{cursor:pointer}
 .fd-b svg{width:17px;height:17px}.fd-b .fr-c{width:17px;height:17px;flex:none}
 .fd-b.on{background:var(--accent-soft);color:var(--accent)}
 /* v2.58: barras da tabela com nome embaixo do ícone; linhas de escrita da célula */
-#editor .sel-bar.named{padding:5px;border-radius:20px;gap:1px;max-width:calc(100vw - 12px);overflow-x:auto;scrollbar-width:none}
-#editor .sel-bar.named .icon-btn{width:auto;min-width:58px;height:54px;padding:0 7px;border-radius:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:none}
-#editor .sel-bar.named small{font-size:12px;font-weight:600;line-height:1;white-space:nowrap}
-#editor .sel-bar.named svg.ic{width:21px;height:21px;flex:none}
-#selBar.named .icon-btn.tcell-on{background:var(--accent-soft);color:var(--accent);border-radius:15px}
-.sb-sep{width:1px;align-self:stretch;background:var(--chline);margin:9px 3px;flex:none}
+/* v2.59.1: tudo sai de --sbb/--sbi, como nas outras barras (segue "Tamanho das barras da nota") */
+#editor .sel-bar.named{padding:3px;border-radius:calc(var(--sbb) * .5 + 2px);gap:0;max-width:calc(100vw - 12px);overflow-x:auto;scrollbar-width:none}
+#editor .sel-bar.named .icon-btn{width:auto;min-width:calc(var(--sbb) * 1.25);height:calc(var(--sbb) * 1.2);padding:0 calc(var(--sbb) * .14);border-radius:calc(var(--sbb) * .42);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--sbb) * .08);flex:none}
+#editor .sel-bar.named small{font-size:max(9px,calc(var(--sbb) * .3));font-weight:600;line-height:1;white-space:nowrap}
+#editor .sel-bar.named svg.ic{width:var(--sbi);height:var(--sbi);flex:none}
+#selBar.named .icon-btn.tcell-on{background:var(--accent-soft);color:var(--accent);border-radius:calc(var(--sbb) * .42)}
+.sb-sep{width:1px;align-self:stretch;background:var(--chline);margin:calc(var(--sbb) * .22) 2px;flex:none}
 .cl-pop{width:290px;display:flex;flex-direction:column;gap:10px;padding:6px}.cl-pop>b{font-size:15px}.cl-pop>small{font-size:13px;line-height:1.4;color:var(--muted)}
 .cl-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .cl-b{border:0;background:var(--panel2);color:var(--text);border-radius:14px;padding:9px 0 8px;font:inherit;font-size:14px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}

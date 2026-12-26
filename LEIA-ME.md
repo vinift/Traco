@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.59.1
+
+- **Barra da tabela menor:** acompanha o tamanho das outras barras (Configurações › Tela e zoom › Tamanho das barras da nota).
+
 ## Novidades da v2.59.0
 
 - **Tamanho da folha:** Padrão (3480 × 4000), Alta, Larga, Grande, Deitada ou a sua medida, de quadradinho em quadradinho. Na nota nova, em ⋮ › Folha e modelo (nota toda ou só a página) e em Configurações › Folha das notas novas.
