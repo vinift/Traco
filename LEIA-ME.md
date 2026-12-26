@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.62.0
+
+- **Sugestões que entendem a sua organização:** o app agora sabe onde você está escrevendo. Depois do colchete, ele lê o tópico de cima e os itens que você já escreveu; nos tópicos, segue os anteriores. Com isso acerta mais a palavra e a forma dela, principalmente a primeira da linha.
+- **Barras:** em "caixa/banco" as duas palavras são separadas, e a segunda é sugerida combinando com a primeira, inclusive os opostos ("móveis / imóveis", "consumíveis / inconsumíveis"). "p/", "c/" e "s/" são lidos como para, com e sem.
+- **Tabelas:** cada célula é lida sozinha, sem misturar com a coluna do lado, e a sugestão olha o título, o cabeçalho e o que já está na coluna.
+- **Blocos lado a lado:** uma anotação ao lado não entra mais na frase da linha.
+
 ## Novidades da v2.61.2
 
 - **Sugestão do tamanho certo:** ela saía pequena depois de "é" e grande depois de maiúscula ("Di", "Adi", "O") ou número. Agora o app mede cada letra pela proporção que ela tem na sua escrita.

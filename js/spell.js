@@ -66,7 +66,7 @@ const Spell = {
       for (const T of G) { if (sel.includes(T) || T.items.length > 2) continue;
         for (const o of T.items) { const cx = o.b.x + o.b.w / 2, cy = o.b.y + o.b.h / 2; if (o.b.h > 0.9 * xh || cx < L.x1 - xh || cx > L.x2 + xh || cy < L.y1 - 0.7 * xh || cy > L.y2 + 0.2 * xh) continue;
           L.items.push(o); L.y1 = Math.min(L.y1, o.b.y); L.h = L.y2 - L.y1; } } }
-    return sel;
+    try { const WL = this.walls(page); return sel.flatMap((L) => this.segs(page, L, WL)).filter((L) => L.items.some((o) => ids.has(o.e.id))); } catch (e) { logError(e, 'lugar da escrita'); return sel; } /* v2.62: numa tabela, só a célula; ao lado de outro bloco, só este */
   },
   /* grupos de traços que se sobrepõem na horizontal (uma letra, ou uma palavra emendada) */
   runs(L) {
@@ -110,7 +110,7 @@ const Spell = {
       if (o.x + r / 2 < x2 - 0.1 * H || o.w > 1.3 * H || o.w - r < 0.08 * H || o.h - r > 0.5 * (o.w - r) || o.h > 0.5 * H || cy < y1 + 0.2 * H || cy > y1 + 0.85 * H) continue; const B = it.slice(i + 1); if (B[0].b.x + r / 2 < o.x + o.w - 0.15 * H) continue; return [it.slice(0, i + 1), B]; } return null;
   },
   /* linha lida → palavras: t (texto), raw (como veio, com pontuação), alts (as outras leituras da mesma posição); mx = lugares com sinal de fórmula */
-  async lineWords(L, page) {
+  async lineWords1(L, page) { /* v2.62: quem chama usa lineWords (place.js), que antes separa as barras */
     /* v2.45: a linha é lida COM os parênteses (o reconhecedor acerta boa parte: 93 × 87 de 96 sem eles); as palavras é que ficam sem eles, então a que saiu
        estranha ("lobrigatórias", metade dos dele) é relida só com as letras */
     const N = this.noParens(L), ps = new Set(N.par ? L.items.filter((o) => !N.items.includes(o)) : []), c = await this.read(L, page), LG = this.ledT(c[0]), cut = LG && this.ledCut(L), TK = (s) => (cut && this.ledT(s)) || this.toks(s), T0 = TK(c[0]), mx = this.mathMarks({ ...L, items: N.items, par: N.par }); if (!T0.length) return { c, W: [], mx, T0 };
@@ -132,7 +132,7 @@ const Spell = {
     /* v2.45 (escolha dele, 25/12): confere ao MUDAR DE LINHA ou depois de 3 s sem escrever — antes era 1 s ou ao começar a palavra seguinte, muitas
        vezes sem o pingo ou o acento. Outra linha = o meio do traço novo fica fora da altura do que está esperando (folga de 35%). */
     const N = this._ln; if (this._pend.size && (this._pendPg !== page.id || (N && (() => { const h = Math.max(N.y2 - N.y1, 8), cy = b.y + b.h / 2; return cy < N.y1 - 0.35 * h || cy > N.y2 + 0.35 * h || b.x > N.x2 + 9 * h || b.x + b.w < N.x1 - 9 * h; })()))) this.flush(true);
-    if (!this._pend.size) this._ln = null; if (!this._ln && this.compOn()) this.warm(page, b.y); const Q = (this._ln = this._ln || { x1: b.x, x2: b.x + b.w, y1: b.y, y2: b.y + b.h }); Q.x1 = Math.min(Q.x1, b.x); Q.x2 = Math.max(Q.x2, b.x + b.w); Q.y1 = Math.min(Q.y1, b.y); Q.y2 = Math.max(Q.y2, b.y + b.h);
+    if (!this._pend.size) this._ln = null; if (!this._ln && this.compOn()) this.warm(page, b); const Q = (this._ln = this._ln || { x1: b.x, x2: b.x + b.w, y1: b.y, y2: b.y + b.h }); Q.x1 = Math.min(Q.x1, b.x); Q.x2 = Math.max(Q.x2, b.x + b.w); Q.y1 = Math.min(Q.y1, b.y); Q.y2 = Math.max(Q.y2, b.y + b.h);
     this._pend.add(el.id); this._pendPg = page.id;
     clearTimeout(this.spT); this.spT = setTimeout(() => this.flush(false), 3000);
     clearTimeout(this.cpT); if (this.compOn()) { const id = el.id, pg = page.id; this.cpT = setTimeout(() => this.complete(pg, id), Math.round((this.S.completeWait ?? 1) * 1000)); } /* v2.15.6: só depois de parar a caneta (padrão 1 s; antes 0,28 s) */
@@ -152,7 +152,7 @@ const Spell = {
         if (!this.checkable(t0) || this.known(t0) || this.ignored(this.norm(t0)) || this.isName(w.raw, i, r.T0)) continue;
         if (this.maxGap(w) > 0.3 * w.xh && this.glued(t0)) continue; /* v2.16: duas palavras certas coladas na leitura — foi o reconhecedor que juntou */
         if (!done && w.last && w.items.some((o) => o.e.id === this._lastId) && this.isPrefix(t0)) { if (this._pendPg === pid) for (const q of mine) this._pend.add(q); continue; } /* parou no meio da palavra: confere quando a linha acabar */
-        const pre = r.W.slice(Math.max(0, i - 4), i).map((x) => x.t).join(' '), prev = i > 0 ? this.norm(r.W[i - 1].t) : ''; let c1; try { c1 = await this.read(w, page, pre); } catch (_) { continue; } if (this.page(pid) !== page) return;
+        const pre = r.W.slice(Math.max(0, i - 4), i).map((x) => x.t).join(' '), prev = this.prevOf(r.W[i - 1]); let c1; try { c1 = await this.read(w, page, pre); } catch (_) { continue; } if (this.page(pid) !== page) return;
         const T = [...new Set([...c1.map((x) => this.tok(x)), t0, ...w.alts])].filter((x) => x && !/\s/.test(x)); if (!T.length || c1.some((x, k) => k < 2 && this.mathTok(x.trim()))) continue;
         if (!this.checkable(T[0]) || this.known(T[0]) || this.ignored(this.norm(T[0])) || (this.maxGap(w) > 0.3 * w.xh && this.glued(T[0]))) continue; /* v2.16.1: sozinha, a palavra foi lida certa → a divisão da linha estava errada */
         const v = await this.verdict(w, T, prev, i === 0); if (this.page(pid) !== page) return; if (!v) { dbt++; fix.push(T[0] + ' (dúvida)'); continue; }
@@ -222,12 +222,12 @@ const Spell = {
     let r; try { r = await this.lineWords(L, page); } catch (_) { return; } if (gone()) return;
     const wi = r.W.length - 1, w = r.W[wi]; if (!w || !w.items.some((o) => o.e.id === id) || !/[\p{L}\d]/u.test(w.t || '') || (this.sbar && w.items.length === 1 && Math.max(w.x2 - w.x1, w.h) < 0.35 * this.sbar.est.xh)) return this.relit(); /* v2.48: um pontinho solto na folha (toque da caneta fora) não é palavra: as sugestões de antes continuam valendo */
     if (this.inMath(w, r)) return this.hideStrip(); /* v2.45: fórmula não tem sugestão */
-    const pre = r.W.slice(Math.max(0, wi - 4), wi).map((x) => x.t).join(' '), prev = wi > 0 ? this.norm(r.W[wi - 1].t) : '';
+    const pre = r.W.slice(Math.max(0, wi - 4), wi).map((x) => x.t).join(' '), pw = r.W[wi - 1], prev = this.prevOf(pw), opp = pw && pw.bar && !this.AB[this.norm(pw.t)] ? pw.t : null; /* v2.62: depois de uma barra */
     let c1 = []; try { c1 = await this.read(w, page, pre); } catch (_) {} if (gone()) return; /* a palavra sozinha, com as anteriores de contexto (lê melhor a palavra pela metade) */
     const R = []; for (const s of [c1[0], w.t, c1[1], c1[2], w.alts[0]]) { const t = this.tok(s); if (t && !/\s/.test(t) && !R.includes(t)) R.push(t); }
     if (!R.length) return this.relit();
-    this.keepLine(page.id, L, r.c[0]); const ctx = this.ctxOf(page, L, r.W, wi), C = await this.rankCands(R, prev, w, ctx); if (gone()) return; if (!C.length) return this.hideStrip(); /* v2.23.2: sem sugestão para esta palavra: as antigas (apagadinhas) saem */
-    const est = this.est(w, R[0], this.refXh(page.id, r.W, wi)), gaps = []; for (let i = 1; i < r.W.length; i++) { const g = r.W[i].x1 - r.W[i - 1].x2; if (g > 0) gaps.push(g); } gaps.sort((a, b) => a - b);
+    this.keepLine(page.id, L, r.c[0]); const ctx = this.ctxOf(page, L, r.W, wi), C = await this.rankCands(R, prev, w, ctx, opp); if (gone()) return; if (!C.length) return this.hideStrip(); /* v2.23.2: sem sugestão para esta palavra: as antigas (apagadinhas) saem */
+    const est = this.est(w, R[0], this.refXh(page.id, r.W, wi)), gaps = []; for (let i = 1; i < r.W.length; i++) { const g = r.W[i].x1 - r.W[i - 1].x2; if (g > 0 && !r.W[i - 1].bar) gaps.push(g); } gaps.sort((a, b) => a - b);
     const mg = this.wordGap(), wg = (gaps.reduce((a, g) => a + clamp(g / est.xh, 0.6 * mg, 1.5 * mg), 2 * mg) / (gaps.length + 2)) * est.xh; /* v2.46: o espaço entre palavras dele (medido nas notas) puxado pelos vãos desta linha. Antes, com 2 vãos valia o maior */
     this.note({ t: R.join(' / '), bad: [], n: 1, sug: C.map((c) => c.w) });
     this.showStrip({ pg: page.id, C, ctx, r0: R[0], w: { ids: w.items.map((o) => o.e.id), box: { x: w.x1, y: w.y1, w: w.x2 - w.x1, h: w.h }, xh: est.xh, items: w.items }, est, st: this.styleOf(w.items), fit: this.fitOf([this.sxOf(w, R[0], est.xh), this.sxOf(w, R[0], est.xh), ...r.W.slice(Math.max(0, wi - 6), wi).map((x) => this.sxOf(x, x.t, this.est(x, x.t).xh))]), wg, x2: w.x2, top: Math.min(w.y1, est.base - est.xh) });
@@ -243,7 +243,7 @@ const Spell = {
     let d = lim + 1; for (let j = Math.max(0, n - lim); j <= m; j++) d = Math.min(d, p[j]); return d;
   },
   /* leituras R da palavra (R[0] = o que está escrito) → até 3 opções {w, k: 'add' continua | 'rep' troca | 'next' próxima palavra, s} */
-  async rankCands(R, prev, w, ctx) {
+  async rankCands(R, prev, w, ctx, opp) {
     this.buckets(); this.firsts(); const A = this.ACC, U = (this.lm && this.lm.u) || {}, best = new Map(), md = ctx != null && typeof LM !== 'undefined' && LM.on(), N = md ? this.nf : Math.min(this.nf, 60000); let t0 = performance.now();
     const ok = (x) => /^[\p{L}]+(?:-[\p{L}]+)*$/u.test(x), n0 = this.norm(R[0]);
     if (!this._vp || this._vpOf !== this.lm) { this._vpOf = this.lm; this._vp = Object.keys(U).filter((x) => x.length >= 3 && !((this.rank.get(x) ?? 1e9) < N) && (this.rank.has(x) || this.en.has(x) || U[x] >= 3) && !this.accentOf(x)); } const VP = this._vp; /* o vocabulário pode ser refeito no meio da conta */ /* palavras das suas notas fora das 60 mil comuns (termos técnicos, impessoalidade) */
@@ -256,11 +256,12 @@ const Spell = {
       if (!lim) { const I = L >= 3 ? this.byPre.get(n.slice(0, 3)) || [] : null; if (I) { for (const k of I) { if (k >= N) break; if (this.words[k].startsWith(n)) test(this.words[k]); } } else for (let k = 0; k < 20000; k++) if (this.words[k].startsWith(n)) test(this.words[k]); }
       else for (let k = 0; k < N; k++) { if ((this._f0[k] !== a0 && this._f1[k] !== a1) || this.bits(mk & ~this._ms[k]) > lim) { if ((k & 8191) === 0 && performance.now() - t0 > 6) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } continue; } test(this.words[k]); if ((k & 2047) === 0 && performance.now() - t0 > 6) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } }
       if (md && this.ledOn(ctx)) { const q = this.strip(n); for (const x of this.CONTAS) if (this.strip(x).startsWith(q)) test(x); } /* lançamento: conta que não está entre as 20 mil mais comuns (duplicatas) também entra com 2 letras */
+      if (opp) { const q = this.strip(n); for (const x of this.oppo(opp)) if (this.strip(x).startsWith(q)) test(x); } /* fungível / in… → infungível */
       for (const x of VP) { if ((A[x[0]] || x[0]) !== a0 && (A[x[1]] || x[1]) !== a1) continue; test(x); }
     }
-    const k0 = ok(n0) && this.known(n0); let out = await this.rankLM(best, n0, k0, prev, ctx, R[0]);
+    const k0 = ok(n0) && this.known(n0) && !(opp && n0.length < 4 && this.oppo(opp).some((x) => x.startsWith(n0))); /* "Divisíveis / in" é o começo de indivisíveis, não a palavra "in" */ let out = await this.rankLM(best, n0, k0, prev, ctx, R[0], opp);
     if (!out) { out = []; /* sem o modelo de português (js/lm.js): frequência + pares das notas */
-      for (const o of best.values()) { o.s += this.lmScore(o.w, prev); o.k = o.w.startsWith(n0) ? 'add' : 'rep'; if (o.k === 'rep' && k0) o.s -= 1.5; out.push(o); } /* o que está escrito já é palavra: trocar fica menos provável */
+      const OP = new Set(opp ? this.oppo(opp) : []); for (const o of best.values()) { o.s += this.lmScore(o.w, prev) + (OP.has(o.w) ? 4 : 0); o.k = o.w.startsWith(n0) ? 'add' : 'rep'; if (o.k === 'rep' && k0) o.s -= 1.5; out.push(o); } /* o que está escrito já é palavra: trocar fica menos provável */
       /* palavra já inteira → a próxima: P(próxima | esta) dos pares das suas notas (≥ 2 vezes, ≥ 5%) */
       if (k0) { const sd = this.lmScore(n0, prev); out.self = sd; for (const [x, p] of this.nextOf(n0)) out.push({ w: x, k: 'next', s: sd + Math.log(p), q: p }); } }
     out.sort((a, b) => b.s - a.s); if (w && this.handOk(R[0])) this.inkRank(out, R[0], w); this.chance(out); const cap = /^\p{Lu}/u.test(R[0]), all = R[0].length > 1 && R[0] === R[0].toUpperCase();
@@ -368,7 +369,7 @@ const Spell = {
     if (this._lmBusy) return; this._lmBusy = 1;
     try {
       await this._p; const U = new Map(), B = new Map(), K = new Map(), RX = /[\p{L}]+(?:-[\p{L}]+)*/gu;
-      const add = (t, doc) => { let prev = null; for (const w0 of String(t || '').replace(/(^|[\s(])[DC]\s?[-–—]\s?(?=\p{L}{3})/gu, '$1 ').toLowerCase().normalize('NFC').match(RX) || []) { const w = w0; if (w.length < 2 && !/[aoeàéó]/.test(w)) { prev = null; continue; } /* v2.48: a, o, e, é contam: são elas que dizem o gênero e o número da próxima */ U.set(w, (U.get(w) || 0) + 1); if (doc && w.length > 3) K.set(w, (K.get(w) || 0) + 1); if (prev) { const k = prev + ' ' + w; B.set(k, (B.get(k) || 0) + 1); } prev = w; } };
+      const add = (t, doc) => { let prev = null; for (const w0 of String(t || '').replace(/(^|[\s(])[DC]\s?[-–—]\s?(?=\p{L}{3})/gu, '$1 ').replace(/(^|[\s(])([cps])\s?\/\s?(?=\p{L}{2})/giu, (_, a, b) => a + this.AB[b.toLowerCase()] + ' ').toLowerCase().normalize('NFC').match(RX) || []) { const w = w0; if (w.length < 2 && !/[aoeàéó]/.test(w)) { prev = null; continue; } /* v2.48: a, o, e, é contam: são elas que dizem o gênero e o número da próxima */ U.set(w, (U.get(w) || 0) + 1); if (doc && w.length > 3) K.set(w, (K.get(w) || 0) + 1); if (prev) { const k = prev + ' ' + w; B.set(k, (B.get(k) || 0) + 1); } prev = w; } };
       const ids = Object.keys(Store.heads || {}); let n = 0;
       for (const id of ids) { const h = Store.heads[id]; if (!h) continue; add(h.title, 1); for (const t of h.texts || []) add(t[2], 1);
         let note = null; try { note = await DB.get('notes', id); } catch (_) {} /* só o registro da nota (com a leitura de cada página), sem carregar os traços; textos digitados vêm do h.texts */
