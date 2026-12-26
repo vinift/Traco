@@ -131,22 +131,29 @@ const Fades = {
   cssLin(f) { return `linear-gradient(${(f.a || 0) + 90}deg, ${f.c.join(', ')})`; },
   shapeGrad(ctx, e) { const b = e.kind === 'poly' || e.kind === 'path' ? elBBox(e) : rawBox(e); return this.grad(ctx, e.fade, b.x, b.y, b.w, b.h); },
   closed(e) { return e.type === 'shape' && (['rect', 'ellipse', 'triangle', 'diamond'].includes(e.kind) || (e.kind === 'poly' && !!e.closed)); },
-  /* escolher o degradê: bolinhas (tocar na escolhida edita as cores), "+" e direção. cur() = fade do item ou null; pick(fade | null) aplica.
-     len = oferece também "Contorno" (as cores correm pela linha) */
-  picker(cur, pick, { len = false, none = true, dirs = true, a = 45 } = {}) {
-    const box = el('div', { class: 'fd-pick' }), dir = () => { const f = cur(); return f ? (f.lin ? f.a || 0 : 'len') : a; };
-    const go = (id, d = dir()) => { const f = Array.isArray(id) ? { c: id } : this.get(id); if (!f) return; pick(d === 'len' ? { c: f.c.slice(), p: Math.max(10, f.p || 200), o: 0 } : this.lin(f.c, d)); draw(); };
-    const edit = async (id, isNew) => { const T = Editor.textEl, d = dir(); closePop(); if (T) Editor._rtHold = true; const r = await this.edit(id); if (T) Editor._rtHold = false; if (r === 'del') { if (isNew) delete this.all()[id]; else this.purge(id); } else go(id, d); Store.saveSettings(); };
+  /* id do degradê com estas cores (cria se não houver) */
+  ensure(c) { const h = this.idFor(c); if (h) return h; const id = this.create(); Object.assign(this.get(id), { c: c.slice(), p: 60 }); return id; },
+  /* v2.57.0 (pedido dele): aba Degradê nos mesmos cartões da Paleta: Grupo atual, Recentes, Outros grupos e Sugestões. cur() = fade do item ou null;
+     pick(fade | null) aplica. Tocar no que já está em uso abre a edição das cores. o: len = oferece "Contorno" (as cores correm pela linha);
+     dirs = direção; a = direção inicial; close = fecha ao escolher. card(título, bolinhas, classe) vem do colorPop */
+  picker(cur, pick, { len = false, dirs = true, a = 45, close = false } = {}, card) {
+    const box = el('div', { class: 'fd-pick' }), key = (c) => c.join().toLowerCase(), dir = () => { const f = cur(); return f ? (f.lin ? f.a || 0 : f.o != null && !close ? 'len' : a) : a; };
+    const go = (c, d = dir()) => { pushRecentFade(c); if (close) closePop(); pick(d === 'len' ? { c: c.slice(), p: Math.max(10, (this.get(this.idFor(c)) || {}).p || 200), o: 0 } : this.lin(c, d)); if (!close) draw(); };
+    const edit = async (id, isNew) => { const T = Editor.textEl, d = dir(); closePop(); if (T) Editor._rtHold = true; const r = await this.edit(id); if (T) Editor._rtHold = false; if (r === 'del') { if (isNew) delete this.all()[id]; else this.purge(id); } else { const c = this.get(id).c; pushRecentFade(c); pick(d === 'len' ? { c: c.slice(), p: Math.max(10, this.get(id).p || 200), o: 0 } : this.lin(c, d)); } Store.saveSettings(); };
+    const own = (c) => { const id = this.idFor(c); if (id) return edit(id); const n = this.create(); this.get(n).c = c.slice(); edit(n, true); }; /* sugestão: editar cria um seu */
+    const dot = (c, k) => { const on = key(c) === k; return el('button', { class: 'cdot cpk-fade' + (on ? ' sel' : ''), style: { background: this.css({ c }) }, title: on ? 'Mudar as cores deste degradê' : 'Degradê', 'aria-label': on ? 'Mudar as cores deste degradê' : 'Degradê ' + c.join(' '), 'aria-pressed': String(on), onclick: () => (on ? own(c) : go(c)) }); };
     const draw = () => {
-      const f = cur(), k = f ? f.c.join() : '', row = el('div', { class: 'fd-dots' });
-      if (none) row.append(el('button', { class: 'fr-c fr-none' + (f ? '' : ' on'), title: 'Sem degradê', 'aria-label': 'Sem degradê', onclick: () => { pick(null); draw(); } }));
-      let seen = false; for (const [id, x] of [...Object.entries(this.all()), ...this.READY.map((c) => [c, { c }])]) { if (!x || !x.c || x.c.length < 2) continue; const on = !seen && x.c.join() === k; if (on) seen = true; row.append(el('button', { class: 'fr-c' + (on ? ' on' : ''), style: { background: this.css(x) }, title: on ? 'Mudar as cores deste degradê' : 'Degradê', 'aria-label': on ? 'Mudar as cores deste degradê' : 'Degradê', onclick: () => { if (!on) return go(id); if (Array.isArray(id)) { const nid = this.create(); this.get(nid).c = id.slice(); return edit(nid, true); } edit(id); } /* pronto: editar cria um seu */ })); }
-      if (f && !seen) row.append(el('button', { class: 'fr-c on', style: { background: this.css(f) }, title: 'Degradê deste item' }));
-      const nw = el('button', { class: 'fr-c fd-plus', title: 'Novo degradê', 'aria-label': 'Novo degradê', html: icon('plus'), onclick: () => edit(this.create(), true) }); row.append(nw);
-      box.replaceChildren(row); if (f && dirs) box.append(UI.seg([...this.DIRS, ...(len ? [['len', 'Contorno']] : [])], dir(), (d) => { pick(d === 'len' ? { c: f.c.slice(), p: 200, o: 0 } : this.lin(f.c, d)); draw(); }));
+      const sc = box.parentNode, y = sc ? sc.scrollTop : 0, f = cur(), k = f ? key(f.c) : '', seen = new Set(), uniq = (L) => L.filter((c) => c && c.length > 1 && !seen.has(key(c)) && seen.add(key(c))), all = this.all();
+      const G = uniq((UI.colorList ? UI.colorList('pen') : []).filter((c) => this.isKey(c)).map((c) => (all[this.idOf(c)] || {}).c)), mine = new Set(seen); let gn = ''; try { gn = UI.group().name; } catch (_) { /* sem grupo */ }
+      const R = recentFades(), O = uniq(Object.values(all).map((x) => x && x.c)), S = [...this.READY, ...(typeof Groups !== 'undefined' ? Groups.C.map((x) => [x[1], x[2]]) : [])].filter((c) => !mine.has(key(c)) && !O.some((x) => key(x) === key(c)));
+      const top = el('div', { class: 'fd-top' }, el('button', { class: 'fd-b' + (f ? '' : ' on'), 'aria-pressed': String(!f), onclick: () => { if (close) closePop(); pick(null); if (!close) draw(); } }, el('i', { class: 'fr-c fr-none' }), 'Sem degradê'), el('button', { class: 'fd-b', onclick: () => edit(this.create(), true) }, iconEl('plus'), 'Novo'), f ? el('button', { class: 'fd-b', onclick: () => own(f.c) }, iconEl('pen'), 'Editar') : null);
+      box.replaceChildren(...[top, f && dirs ? UI.seg([...this.DIRS, ...(len ? [['len', 'Contorno']] : [])], dir(), (d) => { pick(d === 'len' ? { c: f.c.slice(), p: 200, o: 0 } : this.lin(f.c, d)); draw(); }) : null,
+        G.length ? card(['Grupo atual', gn], G.map((c) => dot(c, k)), 'grp') : null, R.length ? card(['Recentes'], R.map((c) => dot(c, k)), 'rec') : null,
+        f && !seen.has(k) && !R.some((c) => key(c) === k) && !S.some((c) => key(c) === k) ? card(['Deste item'], [dot(f.c, k)], '') : null, S.length ? card(['Sugestões'], S.map((c) => dot(c, k)), '') : null, O.length ? card(['Outros grupos'], O.map((c) => dot(c, k)), '') : null].filter(Boolean)); if (sc) sc.scrollTop = y;
     };
     box.addEventListener('mousedown', (ev) => ev.preventDefault()); draw(); return box;
   },
+  idFor(c) { const k = c.join().toLowerCase(), f = Object.entries(this.all()).find(([, x]) => x && x.c && x.c.join().toLowerCase() === k); return f ? f[0] : null; },
   /* aba "Degradê" da janela de cor para os itens selecionados (v2.54: antes também havia um botão próprio na barra); null = nada aqui aceita degradê */
   selOpts() {
     const E = Editor.selElements().filter((e) => Editor.fadeable(e)); if (!E.length) return null;

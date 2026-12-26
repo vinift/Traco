@@ -33,7 +33,7 @@ const Tables = {
   draw(ctx, e0) {
     const e = this.up(e0), g = tableGrid(e), I = this.info(e), R = e.rows, C = e.cols, bw = e.bw || 1, bc = e.bc || '#7c3aed', cl = I.cells, tc = e.tc || this.tone(bc, 0.18), xs = g.xs, ys = g.ys;
     const pres = (k) => k != null && !I.gone.has(k), isT = (k) => pres(k) && cl[k] && cl[k].t;
-    for (const b of I.blocks.values()) { if (!pres(b.k)) continue; const o = cl[b.k] || {}, f = o.f || (o.t ? tc : e.fill); if (f) { ctx.fillStyle = f; ctx.fillRect(xs[b.c], ys[b.r], xs[b.c2 + 1] - xs[b.c], ys[b.r2 + 1] - ys[b.r]); } }
+    for (const b of I.blocks.values()) { if (!pres(b.k)) continue; const o = cl[b.k] || {}, f = o.f || (o.t ? tc : e.fill); if (f) { const q = o.t && e.fade && e.fade.c && /^rgba\(.*,([\d.]+)\)$/.exec(f); /* v2.57: tabela em degradê → o título também, no tom claro dele */ ctx.fillStyle = q ? Fades.grad(ctx, { ...e.fade, c: e.fade.c.map((c) => this.tone(c, +q[1])) }, e.x, e.y, e.w, e.h) : f; ctx.fillRect(xs[b.c], ys[b.r], xs[b.c2 + 1] - xs[b.c], ys[b.r2 + 1] - ys[b.r]); } }
     const thin = new Path2D(), thick = new Path2D(); let nT = 0;
     for (let i = 0; i <= R; i++) for (let j = 0; j < C; j++) { const a = i > 0 ? I.own[i - 1][j] : null, b = i < R ? I.own[i][j] : null; if (a === b || (!pres(a) && !pres(b))) continue; const P = isT(a) && !isT(b) ? (nT++, thick) : thin; P.moveTo(xs[j], ys[i]); P.lineTo(xs[j + 1], ys[i]); }
     for (let j = 0; j <= C; j++) for (let i = 0; i < R; i++) { const a = j > 0 ? I.own[i][j - 1] : null, b = j < C ? I.own[i][j] : null; if (a === b || (!pres(a) && !pres(b))) continue; thin.moveTo(xs[j], ys[i]); thin.lineTo(xs[j], ys[i + 1]); }
@@ -152,6 +152,14 @@ const Tables = {
      à esquerda (uma célula de cima a baixo) e cores do título/cabeçalho. Tudo vira mesclagem + cor por célula (merges/cellFill),
      que inserir/apagar linhas e colunas já reposicionam. Sem nenhuma peça nova, a tabela sai como antes (hRow/hCol). */
   tone(c, a) { const h = String(c || '#7c3aed').replace('#', ''); const v = (i) => parseInt(h.slice(i, i + 2), 16) || 0; return `rgba(${v(0)},${v(2)},${v(4)},${a})`; },
+  /* v2.57.0: trocar a cor da tabela muda também título, rodapé e coluna de destaque (a cor deles ficava gravada pronta em cells[k].f/tc e não acompanhava).
+     Cada um mantém a força que tinha (claro continua claro) no tom da cor nova; branco fica branco. Cor escolhida à mão numa célula comum não muda. */
+  repaint(e, bc, fade) {
+    e = this.up(e); const old = hexToRgba(e.bc || '#7c3aed') || { r: 124, g: 58, b: 237 }, L = (q) => 1 - (0.299 * q.r + 0.587 * q.g + 0.114 * q.b) / 255, m = (f) => /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(f || '');
+    const tint = (f) => { const q = m(f); if (q) return this.tone(bc, +q[4]); const h = hexToRgba(f); if (!h) return f; const k = L(h); return k < 0.01 ? f : this.tone(bc, r2(clamp((k / Math.max(0.05, L(old))) * h.a, 0.1, 1))); }, mine = (f) => { const q = m(f); return !!q && +q[1] === old.r && +q[2] === old.g && +q[3] === old.b; };
+    const cells = {}; for (const [k, o] of Object.entries(e.cells || {})) cells[k] = o.f && (o.t || mine(o.f)) ? { ...o, f: tint(o.f) } : o;
+    const n = { ...e, bc, cells }; if (e.tc) n.tc = tint(e.tc); if (fade) n.fade = fade; else delete n.fade; return n;
+  },
   build(st) {
     const plain = { cols: st.cols, rows: st.rows, hRow: st.hRow, hCol: st.hCol, bw: st.bw, bc: st.bc, fill: st.fill };
     const T = st.tTitle ? 1 : 0, F = st.tFoot ? 1 : 0, Sd = st.tSide ? 1 : 0;

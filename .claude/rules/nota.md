@@ -10,7 +10,8 @@ paths:
 - **Previsão do traço** (`S.inkPredict`) fica ligada.
 - **Caixa de texto** (v2.42.0, pedido de 24/12/2026: "mudar o tamanho" e "a caixa sempre de acordo com a escrita"): canto = tamanho da letra, lado = largura, altura sempre a do texto; nunca caixa com sobra ou texto para fora. Com o dedo, 1º toque seleciona e 2º edita (para ajustar sem abrir o teclado). O botão T da seleção abre só a barra; o teclado só vem ao tocar no texto (v2.42.1).
 - **Cores e títulos por disciplina** (v2.54.0, pedido de 26/12/2026): T1, T2 e degradê são do GRUPO da pasta (a nota só foge se ele mudar nela). Padrão dele: preto no texto, T1 na cor da capa (2,8), T2 numa cor que combina (2,3), degradê entre as duas, vermelho no fim. Posso sugerir cores fora do padrão dele, mas nunca com contraste ruim na folha (mínimo 4,5).
-- **Degradê num lugar só** (v2.54.0): aba "Degradê" da janela de cor; não voltar com botão próprio na barra da seleção nem na do texto.
+- **Degradê num lugar só** (v2.54.0): aba "Degradê" da janela de cor; não voltar com botão próprio na barra da seleção nem na do texto. A aba tem os mesmos cartões da Paleta (Grupo atual, Recentes, Sugestões) e os Recentes incluem degradês, em qualquer lugar que use o seletor (v2.57.0).
+- **Cor da tabela** (v2.57.0): vale para a tabela inteira, título junto.
 - **Tabela** = formato `tv: 2` (v2.6).
 - **Alinhamento:** o antigo (`snap1`/`setGuides`) saiu de vez (v2.4). Com a caneta e com o 2º dedo, mover é sempre livre (v0.25; confirmado em 23/12/2026: a caneta não alinha). Escrita à mão não gruda em formas, só no meio da página e na célula da tabela (v1.77).
 - **Linhas retas** (v2.47.0, pedido de 25/12/2026): qualquer ângulo é permitido; os comuns (0/90, 45, 30/60) e as outras linhas (ponta, em cima, paralela, perpendicular) só têm preferência, como um alinhamento. Nunca voltar a travar em passos de 15° (`js/linesnap.js`).

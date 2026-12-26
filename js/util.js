@@ -312,11 +312,10 @@ function confirmBox(title, msg, okLabel = 'Confirmar', danger = false) {
 }
 /* ===== Popover ===== */
 function openPop(anchor, content, { onClose } = {}) {
-  closePop();
+  const r = anchor.getBoundingClientRect(); closePop(); /* v2.57: mede antes de fechar — o botão pode estar na janelinha que fecha (abria no canto da tela) */
   const back = el('div', { class: 'pop-back' });
   const pop = el('div', { class: 'pop' }, content);
   const root = $('#popRoot'); root.append(back, pop);
-  const r = anchor.getBoundingClientRect();
   if (pop.offsetHeight > innerHeight - 16) pop.classList.add('tall'); /* v2.54: mais alto que a tela → rola por dentro (antes os botões de baixo ficavam fora) */
   const pw = pop.offsetWidth, ph = pop.offsetHeight;
   let x = r.left + r.width / 2 - pw / 2, y = r.bottom + 8;

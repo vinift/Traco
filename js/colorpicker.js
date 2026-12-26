@@ -30,8 +30,11 @@ function hsvToRgb({ h, s, v }) {
 const colorHasAlpha = (c) => /^#[0-9a-f]{8}$/i.test(c || '');
 function pushRecentColor(c) {
   const S = Store.settings; const l = (S.recentColors || []).filter((x) => x.toLowerCase() !== c.toLowerCase());
-  l.unshift(c); S.recentColors = l.slice(0, 14); Store.saveSettings();
+  l.unshift(c); S.recentColors = l.slice(0, 24); Store.saveSettings();
 }
+/* v2.57: degradê usado também é recente: 'fd:#aaaaaa,#bbbbbb' na mesma lista */
+function pushRecentFade(c) { if (c && c.length > 1) pushRecentColor('fd:' + c.join()); }
+function recentFades() { return (Store.settings.recentColors || []).filter((x) => x.startsWith('fd:')).map((x) => x.slice(3).split(',')).slice(0, 16); }
 
 /* colorPop(âncora, cor atual, ao escolher, paleta, { alpha, tool }) */
 function colorPop(anchor, current, onPick, palette = PALETTE, opts = {}) {
@@ -65,11 +68,12 @@ function colorPop(anchor, current, onPick, palette = PALETTE, opts = {}) {
   /* v1.45.1: cartões que o usuário pode esconder (×), lista em S.hidePal; "Mostrar paletas escondidas" no fim */
   const hid = () => S.hidePal || [];
   const xBtn = (key) => { const b = el('button', { class: 'cpk-x', title: 'Esconder este cartão', onclick: (ev) => { ev.stopPropagation(); S.hidePal = [...new Set([...hid(), key])]; Store.saveSettings(); build(); } }); b.innerHTML = icon('x'); return b; };
+  const F0 = opts.fade && opts.fade.cur(), curF = F0 ? F0.c.join().toLowerCase() : '', fdot = (c) => el('button', { class: 'cdot cpk-fade' + (c.join().toLowerCase() === curF ? ' sel' : ''), style: { background: Fades.css({ c }) }, title: 'Degradê', 'aria-label': 'Degradê ' + c.join(' '), onclick: () => { const o = opts.fade.o || {}; pushRecentFade(c); closePop(); opts.fade.pick(Fades.lin(c, F0 && F0.lin ? F0.a || 0 : o.a ?? 45)); } });
   const card = (title, cols, extra, cls = '', key) => {
-    const g = el('div', { class: 'cpk-sw' }); for (const c of cols) g.append(el('button', { class: 'cdot' + (c.toLowerCase() === cur ? ' sel' : ''), style: { background: c }, title: c, onclick: () => pick(c) }));
+    const g = el('div', { class: 'cpk-sw' }); for (const c of cols) g.append(c.startsWith && c.startsWith('fd:') ? fdot(c.slice(3).split(',')) : el('button', { class: 'cdot' + (c.toLowerCase() === cur && !curF ? ' sel' : ''), style: { background: c }, title: c, onclick: () => pick(c) }));
     return el('div', { class: 'cpk-card ' + cls }, el('div', { class: 'cpk-pal' }, title, el('span', { class: 'cpk-acts' }, extra || null, key ? xBtn(key) : null)), g);
   };
-  const rec = (S.recentColors || []).slice(0, 16);
+  const rec = (S.recentColors || []).filter((c) => opts.fade || !c.startsWith('fd:')).slice(0, 16); /* degradê só onde dá para usar */
   const recCard = () => rec.length && !hid().includes('Recentes') ? card(el('span', { class: 'lbl-sm' }, 'Recentes'), rec, null, 'rec', 'Recentes') : null;
   const recOut = el('div', { class: 'cpk-recout' }); root.append(recOut);
 
@@ -85,7 +89,7 @@ function colorPop(anchor, current, onPick, palette = PALETTE, opts = {}) {
     cv.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch' || e.pressure) go(e); });
   };
   function build() {
-    body.innerHTML = ''; draw = () => {}; if (tab === 'fade') { recOut.innerHTML = ''; body.append(Fades.picker(opts.fade.cur, opts.fade.pick, opts.fade.o || {})); return; }
+    body.innerHTML = ''; draw = () => {}; if (tab === 'fade') { recOut.innerHTML = ''; body.append(Fades.picker(opts.fade.cur, opts.fade.pick, opts.fade.o || {}, ([t, g], dots, cls) => el('div', { class: 'cpk-card ' + cls }, el('div', { class: 'cpk-pal' }, el('span', { class: 'lbl-sm' }, t, g ? el('b', {}, ' · ' + g) : null)), el('div', { class: 'cpk-sw' }, ...dots)))); return; }
     recOut.innerHTML = ''; if (tab !== 'pal') { const r = recCard(); if (r) recOut.append(r); }
     if (tab === 'pal') {
       const gc = typeof UI !== 'undefined' && UI.groupColors ? UI.groupColors() : []; /* v0.28: cores do grupo atual primeiro */

@@ -1152,8 +1152,9 @@ const Editor = {
     if (!this.sel) return; const page = this.pageById(this.sel.pageId); let o = 0, n = 0; const p = (f && f.p) || 200, cyc = f ? p * f.c.length : 1;
     for (const e of this.selElements()) {
       if (!this.fadeable(e)) continue; const m = { ...e }; n++; if (!f) { delete m.fade; this.recReplace(page, e, m); continue; }
-      const box = e.type === 'text' || e.type === 'table', across = box || (Fades.closed(e) && (f.lin || f.o == null));
-      if (e.type !== 'table') m.color = f.c[0];
+      if (e.type === 'table') { this.recReplace(page, e, Tables.repaint(e, f.c[0], Fades.lin(f.c, f.lin ? f.a || 0 : 45))); continue; } /* v2.57: título junto */
+      const box = e.type === 'text', across = box || (Fades.closed(e) && (f.lin || f.o == null));
+      m.color = f.c[0];
       if (e.type === 'text' && m.spans) { m.spans = m.spans.map((s) => { const q = { ...s }; delete q.c; return q; }); if (!m.spans.some((s) => Object.keys(s).length > 1)) delete m.spans; }
       if (across) m.fade = Fades.lin(f.c, f.lin ? f.a || 0 : e.type === 'text' ? 0 : 45); else { m.fade = { c: f.c.slice(), p, o: Math.round(o * 10) / 10 }; o = (o + (e.type === 'shape' ? Fades.shapeLen(e) : Fades.len(e.pts))) % cyc; }
       this.recReplace(page, e, m);
@@ -1164,7 +1165,7 @@ const Editor = {
      alpha e mantém a transparência que a tinta já tinha */
   recolorSel(color, alpha) {
     const page = this.pageById(this.sel.pageId);
-    for (const e of this.selElements()) if (e.type === 'table' && !e.lock) { const { fade, ...r } = Tables.up(e); this.recReplace(page, e, { ...r, bc: color }); } /* v2.48.1: na tabela, a cor das linhas (o título sem cor própria acompanha) */
+    for (const e of this.selElements()) if (e.type === 'table' && !e.lock) this.recReplace(page, e, Tables.repaint(e, color)); /* v2.48.1: na tabela, a cor das linhas (o título sem cor própria acompanha) */
     else if (!e.lock && ['stroke', 'shape', 'text'].includes(e.type) && !e.sticky) { /* v1.7: post-it muda pela cor do papel */ const { fade, ...r } = e; this.recReplace(page, e, e.bucket ? { ...r, color: color.slice(0, 7), fill: color.slice(0, 7), fillA: alpha ?? r.fillA } : { ...r, color }); } /* v2.26.1: área da lata de tinta troca o preenchimento */ /* v0.38: cor nova tira o degradê */
     this.opCommit();
   },

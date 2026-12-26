@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.57.0
+
+- **Cor da tabela muda a tabela inteira:** a linha de título, o rodapé e a coluna de destaque agora acompanham, também com degradê. O que era claro continua claro, no tom da cor nova.
+- **Aba Degradê em cartões**, como na Paleta: Grupo atual, Recentes, Sugestões e Outros grupos. Em cima ficam Sem degradê, Novo e Editar.
+- **Recentes guarda também os degradês** que você usou, na Paleta, no Espectro e na Roda.
+- **Vale para o seletor inteiro:** formas, traços, tabelas, textos, molduras e o "+" de cores da caneta, das formas e do texto. Onde não cabe degradê (pasta, post-it, preenchimento), ele não aparece.
+
 ## Novidades da v2.56.0
 
 - **Espelhar na barra de seleção:** vira a forma de um lado para o outro ou de cima para baixo, sem sair do lugar. A janelinha fica aberta em cima da barra para você virar dos dois jeitos em seguida.
