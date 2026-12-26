@@ -27,8 +27,8 @@ const PdfOpen = {
   },
   /* página "Abrir PDF": escolher o caminho */
   async open(file) {
-    if (!/pdf/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast('Por enquanto o Traço abre só PDF', 2600);
-    const title0 = file.name.replace(/\.pdf$/i, '');
+    const img = ImgPage.isImg(file); /* v2.55: imagem recebida segue o mesmo caminho */ if (!img && !/pdf/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast('O Traço abre PDF e imagem', 2600);
+    const title0 = img ? ImgPage.title(file) : file.name.replace(/\.pdf$/i, '');
     let mode = 'new', folder = Library.folder || null, target = null, q = '';
     const box = el('div', { class: 'po' });
     const render = () => {
@@ -53,14 +53,14 @@ const PdfOpen = {
           for (const h of heads) { const fname = h.folderId ? (Store.folders.find((f) => f.id === h.folderId) || {}).name : ''; const b = el('button', { class: 'po-row' + (target === h.id ? ' on' : '') }, iconEl('file'), el('span', {}, h.title || 'Sem título'), el('small', {}, (fname ? fname + ' · ' : '') + (h.pages || 0) + ' pág.')); b.onclick = () => { target = h.id; [...list.children].forEach((x) => x.classList.toggle('on', x === b)); }; list.append(b); }
           if (!heads.length) list.append(el('p', { class: 'lbl-sm' }, 'Nenhuma nota encontrada.'));
         };
-        fill(); box.append(s, list, el('p', { class: 'lbl-sm' }, 'As páginas do PDF entram no fim da nota escolhida (dá para desfazer).'));
+        fill(); box.append(s, list, el('p', { class: 'lbl-sm' }, (img ? 'A imagem entra' : 'As páginas do PDF entram') + ' no fim da nota escolhida (dá para desfazer).'));
       }
     };
     render();
-    const ok = await openModal({ title: 'Abrir PDF no Traço', body: box, wide: true, buttons: [{ label: 'Cancelar', value: false }, { label: 'Abrir', cls: 'primary', action: () => { if (mode === 'add' && !target) { toast('Escolha a nota', 1500); return false; } return true; } }] });
+    const ok = await openModal({ title: img ? 'Abrir imagem no Traço' : 'Abrir PDF no Traço', body: box, wide: true, buttons: [{ label: 'Cancelar', value: false }, { label: 'Abrir', cls: 'primary', action: () => { if (mode === 'add' && !target) { toast('Escolha a nota', 1500); return false; } return true; } }] });
     if (!ok) return;
     try {
-      const pages = await importPdfUI(file); if (!pages) return; /* v2.7.0 */
+      const pages = img ? await ImgPage.pages([file]) : await importPdfUI(file); if (!pages) return; /* v2.7.0 */
       if (mode === 'new') {
         const note = newNote({ title: (box._name ?? title0).trim() || title0, folderId: folder, mode: 'pages', template: { ...Store.settings.template, type: 'blank' } });
         note.pages = pages; await Store.putNote(note);
@@ -71,6 +71,6 @@ const PdfOpen = {
         else { const n = await Store.getNote(target); if (!n) throw new Error('nota não encontrada'); first = n.pages.length; n.pages.push(...pages); n.updated = Date.now(); await Store.putNote(n); await App.openNote(target); }
         setTimeout(() => Editor.goToPage(first), 120);
       }
-    } catch (e) { console.error(e); toast('Erro ao abrir o PDF: ' + e.message, 5000); }
+    } catch (e) { console.error(e); toast('Erro ao abrir o arquivo: ' + e.message, 5000); }
   },
 };

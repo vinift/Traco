@@ -210,6 +210,7 @@ const Library = {
       ...(f ? [{ label: 'Nova pasta principal', icon: 'folder', run: () => this.newFolder(null) }] : []),
       '-',
       { label: 'Importar PDF', icon: 'file', run: () => this.importPdf() },
+      { label: 'Importar imagem', icon: 'imgPage', run: () => ImgPage.pick(this.folder) }, /* v2.55 */
       { label: 'Caderno de erros (questões do TEC)', icon: 'layers', run: () => Tec.bankCreate() }, /* v1.26; v1.27: caderno de erros */
       { label: 'Restaurar cópia do Traço (.json)', icon: 'download', run: () => importAll() },
     ]);

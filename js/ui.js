@@ -344,7 +344,7 @@ const PageManager = {
     filt.value = this.filter; filt.onchange = () => { this.filter = filt.value; this.render(); };
     const head = el('div', { class: 'pm-head' }, iconEl('pages'), filt, el('span', { class: 'sp' }),
       B('grid', 'Modelo de página', () => { this.close(); templateModal(); }),
-      B('file', 'Inserir PDF no fim', () => this.insertPdf()),
+      B('file', 'Inserir PDF no fim', () => this.insertPdf()), B('imgPage', 'Inserir imagem como página no fim', async () => { if (await ImgPage.insert()) this.render(); }),
       B('plus', 'Nova página no fim', () => { const L = n.pages[n.pages.length - 1]; Editor.recPages(() => n.pages.push(newPage(L.pdf ? 794 : L.w, L.pdf ? 1123 : L.h))); this.render(); }),
       B('checkSq', this.selecting ? 'Sair da seleção' : 'Selecionar páginas', () => { this.selecting = !this.selecting; this.selected.clear(); this.render(); }, this.selecting ? 'soft-on' : ''),
       B('x', 'Fechar', () => this.close()));

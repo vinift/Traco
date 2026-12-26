@@ -106,7 +106,7 @@ const Shelf = {
   count(id) { if (!this._ct) { const m = (this._ct = new Map()), up = new Map(Store.folders.map((f) => [f.id, f.parentId])); for (const h of Object.values(Store.heads)) for (let k = h.folderId, g = 0; k && up.has(k) && g++ < 50; k = up.get(k)) m.set(k, (m.get(k) || 0) + 1); queueMicrotask(() => (this._ct = null)); } return this._ct.get(id) || 0; },
   folder(f) { const k = Library.children(f.id).length, n = this.count(f.id), b = this.tile(this.fth(f.color), f.name, [[k ? (k === 1 ? '1 pasta' : k + ' pastas') : '', n ? (n === 1 ? '1 nota' : n + ' notas') : k ? '' : 'vazia'].filter(Boolean).join(', ')]); this.hold(b, 'f:' + f.id, () => this.open(f.id)); return b; },
   note(h, o) {
-    const Q = h.qb, inS = o.c && o.c.subject, pg = h.mode === 'infinite' ? 'Tela infinita' : h.hasPdf ? `PDF, ${h.pages} pág.` : h.pages === 1 ? '1 página' : `${h.pages} páginas`;
+    const Q = h.qb, inS = o.c && o.c.subject, pg = h.mode === 'infinite' ? 'Tela infinita' : h.img ? (h.pages === 1 ? 'Imagem' : `Imagem, ${h.pages} pág.`) : h.hasPdf ? `PDF, ${h.pages} pág.` : h.pages === 1 ? '1 página' : `${h.pages} páginas`;
     const info = Q ? (Q.bank ? `${Q.n} para refazer` : Q.n ? `${Q.n} questões` : 'vazio') : o.bm ? `${h.bm} marcador${h.bm > 1 ? 'es' : ''}` : pg;
     const b = this.tile(this.nth(h), Q && !Q.bank && inS && /^Questões — /.test(h.title) ? 'Questões' : h.title, [o.where ? Store.folderChain(h.folderId).map((f) => f.name).join(' › ') || 'Sem pasta' : null, info]);
     if (o.hit) b.append(el('span', { class: 'shf-hit' }, el('b', {}, 'Pág. ' + (o.hit[0] + 1) + ': '), snippet(o.hit[2], o.q)));

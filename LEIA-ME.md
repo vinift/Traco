@@ -154,6 +154,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.55.0
+
+- **Imagem como nota, igual aos PDFs:** em Pastas › Novo › "Importar imagem". A imagem vira a página, e você escreve, dá zoom, exporta e faz backup como num PDF. Aceita JPG, PNG, WebP e outros.
+- **Várias de uma vez:** o app pergunta se quer juntar numa nota só, uma página para cada, ou fazer uma nota para cada.
+- **Print comprido:** é dividido em páginas, sem cortar linha de texto no meio.
+- **Dentro de uma nota:** em Páginas › ⋮ › "Inserir imagem como página", para colocar no fim. "Inserir imagem" na barra continua como antes, solta na folha.
+- Foto HEIC não abre: salve ou envie como JPG.
+
 ## Novidades da v2.54.1
 
 - **Barras do Hoje:** o que está com ✓ conta inteiro. Antes a barra podia mostrar 74/75 min com o dia cumprido.

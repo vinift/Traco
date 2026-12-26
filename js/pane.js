@@ -80,6 +80,7 @@ const NavPane = {
     menu(a, [
       { label: 'Ver em tela cheia e mudar a ordem', icon: 'pages', run: () => { close(); PageManager.open(); } },
       { label: 'Inserir PDF no fim', icon: 'file', run: async () => { await PageManager.insertPdf(); Editor.afterPagesChanged(); this.render(); } },
+      { label: 'Inserir imagem como página', icon: 'imgPage', run: async () => { if (await ImgPage.insert()) { Editor.afterPagesChanged(); this.render(); } } },
       { label: 'Modelo da página', icon: 'pageTpl', run: () => { close(); templateModal(); } },
     ].filter(Boolean));
   },
