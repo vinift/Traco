@@ -2,21 +2,16 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.61.1 publicada em 26/12/2026, com APK novo** (relatório de 26/12 13h43, "Rolagem travando bastante": `InkLayer.kt` `OV_WHOLE`/`IDLE_MS` e `NatInk.sprites` por área). Se ainda travar: medir pela ponte (`docs/ponte.md`).
-- **v2.61.0 publicada em 26/12/2026** (juntar o conteúdo nas folhas, `js/reflow.js`; quem muda as notas é ele, no app). Quebra ou espaço errado → `Reflow.run` (`brk`, `gap`, `force`).
-- **v2.60.2 publicada em 26/12/2026** (folha Extra 4480 × 6300 em `Sheet.P`).
-- **v2.60.1 publicada em 26/12/2026** (tamanho da forma fechada pelo centro, `Editor.heldScale`), **depois da v2.60.0** (curvas fluidas ao segurar, `openShape`/`fitSpline` no geom.js; barra da tabela no tamanho das outras). Curva errada → `straightPart`, `tight`/`loose` em `fitSmooth`, `S.curveFluid`.
-- **v2.59.0 publicada em 26/12/2026, com as v2.57.0, v2.57.1 e v2.58.0** (tamanho da folha, `js/sheet.js`, e ferramenta para as notas que já existem: quem executa é ele; linhas de escrita na célula, `Editor.cellLines`/`cellNewLine`; barras da tabela com nome, `UI.namedBar`; tabela cresce com a sugestão, `Editor.tableWord`; cor da tabela com título, `Tables.repaint`; aba Degradê em cartões, `Fades.picker`; degradês nos Recentes). `main` = **v2.61.1**. APK mais novo **1.0.54** (v2.61.1, rolagem em folha grande; o 1.0.53 trouxe o compartilhar imagens).
-- **Feito em 25/12 e ainda não visto no tablet daqui** (sem reclamação dele = resolvido). Se ele relatar algo, comece por:
-  - Sugestões pelo modelo (v2.48): lentas ou erradas → painel "última conta: N ms" e `docs/nativo.md`, "Modelo das sugestões".
-  - Palavra apagadinha na folha (v2.49, `js/ghost.js`): erra demais ou aparece pouco → `SURE` e `Spell.chance` (medidos com frases públicas, não com a letra dele).
-  - Divisão cartões/erros/releitura (v2.50, `js/revday.js`): uma parte grande demais → `W`, `MIN`, `LMAX` (escolha nossa).
-  - Releitura (v2.52, `js/reread.js`): tema, trecho ou tempo errado → `Reread.title`, `Cards.locate`, `S.rrWpm`; demora para abrir → `Reread.gather`. Só foi testada com cadernos e cartões inventados.
-  - Revisão contando em matéria errada (v2.52.1) → `StudyTimer.review`.
-  - Hoje (v2.53): bloco com seta ou ✓ errado → `Today.convs`/`convAct`/`acts`; divisão refeita → `RevDay.make`/`keepRead`.
-  - v2.54: cores/títulos errados → `Groups` (`js/groups.js`); arrastar na mesa travando ou solto no lugar errado → `Mesa.drag`; barras do Hoje → `Today.barUpd`/`barTx`.
-  - v2.55: imagem como nota (`js/imgpage.js`) feia, lenta ou cortada → `MAXPX`, `LOSSLESS`, `cuts`. Compartilhar da galeria (v2.55.1, APK novo) → `Inbox.kt`, `Native.inbox`; HEIC → `Inbox.toJpeg`.
-  - v2.56: Espelhar errado em algum item → `mirrorEl` (geom.js), `Editor.mirrorSel`.
+- **Nada pendente de publicação.** `main` = **v2.61.1** (26/12/2026). APK mais novo **1.0.54** (rolagem em folha grande); ele precisa instalar as duas partes.
+- **Esperando retorno dele:** rolagem na nota de Contabilidade (folha Extra) com o 1.0.54. O `InkLayer.kt` novo compilou, mas não rodou em aparelho. Se ainda travar: relatório novo e comparar com o de 26/12 13h43 (`gfx` 500–630 MB, tarefa de 377 ms); depois `OV_WHOLE`/`IDLE_MS`, `NatInk.sprites` e a ponte (`docs/ponte.md`).
+- **Notas das matérias para a folha Extra** (4480 × 6300): quem muda é ele, em Folha e modelo ou em Mais da pasta; Contabilidade já foi.
+- **Feito em 25 e 26/12, não visto no tablet daqui** (sem reclamação dele = resolvido). Se relatar algo, comece por:
+  - v2.61 juntar folhas: quebra ou espaço ruim → `Reflow.run` (`brk`, `gap`, `force`). v2.59 tamanho da folha/zoom ao abrir → `Sheet`, `Editor.homeZ`.
+  - v2.60 formas ao segurar: curva ou canto errado → `straightPart`, `fitSmooth` (`tight`/`loose`), `S.curveFluid`; tamanho → `Editor.heldScale`.
+  - v2.57–2.58 tabela: `Tables.repaint` (cor), `Editor.tableWord` (sugestão), `cellLines`/`cellNewLine` (escritas), `UI.namedBar` (barra); degradê → `Fades.picker`.
+  - v2.54–2.56: `Groups` (cores/títulos), `Mesa.drag`, `Today.barUpd`; `js/imgpage.js` (`MAXPX`, `cuts`), `Inbox.kt` (compartilhar); `mirrorEl`.
+  - v2.50–2.53 estudo: `js/revday.js` (`W`, `MIN`, `LMAX`), `Reread.title`/`gather`, `StudyTimer.review`, `Today.convs`/`acts`.
+  - v2.48–2.49 sugestões: painel "última conta: N ms" e `docs/nativo.md`; apagadinha → `SURE`, `Spell.chance`.
 - **3º período:** ele criou as 5 pastas em Direito. Os 5 subgrupos são criados por ELE em ⋮ › Cores e títulos › "Criar 5 subgrupos" (daqui não dá para gravar no tablet); lá mesmo ele tira os 6 grupos do 2º período.
 - **Plano dele:** o ciclo 3 Foco + 1 Recuperação começa sozinho quando acabar o período de férias do app. Ele ficou de ajustar à mão a revisão das semanas de Foco (hoje só no fim de semana) e, se precisar, o fim das férias.
 - **Lembretes:** a limpeza de PDFs e imagens sem uso (v2.41.0) quem executa é ele. Se o app travar depois de parado, olhar `tar` no relatório.

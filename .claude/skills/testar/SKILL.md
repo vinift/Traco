@@ -19,6 +19,7 @@ const K = require('/home/user/Traco/.claude/skills/testar/kit.js');
   await t.note('teste', { pages: 2 });             // nota nova, já aberta no editor
   await t.tool('pen');
   await t.pen([[500, 400], [600, 430]]);           // traço (2 pontos viram 12); espera 600 ms (palma) no fim
+  // t.pen(pontos, { hold: 850, then: [[x, y]] }) = segura parada no fim (vira forma) e segue arrastando
   await t.tap(1150, 30);                           // toque de dedo
   await t.drag(400, 650, 400, 150);                // arrasto de dedo (opções: pre = segura ANTES de arrastar, steps, hold = segura no fim, beforeUp, after)
   await t.pinch(640, 400, 200, 400);               // pinça

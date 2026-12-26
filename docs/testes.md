@@ -24,3 +24,15 @@
 - Fazer o tempo passar: `StudyTimer.boundary(agora)` e empurrar uma sessão pronta em `log.sessions` (cartões levam `v: 1, c: 1`). `log.rvFrom` tem de ser antigo, senão a revisão conta toda como cartões.
 - O Relatório e a tela de revisão têm cópias vizinhas no DOM: use `Report.E.ritmo`, não `querySelector`.
 - Sugestões sem o tablet: `docs/nativo.md`, "Medir de novo". Sem as notas dele, servem frases públicas de prova (conjuntos `eduagarcia/oab_exams` e `eduagarcia/enem_challenge`, no Hugging Face).
+
+## Testar com cópias das notas dele (layout, folhas, formas, tabela)
+
+- No Drive (só leitura, nunca commitar): `title contains '.traco' and mimeType = 'application/gzip'`; até 10 MB o conector baixa. `gzip -dc` → JSON da nota inteira; no kit: `Store.putNote(JSON.parse(...))` e `App.openNote(id)`. As imagens não vêm: aparecem cinza (para medir peso, ponha uma de mentira com `DB.put('blobs', blob, id)`).
+- **Mexeu em folha ou em `Reflow`:** confira em 5 ou 6 notas: mesmos itens antes e depois, `dy` múltiplo da grade, nada passando da folha, e a volta (`Reflow.note(id, 0, 0, { undo: true })`) idêntica.
+- **Mexeu no reconhecimento de formas:** `geom.js` roda no node (`vm`, com `clamp`, `Path2D` e `document` de mentira). Compare a versão antiga (`git show`) com a nova nos traços longos das notas: `polyErr(resampleInk(P, z, 90), pathSamples(forma))`; v2.60.0: mediana 1,0 px, 90% 1,6, máximo 4,0 com z = 3.
+
+## Android simulado no navegador (custo da escrita nativa, sem tablet)
+
+- Antes de abrir a nota: `devicePixelRatio` = 2.75, `window.TracoNative` = `Proxy` que responde a tudo (`pgInkReady: () => true`, `pgStat: () => '{}'`), `Native.info = { pgInk: 1, page2: 1 }` e `NatPage.port = { postMessage(b) {…} }` contando as mensagens (tipo no byte 12: 10 página inteira, 11 acréscimo, 20 figurinha). Confira `Editor.natInkOn()`.
+- Meça com `cpu: 4`, pinças e arrastos do kit, tempos entre quadros e `longtask`. O `InkLayer.kt` em si não roda aqui: só compila (`cd android && /opt/gradle-8.11.1/bin/gradle -q compileReleaseKotlin`) e o resto é conta.
+- No kit, `t.pen(P, { hold: 850, then: [[x, y]…] })` segura a caneta (vira forma) e continua arrastando.
