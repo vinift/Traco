@@ -104,7 +104,7 @@ const Today = {
     if (!its) { if (pend) rv.extra.push('err'); if (fc) rv.extra.push('fc'); } else if (!rec && vOpen && (fc || (gv && any))) rv.extra.push('fc');
     if (rv.its.length || rv.extra.length) show.push(rv);
     let left = 0; for (const o of L) if (!o.def && !o.end) left += Math.max(0, o.goal - o.done);
-    const bars = [...rows, { key: 'rev', color: RW_SUBJ.color, its: rv.its }].map((r) => ({ key: r.key, name: r.name || 'Revisar', color: r.color, goal: r.its.reduce((n, o) => n + o.goal, 0), done: r.its.reduce((n, o) => n + Math.min(o.done, o.goal), 0) })).filter((b) => b.goal > 0);
+    const bars = [...rows, { key: 'rev', color: RW_SUBJ.color, its: rv.its }].map((r) => ({ key: r.key, name: r.name || 'Revisar', color: r.color, goal: r.its.reduce((n, o) => n + o.goal, 0), done: r.its.reduce((n, o) => n + (o.hit || o.end || (o.k === 'r' && rec && rec.he > 1) ? o.goal : Math.min(o.done, o.goal)), 0) })) /* v2.54.1: com ✓ conta inteiro (a meta aceita 30 s a menos; a barra dizia 74/75) */.filter((b) => b.goal > 0);
     const M = { its, rows: show, away, left, bars, pend, fc, rec }; M.cv = []; try { M.cv = this.convs(M, L); } catch (e) { logError(e, 'tempo convertido'); } return M;
   },
   /* v2.53: tempo encerrado que virou outra coisa (questões → revisão geral, erros ou estudo): M.cv = [{cmp: matéria de origem, ck: tipo de origem, k: destino, min, rest: ms que faltam}].

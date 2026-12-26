@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.54.1
+
+- **Barras do Hoje:** o que está com ✓ conta inteiro. Antes a barra podia mostrar 74/75 min com o dia cumprido.
+
 ## Novidades da v2.54.0
 
 - **Cores e títulos:** cada disciplina agora guarda as suas cores, o Título 1, o Título 2 e o degradê num lugar só. Defina uma vez e todas as notas dela já abrem prontas, com T1 e T2 entrando no sumário. Abre pelo botão do grupo na nota, pelo ⋮ das Pastas ou pelas Configurações.
