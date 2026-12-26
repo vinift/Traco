@@ -2,9 +2,9 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.60.2 pronta no branch, esperando ele autorizar** (folha Extra 4480 × 6300 em `Sheet.P`).
+- **v2.60.2 publicada em 26/12/2026** (folha Extra 4480 × 6300 em `Sheet.P`).
 - **v2.60.1 publicada em 26/12/2026** (tamanho da forma fechada pelo centro, `Editor.heldScale`), **depois da v2.60.0** (curvas fluidas ao segurar, `openShape`/`fitSpline` no geom.js; barra da tabela no tamanho das outras). Curva errada → `straightPart`, `tight`/`loose` em `fitSmooth`, `S.curveFluid`.
-- **v2.59.0 publicada em 26/12/2026, com as v2.57.0, v2.57.1 e v2.58.0** (tamanho da folha, `js/sheet.js`, e ferramenta para as notas que já existem: quem executa é ele; linhas de escrita na célula, `Editor.cellLines`/`cellNewLine`; barras da tabela com nome, `UI.namedBar`; tabela cresce com a sugestão, `Editor.tableWord`; cor da tabela com título, `Tables.repaint`; aba Degradê em cartões, `Fades.picker`; degradês nos Recentes). `main` = **v2.60.1**. APK mais novo **1.0.53** (v2.55.1, compartilhar imagens); até 25/12 ele tinha o 1.0.52, que segue funcionando sem o compartilhar.
+- **v2.59.0 publicada em 26/12/2026, com as v2.57.0, v2.57.1 e v2.58.0** (tamanho da folha, `js/sheet.js`, e ferramenta para as notas que já existem: quem executa é ele; linhas de escrita na célula, `Editor.cellLines`/`cellNewLine`; barras da tabela com nome, `UI.namedBar`; tabela cresce com a sugestão, `Editor.tableWord`; cor da tabela com título, `Tables.repaint`; aba Degradê em cartões, `Fades.picker`; degradês nos Recentes). `main` = **v2.60.2**. APK mais novo **1.0.53** (v2.55.1, compartilhar imagens); até 25/12 ele tinha o 1.0.52, que segue funcionando sem o compartilhar.
 - **Feito em 25/12 e ainda não visto no tablet daqui** (sem reclamação dele = resolvido). Se ele relatar algo, comece por:
   - Sugestões pelo modelo (v2.48): lentas ou erradas → painel "última conta: N ms" e `docs/nativo.md`, "Modelo das sugestões".
   - Palavra apagadinha na folha (v2.49, `js/ghost.js`): erra demais ou aparece pouco → `SURE` e `Spell.chance` (medidos com frases públicas, não com a letra dele).
