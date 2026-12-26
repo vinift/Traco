@@ -330,8 +330,7 @@ Object.assign(Editor, {
     t.b = B('<b>B</b>', 'Negrito', () => this.textCmd('bold')); t.i = B('<i style="font-family:Georgia,serif">I</i>', 'Itálico', () => this.textCmd('italic')); t.u = B('<u>U</u>', 'Sublinhado', () => this.textCmd('underline')); t.s = B('<s>S</s>', 'Tachado', () => this.textCmd('strikeThrough'));
     sep();
     const hold = (fn) => { this._rtHold = true; fn(() => { this._rtHold = false; setTimeout(() => this.restoreTextSel(), 0); }); };
-    t.c = B('<span class="tb-a">A<i></i></span>', 'Cor do texto', (b) => hold((done) => { colorPop(b, '#111827', (c) => { this._rtHold = false; this.restoreTextSel(); this.textCmd('foreColor', c); }); openPop._close = done; }));
-    if (!sticky) B(icon('fade'), 'Degradê', (b) => this.txPop(b, el('div', { class: 'sw-pop fd-pop' }, el('div', { class: 'sw-head' }, el('span', {}, 'Degradê')), Fades.picker(() => (this.textEl && this.textCtx.el.fade) || null, (f) => this.txFade(f), { a: 0 }))));
+    t.c = B('<span class="tb-a">A<i></i></span>', 'Cor do texto', (b) => hold((done) => { colorPop(b, '#111827', (c) => { this._rtHold = false; this.restoreTextSel(); this.textCmd('foreColor', c); }, PALETTE, sticky ? {} : { fade: { cur: () => (this.textEl && this.textCtx.el.fade) || null, pick: (f) => this.txFade(f), o: { a: 0 } } }); openPop._close = done; }));
     t.hl = B(tbIcon('hl'), 'Realce (marca-texto)', (b) => { const box = el('div', { class: 'hl-pop' }), go = (c) => { closePop(); this.textCmd('hiliteColor', c); }; for (const c of HL_PALETTE) box.append(el('button', { class: 'cdot', title: 'Realce', style: { background: c }, onclick: () => go(c) })); box.append(el('button', { class: 'btn', onclick: () => go('transparent') }, 'Sem realce')); this.txPop(b, box); });
     sep();
     if (!sticky) t.al = B(tbIcon('alignL'), 'Alinhamento e entrelinha', (b) => this.txPop(b, this.paraPop()));

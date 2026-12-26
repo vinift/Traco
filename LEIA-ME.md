@@ -154,6 +154,18 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.54.0
+
+- **Cores e títulos:** cada disciplina agora guarda as suas cores, o Título 1, o Título 2 e o degradê num lugar só. Defina uma vez e todas as notas dela já abrem prontas, com T1 e T2 entrando no sumário. Abre pelo botão do grupo na nota, pelo ⋮ das Pastas ou pelas Configurações.
+- **Pastas novas com um toque:** a tela mostra as pastas que ainda não têm cores, sugere uma combinação diferente para cada uma e cria os subgrupos de uma vez. A capa da pasta fica na cor do Título 1.
+- **12 combinações que dão para ler:** todas medidas na folha branca, inclusive o meio do degradê. Dá para trocar qualquer cor e espessura; se ficar clara demais, a tela avisa e escurece.
+- **Trocou a capa da pasta?** Os títulos e o degradê acompanham. Os títulos já escritos continuam no sumário.
+- **Grupos antigos:** a tela marca os do período passado para você tirar de uma vez. As notas não mudam, só a barra de cores delas passa a ser a do grupo de cima. Tudo tem Desfazer.
+- **Menu dos grupos consertado:** com muitos grupos ele passava da tela e os botões de baixo não apareciam. Agora a lista rola e os botões ficam sempre à vista. Vale para todos os menus compridos.
+- **Pastas na sua ordem:** ⋮ › "Arrumar a mesa à mão". Arraste as pastas grandes para o lugar e a coluna que quiser, escolha 1, 2 ou 3 colunas e qual é a mais larga. As de dentro também mudam de ordem. Ordenar por nome ou data continua lá e não apaga a sua arrumação.
+- **Hoje:** o tempo aparece dentro das barras coloridas, como "10/40 min".
+- **Degradê num lugar só:** nas formas, traços, tabelas e textos ele virou uma aba da janela de cor. O botão separado saiu.
+
 ## Novidades da v2.53.0
 
 - **Hoje: dá para ver o que virou revisão.** Quando as questões acabam e você manda o resto para outra coisa, aparece ao lado delas um bloco com uma setinha, o ícone do destino (revisão, estudo ou erros) e os minutos. Ele vai enchendo enquanto você faz e fica verde com ✓ quando conclui. Tocar nele leva ao que falta; concluído, abre o "Desfazer".

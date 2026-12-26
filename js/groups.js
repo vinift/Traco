@@ -108,7 +108,7 @@ const Groups = {
     if (f && f.groupId) { this.v = 'g'; this.id = f.groupId; } else if (g && !f) { this.v = 'g'; this.id = g; } else if (this.L.length) this.v = 'new'; else { this.v = 'g'; this.id = (this.get(this.id) || this.G()[0]).id; }
     this.nav = el('nav', { class: 'gc-nav np-sc', 'aria-label': 'Grupos' }); this.main = el('section', { class: 'gc-main np-sc' }); this.bar = el('div', { class: 'gc-bar' });
     this.sb = el('button', { class: 'cf-go td-p', onclick: () => { this.sel = this.sel ? null : new Set(); this.paint(); } });
-    this.page = el('div', { class: 'settings-page cf-page gc' }, el('header', { class: 'cf-hd' }, Pane.btn('back', 'Voltar', () => this.back(), 'cf-back'), el('h1', {}, 'Cores e títulos'), el('span', { class: 'td-sp' }), this.sb, el('button', { class: 'cf-go td-p gc-add', onclick: () => this.add() }, iconEl('plus'), el('span', {}, 'Novo grupo'))), el('div', { class: 'cf-body gc-body' }, el('div', { class: 'gc-left' }, this.nav, this.bar), this.main));
+    this.page = el('div', { class: 'settings-page cf-page gc' }, el('header', { class: 'cf-hd' }, Pane.btn('back', 'Voltar', () => this.back(), 'cf-back'), el('h1', {}, 'Cores e títulos'), el('span', { class: 'td-sp' }), this.sb, el('button', { class: 'cf-go td-p gc-add', onclick: () => this.add() }, iconEl('plus'), el('span', {}, 'Novo grupo'))), el('div', { class: 'cf-body gc-body' }, el('div', { class: 'gc-in' }, el('div', { class: 'gc-left' }, this.nav, this.bar), this.main)));
     document.body.append(this.page); this.paint(true);
   },
   back() { if (this.sel) { this.sel = null; return this.paint(); } this.page.remove(); this.page = null; if (Editor.note) UI.refresh(); },

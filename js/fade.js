@@ -147,11 +147,10 @@ const Fades = {
     };
     box.addEventListener('mousedown', (ev) => ev.preventDefault()); draw(); return box;
   },
-  /* botão "Degradê" da barra da seleção */
-  pop(anchor) {
-    const E = Editor.selElements().filter((e) => Editor.fadeable(e)); if (!E.length) return; const box = el('div', { class: 'sw-pop fd-pop' }, el('div', { class: 'sw-head' }, el('span', {}, 'Degradê')));
-    box.append(this.picker(() => (Editor.selElements().find((e) => Editor.fadeable(e) && e.fade) || {}).fade || null, (f) => Editor.fadeTo(f), { len: E.some((e) => this.closed(e)), dirs: E.some((e) => e.type === 'text' || e.type === 'table' || this.closed(e)), a: E[0].type === 'text' ? 0 : 45 }));
-    openPop(anchor, box);
+  /* aba "Degradê" da janela de cor para os itens selecionados (v2.54: antes também havia um botão próprio na barra); null = nada aqui aceita degradê */
+  selOpts() {
+    const E = Editor.selElements().filter((e) => Editor.fadeable(e)); if (!E.length) return null;
+    return { cur: () => (Editor.selElements().find((e) => Editor.fadeable(e) && e.fade) || {}).fade || null, pick: (f) => Editor.fadeTo(f), o: { len: E.some((e) => this.closed(e)), dirs: E.some((e) => e.type === 'text' || e.type === 'table' || this.closed(e)), a: E[0].type === 'text' ? 0 : 45 } };
   },
   /* janela de configurar um degradê */
   async edit(id, onChange) {

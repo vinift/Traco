@@ -1146,7 +1146,6 @@ const Editor = {
      traço" ('len'): começa na 1ª cor e continua de um item para o outro na ordem da página (como letras seguidas). Texto e
      marca-texto ficam como estão. Um passo no desfazer. */
   fadeable(e) { return !e.lock && !e.bucket /* v2.39.0: o balde não tem contorno para o degradê */ && ((e.type === 'shape' && e.width > 0 && !!Fades.shapeOutline(e)) || (e.type === 'text' && !e.sticky && !e.tw) || e.type === 'table' || (e.type === 'stroke' && e.tool === 'pen' && e.pts && e.pts.length >= 3)); },
-  fadeSel(id) { const f = Fades.get(id); if (f && f.c && f.c.length > 1) this.fadeTo({ c: f.c.slice(), p: Math.max(10, f.p || 200) }); },
   /* v2.43.0: f = null tira; f.lin = atravessa o item na direção f.a; f.lin ausente e f.o presente = corre pelo contorno. Reta, seta, linha aberta e
      traço da caneta sempre correm pela linha. Sem nenhum dos dois (paleta): cada tipo no seu padrão. Um passo no desfazer. */
   fadeTo(f) {

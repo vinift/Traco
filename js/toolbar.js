@@ -792,10 +792,9 @@ const UI = {
       }
     }
     else {
-      const cb = B('palette', 'Mudar cor', () => colorPop(cb, ((e0) => (e0.bucket ? rgbaToHex({ ...hexToRgba(e0.fill), a: e0.fillA ?? 1 }) : e0.type === 'table' ? e0.bc : e0.color))(Editor.selElements()[0] || {}) || '#000000', /* v2.26.1: área da lata de tinta mostra a cor do preenchimento (v2.39.0: com a opacidade dela) */ (c, a) => Editor.recolorSel(c, a), PALETTE, { alpha: true, fades: Editor.selElements().some((e) => Editor.fadeable(e)) ? (id) => Editor.fadeSel(id) : null }));
+      const cb = B('palette', 'Mudar cor', () => colorPop(cb, ((e0) => (e0.bucket ? rgbaToHex({ ...hexToRgba(e0.fill), a: e0.fillA ?? 1 }) : e0.type === 'table' ? e0.bc : e0.color))(Editor.selElements()[0] || {}) || '#000000', /* v2.26.1: área da lata de tinta mostra a cor do preenchimento (v2.39.0: com a opacidade dela) */ (c, a) => Editor.recolorSel(c, a), PALETTE, { alpha: true, fade: Fades.selOpts() }));
       if (Editor.selElements().some((e) => e.type === 'shape' && !e.bucket /* v2.39.0: tinta do balde muda só pelo botão de cor */ && !['line', 'arrow', 'path'].includes(e.kind) && !(e.kind === 'poly' && !e.closed))) { const fb2 = B('shapeFill', 'Preenchimento (cor e opacidade)', () => this.fillPop(fb2)); } /* v1.84 */
     }
-    if (!allSticky && Editor.selElements().some((e) => Editor.fadeable(e))) { const gb = B('fade', 'Degradê', () => Fades.pop(gb)); } /* v2.43.0 */
     if (Editor.selElements().some((e) => (e.type === 'stroke' || e.type === 'shape') && !e.lock)) { const wb = B('line', 'Espessura e tipo de linha', () => this.selWidthPop(wb)); }
     { const one = Editor.selElements(); if (one.length === 1 && one[0].type === 'shape') { const vb = B('nodes', 'Editar pontos: vértices, arestas e curvas (a espessura não muda)', () => Editor.toggleVEdit()); if (Editor.vEdit) vb.classList.add('vedit-on'); } }
     if (Editor.selElements().some((e) => (e.type === 'text' && !e.sticky) || e.type === 'image')) { const fb = B('frame', 'Moldura (borda e cantos arredondados)', () => this.framePop(fb)); }

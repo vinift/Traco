@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **Nada pendente de publicação.** `main` = **v2.53.0** (25/12/2026). APK **1.0.52**, instalado por ele em 25/12; tudo depois da v2.48.0 é só parte web.
+- **v2.54.0 pronta no branch da sessão, esperando ele autorizar a publicação** (Cores e títulos por grupo, mesa arrumada à mão, tempo nas barras do Hoje, degradê na janela de cor). Testada no navegador, não no tablet. `main` = **v2.53.0** (25/12/2026). APK **1.0.52**, instalado por ele em 25/12; tudo depois da v2.48.0 é só parte web.
 - **Feito em 25/12 e ainda não visto no tablet daqui** (sem reclamação dele = resolvido). Se ele relatar algo, comece por:
   - Sugestões pelo modelo (v2.48): lentas ou erradas → painel "última conta: N ms" e `docs/nativo.md`, "Modelo das sugestões".
   - Palavra apagadinha na folha (v2.49, `js/ghost.js`): erra demais ou aparece pouco → `SURE` e `Spell.chance` (medidos com frases públicas, não com a letra dele).
@@ -10,6 +10,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
   - Releitura (v2.52, `js/reread.js`): tema, trecho ou tempo errado → `Reread.title`, `Cards.locate`, `S.rrWpm`; demora para abrir → `Reread.gather`. Só foi testada com cadernos e cartões inventados.
   - Revisão contando em matéria errada (v2.52.1) → `StudyTimer.review`.
   - Hoje (v2.53): bloco com seta ou ✓ errado → `Today.convs`/`convAct`/`acts`; divisão refeita → `RevDay.make`/`keepRead`.
+- **3º período:** ele criou as 5 pastas em Direito. Depois de publicar, os 5 subgrupos são criados por ELE em ⋮ › Cores e títulos › "Criar 5 subgrupos" (daqui não dá para gravar no tablet); lá mesmo ele tira os 6 grupos do 2º período.
 - **Plano dele:** o ciclo 3 Foco + 1 Recuperação começa sozinho quando acabar o período de férias do app. Ele ficou de ajustar à mão a revisão das semanas de Foco (hoje só no fim de semana) e, se precisar, o fim das férias.
 - **Lembretes:** a limpeza de PDFs e imagens sem uso (v2.41.0) quem executa é ele. Se o app travar depois de parado, olhar `tar` no relatório.
 - **Pastas repetidas do Drive:** ele tirou o Traço antigo do navegador em 25/12. Falta rodar "Arrumar o Drive" para sair com as 4 vazias. Se nascer pasta nova depois disso, a causa é outra.

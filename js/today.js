@@ -66,7 +66,7 @@ const Today = {
       el('div', { class: 'td-fold td-tit' }, el('div', {}, el('div', { class: 'td-line' }, E.h1, el('span', { class: 'td-sp' }), E.date, E.plan))),
       el('div', { class: 'td-fold td-hero' }, el('div', {}, el('div', { class: 'td-line' }, E.time, el('span', { class: 'td-who' }, E.who, E.kind), el('span', { class: 'td-sp' }), E.left, E.pp)))),
     E.bar, E.list, E.foot, el('span', { class: 'td-sp' }), E.bot);
-    window.addEventListener('resize', () => { applyUiScale(); if (this.on()) { this.fit(); this.nav(0); } });
+    window.addEventListener('resize', () => { applyUiScale(); if (this.on()) { this.fit(); this.barTx(); this.nav(0); } });
   },
   plan() { if (typeof StudyPlan !== 'undefined') StudyPlan.open(() => this.refresh()); },
 
@@ -104,7 +104,7 @@ const Today = {
     if (!its) { if (pend) rv.extra.push('err'); if (fc) rv.extra.push('fc'); } else if (!rec && vOpen && (fc || (gv && any))) rv.extra.push('fc');
     if (rv.its.length || rv.extra.length) show.push(rv);
     let left = 0; for (const o of L) if (!o.def && !o.end) left += Math.max(0, o.goal - o.done);
-    const bars = [...rows, { key: 'rev', color: RW_SUBJ.color, its: rv.its }].map((r) => ({ key: r.key, color: r.color, goal: r.its.reduce((n, o) => n + o.goal, 0), done: r.its.reduce((n, o) => n + Math.min(o.done, o.goal), 0) })).filter((b) => b.goal > 0);
+    const bars = [...rows, { key: 'rev', color: RW_SUBJ.color, its: rv.its }].map((r) => ({ key: r.key, name: r.name || 'Revisar', color: r.color, goal: r.its.reduce((n, o) => n + o.goal, 0), done: r.its.reduce((n, o) => n + Math.min(o.done, o.goal), 0) })).filter((b) => b.goal > 0);
     const M = { its, rows: show, away, left, bars, pend, fc, rec }; M.cv = []; try { M.cv = this.convs(M, L); } catch (e) { logError(e, 'tempo convertido'); } return M;
   },
   /* v2.53: tempo encerrado que virou outra coisa (questões → revisão geral, erros ou estudo): M.cv = [{cmp: matéria de origem, ck: tipo de origem, k: destino, min, rest: ms que faltam}].
@@ -168,14 +168,25 @@ const Today = {
     this.set(E.plan, M.its && M.its.length ? 'Ver plano' : 'Abrir o plano');
     $('#today').classList.toggle('live', live); this.hero(M);
     E.bar.classList.toggle('hidden', !M.bars.length);
-    this.sync(E.bar, M.bars, () => el('i', {}, el('b', {})), (n, b) => { n.style.flexGrow = b.goal; n.style.setProperty('--c', b.color); n.firstChild.style.transform = `scaleX(${b.done / b.goal})`; });
+    this.sync(E.bar, M.bars, () => el('i', { role: 'img' }, el('em', {}), el('b', {}, el('em', {}))), (n, b) => this.barUpd(n, b)); this.barTx();
     const hot = live ? null : M.rows.flatMap((r) => r.its).find((o) => !o.hit && !o.end && !o.def && !(o.k === 'r' && M.rec && M.rec.he > 1));
     this.sync(E.list, M.rows, () => this.rowEl(), (n, r) => this.rowUpd(n, r, M, hot), true);
     E.foot.classList.toggle('hidden', !M.away.length); if (M.away.length) { E.foot.innerHTML = ''; E.foot.append(el('span', {}, 'Adiado para amanhã: ' + M.away.map((r) => r.name).join(', ')), el('button', { class: 'td-link', onclick: (e) => { const back = (r) => { for (const o of r.its) StudyPlan.setDefer(Date.now(), r.f, false, o.k); this.refresh(); }; if (M.away.length === 1) back(M.away[0]); else menu(e.currentTarget, M.away.map((r) => ({ label: r.name, icon: 'undo', run: () => back(r) }))); } }, 'Trazer de volta')); }
     this.fit();
   },
+  /* v2.54 (pedido de 26/12/2026): o tempo dentro da barra, "10/40 min". O texto existe duas vezes: escuro sobre a parte clara e, dentro do pedaço cheio, na cor que se lê
+     sobre ele. O cheio desliza (translateX) e o texto dele volta o mesmo tanto, então as duas cópias ficam no mesmo lugar e só a cor muda */
+  barUpd(n, b) {
+    const k = clamp(b.done / b.goal, 0, 1), off = (1 - k) * 100, m = (ms) => Math.round(ms / 60000), g = m(b.goal), d = k >= 1 ? g : Math.min(m(b.done), Math.max(0, g - 1)), c = b.color || '#1c6b80'; n.style.flexGrow = b.goal; n.style.setProperty('--c', c); n.style.setProperty('--on', Groups.ctr(c) >= 3 ? '#fff' : '#1b1b1b');
+    n.lastChild.style.transform = `translateX(${-off}%)`; n.lastChild.firstChild.style.transform = `translateX(${off}%)`; n._t = [`${d}/${g} min`, `${d}/${g}`]; n._f = b.goal; n.setAttribute('aria-label', `${b.name || ''}: ${d} de ${g} minutos`);
+  },
+  /* cabe "10/40 min"? senão "10/40"; senão nada (a largura sai da conta, sem medir cada barra) */
+  barTx() {
+    const B = this.E.bar, L = [...B.children].filter((n) => n._t && !n._out), W = B.clientWidth - 6 * (L.length - 1), sum = L.reduce((n, x) => n + x._f, 0); if (!(W > 0) || !sum) return;
+    for (const n of L) { const w = (W * n._f) / sum - 12, t = n._t.find((x) => x.length * 7.3 <= w) || ''; for (const e of n.querySelectorAll('em')) this.set(e, t); }
+  },
   /* altura das linhas: de 64 a 96 px, para o dia caber sem rolar */
-  fit() { const box = $('#today'), M = this.M; if (!M) return; const n = Math.max(1, M.rows.length), free = box.clientHeight - (box.classList.contains('live') ? 322 : 284) - (M.away.length ? 40 : 0); box.style.setProperty('--rh', clamp(Math.floor(free / n), 64, 96) + 'px'); },
+  fit() { const box = $('#today'), M = this.M; if (!M) return; const n = Math.max(1, M.rows.length), free = box.clientHeight - (box.classList.contains('live') ? 338 : 300) - (M.away.length ? 40 : 0); box.style.setProperty('--rh', clamp(Math.floor(free / n), 64, 96) + 'px'); },
   rowEl() {
     const n = el('div', { class: 'td-row td-fold' }, el('div', {}, el('div', { class: 'td-rin' }, el('span', { class: 'td-nm' }, el('i', { class: 'td-dot' }), el('span', { class: 'td-nt' }, el('b', {}), el('span', { class: 'td-from' }))), el('span', { class: 'td-acts' }), el('button', { class: 'td-more td-p', title: 'Mais opções' })))), q = (s) => n.querySelector(s);
     n._ = { dot: q('.td-dot'), nm: q('.td-nm b'), from: q('.td-from'), acts: q('.td-acts'), more: q('.td-more') }; n._.more.innerHTML = tdSvg('dots'); return n;
