@@ -9,7 +9,7 @@
      scaleOf acha quanto, pela distância da grade, e `eq` iguala.
    Ficam de fora: PDF, imagem como página, caderno de questões (n.tec) e tela infinita. */
 const Sheet = {
-  P: [['Padrão', 3480, 4000], ['Alta', 3480, 4900], ['Larga', 4080, 4000], ['Grande', 4080, 5800], ['Deitada', 4980, 3500]],
+  P: [['Padrão', 3480, 4000], ['Alta', 3480, 4900], ['Larga', 4080, 4000], ['Grande', 4080, 5800], ['Extra', 4480, 6300], ['Deitada', 4980, 3500]],
   MIN: [1000, 1000], MAX: [7000, 9000],
   px(u) { return u * NW_SCALE; },
   def() { const s = Store.settings.sheet; return Array.isArray(s) && s[0] > 0 && s[1] > 0 ? [s[0], s[1]] : [3480, 4000]; },

@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.60.2
+
+- **Folha Extra (4480 × 6300):** novo tamanho pronto, com espaço ao lado do texto para esquemas e tabelas. Tem a proporção da A4 e enche a folha impressa.
+
 ## Novidades da v2.60.1
 
 - **Mudar o tamanho da forma sem soltar a caneta:** círculo, elipse, retângulo, losango e triângulo agora crescem e diminuem a partir do centro. Afaste a caneta do centro para aumentar e aproxime para diminuir. Antes a forma encolhia para o ponto onde você tinha começado.
