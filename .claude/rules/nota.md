@@ -11,6 +11,8 @@ paths:
 - **Caixa de texto** (v2.42.0, pedido de 24/12/2026: "mudar o tamanho" e "a caixa sempre de acordo com a escrita"): canto = tamanho da letra, lado = largura, altura sempre a do texto; nunca caixa com sobra ou texto para fora. Com o dedo, 1º toque seleciona e 2º edita (para ajustar sem abrir o teclado). O botão T da seleção abre só a barra; o teclado só vem ao tocar no texto (v2.42.1).
 - **Cores e títulos por disciplina** (v2.54.0, pedido de 26/12/2026): T1, T2 e degradê são do GRUPO da pasta (a nota só foge se ele mudar nela). Padrão dele: preto no texto, T1 na cor da capa (2,8), T2 numa cor que combina (2,3), degradê entre as duas, vermelho no fim. Posso sugerir cores fora do padrão dele, mas nunca com contraste ruim na folha (mínimo 4,5).
 - **Degradê num lugar só** (v2.54.0): aba "Degradê" da janela de cor; não voltar com botão próprio na barra da seleção nem na do texto. A aba tem os mesmos cartões da Paleta (Grupo atual, Recentes, Sugestões) e os Recentes incluem degradês, em qualquer lugar que use o seletor (v2.57.0).
+- **Mais de uma escrita por célula** (v2.58.0, pedido de 26/12/2026): cada uma com a sua guia, dividindo a altura; a linha cresce só se faltar espaço (`cells[k].ln`, `Editor.cellLines`, `cellNewLine`).
+- **Barras da tabela com nome embaixo do ícone** (v2.58.0, "confuso de entender o que é o que"): poucos botões; linha, coluna e o resto em menus. Não voltar a encher de ícones.
 - **Tabela se ajusta à palavra do app** (v2.57.1, relato de 26/12/2026): sugestão, apagadinha e corretor fazem a linha crescer como a caneta; passou do lado, a coluna alarga (`Editor.tableWord`).
 - **Cor da tabela** (v2.57.0): vale para a tabela inteira, título junto.
 - **Tabela** = formato `tv: 2` (v2.6).

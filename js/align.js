@@ -37,10 +37,10 @@ const Align = {
     const inner = lite || els.length < 2 ? [] : els.filter((e) => !e.bucket && (e.type !== 'stroke' || this.isLine(e))).map((e) => this.box(e)).filter(Boolean).slice(0, 16);
     /* v2.6.2: células das tabelas visíveis — a escrita (e qualquer seleção sem tabela) centraliza na célula e assenta na linha guia */
     const cells = [];
-    if (typeof Tables !== 'undefined' && this.opt('snapTable') && !els.some((e) => e.type === 'table')) { const G = Tables.guide();
+    if (typeof Tables !== 'undefined' && this.opt('snapTable') && !els.some((e) => e.type === 'table')) {
       for (const t of page.elements) { if (t.type !== 'table' || t.rot) continue; const tb = elBBox(t); if (!tb || !rectsHit(tb, view)) continue;
         const u = Tables.up(t), I = Tables.info(u), g = tableGrid(u);
-        for (const bl of I.blocks.values()) { if (I.gone.has(bl.k)) continue; const x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], y0 = g.ys[bl.r], y1 = g.ys[bl.r2 + 1]; cells.push({ x0, x1, y0, y1, cx: (x0 + x1) / 2, gy: y0 + (y1 - y0) * G.pos }); } } }
+        for (const bl of I.blocks.values()) { if (I.gone.has(bl.k)) continue; const x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], y0 = g.ys[bl.r], y1 = g.ys[bl.r2 + 1]; Tables.gys(I, g, bl).forEach((gy, i, Y) => cells.push({ x0, x1, y0: i ? Y[i - 1] + 0.3 * (gy - Y[i - 1]) : y0, y1: i < Y.length - 1 ? gy + 0.3 * (Y[i + 1] - gy) : y1, cx: (x0 + x1) / 2, gy })); /* v2.58: uma faixa por linha de escrita */ } } }
     const b0 = a.b0 || bboxUnion(els);
     /* v2.16: caixa da seleção para alinhar = contorno das LETRAS nas caixas de texto (não a caixa com o espaço da linha) */
     let tb = null; if (b0 && els.some((e) => e.type === 'text')) { let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity; for (const e of els) { const q = this.box(e); if (!q) continue; x1 = Math.min(x1, q.x); y1 = Math.min(y1, q.y); x2 = Math.max(x2, q.x + q.w); y2 = Math.max(y2, q.y + q.h); } if (isFinite(x1)) tb = { ox: x1 - b0.x, oy: y1 - b0.y, w: x2 - x1, h: y2 - y1 }; }

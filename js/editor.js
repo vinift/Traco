@@ -429,10 +429,11 @@ const Editor = {
     const bn = this.sel.ids.size + '|' + [...this.sel.ids][0]; /* v2.42.0: outro item sozinho também refaz a barra (antes só quando a quantidade mudava) */
     if (bar.classList.contains('hidden') || bar.dataset.n !== bn) { try { UI.buildSelBar(); } catch (err) { logError(err, 'barra da seleção'); this.tsel = null; } } /* v2.7.1: erro na barra não apaga mais o desenho da nota */
     bar.classList.remove('hidden'); bar.dataset.n = bn; { const num = bar.querySelector('.sb-num'); if (num) { const e = this.selElements()[0]; if (e && e.type === 'text') { const v = fmtW(e.size); if (num.textContent !== v) num.textContent = v; } } }
-    const bw = bar.offsetWidth, bh = bar.offsetHeight;
-    const pin = $('#tqPin:not(.out)'), top = pin ? pin.offsetTop + pin.offsetHeight + 6 : 6; /* v2.48.1: nunca por baixo do enunciado preso */
-    let y = box.y - bh - 52; if (y < top) y = box.y + box.h + 16; if (y + bh > this.H - 6) y = clamp(box.y + 10, top, Math.max(top, this.H - bh - 6));
-    const lo = this.barsLeft(); bar.style.left = Math.max(lo, Math.min(box.x + box.w / 2 - bw / 2, this.W - bw - 6)) + 'px'; bar.style.top = y + 'px'; /* v2.6.7: nunca por baixo das barras da esquerda */
+    const named = bar.classList.contains('named'), lo = this.barsLeft(); bar.style.maxWidth = named ? Math.max(220, this.W - lo - 6) + 'px' : ''; /* v2.58: barra da tabela cabe na tela (o resto rola) e não fica sob os botões de cima */
+    const bw = bar.offsetWidth, bh = bar.offsetHeight, tl = named && !$('#editor').matches('.immersive,.writing') ? $('#editor .ch-topleft') : null;
+    const pin = $('#tqPin:not(.out)'), top = pin ? pin.offsetTop + pin.offsetHeight + 6 : tl && tl.offsetHeight ? tl.offsetTop + tl.offsetHeight + 6 : 6; /* v2.48.1: nunca por baixo do enunciado preso */
+    let y = box.y - bh - (named ? 34 : 52); if (y < top) y = box.y + box.h + (named ? 28 : 16); if (y + bh > this.H - 6) y = clamp(box.y + 10, top, Math.max(top, this.H - bh - 6));
+    bar.style.left = Math.max(lo, Math.min(box.x + box.w / 2 - bw / 2, this.W - bw - 6)) + 'px'; bar.style.top = y + 'px'; /* v2.6.7: nunca por baixo das barras da esquerda */
     if (pad && !this.readOnly && !this.selLocked() && !this.vEditEl() && !this.tableCells()) this.placePad(pad, box, { x: parseFloat(bar.style.left), y, w: bw, h: bh });
   },
   /* v1.78: setinhas (cruz) embaixo da seleção; sem espaço, à direita, à esquerda ou em cima — sem cobrir a barra da seleção */

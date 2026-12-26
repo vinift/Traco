@@ -778,7 +778,7 @@ const UI = {
 
   /* ---------- barra da seleção ---------- */
   buildSelBar() {
-    const bar = $('#selBar'); bar.innerHTML = '';
+    const bar = $('#selBar'); bar.innerHTML = ''; bar.classList.remove('named');
     const B = (ic, title, fn) => { const b = el('button', { class: 'icon-btn', title, onclick: fn }); b.innerHTML = icon(ic); bar.append(b); return b; };
     const te = Editor.tableCells(), ts = te ? Editor.tselFit(Tables.up(te)) : Editor.tsel; /* v2.7.1 */
     if (te && ts && ts.id === te.id) return this.buildCellBar(bar, B, te, ts);
@@ -787,6 +787,7 @@ const UI = {
       B('copy', 'Copiar', () => Editor.copySel());
       return;
     }
+    { const E = Editor.selElements(), T = E.length === 1 && E[0].type === 'table' ? E[0] : null; if (T) return this.buildTableBar(bar, T); } /* v2.58 */
     { const E = Editor.selElements(); if (E.length === 1 && E[0].type === 'text' && !E[0].folded && !E[0].tw) { /* v2.42.0: tamanho da letra sem abrir o teclado */
       const now = () => (Editor.selElements()[0] || E[0]).size, num = el('span', { class: 'sb-num', 'aria-live': 'polite' }, fmtW(now())), step = (d) => { Editor.txSel({ size: clamp(Math.round((now() + d) * 2) / 2, TX_MIN, TX_MAX) }); num.textContent = fmtW(now()); };
       B('minus', 'Diminuir a letra', () => step(-1)); bar.append(num); B('plus', 'Aumentar a letra', () => step(1)); bar.append(el('span', { class: 'tb-sep' })); } }
@@ -819,8 +820,6 @@ const UI = {
     if (one.length === 1 && ['stroke', 'shape', 'text'].includes(one[0].type)) B('eyedrop', 'Conta-gotas: usar este estilo na ferramenta', () => Editor.pickStyle());
     if (one.length === 1 && one[0].type === 'text' && !one[0].folded) B('text', 'Formatar o texto (toque no texto para digitar)', () => { const e = one[0], pg = Editor.pageById(Editor.sel.pageId); Editor.sel = null; Editor.openTextEditor(pg, e, false, true); });
     const els = Editor.selElements();
-    if (Editor.selTable()) { B('align', 'Alinhar a escrita: meio da célula e na linha guia (tabela toda)', () => Editor.tableAlignBtn(null)); this.tableEqBtn(B); } /* v2.6.3 */ /* v2.6: um modo só (sem 'editar células') */
-    if (els.length === 1 && els[0].type === 'table') B('tableSet', 'Ajustes da tabela', () => this.openTableEdit(els[0].id));
     if (els.length === 1 && els[0].type === 'image') B('crop', 'Recortar imagem', () => Editor.cropSel());
     if (Editor.selElements().some((e) => e.type === 'stroke' && e.tool === 'pen')) {
       B('ocr', 'Reconhecer texto (copiar ou converter)', () => recognizeSelection());
@@ -932,46 +931,70 @@ const UI = {
 
   buildCellBar(bar, B, e0, t) {
     const e = Tables.up(e0), I = Tables.info(e);
-    const sep = () => bar.append(el('span', { style: { width: '1px', alignSelf: 'stretch', background: 'var(--chline)', margin: '4px 2px' } }));
     const nCells = (t.r2 - t.r1 + 1) * (t.c2 - t.c1 + 1), fullRows = t.c1 === 0 && t.c2 === e.cols - 1, fullCols = t.r1 === 0 && t.r2 === e.rows - 1;
     const origins = () => { const S = new Set(); for (let r = t.r1; r <= t.r2; r++) for (let c = t.c1; c <= t.c2; c++) S.add(I.own[r][c]); return [...S]; };
     /* v2.6: título/cor/removida ficam em e.cells (célula de origem) */
     const setCells = (fn) => Editor.tableOp((x) => { const cs = { ...(x.cells || {}) }; for (const k of origins()) { const v = fn({ ...(cs[k] || {}) }); if (v && Object.keys(v).length) cs[k] = v; else delete cs[k]; } return { n: { ...x, cells: cs } }; });
     const O = origins(), allT = O.every((k) => I.cells[k] && I.cells[k].t), anyGone = O.some((k) => I.gone.has(k));
-    const fb = B('fillCell', 'Cor das células', () => colorPop(fb, '#ede4fd', (c) => setCells((v) => ({ ...v, f: c })), ['#ede4fd', '#dbeafe', '#dcfce7', '#fef9c3', '#fee2e2', '#ffedd5', '#f3f4f6', '#ffffff'].concat(HL_PALETTE, PALETTE.slice(4, 16))));
-    B('noColor', 'Tirar a cor das células', () => setCells((v) => { delete v.f; return v; }));
-    sep();
-    { const tb = B('cellTitle', allT ? 'Tirar o título destas células' : 'Célula de título (fundo e borda de baixo mais forte)', () => setCells((v) => { if (allT) delete v.t; else v.t = 1; return v; })); if (allT) tb.classList.add('tcell-on'); }
-    if (anyGone) B('restore', 'Restaurar célula', () => setCells((v) => { delete v.x; return v; }));
-    else { const d = B('cellDel', 'Remover célula (vira espaço vazio; a escrita continua)', () => { if (I.blocks.size - I.gone.size - O.length < 1) return toast('A tabela precisa de pelo menos uma célula'); setCells((v) => ({ ...v, x: 1 })); }); d.style.color = 'var(--danger)'; }
-    sep();
-    if (nCells > 1) B('merge', 'Agrupar (mesclar) células', () => Editor.tableOp((e) => { const M = (e.merges || []).filter((m) => !(m.r >= t.r1 && m.r + m.rs - 1 <= t.r2 && m.c >= t.c1 && m.c + m.cs - 1 <= t.c2)); M.push({ r: t.r1, c: t.c1, rs: t.r2 - t.r1 + 1, cs: t.c2 - t.c1 + 1 }); return { n: { ...e, merges: M } }; }));
-    if ((e.merges || []).some((m) => m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) B('split', 'Desagrupar células', () => Editor.tableOp((e) => ({ n: { ...e, merges: (e.merges || []).filter((m) => !(m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) } })));
-    sep();
-    if (t.mode === 'col') B('copy', t.c2 > t.c1 ? 'Duplicar colunas (sem a escrita)' : 'Duplicar coluna (sem a escrita)', () => Editor.tableOp((x) => Tables.dupCols(x, t.c1, t.c2)));
-    else B('copy', t.r2 > t.r1 ? 'Duplicar linhas (sem a escrita)' : 'Duplicar linha (sem a escrita)', () => Editor.tableOp((x) => Tables.dupRows(x, t.r1, t.r2)));
+    /* v2.58.0 (pedido dele: "confuso de entender o que é o que"): poucos botões, todos com nome; o que é de linha, de coluna e o resto ficam em menus */
+    const N = this.namedBar(bar), R = t.r2 > t.r1, K = t.c2 > t.c1, cols = ['#ede4fd', '#dbeafe', '#dcfce7', '#fef9c3', '#fee2e2', '#ffedd5', '#f3f4f6', '#ffffff'].concat(HL_PALETTE, PALETTE.slice(4, 16));
+    const fb = N('fillCell', 'Cor', 'Cor das células', () => colorPop(fb, (I.cells[O[0]] || {}).f || '#ede4fd', (c) => setCells((v) => ({ ...v, f: c })), cols));
+    { const tb = N('cellTitle', 'Título', allT ? 'Tirar o título destas células' : 'Célula de título (fundo e borda de baixo mais forte)', () => setCells((v) => { if (allT) delete v.t; else v.t = 1; return v; })); if (allT) tb.classList.add('tcell-on'); }
+    const lb = N('cellLines', 'Escritas', 'Quantas linhas de escrita cabem em cada célula', () => this.cellLinesPop(lb));
+    N('align', 'Alinhar', 'Alinhar a escrita destas células (meio e linha guia)', () => Editor.tableAlignBtn({ r1: t.r1, r2: t.r2, c1: t.c1, c2: t.c2 })); /* v2.6.3 */
+    if (nCells > 1) N('merge', 'Juntar', 'Juntar as células escolhidas numa só', () => Editor.tableOp((e) => { const M = (e.merges || []).filter((m) => !(m.r >= t.r1 && m.r + m.rs - 1 <= t.r2 && m.c >= t.c1 && m.c + m.cs - 1 <= t.c2)); M.push({ r: t.r1, c: t.c1, rs: t.r2 - t.r1 + 1, cs: t.c2 - t.c1 + 1 }); return { n: { ...e, merges: M } }; }));
+    if ((e.merges || []).some((m) => m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) N('split', 'Separar', 'Separar a célula juntada', () => Editor.tableOp((e) => ({ n: { ...e, merges: (e.merges || []).filter((m) => !(m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) } })));
+    N.sep();
     if (t.mode === 'row' || t.mode === 'col') hint('tdrag', 'Arraste a faixa selecionada para mudar a ' + (t.mode === 'row' ? 'linha' : 'coluna') + ' de lugar (a escrita vai junto)', 2600);
-    B('rowAbove', 'Inserir linha acima', () => Editor.tableOp((e) => ({ ...Tables.insertRows(e, t.r1), tsel: { r1: t.r1 + 1, r2: t.r2 + 1 } })));
-    B('rowBelow', 'Inserir linha abaixo', () => Editor.tableOp((e) => Tables.insertRows(e, t.r2 + 1)));
-    B('colLeft', 'Inserir coluna à esquerda', () => Editor.tableOp((e) => ({ ...Tables.insertCols(e, t.c1), tsel: { c1: t.c1 + 1, c2: t.c2 + 1 } })));
-    B('colRight', 'Inserir coluna à direita', () => Editor.tableOp((e) => Tables.insertCols(e, t.c2 + 1)));
-    sep();
-    if (t.r2 > t.r1 || t.c2 > t.c1) B('distribute', 'Igualar tamanhos (linhas e colunas selecionadas)', () => Editor.tableOp((e) => {
-      const { cw, rh } = Tables.dims(e), ncw = cw.slice(), nrh = rh.slice();
-      if (t.r2 > t.r1) { const avg = rh.slice(t.r1, t.r2 + 1).reduce((a, b) => a + b, 0) / (t.r2 - t.r1 + 1); for (let r = t.r1; r <= t.r2; r++) nrh[r] = avg; }
-      if (t.c2 > t.c1) { const avg = cw.slice(t.c1, t.c2 + 1).reduce((a, b) => a + b, 0) / (t.c2 - t.c1 + 1); for (let c = t.c1; c <= t.c2; c++) ncw[c] = avg; }
-      return { n: { ...e, colW: ncw, rowH: nrh } };
-    }));
-    if (!fullCols || t.mode === 'row') { const d = B('delRow', t.r2 > t.r1 ? 'Excluir linhas' : 'Excluir linha', () => Editor.tableOp((e) => { const r = Tables.deleteRows(e, t.r1, t.r2); return r && { ...r, keepSel: false }; })); d.style.color = 'var(--danger)'; }
-    if (!fullRows || t.mode === 'col') { const d = B('delCol', t.c2 > t.c1 ? 'Excluir colunas' : 'Excluir coluna', () => Editor.tableOp((e) => { const r = Tables.deleteCols(e, t.c1, t.c2); return r && { ...r, keepSel: false }; })); d.style.color = 'var(--danger)'; }
-    sep();
-    B('align', 'Alinhar a escrita destas células (meio e linha guia)', () => Editor.tableAlignBtn({ r1: t.r1, r2: t.r2, c1: t.c1, c2: t.c2 })); /* v2.6.3 */
-    B('tableSet', 'Ajustes da tabela', () => this.openTableEdit(e.id));
-    B('check', 'Concluir seleção de células', () => { Editor.tsel = null; this.buildSelBar(); Editor.requestRender(); });
-    this.tableEqBtn(B);
+    const rb = N('tRow', R ? 'Linhas' : 'Linha', 'Inserir, duplicar ou excluir linha', () => menu(rb, [
+      { label: 'Inserir acima', icon: 'rowAbove', run: () => Editor.tableOp((e) => ({ ...Tables.insertRows(e, t.r1), tsel: { r1: t.r1 + 1, r2: t.r2 + 1 } })) },
+      { label: 'Inserir abaixo', icon: 'rowBelow', run: () => Editor.tableOp((e) => Tables.insertRows(e, t.r2 + 1)) },
+      { label: 'Duplicar, sem a escrita', icon: 'dup', run: () => Editor.tableOp((x) => Tables.dupRows(x, t.r1, t.r2)) },
+      ...(!fullCols || t.mode === 'row' ? ['-', { label: R ? `Excluir as ${t.r2 - t.r1 + 1} linhas` : 'Excluir a linha', icon: 'trash', danger: true, run: () => Editor.tableOp((e) => { const r = Tables.deleteRows(e, t.r1, t.r2); return r && { ...r, keepSel: false }; }) }] : [])]));
+    const kb = N('tCol', K ? 'Colunas' : 'Coluna', 'Inserir, duplicar ou excluir coluna', () => menu(kb, [
+      { label: 'Inserir à esquerda', icon: 'colLeft', run: () => Editor.tableOp((e) => ({ ...Tables.insertCols(e, t.c1), tsel: { c1: t.c1 + 1, c2: t.c2 + 1 } })) },
+      { label: 'Inserir à direita', icon: 'colRight', run: () => Editor.tableOp((e) => Tables.insertCols(e, t.c2 + 1)) },
+      { label: 'Duplicar, sem a escrita', icon: 'dup', run: () => Editor.tableOp((x) => Tables.dupCols(x, t.c1, t.c2)) },
+      ...(!fullRows || t.mode === 'col' ? ['-', { label: K ? `Excluir as ${t.c2 - t.c1 + 1} colunas` : 'Excluir a coluna', icon: 'trash', danger: true, run: () => Editor.tableOp((e) => { const r = Tables.deleteCols(e, t.c1, t.c2); return r && { ...r, keepSel: false }; }) }] : [])]));
+    N.sep();
+    const mb = N('more', 'Mais', 'Mais opções', () => menu(mb, [
+      ...(O.some((k) => I.cells[k] && I.cells[k].f) ? [{ label: 'Tirar a cor das células', icon: 'noColor', run: () => setCells((v) => { delete v.f; return v; }) }] : []),
+      ...(R || K ? [{ label: 'Deixar do mesmo tamanho', icon: 'distribute', run: () => Editor.tableOp((e) => {
+        const { cw, rh } = Tables.dims(e), ncw = cw.slice(), nrh = rh.slice();
+        if (R) { const avg = rh.slice(t.r1, t.r2 + 1).reduce((a, b) => a + b, 0) / (t.r2 - t.r1 + 1); for (let r = t.r1; r <= t.r2; r++) nrh[r] = avg; }
+        if (K) { const avg = cw.slice(t.c1, t.c2 + 1).reduce((a, b) => a + b, 0) / (t.c2 - t.c1 + 1); for (let c = t.c1; c <= t.c2; c++) ncw[c] = avg; }
+        return { n: { ...e, colW: ncw, rowH: nrh } };
+      }) }] : []),
+      { label: 'Ajustes da tabela', icon: 'tableSet', run: () => this.openTableEdit(e.id) }, '-',
+      anyGone ? { label: 'Restaurar a célula', icon: 'restore', run: () => setCells((v) => { delete v.x; return v; }) }
+        : { label: O.length > 1 ? 'Remover as células (a escrita fica)' : 'Remover a célula (a escrita fica)', icon: 'cellDel', danger: true, run: () => { if (I.blocks.size - I.gone.size - O.length < 1) return toast('A tabela precisa de pelo menos uma célula'); setCells((v) => ({ ...v, x: 1 })); } }]));
+    N('check', 'Pronto', 'Concluir seleção de células', () => { Editor.tsel = null; this.buildSelBar(); Editor.requestRender(); });
   },
-  /* v1.5: alças de baixo/direita da tabela — padrão mantém as proporções; ligado = deixa todas as linhas/colunas iguais */
-  tableEqBtn(B) { const S = Store.settings, b = B('distribute', S.tableEqual ? 'Alças de baixo/direita: igualar células (ligado)' : 'Alças de baixo/direita: manter proporções (toque para igualar)', () => { S.tableEqual = !S.tableEqual; Store.saveSettings(); this.buildSelBar(); Editor.requestRender(); toast(S.tableEqual ? 'Alças de baixo e da direita: deixam todas as células iguais' : 'Alças de baixo e da direita: mantêm as proporções', 2000); }); if (S.tableEqual) b.classList.add('tcell-on'); },
+  /* v2.58.0: barra com o nome embaixo de cada ícone (só nas barras da tabela) */
+  namedBar(bar) {
+    bar.classList.add('named'); const N = (ic, name, title, fn) => { const b = el('button', { class: 'icon-btn', title, 'aria-label': title, onclick: fn }, iconEl(ic), el('small', {}, name)); bar.append(b); return b; };
+    N.sep = () => bar.append(el('span', { class: 'sb-sep' })); return N;
+  },
+  /* tabela inteira selecionada */
+  buildTableBar(bar, e) {
+    const N = this.namedBar(bar), S = Store.settings;
+    const cb = N('palette', 'Cor', 'Cor da tabela (linhas e título)', () => colorPop(cb, e.bc || '#000000', (c, a) => Editor.recolorSel(c, a), PALETTE, { alpha: true, fade: Fades.selOpts() }));
+    if (!e.rot) { const lb = N('cellLines', 'Escritas', 'Quantas linhas de escrita em cada célula da tabela', () => this.cellLinesPop(lb)); }
+    N('align', 'Alinhar', 'Alinhar a escrita: meio da célula e na linha guia (tabela toda)', () => Editor.tableAlignBtn(null));
+    N('tableSet', 'Ajustes', 'Ajustes da tabela', () => this.openTableEdit(e.id)); N.sep();
+    N('copy', 'Copiar', 'Copiar', () => Editor.copySel()); N('cut', 'Recortar', 'Recortar', () => Editor.cutSel()); N('dup', 'Duplicar', 'Duplicar', () => Editor.duplicateSel()); N.sep();
+    const mb = N('more', 'Mais', 'Mais opções', () => menu(mb, [
+      ...(Editor.note && Editor.note.mode !== 'infinite' ? [{ label: 'Adicionar ao sumário', icon: 'listPlus', run: () => Outline.addPop(mb) }] : []),
+      { label: 'Trazer para frente', icon: 'front', run: () => Editor.orderSel(true) }, { label: 'Enviar para trás', icon: 'toBack', run: () => Editor.orderSel(false) }, { label: 'Bloquear', icon: 'lock', run: () => Editor.lockSel(true) },
+      { label: S.tableEqual ? 'Alças: manter as proporções' : 'Alças: deixar células iguais', icon: 'distribute', run: () => { S.tableEqual = !S.tableEqual; Store.saveSettings(); Editor.requestRender(); toast(S.tableEqual ? 'Alças de baixo e da direita: deixam todas as células iguais' : 'Alças de baixo e da direita: mantêm as proporções', 2000); } }]));
+    N('trash', 'Excluir', 'Excluir', () => Editor.deleteSel()).style.color = 'var(--danger)';
+  },
+  /* v2.58.0: quantas linhas de escrita em cada célula escolhida; a janelinha fica aberta para experimentar */
+  cellLinesPop(anchor) {
+    const now = () => { const e = Editor.selTable(), t = Editor.tsel || (e && { r1: 0, c1: 0, r2: e.rows - 1, c2: e.cols - 1 }); if (!e) return 0; const I = Tables.info(Tables.up(e)), n = new Set(); for (let r = t.r1; r <= t.r2; r++) for (let c = t.c1; c <= t.c2; c++) if (Editor.tsel || !(I.cells[I.own[r][c]] || {}).t) n.add(Tables.lnOf(I.cells[I.own[r][c]]).length); return n.size === 1 ? [...n][0] : 0; };
+    const row = el('div', { class: 'cl-row' }), draw = () => { const c = now(); row.replaceChildren(...[1, 2, 3, 4].map((n) => el('button', { class: 'cl-b' + (c === n ? ' on' : ''), 'aria-pressed': String(c === n), 'aria-label': n === 1 ? 'Uma linha de escrita' : n + ' linhas de escrita', onclick: () => { Editor.cellLines(n); draw(); } }, el('i', {}, ...Array.from({ length: n }, () => el('u'))), el('span', {}, String(n))))); };
+    draw(); openPop(anchor, el('div', { class: 'cl-pop' }, el('b', {}, 'Linhas de escrita por célula'), row, el('small', {}, 'A linha da tabela cresce só se faltar espaço. Em célula alta, basta escrever embaixo do que já está lá: a segunda linha aparece sozinha.')));
+  },
 
   /* ---------- auxiliares usados nos diálogos ---------- */
   sideBlockPop(anchor) {

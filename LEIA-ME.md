@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.58.0
+
+- **Duas ou mais escritas na mesma célula da tabela:** botão **Escritas** (1 a 4 linhas), para as células escolhidas ou para a tabela toda. A altura é dividida em partes iguais, cada uma com a sua guia; se faltar espaço, a linha da tabela cresce só o que falta. O que já estava escrito sobe para a primeira guia.
+- **Escrevendo direto:** em célula alta, comece embaixo do que já está escrito e a segunda guia aparece sozinha, na altura em que você escreveu.
+- **Alinhar** trata cada escrita separadamente, e mudar a altura da linha leva cada escrita com a guia dela.
+- **Barras da tabela com nomes:** cada botão tem o nome embaixo. Inserir, duplicar e excluir ficaram dentro de **Linha** e **Coluna**; o que se usa pouco foi para **Mais**.
+
 ## Novidades da v2.57.1
 
 - **A tabela se ajusta às sugestões:** a palavra que você toca (na barra ou apagadinha na folha) ou a correção do corretor faz a linha crescer, como quando você escreve. Se a palavra passar do lado, a coluna alarga.

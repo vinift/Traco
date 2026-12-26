@@ -118,6 +118,9 @@ const ICONS = {
   toBack: '<path d="M12 2v9M8 7l4 4 4-4"/><path d="m3 14 9 4 9-4"/><path d="m3 18.5 9 4 9-4"/>', /* v1.76: enviar para trás */
   spaceIns: '<path d="M3 4h18M3 20h18"/><path d="M12 8v8M9 13l3 3 3-3"/>', /* v1.76: abrir espaço */
   cellTitle: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="3" y="3" width="18" height="6" fill="currentColor" opacity=".35"/><path d="M3 9.5h18" stroke-width="3"/><path d="M3 15h18M9 9v12M15 9v12"/>', /* v2.6: célula de título */
+  cellLines: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 10.5c1.2-2.4 2-2.4 2.6 0 .8-2.4 1.8-2.4 2.6 0M7 17c1.2-2.4 2-2.4 2.6 0 .8-2.4 1.8-2.4 2.6 0 .8-2.4 1.8-2.4 2.6 0"/>', /* v2.58: duas escritas na célula */
+  tRow: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18"/><path d="M3 9h18v6H3z" fill="currentColor" stroke="none" opacity=".45"/>',
+  tCol: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/><path d="M9 3h6v18H9z" fill="currentColor" stroke="none" opacity=".45"/>',
   cellDel: '<path d="M3 3h18v18H3z" stroke-dasharray="3 3"/><path d="M9 9l6 6M15 9l-6 6"/>', /* v2.6: remover célula */
   /* v1.5: editar células (célula marcada) */
   tableSet: '<rect x="2" y="3" width="14" height="12" rx="1.5"/><path d="M2 7h14M2 11h14M7 3v12M11.5 3v12"/><circle cx="18.5" cy="18.5" r="2.2"/><path d="M18.5 14.5v1.3M18.5 21.2v1.3M14.5 18.5h1.3M21.2 18.5h1.3M15.7 15.7l.9.9M20.4 20.4l.9.9M15.7 21.3l.9-.9M20.4 16.6l.9-.9"/>', /* v1.5: ajustes da tabela (tabela + engrenagem) */

@@ -28,6 +28,19 @@ const Tables = {
     I = { own, gone, blocks, cells }; this._inf.set(e, I); return I;
   },
   guide() { const g = Store.settings.tableGuide || {}; return { on: g.on !== false, pos: g.pos ?? 0.68, op: g.op ?? 0.28 }; },
+  /* v2.58.0: linhas de escrita da célula. cells[k].ln = altura de cada guia (fração 0–1 da célula); sem ln = uma, na altura das Configurações.
+     Em partes iguais quando ele escolhe no botão; onde ele escreveu quando a linha nasce da escrita. gw = quanto a linha da tabela cresceu para caber (volta ao tirar) */
+  LMAX: 4,
+  lnOf(o) { return o && o.ln && o.ln.length ? o.ln : [this.guide().pos]; },
+  gys(I, g, bl) { const y0 = g.ys[bl.r], h = g.ys[bl.r2 + 1] - y0; return this.lnOf(I.cells[bl.k]).map((f) => y0 + h * f); },
+  lineOf(ys, cy) { let i = 0; while (i < ys.length - 1 && cy > ys[i] + 0.3 * (ys[i + 1] - ys[i])) i++; return i; }, /* a letra fica em cima da guia dela */
+  evenLn(n) { const p = this.guide().pos; return Array.from({ length: n }, (_, i) => (i + p) / n); },
+  /* a linha r da tabela muda de altura sem tirar do lugar as guias das células com mais de uma linha (o espaço novo fica embaixo) */
+  growRow(u, r, h) {
+    const I = this.info(u), g0 = tableGrid(u), n = this.resizeRow(u, r, h), g1 = tableGrid(n); let cells = null;
+    for (const bl of I.blocks.values()) { const o = I.cells[bl.k]; if (!o || !o.ln || r < bl.r || r > bl.r2) continue; const k = (g0.ys[bl.r2 + 1] - g0.ys[bl.r]) / (g1.ys[bl.r2 + 1] - g1.ys[bl.r]); cells = cells || { ...u.cells }; cells[bl.k] = { ...o, ln: o.ln.map((f) => f * k) }; }
+    return cells ? { ...n, cells } : n;
+  },
   /* desenho: fundos → linhas (célula removida não tem borda própria; embaixo do título a linha é mais grossa) → guia de escrita
      (só na tela, nunca no PDF/imagem: RENDER_PRINT) → botãozinho do canto (tocar seleciona a tabela) */
   draw(ctx, e0) {
@@ -42,7 +55,7 @@ const Tables = {
     if (RENDER_PRINT) return;
     const G = this.guide();
     if (G.on && G.op > 0) { ctx.save(); ctx.globalAlpha = G.op; ctx.lineWidth = Math.max(0.6, Math.min(1, bw * 0.5)); ctx.lineCap = 'round'; ctx.beginPath();
-      for (const b of I.blocks.values()) { if (!pres(b.k)) continue; const x0 = xs[b.c], x1 = xs[b.c2 + 1], y = ys[b.r] + (ys[b.r2 + 1] - ys[b.r]) * G.pos, pad = Math.min(8, (x1 - x0) * 0.1); ctx.moveTo(x0 + pad, y); ctx.lineTo(x1 - pad, y); }
+      for (const b of I.blocks.values()) { if (!pres(b.k)) continue; const x0 = xs[b.c], x1 = xs[b.c2 + 1], pad = Math.min(8, (x1 - x0) * 0.1); for (const y of this.gys(I, g, b)) { ctx.moveTo(x0 + pad, y); ctx.lineTo(x1 - pad, y); } }
       ctx.stroke(); ctx.restore(); }
     if (!e.rot) { const s = this.GRIP; ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = bc; ctx.beginPath(); ctx.roundRect(e.x - s - 4, e.y - s - 4, s, s, 2.5); ctx.fill(); ctx.restore(); }
   },
@@ -79,10 +92,10 @@ const Tables = {
   /* linha/coluna nova copia "título" (e a cor dele) quando fica entre títulos ou depois do último — ex.: coluna nova numa linha de cabeçalho */
   inherit(e, n, axis, at, count) {
     if (at <= 0) return; const I = this.info(this.up(e)), cl = I.cells, N = axis === 'r' ? e.cols : e.rows, L = axis === 'r' ? e.rows : e.cols;
-    const get = (i, j) => { const k = axis === 'r' ? I.own[i][j] : I.own[j][i]; return !I.gone.has(k) && cl[k] && cl[k].t ? cl[k] : null; };
+    const get = (i, j) => { const k = axis === 'r' ? I.own[i][j] : I.own[j][i]; return !I.gone.has(k) && cl[k] && (cl[k].t || cl[k].ln) ? cl[k] : null; };
     const inM = new Set(); for (const m of n.merges || []) for (let r = m.r; r < m.r + m.rs; r++) for (let c = m.c; c < m.c + m.cs; c++) if (r !== m.r || c !== m.c) inM.add(r + ',' + c);
     for (let j = 0; j < N; j++) { const a = get(at - 1, j), b = at < L ? get(at, j) : a; if (!a || !b) continue;
-      for (let q = 0; q < count; q++) { const k = axis === 'r' ? at + q + ',' + j : j + ',' + (at + q); if (!inM.has(k)) n.cells[k] = a.f ? { t: 1, f: a.f } : { t: 1 }; } }
+      for (let q = 0; q < count; q++) { const k = axis === 'r' ? at + q + ',' + j : j + ',' + (at + q); if (!inM.has(k)) { const o = {}; if (a.t && b.t) { o.t = 1; if (a.f) o.f = a.f; } if (a.ln && b.ln) o.ln = a.ln.slice(); /* v2.58 */ if (o.t || o.ln) n.cells[k] = o; } } }
   },
   dims(e) {
     const cw0 = e.colW && e.colW.length === e.cols ? e.colW : Array(e.cols).fill(1), rh0 = e.rowH && e.rowH.length === e.rows ? e.rowH : Array(e.rows).fill(1);
@@ -121,14 +134,16 @@ const Tables = {
   },
   /* Reposiciona a escrita: cada item segue a sua célula (rowMap/colMap: índice antigo → novo, -1 = apagado) */
   relayout(page, oldE, newE, rowMap, colMap, attached) {
-    const go = tableGrid(oldE), gn = tableGrid(newE), map = new Map(), removed = [];
+    const go = tableGrid(oldE), gn = tableGrid(newE), map = new Map(), removed = [], Io = this.info(this.up(oldE)), In = this.info(this.up(newE));
+    /* v2.58: célula com mais de uma linha de escrita: mudou de altura, cada linha vai com a guia dela */
+    const lnDy = (cell, r, c, cy) => { const bo = Io.blocks.get(Io.own[cell.r][cell.c]), bn = In.blocks.get((In.own[r] || [])[c]); if (!bo || !bn) return 0; const a = Io.cells[bo.k], b = In.cells[bn.k]; if (!a || !b || !a.ln || !b.ln || a.ln.length !== b.ln.length) return 0; const p = this.gys(Io, go, bo), q = this.gys(In, gn, bn), i = this.lineOf(p, cy); return q[i] - gn.ys[bn.r] - (p[i] - go.ys[bo.r]); };
     for (const x of attached || this.attached(page, oldE)) {
       const b = elBBox(x); let cell = this.cellAt(oldE, b.x + b.w / 2, b.y + b.h / 2); if (!cell) continue;
       { const m = (oldE.merges || []).find((q) => cell.r >= q.r && cell.r < q.r + q.rs && cell.c >= q.c && cell.c < q.c + q.cs); /* v1.44.1: célula mesclada (ex.: título) — toda a escrita dela anda junto, presa ao canto da mesclagem (antes cada letra seguia a coluna de baixo e a frase se partia) */
         if (m && (!rowMap || rowMap[m.r] >= 0) && (!colMap || colMap[m.c] >= 0)) cell = { r: m.r, c: m.c }; }
       const nr = rowMap ? rowMap[cell.r] : cell.r, nc = colMap ? colMap[cell.c] : cell.c;
       if (nr < 0 || nc < 0 || nr == null || nc == null) { removed.push(x); continue; }
-      const dx = gn.xs[nc] - go.xs[cell.c], dy = gn.ys[nr] - go.ys[cell.r];
+      const dx = gn.xs[nc] - go.xs[cell.c], dy = gn.ys[nr] - go.ys[cell.r] + lnDy(cell, nr, nc, b.y + b.h / 2);
       if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) map.set(x.id, transformEl(x, { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy }));
     }
     map.set(newE.id, newE);
@@ -430,12 +445,14 @@ Object.assign(Editor, {
   },
   /* v2.6: a linha cresce quando a escrita passa do fundo da célula (S.tableGrow, padrão ligado). Chamado no endDraw, no mesmo passo do desfazer. */
   tableGrow(page, el) {
-    if (Store.settings.tableGrow === false) return; const b = elBBox(el); if (!b) return; const cx = b.x + b.w / 2;
-    const t = [...page.elements].reverse().find((e) => e.type === 'table' && !e.rot && !e.lock && cx >= e.x && cx <= e.x + e.w && b.y >= e.y && b.y <= e.y + e.h); if (!t) return;
-    const u = Tables.up(t), cell = Tables.cellAt(u, cx, b.y + Math.min(b.h * 0.3, 6)); if (!cell) return;
+    const b = elBBox(el); if (!b) return; const cx = b.x + b.w / 2;
+    let t = [...page.elements].reverse().find((e) => e.type === 'table' && !e.rot && !e.lock && cx >= e.x && cx <= e.x + e.w && b.y >= e.y && b.y <= e.y + e.h); if (!t) return;
+    let u = Tables.up(t); const cell = Tables.cellAt(u, cx, b.y + Math.min(b.h * 0.3, 6)); if (!cell) return;
     const I = Tables.info(u), bl = I.blocks.get(I.own[cell.r][cell.c]); if (!bl || I.gone.has(bl.k)) return;
+    if (this._tg && this._tg.id === t.id && this._tg.k === bl.k) this._tg.i = Tables.lineOf(Tables.gys(I, tableGrid(u), bl), b.y + b.h / 2);
+    if (Store.settings.tableGrow === false) return; { const x = this.cellNewLine(page, u, bl, el, b); if (x) { this.recReplace(page, t, x); t = x; u = x; } }
     const g = tableGrid(u), { rh } = Tables.dims(u), over = b.y + b.h - g.ys[bl.r2 + 1]; if (over <= Math.max(2, rh[bl.r2] * 0.06)) return;
-    const n = Tables.resizeRow(u, bl.r2, rh[bl.r2] + over + Math.max(4, rh[bl.r2] * 0.15)), pv = Tables.relayout(page, u, n, null, null, Tables.attached(page, u, new Set([el.id])));
+    const n = Tables.growRow(u, bl.r2, rh[bl.r2] + over + Math.max(4, rh[bl.r2] * 0.15)), pv = Tables.relayout(page, u, n, null, null, Tables.attached(page, u, new Set([el.id])));
     for (const [id, x] of pv.map) { const o = page.elements.find((y) => y.id === id); if (o) this.recReplace(page, o, x); }
   },
   /* v2.57.1: palavra escrita pelo app (sugestão, apagadinha, corretor). A célula é a do começo da palavra (at = {x, y} no corpo dela); null = fora de tabela */
@@ -452,16 +469,60 @@ Object.assign(Editor, {
     for (const ax of ['c', 'r']) {
       const C = this.wordCell(page, at), E = page.elements.filter((e) => set.has(e.id)); if (!C || !E.length) return; const { u, bl } = C, b = bboxUnion(E), { cw, rh } = Tables.dims(u); let n = null;
       if (ax === 'c') { const pad = Math.min(10, rh[bl.r] * 0.2), over = Math.min(b.x + b.w + pad - C.x2, page.w - 2 - u.x - u.w); if (b.x + b.w > C.x2 - 1 && over > 0.5) n = Tables.resizeCol(u, bl.c2, cw[bl.c2] + over); }
-      else { const over = b.y + b.h - C.y2; if (over > Math.max(2, rh[bl.r2] * 0.06)) n = Tables.resizeRow(u, bl.r2, rh[bl.r2] + over + Math.max(4, rh[bl.r2] * 0.15)); }
+      else { const over = b.y + b.h - C.y2; if (over > Math.max(2, rh[bl.r2] * 0.06)) n = Tables.growRow(u, bl.r2, rh[bl.r2] + over + Math.max(4, rh[bl.r2] * 0.15)); }
       if (n) for (const [id, x] of Tables.relayout(page, u, n, null, null, Tables.attached(page, u, set)).map) { const o = page.elements.find((y) => y.id === id); if (o) this.recReplace(page, o, x); }
     }
+  },
+  /* escrita (caneta) com o centro dentro da célula */
+  cellInk(page, u, bl, skip) { const g = tableGrid(u); return Tables.attached(page, u, skip).filter((e) => { if (e.type !== 'stroke' || e.tool === 'highlighter') return false; const b = elBBox(e), x = b.x + b.w / 2, y = b.y + b.h / 2; return x >= g.xs[bl.c] && x <= g.xs[bl.c2 + 1] && y >= g.ys[bl.r] && y <= g.ys[bl.r2 + 1]; }); },
+  /* v2.58.0 (pedido dele: duas escritas numa célula, dividindo o espaço): começou a escrever EMBAIXO do que já está na célula → nasce outra linha de
+     escrita, na altura em que ele escreveu; as de cima não saem do lugar. Os primeiros traços acertam a altura (um "p" sozinho enganaria). Volta a tabela nova ou null */
+  cellNewLine(page, u, bl, el, b) {
+    const g = tableGrid(u), I = Tables.info(u), y0 = g.ys[bl.r], H = g.ys[bl.r2 + 1] - y0, o = I.cells[bl.k] || {}, A = this._ln, put = (Y) => {
+      const n = Y.length, gap = Y[n - 1] - Y[n - 2], need = Math.max(b.y + b.h + 3, Y[n - 1] + gap * 0.36) - y0 - H, { rh } = Tables.dims(u), ln = Y.map((y) => (y - y0) / H), c = { ...u, cells: { ...u.cells, [bl.k]: { ...o, ln } } };
+      if (need <= 0.5) return c; const x = Tables.growRow(c, bl.r2, rh[bl.r2] + need); x.cells = { ...x.cells, [bl.k]: { ...x.cells[bl.k], gw: r2((o.gw || 0) + need) } };
+      for (const [id, q] of Tables.relayout(page, c, x, null, null, Tables.attached(page, u, new Set([el.id]))).map) { if (id === u.id) continue; const p = page.elements.find((e) => e.id === id); if (p) this.recReplace(page, p, q); } return x; };
+    if (A && A.id === u.id && A.k === bl.k && o.ln && o.ln.length === A.n && A.els.length < 6) { /* linha que acabou de nascer: assenta na base das letras */
+      const Y = Tables.gys(I, g, bl), E = A.els.map((id) => page.elements.find((e) => e.id === id)); if (E.some((e) => !e)) { this._ln = null; return null; }
+      if (Tables.lineOf(Y, b.y + b.h / 2) === A.n - 1 && b.y < Y[A.n - 1] + A.med) { A.els.push(el.id); const y = Align.baseline([...E, el], b); if (Math.abs(y - Y[A.n - 1]) < 1 || y < Y[A.n - 2] + A.med) return null; Y[A.n - 1] = y; return put(Y); }
+    }
+    if ((o.ln || [1]).length >= Tables.LMAX || uiTag(el)) return null; const ink = this.cellInk(page, u, bl, new Set([el.id])); if (!ink.length) return null;
+    const Y0 = Tables.gys(I, g, bl), last = o.ln ? ink.filter((e) => { const q = elBBox(e); return Tables.lineOf(Y0, q.y + q.h / 2) === Y0.length - 1; }) : ink; if (!last.length) return null;
+    const L = OCR.groupLines(last); if (!L.length) return null; const W = L[L.length - 1], hs = W.items.map((q) => q.b.h).sort((p, q) => p - q), med = hs[Math.floor(hs.length / 2)], base = Align.baseline(W.items.map((q) => q.e), { y: W.y1, h: W.h });
+    /* outra linha = letra inteira abaixo da base da última; vírgula, cedilha, sublinhado e perna de letra não contam */
+    if (med < 5 || b.h < med * 0.7 || b.y < base - med * 0.1 || b.y + b.h < base + med * 1.15 || b.x > W.x2) return null;
+    const Y = o.ln ? Y0.slice(0, -1) : L.slice(0, -1).map((q) => Align.baseline(q.items.map((z) => z.e), { y: q.y1, h: q.h })); if (Y.length + 2 > Tables.LMAX) return null;
+    this._ln = { id: u.id, k: bl.k, n: Y.length + 2, med, els: [el.id] }; if (this._tg && this._tg.id === u.id && this._tg.k === bl.k) this._tg.i = Y.length + 1; return put([...Y, base, b.y + b.h]);
+  },
+  /* v2.58.0: botão "Linhas de escrita" — n linhas em cada célula escolhida. Divide a altura em partes iguais; se não couber uma linha de escrita em cada
+     parte, a linha da tabela cresce só o que falta. O que já estava escrito vai para as primeiras linhas; as células do lado acompanham a guia delas. */
+  cellLines(n) {
+    const e0 = this.selTable(), all = !this.tsel, t = this.tsel || { r1: 0, r2: 1e9, c1: 0, c2: 1e9 }; if (!e0) return; /* sem célula escolhida = a tabela toda, menos os títulos */ const page = this.pageById(this.sel.pageId), u = Tables.up(e0), I = Tables.info(u), g = tableGrid(u), { cw, rh } = Tables.dims(u), sp = clamp(+((page.template || {}).spacing) || 32, 24, 40);
+    const att = Tables.attached(page, u), B = []; for (const bl of I.blocks.values()) { if (I.gone.has(bl.k)) continue; const o = I.cells[bl.k] || {}, sel = !(bl.r2 < t.r1 || bl.r > t.r2 || bl.c2 < t.c1 || bl.c > t.c2) && !(all && o.t), H = g.ys[bl.r2 + 1] - g.ys[bl.r], Y = Tables.gys(I, g, bl), ink = this.cellInk(page, u, bl), L = Y.map(() => []);
+      for (const e of ink) { const q = elBBox(e); L[Tables.lineOf(Y, q.y + q.h / 2)].push(e); }
+      let G = L; if (sel && !o.ln && ink.length) { const q = OCR.groupLines(ink).map((x) => x.items.map((z) => z.e)); if (q.length > 1 && q.length <= n) G = q; } /* já havia mais de uma linha escrita ali */
+      B.push({ bl, sel, o, H, Y, G, hi: Math.max(0, ...G.map((x) => (x.length ? bboxUnion(x).h : 0))) }); }
+    const S = B.filter((x) => x.sel); if (!S.length) return; if (S.some((x) => x.G.slice(n).some((y) => y.length))) { toast('Tem escrita na linha de baixo: apague ou mova antes de tirar a linha', 2600); return false; }
+    const nrh = rh.slice(), cells = { ...u.cells }, add = new Map();
+    for (const x of S) { const r = x.bl.r2, was = x.o.ln ? x.o.ln.length : 1, need = n > 1 ? n * Math.max(n > was ? Math.min(sp, x.H / was) : 0, x.hi * 1.12) : 0; if (need > x.H + 0.5) add.set(r, Math.max(add.get(r) || 0, need - x.H)); }
+    if (!add.size) for (const r of new Set(S.map((x) => x.bl.r2))) { /* menos linhas: devolve o que tinha crescido, se as vizinhas couberem */
+      const Q = B.filter((x) => x.bl.r <= r && x.bl.r2 >= r), gw = Math.max(0, ...Q.filter((x) => x.sel && x.o.ln && x.o.ln.length > n).map((x) => (x.o.gw || 0) * (x.o.ln.length - n) / Math.max(1, x.o.ln.length - 1))); if (!gw || Q.some((x) => !x.sel && x.o.ln)) continue;
+      const min = Math.max(...Q.map((x) => x.H - Math.max(x.hi * 1.12 * (x.sel ? n : 1), 16))); const d = Math.min(gw, min); if (d > 0.5) add.set(r, -d); }
+    for (const [r, d] of add) nrh[r] += d;
+    for (const x of S) { const c = { ...x.o }, d = add.get(x.bl.r2) || 0; if (n > 1) { c.ln = Tables.evenLn(n); c.gw = r2(Math.max(0, (x.o.gw || 0) + d)); if (!c.gw) delete c.gw; } else { delete c.ln; delete c.gw; } if (Object.keys(c).length) cells[x.bl.k] = c; else delete cells[x.bl.k]; }
+    const N = { ...u, cells, colW: cw, rowH: nrh, h: nrh.reduce((p, q) => p + q, 0) }, J = Tables.info(N), gn = tableGrid(N), pv = Tables.relayout(page, { ...u, cells: {} }, { ...N, cells: {} }, null, null, att); pv.map.set(N.id, N);
+    for (const x of B) { const y0 = gn.ys[x.bl.r], y1 = gn.ys[x.bl.r2 + 1], Y = Tables.gys(J, gn, x.bl), top = y0 - g.ys[x.bl.r];
+      x.G.forEach((E, i) => { if (!E.length) return; const b = bboxUnion(E), snap = x.sel && (x.G.length > 1 || n > 1 || x.o.ln), at = snap ? Align.baseline(E, b) : x.Y[Math.min(i, x.Y.length - 1)]; if (!snap && Math.abs(x.H - (y1 - y0)) < 0.5) return;
+        let dy = Y[Math.min(i, Y.length - 1)] - at - top; if (b.h < y1 - y0 - 4) dy = clamp(dy, y0 + 2 - b.y - top, y1 - 2 - b.y - b.h - top); if (Math.abs(dy) < 0.3) return;
+        for (const e of E) pv.map.set(e.id, transformEl(pv.map.get(e.id) || e, { ox: 0, oy: 0, sx: 1, sy: 1, dx: 0, dy })); }); }
+    this.tPreview = pv; this.commitTablePreview(); this.requestRender(); return true;
   },
   /* v2.6: a guia da célula onde você escreve fica mais forte; v2.6.1: CONTINUA acesa depois de levantar a caneta, até escrever em
      outro lugar (antes apagava a cada traço e piscava). Guarda tabela + célula e recalcula a posição a cada desenho (a linha pode crescer). */
   tgStart(pi, w) {
     const G = Tables.guide(), page = this.note.pages[pi], l = this.local(pi, w.x, w.y); let tg = null;
     if (G.on) { const t = [...page.elements].reverse().find((e) => e.type === 'table' && !e.rot && l.x >= e.x && l.x <= e.x + e.w && l.y >= e.y && l.y <= e.y + e.h);
-      const u = t && Tables.up(t), c = u && Tables.cellAt(u, l.x, l.y); if (c) { const I = Tables.info(u), k = I.own[c.r][c.c]; if (!I.gone.has(k)) tg = { pi, id: t.id, k }; } }
+      const u = t && Tables.up(t), c = u && Tables.cellAt(u, l.x, l.y); if (c) { const I = Tables.info(u), k = I.own[c.r][c.c]; if (!I.gone.has(k)) tg = { pi, id: t.id, k, i: Tables.lineOf(Tables.gys(I, tableGrid(u), I.blocks.get(k)), l.y) }; } }
     const o = this._tg; if (o && tg && o.pi === tg.pi && o.id === tg.id && o.k === tg.k) return; /* mesma célula: nada muda */
     if (!o && !tg) return; this._tg = tg; this.requestRender();
   },
@@ -469,7 +530,7 @@ Object.assign(Editor, {
     const T = this._tg, page = this.note && this.note.pages[T.pi], o = this.layout[T.pi], t = page && page.elements.find((e) => e.id === T.id), G = Tables.guide();
     if (!t || !o || !G.on) { this._tg = null; return; }
     const u = Tables.up(t), I = Tables.info(u), bl = I.blocks.get(T.k); if (!bl || I.gone.has(T.k)) { this._tg = null; return; }
-    const g = tableGrid(u), x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], pad = Math.min(8, (x1 - x0) * 0.1), y = g.ys[bl.r] + (g.ys[bl.r2 + 1] - g.ys[bl.r]) * G.pos;
+    const g = tableGrid(u), x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], pad = Math.min(8, (x1 - x0) * 0.1), Y = Tables.gys(I, g, bl), y = Y[Math.min(T.i || 0, Y.length - 1)]; /* v2.58: só a linha em que está escrevendo */
     let mx = 0, my = 0; const tf = this.selTf; if (tf && this.sel && this.sel.ids.has(T.id)) { if (tf.node || tf.rot != null || tf.sx !== 1 || tf.sy !== 1) return; mx = tf.dx; my = tf.dy; } /* v2.7.1: a guia acesa anda junto com a tabela (antes ficava no lugar antigo até soltar); redimensionando/girando some */
     if (this.tPreview && this.tPreview.map.has(T.id)) return;
     const a = this.toScreen(x0 + pad + o.x + mx, y + o.y + my), b = this.toScreen(x1 - pad + o.x + mx, y + o.y + my), d = this.dpr;
@@ -479,14 +540,14 @@ Object.assign(Editor, {
      e a base das letras (Align.baseline) para a linha guia. Escrita mais alta que ~85% da célula (várias linhas) só centraliza no meio
      da célula. Nunca sai da célula. Um passo no desfazer. Devolve quantas células mudaram. */
   tableAlignInk(rng) {
-    const e0 = this.selTable(); if (!e0) return 0; const page = this.pageById(this.sel.pageId), u = Tables.up(e0), I = Tables.info(u), g = tableGrid(u), G = Tables.guide(), by = new Map();
-    for (const x of Tables.attached(page, u)) { if (uiTag(x) || x.lock) continue; const b = elBBox(x); if (!b) continue; const c = Tables.cellAt(u, b.x + b.w / 2, b.y + b.h / 2); if (!c) continue; const k = I.own[c.r][c.c];
-      if (I.gone.has(k)) continue; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+    const e0 = this.selTable(); if (!e0) return 0; const page = this.pageById(this.sel.pageId), u = Tables.up(e0), I = Tables.info(u), g = tableGrid(u), by = new Map();
+    for (const x of Tables.attached(page, u)) { if (uiTag(x) || x.lock) continue; const b = elBBox(x); if (!b) continue; const c = Tables.cellAt(u, b.x + b.w / 2, b.y + b.h / 2); if (!c) continue; let k = I.own[c.r][c.c];
+      if (I.gone.has(k)) continue; if (I.cells[k] && I.cells[k].ln) k += '|' + Tables.lineOf(Tables.gys(I, g, I.blocks.get(k)), b.y + b.h / 2); /* v2.58: uma linha de cada vez */ if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
     let n = 0;
-    for (const [k, els] of by) {
-      const bl = I.blocks.get(k); if (rng && (bl.r2 < rng.r1 || bl.r > rng.r2 || bl.c2 < rng.c1 || bl.c > rng.c2)) continue;
+    for (const [kl, els] of by) {
+      const [k, li] = kl.split('|'), bl = I.blocks.get(k); if (rng && (bl.r2 < rng.r1 || bl.r > rng.r2 || bl.c2 < rng.c1 || bl.c > rng.c2)) continue;
       const x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], y0 = g.ys[bl.r], y1 = g.ys[bl.r2 + 1], b = bboxUnion(els); if (!b) continue;
-      let dx = (x0 + x1) / 2 - (b.x + b.w / 2), dy = b.h > (y1 - y0) * 0.85 ? (y0 + y1) / 2 - (b.y + b.h / 2) : y0 + (y1 - y0) * G.pos - Align.baseline(els, b);
+      let dx = (x0 + x1) / 2 - (b.x + b.w / 2), dy = li == null && b.h > (y1 - y0) * 0.85 ? (y0 + y1) / 2 - (b.y + b.h / 2) : Tables.gys(I, g, bl)[+li || 0] - Align.baseline(els, b);
       const pad = 2; if (b.w < x1 - x0 - 2 * pad) dx = clamp(dx, x0 + pad - b.x, x1 - pad - b.x - b.w); if (b.h < y1 - y0 - 2 * pad) dy = clamp(dy, y0 + pad - b.y, y1 - pad - b.y - b.h);
       if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) continue; n++;
       for (const x of els) this.recReplace(page, x, transformEl(x, { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy }));
