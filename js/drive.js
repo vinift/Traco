@@ -344,7 +344,7 @@ const Drive = {
   },
   heavyEnd() { try { localStorage.removeItem(this.HEAVY); } catch (_) {} },
   checkCrash() {
-    if (this.cfg.pdfCrashV !== 3) { this.cfg.pdfCrash = {}; this.cfg.pdfCrashV = 3; Store.saveSettings(); } // v0.10.1: o PDF ficou leve (de ~500 MB para ~100 MB de memória); religa o PDF automático das notas que tinham falhado
+    if (this.cfg.pdfCrashV !== 4) { this.cfg.pdfCrash = {}; this.cfg.pdfCrashV = 4; Store.saveSettings(); } /* v2.53.1: de novo, as figuras saem da memória a cada página */ // v0.10.1: o PDF ficou leve (de ~500 MB para ~100 MB de memória); religa o PDF automático das notas que tinham falhado
     let h = null; try { h = JSON.parse(localStorage.getItem(this.HEAVY) || 'null'); } catch (_) {} this.heavyEnd();
     if (!h || Date.now() - h.at > 864e5) return;
     if (h.hidden) { console.info('backup interrompido com o app fora da tela (não é travamento):', h.title); return; } /* v1.35.2 */

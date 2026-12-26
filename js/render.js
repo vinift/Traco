@@ -16,6 +16,10 @@ const ImgCache = {
     return null;
   },
   clear() { this.map.clear(); }, // ao fechar a nota (a memória volta quando ninguém mais usa)
+  /* v2.53.1: imagens que só entraram para gerar o PDF saem página a página (um caderno de questões com comentários juntava ~700 MB, TRACO-8).
+     busy = páginas sendo desenhadas agora (renderPageCanvas): com alguma em andamento, não tira nada */
+  busy: 0,
+  drop(ids) { if (this.busy) return false; const open = typeof Editor !== 'undefined' && Editor.note; for (const id of ids) { const v = this.map.get(id); if (!v || v === 'loading') continue; this.map.delete(id); if (!open && v.close) v.close(); } return true; },
   async load(id) { const v = this.get(id); if (v) return v; for (let i = 0; i < 100; i++) { await sleep(30); const b = this.map.get(id); if (b && b !== 'loading') return b; if (!b) return null; } return null; },
 };
 
@@ -189,7 +193,8 @@ function strokeFrame(ctx, f, x, y, w, h, inside) {
   ctx.save(); ctx.strokeStyle = f.fade && f.fade.c ? Fades.grad(ctx, f.fade, x, y, w, h) : f.color || '#334155'; ctx.lineWidth = lw; ctx.setLineDash(f.dash === 'dash' ? [lw * 3, lw * 2] : f.dash === 'dot' ? [0.1, lw * 2] : []); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.roundRect(x + k, y + k, w - 2 * k, h - 2 * k, Math.max(0, Math.min((f.r || 0) - k, (w - 2 * k) / 2, (h - 2 * k) / 2))); ctx.stroke(); ctx.restore();
 }
-async function renderPageCanvas(note, page, scale, { maxW, area, annot = false } = {}) {
+async function renderPageCanvas(note, page, scale, op) { ImgCache.busy++; try { return await renderPageCanvas0(note, page, scale, op); } finally { ImgCache.busy--; } }
+async function renderPageCanvas0(note, page, scale, { maxW, area, annot = false } = {}) {
   let region = { x: 0, y: 0, w: page.w, h: page.h };
   if (area) region = area; // recorte (print do laço)
   else if (note.mode === 'infinite') {

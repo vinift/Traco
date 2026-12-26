@@ -2,7 +2,8 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **Nada pendente de publicação.** `main` = **v2.53.0** (25/12/2026). APK **1.0.52**, instalado por ele em 25/12; tudo depois da v2.48.0 é só parte web.
+- **Esperando autorização para publicar:** v2.53.1 no branch `claude/sentry-2026-12-25` (TRACO-8: memória ao gerar o PDF de caderno grande; só parte web). Publicada, resolver a TRACO-8 no Sentry.
+- `main` = **v2.53.0** (25/12/2026). APK **1.0.52**, instalado por ele em 25/12; tudo depois da v2.48.0 é só parte web.
 - **Feito em 25/12 e ainda não visto no tablet daqui** (sem reclamação dele = resolvido). Se ele relatar algo, comece por:
   - Sugestões pelo modelo (v2.48): lentas ou erradas → painel "última conta: N ms" e `docs/nativo.md`, "Modelo das sugestões".
   - Palavra apagadinha na folha (v2.49, `js/ghost.js`): erra demais ou aparece pouco → `SURE` e `Spell.chance` (medidos com frases públicas, não com a letra dele).

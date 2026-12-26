@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.53.1
+
+- **PDF de cadernos grandes sem encher a memória.** Ao gerar o PDF do backup de um caderno com muitas páginas e comentários com imagem, o app guardava todas as figuras até o fim e podia fechar. Agora cada figura sai da memória assim que a página fica pronta. O PDF é o mesmo.
+- As notas que tinham ficado com PDF automático mais leve (ou desligado) por causa disso voltam à qualidade normal.
+
 ## Novidades da v2.53.0
 
 - **Hoje: dá para ver o que virou revisão.** Quando as questões acabam e você manda o resto para outra coisa, aparece ao lado delas um bloco com uma setinha, o ícone do destino (revisão, estudo ou erros) e os minutos. Ele vai enchendo enquanto você faz e fica verde com ✓ quando conclui. Tocar nele leva ao que falta; concluído, abre o "Desfazer".

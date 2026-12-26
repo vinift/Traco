@@ -64,8 +64,16 @@ const PdfCache = {
   clear() { // ao fechar a nota: libera bitmaps e documentos
     if (!this.busy && !this.pending.size) for (const cv of this.bmps.values()) { cv.width = 0; cv.height = 0; } // libera na hora (se nada estiver usando)
     this.bmps.clear(); this.queue = []; this.want.clear();
-    clearTimeout(this._dT); this._dT = setTimeout(() => this.dropDocs(), 30000); // documentos: fecha depois, se nada mais estiver usando
+    this.idle(); // documentos: fecha depois, se nada mais estiver usando
   },
+  /* v2.53.1: depois de cada página do PDF gerado: solta as figuras dela (as que já estavam na memória ficam) e, sem nota aberta, o que o pdf.js guardou */
+  async afterPage(page, hadI, hadP) {
+    const out = new Set(page.elements.filter((e) => e.type === 'image' && !hadI.has(e.blobId)).map((e) => e.blobId)); if (!ImgCache.drop(out)) return;
+    if (!page.pdf || (typeof Editor !== 'undefined' && Editor.note)) return;
+    for (const [k, cv] of [...this.bmps]) if (!hadP.has(k) && k.startsWith(page.pdf.blobId + ':')) { this.bmps.delete(k); cv.width = cv.height = 0; }
+    if (this.docs.has(page.pdf.blobId) && !this.busy) try { const d = await this.docs.get(page.pdf.blobId), p = await d.getPage(pdfRef(page).index + 1); if (!this.busy) p.cleanup(); } catch (_) {}
+  },
+  idle() { clearTimeout(this._dT); this._dT = setTimeout(() => this.dropDocs(), 30000); },
   busy: 0,
   dropDocs() {
     if (this.busy || this.pending.size || (typeof Editor !== 'undefined' && Editor.note)) return;
@@ -136,6 +144,7 @@ async function exportNotePdf(note, onProgress, { shouldStop, dpi = PDF_DPI, jpeg
   for (let i = 0; i < note.pages.length; i++) {
     onProgress && onProgress(i + 1, note.pages.length);
     if (shouldStop && shouldStop()) throw Object.assign(new Error('PDF adiado'), { deferred: true }); // você voltou a escrever: para e tenta depois
+    const hadI = new Set(ImgCache.map.keys()), hadP = new Set(PdfCache.bmps.keys());
     const page = note.pages[i], wPt = page.w * 0.75, hPt = page.h * 0.75, sc = Math.min(k, maxPx / Math.max(page.w, page.h)); /* v0.29: qualidade escolhida na exportação (dpi, jpeg/png, limite) */
     /* v0.57: área grande (alta resolução) é desenhada em FAIXAS de até BAND pixels — uma tela de 600 dpi inteira passaria de 200 MB e
        derrubava o tablet. Cada faixa é gravada e liberada antes da próxima; sobrepõe ~1 unidade para não aparecer emenda. */
@@ -190,9 +199,10 @@ async function exportNotePdf(note, onProgress, { shouldStop, dpi = PDF_DPI, jpeg
       const pg = out.addPage([wPt, hPt]);
       await bands(pg, { x: 0, y: 0, w: page.w, h: page.h }, false, png ? 'image/png' : 'image/jpeg', jpegQ, (a) => ({ x: a.x * 0.75, y: (page.h - a.y - a.h) * 0.75, width: a.w * 0.75, height: a.h * 0.75 }));
     }
+    await PdfCache.afterPage(page, hadI, hadP);
     await new Promise((r) => setTimeout(r, 30)); // deixa a tela respirar
   }
-  srcs.clear();
+  srcs.clear(); PdfCache.idle();
   return new Blob([await out.save()], { type: 'application/pdf' });
 }
 async function exportNotePdfRaster(note, onProgress, { dpi = PDF_DPI, maxPx = 5000 } = {}) {
