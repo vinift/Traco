@@ -72,7 +72,7 @@ const QuickUI = {
     const k = this.k(), br = this.tab() === 'br', pg = E.note && E.note.pages[E.currentPageIndex()], rg = pg && E.ruledFor(pg), s = rg && rg.s > 0 ? rg.s : 32, sq = br ? Math.min(56, (H - 24) / (E.brOpt().lines + 1)) : 56, x0 = k === 'arrow' ? 40 : 18, y0 = 14, m = sq / s, ctx = cv.getContext('2d');
     ctx.setTransform(z, 0, 0, z, 0, 0); ctx.fillStyle = '#fdfdfb'; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = '#d3dee5'; ctx.lineWidth = 1; ctx.beginPath();
     for (let x = x0 % sq; x < W; x += sq) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } for (let y = y0 % sq; y < H; y += sq) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
-    ctx.translate(x0, y0); ctx.scale(m, m); const c = { s, cx: s / 2, cy: s / 2, left: 0, rows: true, cols: true }, els = E.quickEls(k, c, E.SEQ[k] ? E.seqNext(k) : 0), sty = E.qkStyle(k), pen = S.tools.pen || {}; let y1 = Infinity, y2 = -Infinity, x2 = 0;
+    ctx.translate(x0, y0); ctx.scale(m, m); const c = { s, cx: s / 2, cy: s / 2, left: 0, rows: true, cols: true }, els = E.quickEls(k, c, E.SEQ[k] ? E.seqNext(k) : 0).map((e) => ({ ...e, qg: 1 })) /* prévia redonda como na folha (inkPts) */, sty = E.qkStyle(k), pen = S.tools.pen || {}; let y1 = Infinity, y2 = -Infinity, x2 = 0;
     for (const e of els) { const b = elBBox(e); y1 = Math.min(y1, b.y); y2 = Math.max(y2, b.y + b.h); x2 = Math.max(x2, b.x + b.w); }
     if (br && els.length) { const h = (s * E.quickOpt().hL) / 2, g = E.bracketGeom(s / 2 - h, s / 2 + h, y1, y2, s, 0), e0 = els[0];
       drawElement(ctx, { type: 'shape', kind: 'path', pts: g.pts, rr: g.rr, color: sty.b.c === 'atalho' ? e0.color : sty.b.c || pen.color || '#111827', width: sty.b.w === 'atalho' ? e0.width : sty.b.w || pen.width || 2, fill: null }); }

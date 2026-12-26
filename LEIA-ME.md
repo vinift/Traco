@@ -158,7 +158,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 - **Sugestão do tamanho certo:** ela saía pequena depois de "é" e grande depois de maiúscula ("Di", "Adi", "O") ou número. Agora o app mede cada letra pela proporção que ela tem na sua escrita.
 - **Lançamentos contábeis:** em "D - Adi…" e "C - Cai…" o D, o C e o traço não se misturam mais com a palavra. Depois deles, os nomes de contas têm preferência (Adiantamento, Caixa, Duplicatas, Fornecedores…).
-- **Letras redondas de verdade:** as palavras completadas ou corrigidas pelo app não ficam mais com quinas quando o zoom está grande. Vale também para o que já está escrito nas suas notas.
+- **Letras redondas de verdade:** as palavras completadas ou corrigidas pelo app não ficam mais com quinas quando o zoom está grande, e os números e letras do atalho rápido também não. Vale também para o que já está escrito nas suas notas.
 
 ## Novidades da v2.61.1 (com app novo)
 

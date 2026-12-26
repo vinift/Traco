@@ -182,22 +182,22 @@ function buildShapePath(e) {
 }
 /* v2.61.2 (relato: "Letras redondas ficando com traços quadrados"): a letra que o app escreve (syn) vem dos modelos da Minha letra, guardados com poucos
    pontos (até 48 por traço), e entre pontos a menos de 2,4 unidades o splinePts não arredonda: com zoom viravam quinas. inkPts devolve os MESMOS pontos com
-   outros no meio das curvas (um a cada ~5° de giro). Só no desenho: a nota não muda, e o que já estava escrito também sai redondo. Bico de verdade (> 55°)
+   outros no meio das curvas (um a cada ~5° de giro). Vale também para os sinais do atalho rápido (qg: números, letras, parêntese), feitos de arcos com poucos pontos. Só no desenho: a nota não muda, e o que já estava escrito também sai redondo. Bico de verdade (> 55°)
    continua bico. Tinteiro e pincel ficam de fora (a espessura deles depende do nº de pontos). Todo desenho de caneta usa inkPts(e), não e.pts */
 const _inkCache = new WeakMap();
 function inkPts(e) {
-  const p = e.pts; if (!e.syn || !p || p.length < 12 || e.pen === 'fountain' || e.pen === 'brush') return p; let q = _inkCache.get(p); if (!q) _inkCache.set(p, (q = roundPts(p))); return q;
+  const p = e.pts; if (!(e.syn || e.qg) || !p || p.length < 9 || e.pen === 'fountain' || e.pen === 'brush') return p; let q = _inkCache.get(p); if (!q) _inkCache.set(p, (q = roundPts(p))); return q;
 }
 function roundPts(p) {
   const P = []; for (let i = 0; i < p.length; i += 3) if (!P.length || Math.hypot(p[i] - P[P.length - 1][0], p[i + 1] - P[P.length - 1][1]) > 0.02) P.push([p[i], p[i + 1], p[i + 2]]);
-  const n = P.length, m = n - 1; if (n < 4) return p; const D = [], L = [], T = [], G = []; /* D = direção e L = tamanho de cada pedaço; T = direção da curva no ponto [chegando, saindo]; G = giro no ponto */
+  const n = P.length, m = n - 1; if (n < 3) return p; const D = [], L = [], T = [], G = []; /* D = direção e L = tamanho de cada pedaço; T = direção da curva no ponto [chegando, saindo]; G = giro no ponto */
   for (let i = 0; i < m; i++) { const x = P[i + 1][0] - P[i][0], y = P[i + 1][1] - P[i][1], l = Math.hypot(x, y); D.push([x / l, y / l]); L.push(l); }
   const unit = (x, y, d) => { const l = Math.hypot(x, y); return l > 1e-6 ? [x / l, y / l] : d; };
-  for (let i = 1; i < m; i++) { const a = D[i - 1], b = D[i], g = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])); G[i] = g; if (g > 0.96) T[i] = [a, b]; else { const t = unit(a[0] * L[i] + b[0] * L[i - 1], a[1] * L[i] + b[1] * L[i - 1], b); T[i] = [t, t]; } } /* pedaço curto pesa mais: é o que melhor diz a direção ali */
+  for (let i = 1; i < m; i++) { const a = D[i - 1], b = D[i], g = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])); G[i] = g; if (g > 0.96) T[i] = [a, b]; else if (g < 0.35 && Math.max(L[i], L[i - 1]) > 4 * Math.min(L[i], L[i - 1])) { const t = L[i] > L[i - 1] ? b : a; T[i] = [t, t]; /* haste reta colada num arco: continua reta */ } else { const t = unit(a[0] * L[i] + b[0] * L[i - 1], a[1] * L[i] + b[1] * L[i - 1], b); T[i] = [t, t]; } } /* pedaço curto pesa mais: é o que melhor diz a direção ali */
   const end = (d, t) => { const k = 2 * (d[0] * t[0] + d[1] * t[1]); return unit(k * d[0] - t[0], k * d[1] - t[1], d); }; /* nas pontas a curva segue com o mesmo giro */
   T[0] = [D[0], G[1] > 0.96 ? D[0] : end(D[0], T[1][0])]; T[m] = [G[m - 1] > 0.96 ? D[m - 1] : end(D[m - 1], T[m - 1][1]), D[m - 1]]; const o = [];
   for (let i = 0; i < m; i++) {
-    const A = P[i], B = P[i + 1], u = T[i][1], v = T[i + 1][0], l = L[i], ang = Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])), k = Math.min(10, Math.ceil(ang / 0.085), Math.ceil(l / 0.05)); o.push(A[0], A[1], A[2]);
+    const A = P[i], B = P[i + 1], u = T[i][1], v = T[i + 1][0], l = L[i], ang = Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])), k = Math.max(Math.min(10, Math.ceil(ang / 0.085), Math.ceil(l / 0.05)), Math.ceil(l / 2.3), Math.min(40, Math.ceil(Math.sqrt((l * ang) / 0.016)))); /* l / 2.3: reta comprida também ganha pontos, senão o splinePts a entortava perto do canto (4, 5, 7, z, v) */ o.push(A[0], A[1], A[2]);
     for (let j = 1; j < k; j++) { const t = j / k, t2 = t * t, t3 = t2 * t, a = 2 * t3 - 3 * t2 + 1, b = (t3 - 2 * t2 + t) * l, c = 3 * t2 - 2 * t3, d = (t3 - t2) * l; o.push(a * A[0] + b * u[0] + c * B[0] + d * v[0], a * A[1] + b * u[1] + c * B[1] + d * v[1], A[2] + (B[2] - A[2]) * t); }
   }
   o.push(P[m][0], P[m][1], P[m][2]); return o;

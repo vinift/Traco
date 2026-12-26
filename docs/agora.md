@@ -2,10 +2,11 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.61.2 pronta no branch, ESPERANDO ele autorizar a `main`** (ele quis juntar mais ajustes): (1) tamanho da sugestão (`Spell.est`, `prof`, `refXh`); (2) lançamentos "D - Conta" (`ledT`, `ledCut`; `ledX`, `CONTAS`, `ledOn` no lm.js); (3) quinas nas letras que o app escreve (`inkPts`/`roundPts`). Relatórios de 26/12 atendidos até o das 15h31. Só web. `main` = **v2.61.1** (26/12/2026). APK mais novo **1.0.54**, já instalado.
+- **Nada pendente de publicação.** `main` = **v2.61.2** (26/12/2026, só web). APK mais novo **1.0.54**, já instalado. Relatórios de 26/12 atendidos até o das 15h31.
 - **Rolagem com o 1.0.54:** os relatórios de 26/12 14h16 e 15h19 (outros assuntos) não têm quadro lento, mas o das 15h19, com zoom e volta, ainda tem `gfx` 494–745 MB. Se ele relatar de novo: comparar com o de 13h43; depois `OV_WHOLE`/`IDLE_MS`, `NatInk.sprites` e a ponte (`docs/ponte.md`).
 - **Notas das matérias para a folha Extra** (4480 × 6300): quem muda é ele, em Folha e modelo ou em Mais da pasta; Contabilidade já foi.
 - **Feito em 25 e 26/12, não visto no tablet daqui** (sem reclamação dele = resolvido). Se relatar algo, comece por:
+  - v2.61.2: tamanho da sugestão → `Spell.est`, `prof`, `refXh`; lançamento "D - Conta" → `ledT`, `ledCut`, `CONTAS`/`ledOn` (lm.js); quinas em letra do app ou número do atalho → `inkPts`/`roundPts`.
   - v2.61 juntar folhas: quebra ou espaço ruim → `Reflow.run` (`brk`, `gap`, `force`). v2.59 tamanho da folha/zoom ao abrir → `Sheet`, `Editor.homeZ`.
   - v2.60 formas ao segurar: curva ou canto errado → `straightPart`, `fitSmooth` (`tight`/`loose`), `S.curveFluid`; tamanho → `Editor.heldScale`.
   - v2.57–2.58 tabela: `Tables.repaint` (cor), `Editor.tableWord` (sugestão), `cellLines`/`cellNewLine` (escritas), `UI.namedBar` (barra); degradê → `Fades.picker`.
