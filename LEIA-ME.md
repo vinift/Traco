@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.55.1
+
+- **Compartilhar imagem para o Traço** (precisa do APK novo): na galeria ou numa captura, Compartilhar › Traço. Você escolhe a pasta, ou uma nota que já existe para pôr no fim.
+- **Várias juntas** abrem numa janela só: uma nota com todas ou uma nota para cada.
+- **Foto HEIC** enviada pelo Compartilhar também abre: o app converte para JPG.
+
 ## Novidades da v2.55.0
 
 - **Imagem como nota, igual aos PDFs:** em Pastas › Novo › "Importar imagem". A imagem vira a página, e você escreve, dá zoom, exporta e faz backup como num PDF. Aceita JPG, PNG, WebP e outros.

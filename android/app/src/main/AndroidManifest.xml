@@ -50,12 +50,13 @@
                 <data android:scheme="file" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
-            <!-- "Compartilhar" de PDFs -->
+            <!-- "Compartilhar" de PDFs e, desde a v2.55.1, de imagens (galeria, capturas); "Abrir com" segue só para PDF -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
 

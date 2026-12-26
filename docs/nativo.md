@@ -45,7 +45,7 @@
   - `navigator.share/canShare` e `downloadBlob` são trocados pelo `Native.polyfill`: base64 em pedaços de 768 KB → `fileBegin/fileChunk` → `shareFiles` (FileProvider `cache/out`) ou `saveFile` (MediaStore Downloads/Traço).
   - `navigator.wakeLock` → `keepScreen`.
 - **Cronômetro:** `sysOn/askNotify/sysShow/sysClose` usam `Native.notify` (canais "timer" e "alarm"; botões → intent `timerAction` → `StudyTimer.onSysAction`). `armEnd` marca `Native.alarm` (AlarmManager exato, `USE_EXACT_ALARM`) → `AlarmReceiver` mostra a tag `traco-timer-end`.
-- **PDF recebido:** `Inbox.kt` (filtros VIEW/SEND `application/pdf`) copia para `filesDir/inbox`. A web pega em `__native/inbox/<id>` (o `sw.js` ignora `/__native/`; o WebView responde em `shouldInterceptRequest`, inclusive o do service worker) → `PdfOpen.open(file)`.
+- **PDF recebido:** `Inbox.kt` (filtros VIEW/SEND `application/pdf`; SEND também `image/*` desde a v2.55.1, com HEIC → JPEG no `toJpeg`) copia para `filesDir/inbox`. A web pega em `__native/inbox/<id>` (o `sw.js` ignora `/__native/`; o WebView responde em `shouldInterceptRequest`, inclusive o do service worker) → `PdfOpen.open(file)`.
 - **Limites conhecidos:** a Fullscreen API não é usada (`Focus` com `!Native.on`). Os dados do TWA NÃO passam sozinhos para o app nativo; a passagem é pelo Drive.
 - **Próximos passos combinados (caminho 2):** depois da tinta, página/zoom nativos (desenho dos blocos fora do WebView) para memória e nitidez. Para o caminho 3, o código nativo foi separado por partes (`ink/`, Drive, Notify, Inbox) e o `StrokeFilter` já é o modelo do traço reaproveitável.
 

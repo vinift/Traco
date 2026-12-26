@@ -6,7 +6,7 @@
    • login do Drive pela conta do Android (Native.driveToken; o login do site é bloqueado pelo Google dentro de apps);
    • compartilhar/salvar arquivos (navigator.share e downloadBlob trocados aqui), manter a tela acesa (navigator.wakeLock);
    • notificações e alarme do cronômetro (Native.notify/alarm — o alarme toca mesmo com o app fechado);
-   • "Abrir com"/"Compartilhar" de PDFs (Native.inbox). */
+   • "Abrir com"/"Compartilhar" de PDFs e imagens (Native.inbox). */
 const Native = {
   on: !!window.TracoNative,
   info: {},
@@ -137,15 +137,16 @@ const Native = {
 
   /* ---- PDFs recebidos pelo "Abrir com" / "Compartilhar" ---- */
   async inbox() {
-    let list = []; try { list = JSON.parse(TracoNative.inbox()) || []; } catch (_) {}
+    let list = []; try { list = JSON.parse(TracoNative.inbox()) || []; } catch (_) {} const imgs = []; /* v2.55.1: imagens compartilhadas juntas → uma janela só */
     for (const f of list) {
       try {
         const res = await fetch(new URL('__native/inbox/' + encodeURIComponent(f.id), location.origin + location.pathname.replace(/[^/]*$/, '')));
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const b = await res.blob(); TracoNative.inboxDone(f.id);
-        if (typeof PdfOpen !== 'undefined') await PdfOpen.open(new File([b], f.name || 'documento.pdf', { type: f.mime || b.type || 'application/pdf' }));
+        const F = new File([b], f.name || 'documento.pdf', { type: f.mime || b.type || 'application/pdf' }); if (ImgPage.isImg(F)) imgs.push(F); else await PdfOpen.open(F);
       } catch (e) { console.warn('recebido', e); toast('Não consegui abrir o arquivo recebido: ' + e.message, 4000); try { TracoNative.inboxDone(f.id); } catch (_) {} }
     }
+    if (imgs.length) await PdfOpen.open(imgs.length > 1 ? imgs : imgs[0]);
   },
   appUpdate() { try { TracoNative.openExternal('https://github.com/vinift/Traco/releases/latest/download/traco-nativo.apk'); } catch (_) {} },
 };
