@@ -2,7 +2,8 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **Nada pendente de publicação.** `main` = **v2.63.0** (27/12/2026, só web): cantos concêntricos nas barras e janelas (bloco v2.63.0 no fim do `css/app.css`); a v2.62.1 junto (notificação do cronômetro só fora do app, `StudyTimer.sysSync`). APK mais novo **1.0.54**, já instalado. Relatórios de 26/12 atendidos até o das 15h31.
+- **v2.63.1 pronta no branch, esperando ele autorizar (com APK novo):** relatórios de 27/12 19h15 (escrita piscando, `InkLayer.ovDiv`) e 19h17 (cópia no tablet travando, `LocalBak.busy`). Se piscar de novo com o APK novo: ver `bloco` e `falta` em `escrita` no relatório.
+- `main` = **v2.63.0** (27/12/2026, só web): cantos concêntricos nas barras e janelas (bloco v2.63.0 no fim do `css/app.css`); a v2.62.1 junto (notificação do cronômetro só fora do app, `StudyTimer.sysSync`). APK mais novo **1.0.54**, já instalado. Relatórios de 26/12 atendidos até o das 15h31.
 - **Rolagem com o 1.0.54:** os relatórios de 26/12 14h16 e 15h19 (outros assuntos) não têm quadro lento, mas o das 15h19, com zoom e volta, ainda tem `gfx` 494–745 MB. Se ele relatar de novo: comparar com o de 13h43; depois `OV_WHOLE`/`IDLE_MS`, `NatInk.sprites` e a ponte (`docs/ponte.md`).
 - **Notas das matérias para a folha Extra** (4480 × 6300): quem muda é ele, em Folha e modelo ou em Mais da pasta; Contabilidade já foi.
 - **Feito em 25 e 26/12, não visto no tablet daqui** (sem reclamação dele = resolvido). Se relatar algo, comece por:

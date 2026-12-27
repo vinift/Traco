@@ -72,6 +72,9 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
     private val PREV_CAP = 8
     private val OV_WHOLE = 40 // v2.61.1: folha inteira na camada afastada só se couber nisto (folha grande com zoom pedia 280 a 960 blocos, sem parar)
     private val IDLE_MS = 200L
+    /* v2.63.1 (relato "escritas piscaram", zoom 7,5): para o relatório: média e pior tempo de um bloco; vezes que a tela pediu um pedaço sem nada nítido por baixo */
+    @Volatile private var tileMs = 0.0; @Volatile private var tileMax = 0L; @Volatile private var holes = 0
+    private fun ovDiv(L: Double) = if (L >= 8.0) 4 else 2 // zoom alto: reserva em 1/4 (um bloco dela cobre 16), chega rápido e cobre 3 telas
 
     private val th = HandlerThread("traco-ink").apply { start() }
     private val h = Handler(th.looper)
@@ -86,6 +89,7 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
         val kind = bb.getInt(12)
         readyFlag = false
         h.post {
+            readyFlag = false // v2.63.1: um passo que já estava na fila podia ligar de novo antes de esta mensagem valer (dizia "pronto" sem ter desenhado)
             try {
                 when (kind) { 10 -> full(bb, b.size); 11 -> append(bb, b.size); 12 -> forgetAll(); 13 -> remove(bb, b.size); 20 -> sprite(b, bb); 21 -> sprDrop(bb, b.size) }
                 val seq = bb.getInt(8) ushr 8; if (seq > applied) applied = seq
@@ -103,7 +107,7 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
     }
     fun clear() { readyFlag = false; h.post { forgetAll(); kick() } }
     fun ready(seq: Int): Boolean = readyFlag && applied >= seq
-    fun stat(): String = synchronized(lk) { "${tiles.size}|${prevs.size}|${bytes / 1048576L}|${"%.3f".format(curL)}|$applied|spr ${sprs.size}/${sprBytes / 1048576L}" }
+    fun stat(): String = synchronized(lk) { "${tiles.size}|${prevs.size}|${bytes / 1048576L}|${"%.3f".format(curL)}|$applied|spr ${sprs.size}/${sprBytes / 1048576L}|bloco ${"%.1f".format(tileMs)}/$tileMax ms|falta $holes" }
 
     /* ---- figurinhas (sprites): itens desenhados pela página (texto, imagem, tabela, degradê…) colados na ordem dos itens ---- */
     /* figurinha em pedaços de 512 px (a página lê os pixels aos poucos); a versão nova só substitui a velha com TODOS os pedaços */
@@ -229,7 +233,7 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
         val vx0 = v.sl * v.d; val vy0 = v.st * v.d; val vx1 = (v.sl + v.sw) * v.d; val vy1 = (v.st + v.sh) * v.d
         val cx = (vx0 + vx1) / 2; val cy = (vy0 + vy1) / 2
         var best: Job? = null; var visPending = false; var dataMissing = false
-        val keep = HashSet<TK>()
+        val keep = HashSet<TK>(); val ovq = ovDiv(L); val ovR = round5(L / ovq)
         fun consider(j: Job) { if (best == null || j.pri < best!!.pri) best = j }
         val vfs = ArrayList<Pair<F, Pg>>()
         for (f in fs) {
@@ -255,6 +259,10 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
                     val tcx = offX + (bx + (tx + 0.5) * 512) * sc; val tcy = offY + (by + (ty + 0.5) * 512) * sc
                     val d = Math.hypot(tcx - cx, tcy - cy)
                     if (pass == 0) visPending = true
+                    if (pass == 0 && t == null && !zooming && ovq == 4) { // falta escrita à vista: primeiro o bloco largo da reserva, depois o nítido
+                        val ko = TK(pg.num, ovR, tx / 4, ty / 4)
+                        if (synchronized(lk) { tiles[ko] } == null) { holes++; consider(Job(pg, ovR, tx / 4, ty / 4, false, -1e6 + d)) }
+                    }
                     if (zooming && pass == 1) continue
                     if (!zooming || t == null) consider(Job(pg, L, tx, ty, false, (if (pass == 0) 0.0 else 3e6) + d))
                 }
@@ -265,7 +273,7 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
         /* camada afastada: com o nível atual pronto e parado, metade do zoom cobrindo a área em volta da tela (1,7×) e, se couber em OV_WHOLE blocos,
            a página do meio inteira. v2.61.1: antes era sempre a página inteira, sem limite, e desenhava também durante a rolagem (relato: "rolagem travando") */
         val still = now - movedAt >= IDLE_MS
-        val oL = round5(L * 0.5)
+        val oL = ovR; val om = if (ovq == 4) 1.0 else 0.35
         if (oL >= 0.45 * v.d) {
             val ow = (vx1 - vx0); val oh = (vy1 - vy0); val osc = s / oL
             for ((f, pg) in vfs) {
@@ -273,10 +281,10 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
                 val ntx = Math.ceil(pg.w * oL / 512.0).toInt(); val nty = Math.ceil(pg.h * oL / 512.0).toInt()
                 val py0 = offY + f.y * v.z * v.d; val py1 = py0 + f.h * v.z * v.d
                 val center = py0 <= cy && py1 >= cy && ntx * nty <= OV_WHOLE
-                val a0 = if (center) 0.0 else ((vx0 - ow * 0.35 - offX) / osc - bx) / 512.0; val a1 = if (center) ntx.toDouble() else ((vx1 + ow * 0.35 - offX) / osc - bx) / 512.0
-                val b0 = if (center) 0.0 else ((vy0 - oh * 0.35 - offY) / osc - by) / 512.0; val b1 = if (center) nty.toDouble() else ((vy1 + oh * 0.35 - offY) / osc - by) / 512.0
+                val a0 = if (center) 0.0 else ((vx0 - ow * om - offX) / osc - bx) / 512.0; val a1 = if (center) ntx.toDouble() else ((vx1 + ow * om - offX) / osc - bx) / 512.0
+                val b0 = if (center) 0.0 else ((vy0 - oh * om - offY) / osc - by) / 512.0; val b1 = if (center) nty.toDouble() else ((vy1 + oh * om - offY) / osc - by) / 512.0
                 for (ty in Math.max(0, Math.floor(b0).toInt())..Math.min(nty - 1, Math.floor(b1 - 1e-9).toInt())) for (tx in Math.max(0, Math.floor(a0).toInt())..Math.min(ntx - 1, Math.floor(a1 - 1e-9).toInt())) {
-                    val k = TK(pg.num, oL, tx, ty); keep.add(k)
+                    val k = TK(pg.num, oL, tx, ty); if (k !in keep && keep.size >= CAP + 16) continue; keep.add(k) // v2.63.1: não pede mais do que cabe (senão desenhava e soltava sem parar)
                     val tt = synchronized(lk) { tiles[k] }
                     if (tt != null && !tt.stale) continue
                     if (!zooming && still) consider(Job(pg, oL, tx, ty, false, 5e6 + Math.hypot(offX + (bx + (tx + 0.5) * 512) * osc - cx, offY + (by + (ty + 0.5) * 512) * osc - cy)))
@@ -289,7 +297,7 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
         if (synchronized(lk) { tiles.size } > CAP) evict(keep) // teto sempre (antes só com a fila vazia: na pinça passava de 130 blocos)
         if (j == null) { if (!zooming) { curDone = true; readyFlag = !dataMissing; evict(keep) }; return }
         if (!visPending && !zooming) { curDone = true; readyFlag = !dataMissing } else readyFlag = false
-        try { if (j.prev) renderPrev(j.pg) else renderTile(j.pg, j.L, j.tx, j.ty) } catch (_: Throwable) {}
+        try { if (j.prev) renderPrev(j.pg) else { renderTile(j.pg, j.L, j.tx, j.ty); if (j.pri < 0) invalidate() } } catch (_: Throwable) {}
         h.post(tick)
     }
     private fun evict(keep: Set<TK>) {
@@ -313,12 +321,12 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
 
     private fun hw(b: Bitmap): Bitmap { val c = try { b.copy(Bitmap.Config.HARDWARE, false) } catch (_: Throwable) { null }; return if (c != null) { b.recycle(); c } else b }
     private fun renderTile(pg: Pg, L: Double, tx: Int, ty: Int) {
-        val v = view ?: return
+        val v = view ?: return; val t0 = SystemClock.uptimeMillis()
         val b = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888); val c = Canvas(b)
         c.translate(-tx * 512f, -ty * 512f); c.scale(L.toFloat(), L.toFloat())
         val vis = RectF((tx * 512.0 / L).toFloat(), (ty * 512.0 / L).toFloat(), ((tx + 1) * 512.0 / L).toFloat(), ((ty + 1) * 512.0 / L).toFloat())
         drawPage(c, pg, vis, L, v.d.toDouble())
-        val out = hw(b)
+        val out = hw(b); val ms = SystemClock.uptimeMillis() - t0; tileMs += (ms - tileMs) * 0.05; if (ms > tileMax) tileMax = ms
         val old: Tile?
         synchronized(lk) { old = tiles.put(TK(pg.num, L, tx, ty), Tile(out).also { it.used = SystemClock.uptimeMillis() }); bytes += out.allocationByteCount; if (old != null) bytes -= old.bmp.allocationByteCount }
         retire(old?.bmp); if (L == curL || !curDone) invalidate() // bloco da camada afastada não muda a tela

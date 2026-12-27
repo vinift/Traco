@@ -6,7 +6,7 @@
    Só grava o que mudou (meta 'localBak': {n: {id: updated}, b: {id: nome}, sig: {…}, at}). Restaurar lê de volta por
    __native/bak/<nome> (sem internet). Depois de reinstalar o app, "Escolher a pasta da cópia…" (seletor do Android). */
 const LocalBak = {
-  MIN_FREE: 1.5 * 1024 ** 3, st: null, running: false, again: false, _t: 0, last: null,
+  _tch: -1e9, MIN_FREE: 1.5 * 1024 ** 3, st: null, running: false, again: false, _t: 0, last: null,
   ok() { return typeof Native !== 'undefined' && Native.on && typeof TracoNative !== 'undefined' && typeof TracoNative.bakWrite === 'function'; },
   on() { return this.ok() && Store.settings && Store.settings.localBak !== false && !DB.mem && !(typeof Drive !== 'undefined' && Drive.restoring); },
   async state() { if (!this.st) { this.st = (await DB.get('meta', 'localBak')) || {}; this.st.n = this.st.n || {}; this.st.b = this.st.b || {}; this.st.sig = this.st.sig || {}; } return this.st; },
@@ -35,12 +35,12 @@ const LocalBak = {
   sigOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + ':' + h; },
   /* v2.12.3: os .json também podem esbarrar num arquivo de mesmo nome que o app não possui (relato de 14/12: configuracoes.json e
      estudo.json falhando a cada cópia) → grava como "<nome>~2.json"… e lembra o nome em st.jn; a restauração pega o mais novo */
-  async putJson(key, name, obj) { const js = JSON.stringify(obj.data), sig = this.sigOf(js), jn = this.st.jn || (this.st.jn = {}), cur = jn[key] || name; if (this.st.sig[key] === sig && obj.have.has(cur)) return 0;
-    const blob = new Blob([JSON.stringify({ v: 1, ...obj.wrap(JSON.parse(js)), saved: Date.now() })], { type: 'application/json' }); let used = cur;
+  async putJson(key, name, obj) { if (obj.stop && obj.stop()) { this.again = true; return 0; } const js = JSON.stringify(obj.data()), sig = this.sigOf(js), jn = this.st.jn || (this.st.jn = {}), cur = jn[key] || name; if (this.st.sig[key] === sig && obj.have.has(cur)) return 0;
+    const blob = new Blob(['{"v":1', obj.log ? ',"log":' + js : js.length > 2 ? ',' + js.slice(1, -1) : '', ',"saved":' + Date.now() + '}'], /* v2.63.1: monta com o texto já pronto (antes lia e escrevia os 12 MB outra vez: 417 ms parado) */ { type: 'application/json' }); let used = cur;
     try { await this.put(blob, cur); } catch (e) { if (!/unique|exists|UNIQUE/i.test(e.message || '')) throw e; used = await this.putAs(blob, name.replace(/\.json$/, ''), '.json'); }
     jn[key] = used; this.st.sig[key] = sig; return 1; },
   schedule(ms = 90000) { if (!this.on()) return; clearTimeout(this._t); this._t = setTimeout(() => this.run(), ms); },
-  busy() { return document.visibilityState === 'visible' && typeof Drive !== 'undefined' && Drive.userBusy && Drive.userBusy(); },
+  busy() { return document.visibilityState === 'visible' && typeof Drive !== 'undefined' && Drive.userBusy && (Drive.userBusy() || performance.now() - this._tch < 25000); }, /* v2.63.1 (relato "tela travando"): dedo na tela também conta, não só a caneta */
   async run(manual = false, onProg) {
     if (!this.on()) return 0;
     if (this.running) { this.again = true; return 0; }
@@ -55,7 +55,7 @@ const LocalBak = {
       const todo = keys.filter((id) => !(st.b[id] && have.has(st.b[id])));
       st.nf = st.nf || {}; const nName = (id) => st.nf[id] || 'nota-' + id + '.traco'; /* v2.6.9: nome alternativo (~N) da nota, se o normal estava ocupado */
       const notes = Object.entries(Store.heads).filter(([id, h]) => !(st.n[id] === (h.updated || 0) && have.has(nName(id))));
-      const total = todo.length + notes.length; let done = 0;
+      const total = todo.length + notes.length, stop = () => !manual && this.busy(); let done = 0;
       for (const id of todo) {
         if (!manual && this.busy()) { this.again = true; break; }
         const blob = await Store.getBlob(id); done++; if (!blob) continue; if (!manual && this.wait(blob.size)) continue;
@@ -68,18 +68,18 @@ const LocalBak = {
         if (!manual && this.busy()) { this.again = true; break; }
         st.sz = st.sz || {}; if (!manual && this.wait(st.sz[id] || 0)) { done++; continue; }
         const note = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id ? Editor.note : await Store.getNote(id); done++; if (!note) continue;
-        try { const nb = await noteFileBlob(note); st.sz[id] = nb.blob.size; if (!manual && this.wait(nb.blob.size)) { await this.save(); continue; } const nm = await this.putAs(nb.blob, 'nota-' + id, '.traco', st.nf[id]); if (nm !== 'nota-' + id + '.traco') st.nf[id] = nm; else delete st.nf[id]; st.n[id] = h.updated || 0; n++; await this.save(); } catch (e) { fail(e, 'nota ' + ((h && h.title) || id)); }
+        try { const nb = await noteFileBlob(note, null, stop); if (!nb) { this.again = true; break; } st.sz[id] = nb.blob.size; if (!manual && this.wait(nb.blob.size)) { await this.save(); continue; } const nm = await this.putAs(nb.blob, 'nota-' + id, '.traco', st.nf[id]); if (nm !== 'nota-' + id + '.traco') st.nf[id] = nm; else delete st.nf[id]; st.n[id] = h.updated || 0; n++; await this.save(); } catch (e) { fail(e, 'nota ' + ((h && h.title) || id)); }
         onProg && onProg(done, total);
       }
       for (const id of Object.keys(st.n)) if (!Store.heads[id] && !(Store.trash && Store.trash.notes && Store.trash.notes[id])) { await this.del(nName(id)); delete st.n[id]; delete st.nf[id]; } /* apagada de vez (fora da lixeira) */
       /* lista de pastas/notas, histórico de estudo e configurações */
       if (Store.folders.length || Object.keys(Store.heads).length) {
         const heads = {}; for (const [k, v] of Object.entries(Store.heads)) heads[k] = { ...v, thumb: undefined, texts: undefined };
-        n += await this.putJson('lib', 'biblioteca.json', { have, data: { folders: Store.folders, heads, groups: Store.settings.presetGroups, fades: Store.settings.fades || {}, trash: Store.trash }, wrap: (d) => d });
+        n += await this.putJson('lib', 'biblioteca.json', { have, stop, data: () => ({ folders: Store.folders, heads, groups: Store.settings.presetGroups, fades: Store.settings.fades || {}, trash: Store.trash }) });
       }
-      const L = await DB.get('meta', 'studyLog'); if (L && (L.sessions || L.days)) n += await this.putJson('study', 'estudo.json', { have, data: L, wrap: (d) => ({ log: d }) });
-      { const P = await Drive.configPack(); n += await this.putJson('set', 'configuracoes.json', { have, data: P, wrap: (d) => d }); } /* v1.90.5: mesmo pacote do Drive (configurações, itens copiados, páginas, Lixeira) */
-      { const I = await Drive.inkPack(); if (Object.keys(I.ink).length) n += await this.putJson('ink', 'rascunhos-erros.json', { have, data: I, wrap: (d) => d }); }
+      const L = await DB.get('meta', 'studyLog'); if (L && (L.sessions || L.days)) n += await this.putJson('study', 'estudo.json', { have, stop, data: () => L, log: 1 });
+      if (stop()) this.again = true; else { const P = await Drive.configPack(); n += await this.putJson('set', 'configuracoes.json', { have, stop, data: () => P }); } /* v1.90.5: mesmo pacote do Drive (configurações, itens copiados, páginas, Lixeira) */
+      if (stop()) this.again = true; else { const I = await Drive.inkPack(); if (Object.keys(I.ink).length) n += await this.putJson('ink', 'rascunhos-erros.json', { have, stop, data: () => I }); }
       st.at = Date.now(); await this.save(); this.last = bad ? `${bad} ${bad === 1 ? 'arquivo' : 'arquivos'} com erro` : null;
       if (err1) { console.warn('cópia no tablet', err1); logError(err1, 'cópia no tablet'); }
       if (H) { const m = n ? `Cópia no tablet atualizada (${n} ${n === 1 ? 'arquivo' : 'arquivos'})` : 'Cópia no tablet já estava em dia'; if (bad) H.fail(m + ` · ${bad} com erro: ${err1.message}`); else H.ok(m); }
@@ -143,6 +143,7 @@ const LocalBak = {
 };
 function fmtBytes(b) { if (!(b >= 0)) return '?'; if (b < 1024 * 1024) return Math.max(1, Math.round(b / 1024)) + ' KB'; if (b < 1024 ** 3) return (b / 1048576).toFixed(b < 10 * 1048576 ? 1 : 0).replace('.', ',') + ' MB'; return (b / 1024 ** 3).toFixed(2).replace('.', ',') + ' GB'; }
 if (typeof importScripts !== 'function') {
+  addEventListener('pointerdown', () => { LocalBak._tch = performance.now(); }, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && LocalBak.on()) { clearTimeout(LocalBak._t); LocalBak.run(); } });
   setInterval(() => { if (document.visibilityState === 'visible' && LocalBak.on() && !LocalBak.running) LocalBak.run(); }, 5 * 60000);
   setTimeout(() => LocalBak.schedule(60000), 5000);
