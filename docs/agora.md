@@ -2,8 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.62.1 e v2.63.0 prontas no branch, esperando ele autorizar a publicação** (só web): notificação do cronômetro só fora do app (`StudyTimer.sysSync`); cantos concêntricos nas barras e janelas (bloco v2.63.0 no fim do `css/app.css`).
-- `main` = **v2.62.0** (26/12/2026, só web): sugestões pelo lugar da escrita (colchete, tópico, barra, tabela; `js/place.js`). APK mais novo **1.0.54**, já instalado. Relatórios de 26/12 atendidos até o das 15h31.
+- **Nada pendente de publicação.** `main` = **v2.63.0** (27/12/2026, só web): cantos concêntricos nas barras e janelas (bloco v2.63.0 no fim do `css/app.css`); a v2.62.1 junto (notificação do cronômetro só fora do app, `StudyTimer.sysSync`). APK mais novo **1.0.54**, já instalado. Relatórios de 26/12 atendidos até o das 15h31.
 - **Rolagem com o 1.0.54:** os relatórios de 26/12 14h16 e 15h19 (outros assuntos) não têm quadro lento, mas o das 15h19, com zoom e volta, ainda tem `gfx` 494–745 MB. Se ele relatar de novo: comparar com o de 13h43; depois `OV_WHOLE`/`IDLE_MS`, `NatInk.sprites` e a ponte (`docs/ponte.md`).
 - **Notas das matérias para a folha Extra** (4480 × 6300): quem muda é ele, em Folha e modelo ou em Mais da pasta; Contabilidade já foi.
 - **Feito em 25 e 26/12, não visto no tablet daqui** (sem reclamação dele = resolvido). Se relatar algo, comece por:
