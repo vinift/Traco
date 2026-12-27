@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.66.0
+
+- **Tabelas prontas na barra:** ao tocar em Tabela, a barra mostra os modelos em miniatura: 2 × 4, 3 × 4, 3 × 6, 4 × 5, com título em cima, Conceito e Comparar, e depois os que você salvou. Toque no modelo e depois na folha, ou arraste para escolher o tamanho.
+- **Cor da tabela pelo grupo:** cada grupo lembra a última cor usada nas tabelas dele e começa no Título 1. As cores do grupo (T1, T2, degradê e as outras) ficam na barra da esquerda. Se você mudar o Título 1 ou o 2 do grupo, as próximas tabelas acompanham.
+- **Seus modelos na cor do grupo:** o modelo salvo sai na cor do grupo da nota. Célula comum pintada à mão continua com a cor dela.
+- **Perto da beirada:** tocar no canto da folha não deixa mais a tabela sair para fora.
+
 ## Novidades da v2.65.0
 
 - **PDF sem travar a tela:** o PDF automático do Drive e o "Exportar" (PDF e imagens) são desenhados fora da linha da tela. Dá para continuar lendo e escrevendo enquanto ele é feito, e o resultado é o mesmo.

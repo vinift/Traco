@@ -176,7 +176,7 @@ const Tables = {
     const n = { ...e, bc, cells }; if (e.tc) n.tc = tint(e.tc); if (fade) n.fade = fade; else delete n.fade; return n;
   },
   build(st) {
-    const plain = { cols: st.cols, rows: st.rows, hRow: st.hRow, hCol: st.hCol, bw: st.bw, bc: st.bc, fill: st.fill };
+    const plain = { cols: st.cols, rows: st.rows, hRow: st.hRow, hCol: st.hCol, bw: st.bw, bc: st.bc, fill: st.fill }; if (st.colW && st.colW.length === st.cols && !st.tSide) plain.colW = st.colW.slice(); /* v2.66 */
     const T = st.tTitle ? 1 : 0, F = st.tFoot ? 1 : 0, Sd = st.tSide ? 1 : 0;
     if (!T && !F && !Sd) return st.hColor ? { ...plain, hColor: st.hColor } : plain;
     const R = st.rows + T + F, C = st.cols + Sd, hc = st.hColor || this.tone(st.bc, 0.18), tc = st.tColor || this.tone(st.bc, 0.3);
@@ -210,8 +210,42 @@ const Tables = {
     return this.attached(page, e).some((x) => { const b = elBBox(x), cell = this.cellAt(e, b.x + b.w / 2, b.y + b.h / 2); return cell && (k === 'c' ? cell.c === c : cell.r === r); });
   },
   model(st) { return st.model ? (st.models || []).find((m) => m.id === st.model) || null : null; },
-  /* o que a tabela nova vai ser: modelo salvo ou a estrutura do painel (sem posição) */
-  spec(st) { const m = this.model(st); return m ? { ...clone(m.t), _w: m.w, _h: m.h } : this.build(st); },
+  /* v2.66.0: modelos prontos (st.model = id daqui). Só a estrutura: borda e preenchimento são os do painel, a cor é a do grupo. rows não conta a linha
+     de título; colW = proporção das colunas; w = largura ao tocar na folha (sem ele, 130 por coluna) */
+  READY: [
+    { id: 'p24', nm: '2 × 4', tt: '2 colunas e 4 linhas', cols: 2, rows: 4, hRow: true }, { id: 'p34', nm: '3 × 4', tt: '3 colunas e 4 linhas', cols: 3, rows: 4, hRow: true },
+    { id: 'p36', nm: '3 × 6', tt: '3 colunas e 6 linhas', cols: 3, rows: 6, hRow: true }, { id: 'p45', nm: '4 × 5', tt: '4 colunas e 5 linhas', cols: 4, rows: 5, hRow: true }, null,
+    { id: 't2', nm: 'Título', tt: 'Título em cima, 2 colunas', cols: 2, rows: 4, hRow: true, tTitle: true }, { id: 't3', nm: 'Título', tt: 'Título em cima, 3 colunas', cols: 3, rows: 4, hRow: true, tTitle: true }, null,
+    { id: 'co', nm: 'Conceito', tt: 'Conceito e explicação', cols: 2, rows: 4, hCol: true, colW: [3, 7], w: 520 },
+    { id: 'c3', nm: 'Comparar', tt: 'Comparativo de 2', cols: 3, rows: 5, hRow: true, hCol: true }, { id: 'c4', nm: 'Comparar', tt: 'Comparativo de 3', cols: 4, rows: 5, hRow: true, hCol: true }],
+  ready(st) { return st.model ? this.READY.find((m) => m && m.id === st.model) || null : null; },
+  /* as peças de um pronto, no formato do painel (mexer numa peça no painel passa para "Montar" a partir daqui) */
+  parts(R) { return { cols: R.cols, rows: R.rows, hRow: !!R.hRow, hCol: !!R.hCol, tTitle: !!R.tTitle, tFoot: false, tSide: false, tColor: null, hColor: null, colW: R.colW || null }; },
+  /* v2.66.0 (pedido de 27/12/2026): cor da tabela nova = a última usada no GRUPO da nota. g.tb = 't1' | 't2' (acompanha se o grupo mudar de cor),
+     'fade:<id>' (degradê do grupo), 'fd:#a,#b' (outro degradê) ou a cor. Sem nada guardado: o Título 1. Grupo sem títulos nem cores: a cor antiga do painel */
+  roles(n = Editor.note) {
+    const g = Store.activeGroup(n), l = Groups.look(g), L = n ? Outline.tList(n) : [], own = l.own || g.id !== 'default', f = (lv, d) => { const x = L.find((y) => y && y.lv === lv && y.c); return x ? x.c : own && this.ink(d) ? d : null; };
+    return { g, t1: f(1, l.t1), t2: f(2, l.t2) };
+  },
+  ink(c) { return !!c && Groups.ctr(c) < 16; }, /* preto (a cor do texto) não conta como cor de título */
+  color(n = Editor.note) {
+    const { g, t1, t2 } = this.roles(n), k = g.tb, base = t1 || Store.settings.tools.table.bc, fd = (c) => ({ bc: c[0], fade: Fades.lin(c) });
+    if (k === 't2' && t2) return { bc: t2 }; if (!k || k === 't1' || k === 't2') return { bc: base };
+    if (Fades.isKey(k)) { const L = Groups.pens(g), q = L.includes(k) ? k : L.find((c) => Fades.isKey(c)), f = q && Fades.get(Fades.idOf(q)); return f && f.c.length > 1 ? fd(f.c) : { bc: base }; }
+    return k.startsWith('fd:') ? fd(k.slice(3).split(',')) : { bc: k };
+  },
+  /* c = cor, 'fade:<id>' ou a lista de cores de um degradê */
+  setColor(c, n = Editor.note) {
+    const { g, t1, t2 } = this.roles(n), lo = (x) => String(x || '').toLowerCase();
+    if (Array.isArray(c)) { const k = Groups.pens(g).find((x) => { const f = Fades.isKey(x) && Fades.get(Fades.idOf(x)); return f && lo(f.c.join()) === lo(c.join()); }); g.tb = k || 'fd:' + c.join(); }
+    else g.tb = Fades.isKey(c) ? c : lo(c) === lo(t1) ? 't1' : lo(c) === lo(t2) ? 't2' : c;
+    Store.saveSettings();
+  },
+  /* o que a tabela nova vai ser: pronto, modelo salvo ou a estrutura do painel (sem posição), já na cor do grupo */
+  spec(st, C = this.color()) {
+    const m = this.model(st), R = this.ready(st), t = m ? { ...this.repaint({ ...clone(m.t), type: 'table' }, C.bc), _w: m.w, _h: m.h } : this.up({ type: 'table', ...this.build({ ...st, ...(R ? this.parts(R) : {}), bc: C.bc }) });
+    const o = { ...t }; if (C.fade) o.fade = C.fade; if (R && R.w) o._w = R.w; return o;
+  },
   saveModel(e, name) {
     const st = Store.settings.tools.table, L = (st.models = st.models || []);
     const u = this.up(e), t = { tv: 2, cols: u.cols, rows: u.rows, colW: u.colW ? u.colW.slice() : null, rowH: u.rowH ? u.rowH.slice() : null, merges: clone(u.merges || []), cells: clone(u.cells || {}), tc: u.tc || null, bw: u.bw, bc: u.bc, fill: u.fill || null };

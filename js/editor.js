@@ -1174,15 +1174,17 @@ const Editor = {
       if (across) m.fade = Fades.lin(f.c, f.lin ? f.a || 0 : e.type === 'text' ? 0 : 45); else { m.fade = { c: f.c.slice(), p, o: Math.round(o * 10) / 10 }; o = (o + (e.type === 'shape' ? Fades.shapeLen(e) : Fades.len(e.pts))) % cyc; }
       this.recReplace(page, e, m);
     }
-    if (n) { this.opCommit(); this.requestRender(); }
+    if (n) { this.opCommit(); this.requestRender(); } if (f) this.tableTint(f.c);
   },
+  /* v2.66: pintou UMA tabela → é a cor das próximas do grupo */
+  tableTint(c) { const L = this.selElements(); if (L.length === 1 && L[0].type === 'table' && !L[0].lock) Tables.setColor(c); },
   /* v2.39.0: `alpha` (0–1) = opacidade escolhida na janela de cor; só a tinta do balde usa à parte (vira `fillA`). Cor tocada na paleta vem sem
      alpha e mantém a transparência que a tinta já tinha */
   recolorSel(color, alpha) {
     const page = this.pageById(this.sel.pageId);
     for (const e of this.selElements()) if (e.type === 'table' && !e.lock) this.recReplace(page, e, Tables.repaint(e, color)); /* v2.48.1: na tabela, a cor das linhas (o título sem cor própria acompanha) */
     else if (!e.lock && ['stroke', 'shape', 'text'].includes(e.type) && !e.sticky) { /* v1.7: post-it muda pela cor do papel */ const { fade, ...r } = e; this.recReplace(page, e, e.bucket ? { ...r, color: color.slice(0, 7), fill: color.slice(0, 7), fillA: alpha ?? r.fillA } : { ...r, color }); } /* v2.26.1: área da lata de tinta troca o preenchimento */ /* v0.38: cor nova tira o degradê */
-    this.opCommit();
+    this.opCommit(); this.tableTint(color);
   },
   /* v1.84: preenchimento das formas selecionadas — patch {fill: cor|null, fillA: 0–1}; entra no desfazer */
   fillSel(patch) {
@@ -1264,7 +1266,8 @@ const Editor = {
     let el = a.el;
     if (!el || el.w * this.cam.z < 30 || el.h * this.cam.z < 20) { // toque: tamanho padrão
       const sp = Tables.spec(st), maxW = this.note.mode === 'infinite' ? 900 : page.w - 40; let W = Math.min(sp._w || sp.cols * 130, maxW), H = sp._h ? sp._h * (W / (sp._w || W)) : sp.rows * 40; /* v1.44: modelo salvo volta no tamanho em que foi salvo */
-      el = this.tableFrom(st, a.l0.x, a.l0.y, a.l0.x + W, a.l0.y + H);
+      const inf = this.note.mode === 'infinite', x = inf ? a.l0.x : clamp(a.l0.x, 20, Math.max(20, page.w - W - 20)), y = inf || !page.h ? a.l0.y : clamp(a.l0.y, 0, Math.max(0, page.h - H - 20)); /* v2.66: tocar perto da beirada não deixa a tabela sair da folha */
+      el = this.tableFrom(st, x, y, x + W, y + H);
     }
     this.recAdd(page, el); this.opCommit();
     UI.setTool('lasso', true); this.sel = { pageId: page.id, ids: new Set([el.id]) }; this.requestRender();

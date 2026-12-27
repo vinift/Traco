@@ -286,7 +286,7 @@ const UI = {
       sep(); this.colorDots(sr, 'shape'); sep(); tune();
       lineBtn(hb); hsep(); this.widthChips(hb, 'shape');
     } else if (t === 'text') { groupBtn(); sep(); this.colorDots(sr, 'text'); sep(); tune(); this.widthChips(hb, 'text'); }
-    else if (t === 'table') { tune(); }
+    else if (t === 'table') { groupBtn(); sep(); this.tableDots(sr); sep(); tune(); this.tableChips(hb); } /* v2.66 */
     else if (t === 'fill') { groupBtn(); sep(); this.colorDots(sr, 'fill'); sep(); tune(); } /* v2.18: lata de tinta (cores do marca-texto do grupo) */
     else if (t === 'sticky') {
       this.stickyDots(sr); sep(); tune();
@@ -607,18 +607,49 @@ const UI = {
     }
     p.append(grid, el('button', { class: 'btn ghost', style: { marginTop: '12px', color: 'var(--chmuted)' }, onclick: async () => { if (await confirmBox('Limpar biblioteca', 'Remover todos os itens não fixados?', 'Limpar', true)) { await Clips.clear(); this.buildPanel(); } } }, 'Limpar itens não fixados'));
   },
+  /* ---------- v2.66.0: ferramenta Tabela — cores do grupo na barra da esquerda, prontos e modelos salvos na horizontal ---------- */
+  tableDots(sr) {
+    const { t1, t2 } = Tables.roles(), C = Tables.color(), lo = (c) => String(c || '').toLowerCase(), cur = C.fade ? lo(C.fade.c.join()) : lo(C.bc), box = el('div', { class: 'scol' }), seen = new Set();
+    const pick = (c) => { Tables.setColor(c); this.renderOptions(); if (this.panelOpen) this.buildPanel(); };
+    const add = (c, name, tag) => {
+      const cs = Array.isArray(c) ? c : Fades.isKey(c) ? (Fades.get(Fades.idOf(c)) || {}).c : null; if (Fades.isKey(c) && !cs) return; const k = cs ? lo(cs.join()) : lo(c); if (!k || seen.has(k)) return; seen.add(k);
+      box.append(el('button', { class: 'cdot tb-dot' + (cs ? ' fdot-g' : '') + (k === cur ? ' sel' : ''), title: name, 'aria-label': name, 'aria-pressed': String(k === cur), style: { background: cs ? Fades.css({ c: cs }) : c, color: !cs && Groups.ctr(c) < 3 ? '#111827' : '#fff' }, onclick: () => pick(c) }, tag || null));
+    };
+    add(t1, 'Tabela na cor do Título 1', 'T1'); add(t2, 'Tabela na cor do Título 2', 'T2'); const P = this.colorList('pen'); for (const c of P) if (Fades.isKey(c)) add(c, 'Tabela em degradê'); for (const c of P) if (!Fades.isKey(c)) add(c, 'Tabela nesta cor'); add(C.fade ? C.fade.c : C.bc, 'Cor em uso');
+    const w = el('button', { class: 'cdot wheel', title: 'Outra cor', 'aria-label': 'Outra cor' }); w.onclick = () => colorPop(w, C.bc, pick, PALETTE, { fade: { cur: () => Tables.color().fade || null, pick: (f) => pick(f ? f.c : Tables.color().bc), o: { dirs: false, close: true } } });
+    box.append(w); sr.append(box);
+  },
+  /* miniatura da tabela: linhas na cor do texto da barra, títulos na cor da tabela */
+  tableThumb(t, w = 34, h = 22) {
+    const e = Tables.up({ ...t, type: 'table', x: 1, y: 1, w: w - 2, h: h - 2 }), I = Tables.info(e), g = tableGrid(e), r = (v) => Math.round(v * 10) / 10; let s = '';
+    for (const b of I.blocks.values()) { if (I.gone.has(b.k)) continue; const o = I.cells[b.k] || {}; s += `<rect x="${r(g.xs[b.c])}" y="${r(g.ys[b.r])}" width="${r(g.xs[b.c2 + 1] - g.xs[b.c])}" height="${r(g.ys[b.r2 + 1] - g.ys[b.r])}" fill="${o.t ? hexToRgba(e.bc) ? Tables.tone(e.bc, 0.62) : 'currentColor' : 'none'}"/>`; }
+    const i = el('i', { class: 'tb-th' }); i.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true" stroke="currentColor" stroke-width="1">${s}</svg>`; return i;
+  },
+  /* lista de escolhas: Montar, prontos e salvos; null = separador */
+  tableList() {
+    const st = Store.settings.tools.table, C = Tables.color(), one = (id) => Tables.spec({ ...st, model: id }, C), L = st.models || [];
+    return [{ id: null, nm: 'Montar', tt: 'Montar: a tabela do jeito que está nos Ajustes', t: one(null) }, null, ...Tables.READY.map((m) => m && { ...m, t: one(m.id) }), ...(L.length ? [null] : []), ...L.map((m) => ({ id: m.id, nm: m.name, tt: 'Seu modelo: ' + m.name, t: one(m.id), own: m }))];
+  },
+  tableChips(hb) {
+    const st = Store.settings.tools.table, now = Tables.model(st) || Tables.ready(st) ? st.model : null, box = el('div', { class: 'scol' });
+    for (const m of this.tableList()) box.append(!m ? el('div', { class: 'sep' }) : el('button', { class: 'wchip tb-chip' + (m.id === now ? ' sel' : ''), title: m.tt, 'aria-label': m.tt, 'aria-pressed': String(m.id === now), onclick: () => {
+      if (m.id === null && now === null) return this.togglePanel(); /* tocar de novo em Montar abre as peças */ st.model = m.id; this.save(); this.renderOptions(); if (this.panelOpen) this.buildPanel(); hint('tbready', 'Agora toque na folha para colocar a tabela, ou arraste para escolher o tamanho', 3200); } }, this.tableThumb(m.t), el('span', { class: 'n' }, m.nm)));
+    const y = this._tbX || 0; hb.append(box); hb.onscroll = () => { if (Editor.tool === 'table') this._tbX = hb.scrollLeft; }; hb.scrollLeft = y; if (y) requestAnimationFrame(() => { if (Editor.tool === 'table') hb.scrollLeft = y; }); /* a alça entra depois e muda o fim da rolagem */
+  },
   buildTablePanel(p, isTool) {
     const S = Store.settings, st = S.tools.table;
     const page = this.tableEdit && Editor.sel ? Editor.pageById(Editor.sel.pageId) : null;
     const cur = () => (page ? page.elements.find((e) => e.id === this.tableEdit) : null);
     if (this.tableEdit && !cur()) { this.tableEdit = null; return this.closePanel(); }
     { const e0 = cur(); if (e0 && e0.tv !== 2) { const u = Editor.undoStack.length; Editor.recReplace(page, e0, Tables.up(e0)); Editor.opCommit(); if (Editor.undoStack.length > u) Editor.undoStack.pop(); } } /* v2.6: formato novo */
-    const get = () => (cur() || st);
+    const RD = isTool ? Tables.ready(st) : null, get = () => cur() || (isTool ? { ...st, ...(RD ? Tables.parts(RD) : {}), bc: Tables.color().bc } : st);
     const set = (patch) => {
-      const e = cur();
+      const e = cur(); if (isTool && Object.keys(patch).some((k) => k !== 'bw' && k !== 'fill' && k !== 'bc')) { const R = Tables.ready(st); if (R) { Object.assign(st, Tables.parts(R)); st.model = null; } if (patch.cols != null) st.colW = null; } /* v2.66: mexeu nas peças de um pronto → vira a montada */
+      if (patch.bc) { Tables.setColor(patch.bc); if (!e) patch = {}; }
       if (e) { const n = { ...(patch.bc ? Tables.repaint(e, patch.bc) : e), ...patch }; if (patch.cols != null) n.colW = null; if (patch.rows != null) n.rowH = null; Editor.recReplace(page, e, n); Editor.opCommit(); }
-      Object.assign(st, patch); this.save(); draw();
+      { const { bc, ...rest } = patch; Object.assign(st, rest); } /* v2.66: a cor é do grupo (Tables.setColor), não do painel */ this.save(); draw(); if (isTool) { this.renderOptions(); marks(); }
     };
+    let marks = () => {};
     const x = el('button', { class: 'cbtn', title: 'Fechar', onclick: () => this.closePanel() }); x.innerHTML = icon('x');
     p.append(el('div', { class: 'tp-head' }, this.tableEdit ? 'Tabela selecionada' : 'Tabela', x));
     const prev = el('canvas', { class: 'tp-prev', style: { height: '120px' } }); p.append(prev);
@@ -631,22 +662,23 @@ const UI = {
     setTimeout(draw, 0);
     const T = get();
     if (isTool) { /* v1.44: modelos salvos + peças da estrutura (só para a tabela nova) */
-      const L = st.models || [], mdl = Tables.model(st), mrow = el('div', { class: 'tp-models' });
-      const pick = (id) => { st.model = id; this.save(); this.buildPanel(); };
-      mrow.append(el('button', { class: 'qk-chip' + (!mdl ? ' on' : ''), onclick: () => pick(null) }, 'Montar'));
-      for (const m of L) {
-        const b = el('button', { class: 'qk-chip' + (mdl === m ? ' on' : ''), onclick: () => (this._tmEdit ? null : pick(m.id)) }, m.name);
-        if (this._tmEdit) b.append(el('span', { class: 'tp-mx', title: 'Apagar modelo', onclick: async (ev) => { ev.stopPropagation(); if (!(await confirmBox('Apagar o modelo "' + m.name + '"?', 'Apagar'))) return; st.models = L.filter((x) => x !== m); if (st.model === m.id) st.model = null; this.save(); this.buildPanel(); } }, '✕'));
+      const L = st.models || [], mdl = Tables.model(st), mrow = el('div', { class: 'tp-models tb-grid' });
+      const pick = (id) => { st.model = id; this.save(); this.renderOptions(); this.buildPanel(); };
+      const B = []; /* v2.66: Montar, prontos e salvos, em miniatura */
+      for (const o of this.tableList()) {
+        if (!o) continue; const m = o.own, b = el('button', { class: 'tb-card', title: o.tt, onclick: () => (this._tmEdit ? null : pick(o.id)) }, this.tableThumb(o.t, 56, 36), el('span', {}, o.nm)); B.push([b, o.id]);
+        if (m && this._tmEdit) b.append(el('span', { class: 'tp-mx', title: 'Apagar modelo', onclick: async (ev) => { ev.stopPropagation(); if (!(await confirmBox('Apagar o modelo "' + m.name + '"?', 'Apagar'))) return; st.models = L.filter((x) => x !== m); if (st.model === m.id) st.model = null; this.save(); this.refresh(); } }, '✕'));
         mrow.append(b);
       }
+      marks = () => { const id = Tables.model(st) || Tables.ready(st) ? st.model : null; for (const [b, i] of B) { b.classList.toggle('on', i === id); b.setAttribute('aria-pressed', String(i === id)); } }; marks();
       if (L.length) mrow.append(el('button', { class: 'qk-chip', title: 'Apagar modelos', onclick: () => { this._tmEdit = !this._tmEdit; this.buildPanel(); } }, this._tmEdit ? 'Pronto' : iconEl('trash')));
       p.append(el('div', { class: 'tp-sub' }, 'Modelos'), mrow);
-      if (!L.length) p.append(el('p', { class: 'tp-hint' }, 'Monte uma tabela (mesclando células, cores…), selecione-a e toque em "Salvar como modelo" para inseri-la igual depois.'));
+      if (!L.length) p.append(el('p', { class: 'tp-hint' }, 'Para guardar uma sua: selecione a tabela, toque em Ajustes e em "Salvar como modelo". Ela sai sempre na cor do grupo da nota.'));
       if (mdl) { p.append(el('p', { class: 'tp-hint' }, 'Inserindo o modelo "' + mdl.name + '". Toque em "Montar" para escolher as peças.')); if (isTool) p.append(el('p', { style: { color: 'var(--chmuted)', fontSize: '13px' } }, 'Arraste na página para desenhar a tabela no tamanho que quiser, ou toque para usar o tamanho do modelo.')); return; }
       p.append(el('div', { class: 'tp-sub' }, 'Peças'));
-      p.append(this.switchRow('Linha de título', 'Uma célula de ponta a ponta em cima', !!st.tTitle, (v) => set({ tTitle: v })));
-      p.append(this.switchRow('Linha de rodapé', 'Uma célula de ponta a ponta embaixo', !!st.tFoot, (v) => set({ tFoot: v })));
-      p.append(this.switchRow('Coluna única', 'Uma célula de cima a baixo, à esquerda', !!st.tSide, (v) => set({ tSide: v })));
+      p.append(this.switchRow('Linha de título', 'Uma célula de ponta a ponta em cima', !!T.tTitle, (v) => set({ tTitle: v })));
+      p.append(this.switchRow('Linha de rodapé', 'Uma célula de ponta a ponta embaixo', !!T.tFoot, (v) => set({ tFoot: v })));
+      p.append(this.switchRow('Coluna única', 'Uma célula de cima a baixo, à esquerda', !!T.tSide, (v) => set({ tSide: v })));
     }
     if (isTool) { p.append(this.switchRow('Coluna de cabeçalho', 'Células de título na 1ª coluna', T.hCol, (v) => set({ hCol: v }))); p.append(this.switchRow('Linha de cabeçalho', 'Células de título na 1ª linha', T.hRow, (v) => set({ hRow: v }))); }
     /* v1.44.3: numa tabela pronta, a contagem acrescenta/tira no fim com a escrita acompanhando (antes redividia a largura e a escrita se embaralhava) */
@@ -678,8 +710,8 @@ const UI = {
     const none = el('button', { class: 'cdot' + (!T.fill ? ' sel' : ''), title: 'Sem preenchimento', style: { background: 'repeating-linear-gradient(45deg,transparent 0 4px,var(--chline) 4px 6px)' }, onclick: () => { set({ fill: null }); this.buildPanel(); } });
     fillSec.querySelector('.tp-colors').prepend(none); p.append(fillSec);
     if (isTool) { /* v1.44: cores do título e do cabeçalho (padrão = tom da cor da borda) */
-      const tcol = (label, key, alpha) => { const sec = this.colorSection(label, st[key] || '', (c) => { set({ [key]: c }); this.buildPanel(); }, ['#ffffff'].concat(HL_PALETTE, STICKY_COLORS), false);
-        const d = el('button', { class: 'cdot' + (!st[key] ? ' sel' : ''), title: 'Padrão (tom da borda)', style: { background: Tables.tone(st.bc, alpha) }, onclick: () => { set({ [key]: null }); this.buildPanel(); } }); sec.querySelector('.tp-colors').prepend(d); return sec; };
+      const tcol = (label, key, alpha) => { const sec = this.colorSection(label, T[key] || '', (c) => { set({ [key]: c }); this.buildPanel(); }, ['#ffffff'].concat(HL_PALETTE, STICKY_COLORS), false);
+        const d = el('button', { class: 'cdot' + (!T[key] ? ' sel' : ''), title: 'Padrão (tom da borda)', style: { background: Tables.tone(T.bc, alpha) }, onclick: () => { set({ [key]: null }); this.buildPanel(); } }); sec.querySelector('.tp-colors').prepend(d); return sec; };
       p.append(tcol('Cor da linha de título', 'tColor', 0.3), tcol('Cor do cabeçalho, rodapé e coluna única', 'hColor', 0.18));
     }
     if (!isTool && cur()) { /* v2.6: cor das células de título (padrão = tom da borda) */
@@ -698,7 +730,7 @@ const UI = {
       if (G.on) { p.append(...this.sliderRows('Altura da guia na célula', Math.round(G.pos * 100), 40, 90, 1, (v) => v + '%', (v) => gs('pos', v / 100)));
         p.append(...this.sliderRows('Opacidade da guia', Math.round(G.op * 100), 5, 70, 1, (v) => v + '%', (v) => gs('op', v / 100))); }
     }
-    if (!isTool && cur()) p.append(el('button', { class: 'btn tp-save', onclick: async () => { const n = await askText('Nome do modelo', 'Minha tabela'); if (!n) return; Tables.saveModel(cur(), n); toast('Modelo salvo: escolha-o no painel da Tabela'); } }, 'Salvar como modelo'));
+    if (!isTool && cur()) p.append(el('button', { class: 'btn tp-save', onclick: async () => { const n = await askText('Nome do modelo', 'Minha tabela'); if (!n) return; Tables.saveModel(cur(), n); toast('Modelo salvo: está na barra da ferramenta Tabela'); } }, 'Salvar como modelo'));
     if (isTool) p.append(el('p', { style: { color: 'var(--chmuted)', fontSize: '13px' } }, 'Arraste na página para desenhar a tabela no tamanho que quiser, ou toque para usar o tamanho padrão. Para mudar uma tabela pronta: toque no quadradinho do canto de cima dela, ou passe o laço numa linha da grade.'));
   },
   sliderRows(label, val, min, max, step, fmt, on, plusMinus = true) {
