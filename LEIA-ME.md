@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.62.1
+
+- **Sem aviso em cima da pílula:** com o Traço na tela, a notificação do cronômetro não aparece mais, porque a pílula já mostra o tempo. Ela volta quando você sai do app ou apaga a tela, com Pausar e Continuar. O alarme de fim continua igual.
+
 ## Novidades da v2.62.0
 
 - **Sugestões que entendem a sua organização:** o app agora sabe onde você está escrevendo. Depois do colchete, ele lê o tópico de cima e os itens que você já escreveu; nos tópicos, segue os anteriores. Com isso acerta mais a palavra e a forma dela, principalmente a primeira da linha.

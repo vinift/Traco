@@ -22,3 +22,4 @@ Regras do visual (dez/2026): pouca caixa e pouca cor de fundo, ícone com nome n
 - **Cronômetro** (v2.34, `timer.js`): cresce da pílula tocada; não vira janela no meio nem lateral.
 - **Folhas da nota** (`pane.js`): Páginas/Sumário/Busca à esquerda, menu e Exportar à direita. **Configurações** (`conf.js`) em duas colunas; tamanho da interface é escala contínua (70–120%), separada do tamanho das barras.
 - **Plano de estudos** (v2.37, `planui.js`): sete dias lado a lado, segurar e arrastar muda ordem e dia; Ciclo separado. **Revisão** (`revui.js`): uma tela só para plano de revisão, ontem e hoje e erros.
+- **Notificação do cronômetro só com o app fora da tela** (v2.62.1, 27/12/2026): na tela ela cobria a pílula. O alarme de fim continua nos dois casos.

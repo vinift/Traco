@@ -23,7 +23,7 @@ const StudyTimer = {
     { const c = document.getElementById('noteClock'); if (c) c.title = 'Horário · toque para o cronômetro de estudo'; }
     /* v0.22: o histórico só soma o tempo com o app aberto na tela (fechado, em segundo plano ou com a tela apagada não conta) */
     /* v0.42: o tempo fora da tela (com o cronômetro contando) fica registrado à parte em log.away, para o relatório mostrar o que não contou */
-    const away = () => { const t = Date.now(); this.evt('h', t); if (this.st.running) this.boundary(t); if (this.counts() && !this.st.awayAt) this.st.awayAt = t; this.st.segAway = true; this.save(); };
+    const away = () => { const t = Date.now(); this.evt('h', t); if (this.st.running) this.boundary(t); if (this.counts() && !this.st.awayAt) this.st.awayAt = t; this.st.segAway = true; this.save(); if (document.hidden) this.sysSync(); /* v2.62.1: saiu do app → a notificação aparece */ };
     const back = () => { this.evt('v'); this.closeAway(Date.now()); if (this.st.segAway) { this.st.segAway = false; this.st.segStart = Date.now(); this.save(); } this.tick(); };
     document.addEventListener('visibilitychange', () => (document.hidden ? away() : back()));
     addEventListener('pagehide', away);
@@ -443,7 +443,7 @@ const StudyTimer = {
 };
 
 /* ===== v0.24 — cronômetro integrado às notificações do sistema (Android) =====
-   • Enquanto roda: notificação fixa e silenciosa ("Foco · termina às 14:32") na cortina e na tela de bloqueio, com Pausar/Abrir.
+   • Com o app fora da tela (v2.62.1): notificação fixa e silenciosa ("Foco · termina às 14:32") na cortina e na tela de bloqueio, com Pausar/Abrir.
    • Ao terminar: alarme do sistema com vibração, que fica até você tocar (com o app em segundo plano ou a tela apagada).
    Limite do Android/Chrome: um site não consegue tocar alarme com o app totalmente encerrado; nesse caso o aviso aparece ao voltar.
    Em segundo plano por muito tempo o Chrome pode atrasar o alarme em até ~1 min. Desligável no painel do cronômetro. */
@@ -465,7 +465,8 @@ Object.assign(StudyTimer, {
     const s = this.st; if (!s) return;
     if (!this.sysOn()) { if (this._sysKey) { this._sysKey = null; this.sysClose('traco-timer'); } return; }
     const t = Date.now(), endAt = this.hasTarget() && s.running ? t + this.remaining(t) : 0;
-    const key = this.idle() ? '' : `${s.mode}|${s.phase}|${s.running}|${Math.round(endAt / 30000)}|${s.running ? 0 : Math.round(this.elapsed(t) / 1000)}`;
+    /* v2.62.1: com o app na tela não tem notificação (a pílula já mostra o tempo): em tela cheia o Android desenhava uma faixa em cima dela a cada pausa */
+    const key = this.idle() || !document.hidden ? '' : `${s.mode}|${s.phase}|${s.running}|${Math.round(endAt / 30000)}|${s.running ? 0 : Math.round(this.elapsed(t) / 1000)}`;
     if (key === this._sysKey) return; this._sysKey = key;
     if (!key) return this.sysClose('traco-timer');
     const name = this.phaseName(), note = s.segTitle ? ' · ' + s.segTitle : '';
