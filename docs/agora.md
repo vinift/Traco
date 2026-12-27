@@ -6,7 +6,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
 - **Rolagem com o 1.0.54:** os relatórios de 26/12 14h16 e 15h19 (outros assuntos) não têm quadro lento, mas o das 15h19, com zoom e volta, ainda tem `gfx` 494–745 MB. Se ele relatar de novo: comparar com o de 13h43; depois `OV_WHOLE`/`IDLE_MS`, `NatInk.sprites` e a ponte (`docs/ponte.md`).
 - **Notas das matérias para a folha Extra** (4480 × 6300): quem muda é ele, em Folha e modelo ou em Mais da pasta; Contabilidade já foi.
 - **Feito em 25 e 26/12, não visto no tablet daqui** (sem reclamação dele = resolvido). Se relatar algo, comece por:
-  - v2.62.0: linha ligada ao tópico errado → `Spell.placeLine`/`brk`; célula ou bloco ao lado misturado → `segs`, `pieces`; barra não vista ou letra lida como barra → `barsOf`; o que o modelo leu → `Spell.sbar.ctx`; texto longo demais → `CTX`.
+  - v2.62.0: linha ligada ao tópico errado → `Spell.placeLine`/`brk`; célula ou bloco ao lado misturado → `segs`, `pieces`; barra não vista ou letra lida como barra → `barsOf`; o que o modelo leu → `Spell.sbar.ctx`; texto longo demais → `CTX`. Medir de novo: fim de `docs/testes.md`.
   - v2.61.2: tamanho da sugestão → `Spell.est`, `prof`, `refXh`; lançamento "D - Conta" → `ledT`, `ledCut`, `CONTAS`/`ledOn` (lm.js); quinas em letra do app ou número do atalho → `inkPts`/`roundPts`.
   - v2.61 juntar folhas: quebra ou espaço ruim → `Reflow.run` (`brk`, `gap`, `force`). v2.59 tamanho da folha/zoom ao abrir → `Sheet`, `Editor.homeZ`.
   - v2.60 formas ao segurar: curva ou canto errado → `straightPart`, `fitSmooth` (`tight`/`loose`), `S.curveFluid`; tamanho → `Editor.heldScale`.

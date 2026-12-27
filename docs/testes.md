@@ -36,3 +36,10 @@
 - Antes de abrir a nota: `devicePixelRatio` = 2.75, `window.TracoNative` = `Proxy` que responde a tudo (`pgInkReady: () => true`, `pgStat: () => '{}'`), `Native.info = { pgInk: 1, page2: 1 }` e `NatPage.port = { postMessage(b) {…} }` contando as mensagens (tipo no byte 12: 10 página inteira, 11 acréscimo, 20 figurinha). Confira `Editor.natInkOn()`.
 - Meça com `cpu: 4`, pinças e arrastos do kit, tempos entre quadros e `longtask`. O `InkLayer.kt` em si não roda aqui: só compila (`cd android && /opt/gradle-8.11.1/bin/gradle -q compileReleaseKotlin`) e o resto é conta.
 - No kit, `t.pen(P, { hold: 850, then: [[x, y]…] })` segura a caneta (vira forma) e continua arrastando.
+
+## Medir as sugestões com a letra dele (receita da v2.62.0)
+
+- **Casos:** cópias das notas (acima; Português, Informática e Raciocínio Lógico passam de 10 MB e não baixam). Páginas de teste separadas das que formam o vocabulário (`Spell.setLM`), senão o acerto sai inflado. As leituras de `page.ocr` juntam colunas de tabela: o gabarito das tabelas foi transcrito olhando `renderPageCanvas`.
+- **Rápido (só ordem das palavras):** no navegador, `LM.ask` trocado por um que guarda `{c, s}` do `rankCands` e devolve null; depois só o modelo, no node (wasm, `docs/nativo.md`), com cada formato de contexto. ~0,2 s por caso, 4 processos; compare em pares (melhoram × pioram), porque diferença de 1 ponto é ruído.
+- **Ponta a ponta:** tire da página os traços à direita e abaixo da palavra e parte dos dela, ponha `Spell._lastId` no último e chame `Spell.complete(pid, id)`; o resultado está em `Spell.sbar.C` e o texto que o modelo leu em `Spell.sbar.ctx`. Leitor de verdade: `page.route` em `inputtools.google.com`, repassado por `curl` com as respostas guardadas em disco. Versão antiga num `git worktree`, noutra porta.
+- **Cuidados:** deixe só as páginas usadas na nota (30 MB de JSON demoram a abrir); `Spell.checkWords` com todos os traços da página compara as marcas do corretor.
