@@ -704,7 +704,7 @@ const UI = {
     }
     /* Escrita (v2.6: guia só na tela, não sai no PDF nem na imagem) — vale para todas as tabelas */
     const G = Tables.guide(), gs = (k, v) => { S.tableGuide = { ...(S.tableGuide || {}), [k]: v }; this.save(); if (Editor.note) { Editor.resetTiles(); Editor.requestRender(); } draw(); };
-    p.append(this.switchRow('Linha cresce com a escrita', 'Se a letra passar do fundo, a linha aumenta', S.tableGrow !== false, (v) => { S.tableGrow = v; this.save(); }), this.switchRow('Guia de escrita', 'Linha fina em cada célula; não sai no PDF', G.on, (v) => { gs('on', v); re(); }));
+    p.append(this.switchRow('Cresce com a escrita', 'Perto do fim da guia a coluna alarga; na borda da folha, abre outra guia embaixo', S.tableGrow !== false, (v) => { S.tableGrow = v; this.save(); }), this.switchRow('Guia de escrita', 'Linha fina em cada célula; não sai no PDF', G.on, (v) => { gs('on', v); re(); }));
     if (G.on) p.append(...this.sliderRows('Altura da guia', Math.round(G.pos * 100), 40, 90, 1, (v) => v + '%', (v) => gs('pos', v / 100)), ...this.sliderRows('Opacidade da guia', Math.round(G.op * 100), 5, 70, 1, (v) => v + '%', (v) => gs('op', v / 100)));
     p.append(el('p', { class: 'tp-hint' }, 'Vale para todas as tabelas.'));
   },
@@ -947,7 +947,8 @@ const UI = {
     const N = this.namedBar(bar), R = t.r2 > t.r1, K = t.c2 > t.c1, cols = ['#ede4fd', '#dbeafe', '#dcfce7', '#fef9c3', '#fee2e2', '#ffedd5', '#f3f4f6', '#ffffff'].concat(HL_PALETTE, PALETTE.slice(4, 16));
     const fb = N('fillCell', 'Cor', 'Cor das células', () => colorPop(fb, (I.cells[O[0]] || {}).f || '#ede4fd', (c) => setCells((v) => ({ ...v, f: c })), cols));
     { const tb = N('cellTitle', 'Título', allT ? 'Tirar o título destas células' : 'Célula de título (fundo e borda de baixo mais forte)', () => setCells((v) => { if (allT) delete v.t; else v.t = 1; return v; })); if (allT) tb.classList.add('tcell-on'); }
-    const lb = N('cellLines', 'Escrita', 'Linhas de escrita por célula e alinhar a escrita', () => this.cellLinesPop(lb));
+    const lb = N('cellLines', 'Escritas', 'Quantas linhas de escrita cabem em cada célula', () => this.cellLinesPop(lb));
+    N('align', 'Alinhar', 'Alinhar a escrita destas células (meio e linha guia)', () => Editor.tableAlignBtn({ r1: t.r1, r2: t.r2, c1: t.c1, c2: t.c2 })); /* v2.66: sempre direto na barra, a um toque (pedido dele) */
     if (nCells > 1) N('merge', 'Juntar', 'Juntar as células escolhidas numa só', () => Editor.tableOp((e) => { const M = (e.merges || []).filter((m) => !(m.r >= t.r1 && m.r + m.rs - 1 <= t.r2 && m.c >= t.c1 && m.c + m.cs - 1 <= t.c2)); M.push({ r: t.r1, c: t.c1, rs: t.r2 - t.r1 + 1, cs: t.c2 - t.c1 + 1 }); return { n: { ...e, merges: M } }; }));
     if ((e.merges || []).some((m) => m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) N('split', 'Separar', 'Separar a célula juntada', () => Editor.tableOp((e) => ({ n: { ...e, merges: (e.merges || []).filter((m) => !(m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) } })));
     N.sep();
@@ -985,7 +986,8 @@ const UI = {
   buildTableBar(bar, e) {
     const N = this.namedBar(bar), S = Store.settings;
     const cb = N('palette', 'Cor', 'Cor da tabela (linhas e título)', () => colorPop(cb, e.bc || '#000000', (c, a) => Editor.recolorSel(c, a), PALETTE, { alpha: true, fade: Fades.selOpts() }));
-    if (!e.rot) { const pb = N('tParts', 'Peças', 'Linhas, colunas, título, cabeçalhos e rodapé', () => this.tablePartsPop(pb)); const lb = N('cellLines', 'Escrita', 'Linhas de escrita por célula e alinhar a escrita', () => this.cellLinesPop(lb)); }
+    if (!e.rot) { const pb = N('tParts', 'Peças', 'Linhas, colunas, título, cabeçalhos e rodapé', () => this.tablePartsPop(pb)); const lb = N('cellLines', 'Escritas', 'Quantas linhas de escrita em cada célula da tabela', () => this.cellLinesPop(lb)); }
+    N('align', 'Alinhar', 'Alinhar a escrita: meio da célula e na linha guia (tabela toda)', () => Editor.tableAlignBtn(null));
     N.sep(); N('copy', 'Copiar', 'Copiar', () => Editor.copySel()); N('dup', 'Duplicar', 'Duplicar', () => Editor.duplicateSel()); N.sep();
     const mb = N('more', 'Mais', 'Mais opções', () => menu(mb, [
       { label: 'Borda, fundo e guia…', icon: 'tableSet', run: () => this.openTableEdit(e.id) }, { label: 'Salvar como modelo…', icon: 'save', run: async () => { const n = await askText('Nome do modelo', 'Minha tabela'); if (!n) return; Tables.saveModel(e, n); toast('Modelo salvo: está na barra da ferramenta Tabela'); } }, '-',
@@ -999,7 +1001,7 @@ const UI = {
   cellLinesPop(anchor) {
     const now = () => { const e = Editor.selTable(), t = Editor.tsel || (e && { r1: 0, c1: 0, r2: e.rows - 1, c2: e.cols - 1 }); if (!e) return 0; const I = Tables.info(Tables.up(e)), n = new Set(); for (let r = t.r1; r <= t.r2; r++) for (let c = t.c1; c <= t.c2; c++) if (Editor.tsel || !(I.cells[I.own[r][c]] || {}).t) n.add(Tables.lnOf(I.cells[I.own[r][c]]).length); return n.size === 1 ? [...n][0] : 0; };
     const row = el('div', { class: 'cl-row' }), draw = () => { const c = now(); row.replaceChildren(...[1, 2, 3, 4].map((n) => el('button', { class: 'cl-b' + (c === n ? ' on' : ''), 'aria-pressed': String(c === n), 'aria-label': n === 1 ? 'Uma linha de escrita' : n + ' linhas de escrita', onclick: () => { Editor.cellLines(n); draw(); } }, el('i', {}, ...Array.from({ length: n }, () => el('u'))), el('span', {}, String(n))))); };
-    draw(); openPop(anchor, el('div', { class: 'cl-pop' }, el('b', {}, 'Linhas de escrita por célula'), row, el('small', {}, 'A linha da tabela cresce só se faltar espaço. Em célula alta, basta escrever embaixo do que já está lá: a segunda linha aparece sozinha.'), el('button', { class: 'cl-al', onclick: () => Editor.tableAlignBtn(Editor.tsel ? { r1: Editor.tsel.r1, r2: Editor.tsel.r2, c1: Editor.tsel.c1, c2: Editor.tsel.c2 } : null) }, iconEl('align'), 'Alinhar a escrita')));
+    draw(); openPop(anchor, el('div', { class: 'cl-pop' }, el('b', {}, 'Linhas de escrita por célula'), row, el('small', {}, 'A linha da tabela cresce só se faltar espaço. Em célula alta, basta escrever embaixo do que já está lá: a segunda linha aparece sozinha.')));
   },
   /* v2.66.0 (pedido de 27/12/2026: peças depois da tabela pronta): contagem, coluna à esquerda, linha em cima e as cinco peças; fica aberta para experimentar */
   tablePartsPop(anchor) {

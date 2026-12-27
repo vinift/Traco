@@ -383,6 +383,7 @@ const Editor = {
   selScreenBox() {
     const els = this.selElements(); if (!els.length) return null;
     const t = this.selTf, one = els.length === 1 && els[0].type === 'text'; let b = t && t.box ? t.box : t && t.node ? elBBox(t.node) : one && t && t.free ? elBBox(transformEl(els[0], t)) : bboxUnion(els); const pi = this.pageIdx(this.pageById(this.sel.pageId)), o = this.layout[pi]; if (!b || !o) return null;
+    if (this.tPreview && !t) b = bboxUnion(els.map((e) => this.tPreview.map.get(e.id) || e)); /* v2.66: puxando linha ou coluna da tabela, a moldura tracejada acompanha a prévia (ficava no tamanho antigo até soltar) */
     if (this._selAn && !t) { const A = this._selAn, q = (performance.now() - A.t) / 170; if (q >= 1 || A.id !== els[0].id) this._selAn = null; else { const f = 1 - (1 - q) ** 3, m = (k) => A.b[k] + (b[k] - A.b[k]) * f; b = { x: m('x'), y: m('y'), w: m('w'), h: m('h') }; this.requestRender(); } } /* v2.42.0: soltou a alça do texto: a moldura termina abraçando a escrita */
     let x1 = b.x, y1 = b.y, x2 = b.x + b.w, y2 = b.y + b.h;
     if (t && t.rot == null && !t.box && !(one && t.free)) { const f = (x, y) => [t.ox + (x - t.ox) * t.sx + t.dx, t.oy + (y - t.oy) * t.sy + t.dy]; [x1, y1] = f(x1, y1); [x2, y2] = f(x2, y2); }
@@ -503,6 +504,7 @@ const Editor = {
   undo() {
     if (this.crop) return this.cancelCrop(); // desfazer durante o recorte: só cancela o recorte
     this.commitText(); const op = this.undoStack.pop(); if (!op) return; let pg = false;
+    if (op.grow) for (const k of op.grow.k) this._ng.set(k, op.grow.id); else for (const [k, id] of this._ng) if (op.changes.some((c) => c.k === 'add' && c.el.id === id)) this._ng.delete(k); /* v2.66: desfez o crescimento da tabela → não cresce de novo ali */
     for (let j = op.changes.length - 1; j >= 0; j--) {
       const c = op.changes[j]; if (c.k === 'tpl') { this.tplApply(c.a); continue; } if (c.k === 'size') { Sheet.put(c.a); continue; }
       if (c.k === 'pages') { this.note.pages = c.a.slice(); pg = true; continue; }
@@ -515,7 +517,7 @@ const Editor = {
   },
   redo() {
     if (this.crop) return;
-    const op = this.redoStack.pop(); if (!op) return; let pg = false;
+    const op = this.redoStack.pop(); if (!op) return; let pg = false; if (op.grow) for (const k of op.grow.k) this._ng.delete(k);
     for (const c of op.changes) {
       if (c.k === 'tpl') { this.tplApply(c.b); continue; } if (c.k === 'size') { Sheet.put(c.b); continue; }
       if (c.k === 'pages') { this.note.pages = c.b.slice(); pg = true; continue; }
@@ -971,7 +973,8 @@ const Editor = {
     if (a.tool === 'pen' && a.dash !== 'solid') el.dash = a.dash;
     if (a.tool === 'pen') { el.pen = a.pen; if (a.pen === 'calli') el.nib = a.nib; if (a.fade) Fades.end(a, el); }
     if (a.nat) Native.inkNote(this, a, el); /* v1.2.3: diagnóstico da tinta nativa (vai no relatório de problema visual) */
-    this.recAdd(page, el); if (a.tool === 'pen') this.tableGrow(page, el); this.opCommit(); /* v2.6: a linha da tabela cresce com a escrita */
+    this.recAdd(page, el); { const n0 = this.curOp.changes.length, k = a.tool === 'pen' ? this.tableGrow(page, el) : null, ex = k ? this.curOp.changes.splice(n0) : []; this.opCommit(); /* v2.6: a tabela cresce com a escrita; v2.66: num passo só dela no desfazer */
+      if (ex.length) { this.curOp = { changes: ex, grow: { k, id: el.id } }; this.opCommit(); hint('tgrow', 'A tabela cresceu com a escrita. Desfazer volta só o tamanho, e a célula para de crescer sozinha', 3600); } }
     if (a.tool === 'pen') { this._lastInk = { pg: page.id, id: el.id }; if (typeof AdvBtn !== 'undefined') AdvBtn.afterStroke(page, el); if (typeof Spell !== 'undefined') Spell.onStroke(page, el); } /* v2.15: corretor e completar palavra */ /* v1.84: botão de avançar a escrita */
   },
 

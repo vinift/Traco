@@ -20,6 +20,8 @@ paths:
 - **Tabela se ajusta à palavra do app** (v2.57.1, relato de 26/12/2026): sugestão, apagadinha e corretor fazem a linha crescer como a caneta; passou do lado, a coluna alarga (`Editor.tableWord`).
 - **Cor da tabela** (v2.57.0): vale para a tabela inteira, título junto.
 - **Tabela nova** (v2.66.0, escolhas de 27/12/2026): modelos prontos direto na barra, não só no painel; cor = a última usada no GRUPO (começa no Título 1), nunca a da última tabela de outro grupo; os modelos salvos por ele também saem na cor do grupo, menos a célula comum pintada à mão.
+- **Alinhar** fica sempre direto na barra da tabela e na das células, a um toque (v2.66.0: "tem que ser uma coisa fácil e rápida de clicar"); não esconder em menu.
+- **Crescer com a escrita** (v2.66.0, escolha de 27/12/2026): no fim da guia, primeiro a coluna alarga; com a tabela na borda da folha, abre outra guia embaixo. O aumento é um passo separado do desfazer, e desfazer impede que aquela célula cresça de novo. Número encostado à direita, sublinhado e traço comprido não disparam (`Editor.cellEnd`).
 - **Painel da ferramenta Tabela** (v2.66.0, pedido de 27/12/2026: "dar uma enxugada, sem tirar função"): três abas curtas (Modelo, Aparência, Escrita), sem rolagem; não voltar à lista comprida. Na tabela pronta, contagem e peças ficam no botão Peças da barra, e há "+" também antes da 1ª coluna e da 1ª linha.
 - **Tabela** = formato `tv: 2` (v2.6).
 - **Alinhamento:** o antigo (`snap1`/`setGuides`) saiu de vez (v2.4). Com a caneta e com o 2º dedo, mover é sempre livre (v0.25; confirmado em 23/12/2026: a caneta não alinha). Escrita à mão não gruda em formas, só no meio da página e na célula da tabela (v1.77).

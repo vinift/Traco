@@ -501,17 +501,37 @@ Object.assign(Editor, {
       this.recRemove(page, e); this.recAdd(page, e, top); /* depois de tirar, a tabela desceu 1: índice "top" = logo depois dela */
     }
   },
-  /* v2.6: a linha cresce quando a escrita passa do fundo da célula (S.tableGrow, padrão ligado). Chamado no endDraw, no mesmo passo do desfazer. */
+  /* v2.6: a linha cresce quando a escrita passa do fundo da célula (S.tableGrow, padrão ligado). v2.66 (pedido de 27/12/2026): perto do fim da guia a coluna
+     alarga; com a tabela na borda da folha, abre outra guia embaixo. Chamado no endDraw; devolve as chaves do que cresceu (ou null). O aumento é um passo
+     só dele no desfazer, e desfazer trava aquele crescimento naquela célula (_ng: chave → traço que o causou), até refazer ou apagar o traço */
+  _ng: new Map(),
   tableGrow(page, el) {
-    const b = elBBox(el); if (!b) return; const cx = b.x + b.w / 2;
-    let t = [...page.elements].reverse().find((e) => e.type === 'table' && !e.rot && !e.lock && cx >= e.x && cx <= e.x + e.w && b.y >= e.y && b.y <= e.y + e.h); if (!t) return;
-    let u = Tables.up(t); const cell = Tables.cellAt(u, cx, b.y + Math.min(b.h * 0.3, 6)); if (!cell) return;
-    const I = Tables.info(u), bl = I.blocks.get(I.own[cell.r][cell.c]); if (!bl || I.gone.has(bl.k)) return;
+    const b = elBBox(el); if (!b) return null; const L = page.elements, find = (x) => [...L].reverse().find((e) => e.type === 'table' && !e.rot && !e.lock && x >= e.x && x <= e.x + e.w && b.y >= e.y && b.y <= e.y + e.h), dy = b.y + Math.min(b.h * 0.3, 6);
+    let cx = b.x + b.w / 2, t = find(cx); const sx = b.x + Math.min(b.w * 0.1, 3), t0 = find(sx); if (!t && !t0) return null;
+    { /* letra ou palavra que começou nesta célula, continuando o que estava escrito, e passou para a do lado (ou para fora da tabela) */
+      const u0 = t0 && Tables.up(t0), c0 = u0 && Tables.cellAt(u0, sx, dy), I0 = u0 && Tables.info(u0), b0 = c0 && I0.blocks.get(I0.own[c0.r][c0.c]), c1 = t === t0 && t && Tables.cellAt(u0, cx, dy);
+      if (b0 && (!c1 || I0.own[c1.r][c1.c] !== b0.k) && this.cellInk(page, u0, b0, new Set([el.id])).some((e) => { const q = elBBox(e); return q.y < b.y + b.h && q.y + q.h > b.y && b.x - (q.x + q.w) < Math.max(12, b.h) && q.x < b.x; })) { t = t0; cx = sx; } }
+    if (!t) return null; let u = Tables.up(t); const cell = Tables.cellAt(u, cx, dy); if (!cell) return null;
+    const I = Tables.info(u), bl = I.blocks.get(I.own[cell.r][cell.c]); if (!bl || I.gone.has(bl.k)) return null;
     if (this._tg && this._tg.id === t.id && this._tg.k === bl.k) this._tg.i = Tables.lineOf(Tables.gys(I, tableGrid(u), bl), b.y + b.h / 2);
-    if (Store.settings.tableGrow === false) return; { const x = this.cellNewLine(page, u, bl, el, b); if (x) { this.recReplace(page, t, x); t = x; u = x; } }
-    const g = tableGrid(u), { rh } = Tables.dims(u), over = b.y + b.h - g.ys[bl.r2 + 1]; if (over <= Math.max(2, rh[bl.r2] * 0.06)) return;
-    const n = Tables.growRow(u, bl.r2, rh[bl.r2] + over + Math.max(4, rh[bl.r2] * 0.15)), pv = Tables.relayout(page, u, n, null, null, Tables.attached(page, u, new Set([el.id])));
-    for (const [id, x] of pv.map) { const o = page.elements.find((y) => y.id === id); if (o) this.recReplace(page, o, x); }
+    if (Store.settings.tableGrow === false) return null; const key = t.id + '|' + bl.k + '|', out = [], now = () => { t = L.find((e) => e.id === t.id); u = Tables.up(t); };
+    const apply = (n) => { for (const [id, x] of Tables.relayout(page, u, n, null, null, Tables.attached(page, u, new Set([el.id]))).map) { const o = L.find((y) => y.id === id); if (o) this.recReplace(page, o, x); } now(); };
+    if (!this._ng.has(key + 'r')) {
+      { const was = this._ln, x = this.cellNewLine(page, u, bl, el, b); if (x) { this.recReplace(page, t, x); now(); if (this._ln !== was) out.push(key + 'r'); } }
+      const g = tableGrid(u), { rh } = Tables.dims(u), over = b.y + b.h - g.ys[bl.r2 + 1]; if (over > Math.max(2, rh[bl.r2] * 0.06)) { apply(Tables.growRow(u, bl.r2, rh[bl.r2] + over + Math.max(4, rh[bl.r2] * 0.15))); out.push(key + 'r'); }
+    }
+    if (!this._ng.has(key + 'e')) { const R = this.cellEnd(page, u, bl, el, b); if (R) { if (R.w) apply(Tables.resizeCol(u, bl.c2, Tables.dims(u).cw[bl.c2] + R.w)); else { const x = this.linePut(page, u, bl, el, b, R.Y); this.recReplace(page, t, x); this._ln = { id: u.id, k: bl.k, n: R.Y.length, med: R.med, els: [] }; } out.push(key + 'e'); } }
+    return out.length ? out : null;
+  },
+  /* chegou ao fim da guia? {w: quanto alargar a coluna} | {Y: guias, com a nova embaixo} | null. Só conta escrita corrida: número encostado à direita, sublinhado e traço comprido não */
+  cellEnd(page, u, bl, el, b) {
+    if (uiTag(el)) return null; const g = tableGrid(u), I = Tables.info(u), x1 = g.xs[bl.c], x2 = g.xs[bl.c2 + 1], W = x2 - x1, H = g.ys[bl.r2 + 1] - g.ys[bl.r], Y = Tables.gys(I, g, bl), li = Tables.lineOf(Y, b.y + b.h / 2), B = [b];
+    for (const e of this.cellInk(page, u, bl, new Set([el.id]))) { const q = elBBox(e); if (Tables.lineOf(Y, q.y + q.h / 2) === li) B.push(q); }
+    const hs = (B.length > 1 ? B.slice(1) : B).map((q) => q.h).filter((h) => h > 3).sort((p, q) => p - q), med = clamp(hs.length ? hs[Math.floor(hs.length / 2)] : 0, 6, Math.max(8, H * 0.8)), right = b.x + b.w, left = Math.min(...B.map((q) => q.x)), m = clamp(med * 1.1, 8, Math.max(8, W * 0.22));
+    if (right < x2 - m || right - left < W * 0.5 || (b.w > med * 2.5 && b.h < b.w * 0.12) || (B.length > 1 && b.h > med * 3.2)) return null;
+    const room = this.note.mode === 'infinite' ? Infinity : page.w - 2 - u.x - u.w, w = Math.min(right + m + med * 2.5 - x2, room); if (w >= med * 0.9) return { w };
+    const n = Y.length; if (li !== n - 1 || n >= Tables.LMAX) return null; const sp = clamp(+((page.template || {}).spacing) || 32, 24, 40);
+    return { med, Y: [...Y, Y[n - 1] + (n > 1 ? Y[n - 1] - Y[n - 2] : Math.max(Math.min(sp, H), med * 1.5))] };
   },
   /* v2.57.1: palavra escrita pelo app (sugestão, apagadinha, corretor). A célula é a do começo da palavra (at = {x, y} no corpo dela); null = fora de tabela */
   wordCell(page, at) {
@@ -533,13 +553,17 @@ Object.assign(Editor, {
   },
   /* escrita (caneta) com o centro dentro da célula */
   cellInk(page, u, bl, skip) { const g = tableGrid(u); return Tables.attached(page, u, skip).filter((e) => { if (e.type !== 'stroke' || e.tool === 'highlighter') return false; const b = elBBox(e), x = b.x + b.w / 2, y = b.y + b.h / 2; return x >= g.xs[bl.c] && x <= g.xs[bl.c2 + 1] && y >= g.ys[bl.r] && y <= g.ys[bl.r2 + 1]; }); },
+  /* guias novas (Y, na folha) numa célula: a linha da tabela cresce só o que falta para caber a última. Volta a tabela nova */
+  linePut(page, u, bl, el, b, Y) {
+    const g = tableGrid(u), o = Tables.info(u).cells[bl.k] || {}, y0 = g.ys[bl.r], H = g.ys[bl.r2 + 1] - y0;
+    const n = Y.length, gap = Y[n - 1] - Y[n - 2], need = Math.max(b.y + b.h + 3, Y[n - 1] + gap * 0.36) - y0 - H, { rh } = Tables.dims(u), ln = Y.map((y) => (y - y0) / H), c = { ...u, cells: { ...u.cells, [bl.k]: { ...o, ln } } };
+    if (need <= 0.5) return c; const x = Tables.growRow(c, bl.r2, rh[bl.r2] + need); x.cells = { ...x.cells, [bl.k]: { ...x.cells[bl.k], gw: r2((o.gw || 0) + need) } };
+    for (const [id, q] of Tables.relayout(page, c, x, null, null, Tables.attached(page, u, new Set([el.id]))).map) { if (id === u.id) continue; const p = page.elements.find((e) => e.id === id); if (p) this.recReplace(page, p, q); } return x; 
+  },
   /* v2.58.0 (pedido dele: duas escritas numa célula, dividindo o espaço): começou a escrever EMBAIXO do que já está na célula → nasce outra linha de
      escrita, na altura em que ele escreveu; as de cima não saem do lugar. Os primeiros traços acertam a altura (um "p" sozinho enganaria). Volta a tabela nova ou null */
   cellNewLine(page, u, bl, el, b) {
-    const g = tableGrid(u), I = Tables.info(u), y0 = g.ys[bl.r], H = g.ys[bl.r2 + 1] - y0, o = I.cells[bl.k] || {}, A = this._ln, put = (Y) => {
-      const n = Y.length, gap = Y[n - 1] - Y[n - 2], need = Math.max(b.y + b.h + 3, Y[n - 1] + gap * 0.36) - y0 - H, { rh } = Tables.dims(u), ln = Y.map((y) => (y - y0) / H), c = { ...u, cells: { ...u.cells, [bl.k]: { ...o, ln } } };
-      if (need <= 0.5) return c; const x = Tables.growRow(c, bl.r2, rh[bl.r2] + need); x.cells = { ...x.cells, [bl.k]: { ...x.cells[bl.k], gw: r2((o.gw || 0) + need) } };
-      for (const [id, q] of Tables.relayout(page, c, x, null, null, Tables.attached(page, u, new Set([el.id]))).map) { if (id === u.id) continue; const p = page.elements.find((e) => e.id === id); if (p) this.recReplace(page, p, q); } return x; };
+    const g = tableGrid(u), I = Tables.info(u), y0 = g.ys[bl.r], H = g.ys[bl.r2 + 1] - y0, o = I.cells[bl.k] || {}, A = this._ln, put = (Y) => this.linePut(page, u, bl, el, b, Y);
     if (A && A.id === u.id && A.k === bl.k && o.ln && o.ln.length === A.n && A.els.length < 6) { /* linha que acabou de nascer: assenta na base das letras */
       const Y = Tables.gys(I, g, bl), E = A.els.map((id) => page.elements.find((e) => e.id === id)); if (E.some((e) => !e)) { this._ln = null; return null; }
       if (Tables.lineOf(Y, b.y + b.h / 2) === A.n - 1 && b.y < Y[A.n - 1] + A.med) { A.els.push(el.id); const y = Align.baseline([...E, el], b); if (Math.abs(y - Y[A.n - 1]) < 1 || y < Y[A.n - 2] + A.med) return null; Y[A.n - 1] = y; return put(Y); }
