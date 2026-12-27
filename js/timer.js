@@ -388,7 +388,7 @@ const StudyTimer = {
   /* lugar final: centrado na pílula, dentro da tela */
   place(r) {
     const W = this._in.offsetWidth * uiScale(), H = Math.min(this._in.offsetHeight * uiScale(), innerHeight - 24), x = r ? r.left + r.width / 2 : innerWidth / 2;
-    const f = { left: clamp(x - W / 2, 12, Math.max(12, innerWidth - W - 12)) + 'px', top: clamp(r ? r.top : 12, 12, Math.max(12, innerHeight - H - 12)) + 'px', width: W + 'px', height: H + 'px', borderRadius: '28px' }; Object.assign(this.pop.style, f); return f;
+    const f = { left: clamp(x - W / 2, 12, Math.max(12, innerWidth - W - 12)) + 'px', top: clamp(r ? r.top : 12, 12, Math.max(12, innerHeight - H - 12)) + 'px', width: W + 'px', height: H + 'px', borderRadius: 'var(--rj)' }; Object.assign(this.pop.style, f); return f;
   },
   /* v2.37.2: o cartão pronto encolhido em cima da pílula (só transform; antes animava largura e altura e refazia o conteúdo a cada quadro) */
   shrunk(r, f) { const L = parseFloat(f.left), T = parseFloat(f.top), W = parseFloat(f.width), k = clamp(r.width / W, 0.2, 1); this.pop.style.transformOrigin = '50% 0'; return `translate(${r.left + r.width / 2 - L - W / 2}px,${r.top - T}px) scale(${k})`; },

@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.63.0
+
+- **Barras da nota com cantos suaves:** as barras laterais, de baixo, do topo, de texto, de seleção, de sugestões e da tela dividida acompanham o canto dos botões, com a mesma folga em volta. Antes eram pílulas com botões quadradinhos dentro. O botão de pausar continua redondo.
+- **Janelas com o mesmo canto:** menus, cores, painel da ferramenta, alternar notas e cronômetro usam o mesmo arredondamento das outras janelas (eram quatro diferentes), e acompanham o tamanho da interface.
+- **Menus mais justos:** o item tocado acompanha o canto do menu.
+- **Detalhes:** "Usar" e "Montar" ficaram como os outros botões, e o X de fechar perdeu o círculo de fundo.
+
 ## Novidades da v2.62.1
 
 - **Sem aviso em cima da pílula:** com o Traço na tela, a notificação do cronômetro não aparece mais, porque a pílula já mostra o tempo. Ela volta quando você sai do app ou apaga a tela, com Pausar e Continuar. O alarme de fim continua igual.

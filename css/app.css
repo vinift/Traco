@@ -3322,3 +3322,23 @@ button.ia-sb{cursor:pointer}
 .sz-eq{display:flex;align-items:center;gap:16px;padding:14px 16px;border-radius:18px;background:var(--td-b);margin-bottom:18px;cursor:pointer}.sz-eq>span:first-child{flex:1;display:flex;flex-direction:column;gap:3px}.sz-eq b{font-weight:600}.sz-eq small{font-size:14px;line-height:1.4;color:var(--muted)}
 .sz-sum{margin:0;display:flex;flex-direction:column;gap:3px;font-size:14.5px;line-height:1.45;color:var(--muted)}.sz-sum b{font-size:18px;color:var(--text)}
 .sz-back{display:flex;align-items:center;gap:9px;border:0;background:transparent;color:var(--accent);font:inherit;font-size:15px;font-weight:600;padding:12px 2px;margin:4px 0 10px;cursor:pointer}.sz-back svg{width:19px;height:19px}
+
+/* ===== v2.63.0: cantos concêntricos (raio de dentro = raio de fora − folga) =====
+   Barras da nota: --br = canto do botão; a barra = --br + a folga até ele. Janelas flutuantes: um raio só, --rj (o mesmo 28 das folhas .np-sheet e do .modal, na escala da interface).
+   Mudou a folga (padding) de uma barra ou janela? Mude o raio junto. Pílula inteira só onde o de dentro também é (cronômetro das telas, pausar). */
+:root{--rj:calc(28px*var(--ui,1))}
+#editor{--br:calc(var(--cb,40px)/3.4);--bs:calc(var(--sbb,38px)/3.4)}
+#editor .rail,#editor .subrail{border-radius:calc(var(--br) + (var(--rw) - var(--cb))/2)}
+#editor .hbar,#editor .cpill,#editor .ch-title,#editor .cbtn.round{border-radius:calc(var(--br) + 5px)}
+#editor .cpill .cbtn,#editor .note-timer,#editor .ch-title .title-input,#editor .stamp-chip{border-radius:var(--br)}
+#editor .sel-bar:not(.named){border-radius:calc(var(--bs) + 4px)}#editor .sel-bar:not(.named) .icon-btn{border-radius:var(--bs)}
+#editor .text-bar{border-radius:19px}#editor .text-bar .icon-btn{border-radius:13px}
+#editor .sv-head{border-radius:13px}#editor .sv-chip{border-radius:10px}#editor .sv-mid{border-radius:14px}#editor .sv-mid .cbtn,#editor.sv-lockR .sv-mid .cbtn:nth-child(2){border-radius:11px}
+#editor .msel-bar{border-radius:15px}#editor .msel-bar .cbtn,.crop-chip{border-radius:9px}
+.tq-hud{border-radius:18px}.tqh-b,.tqh-m{border-radius:14px}
+.spl-strip{border-radius:calc(15px*var(--sk,1))}.spl-chip{border-radius:calc(11px*var(--sk,1))}
+.pop,#editor .tool-panel,.qs-panel,.rst{border-radius:var(--rj)}
+.pop:has(>.menu){padding:calc(8px*var(--ui,1))}.pop:has(>.gm){padding:calc(6px*var(--ui,1))}
+.btn,.tma-btns .btn{border-radius:14px}.qk-chip{border-radius:13px}
+.seg{border-radius:14px}.seg button{border-radius:10px}.po-tabs{border-radius:18px}.po-tab{border-radius:14px}
+.tp-head .cbtn,.qs-x{background:transparent}
