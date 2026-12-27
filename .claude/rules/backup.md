@@ -1,6 +1,6 @@
 ---
 paths:
-  - "js/{drive,tidy,localbak,store,bg-sync}.js"
+  - "js/{drive,tidy,localbak,store,bg-sync,pack,pack-worker}.js"
   - "sw.js"
 ---
 # Backup e Drive: decisões dele e cuidados
@@ -10,3 +10,4 @@ paths:
 - **Pendência do Drive** (v2.40.9): só sai da lista (`ok` no `_sync`) se a marca é a mesma de quando o envio começou; nota restaurada da Lixeira volta a ser marcada (a pasta dela foi para a lixeira do Drive).
 - **Anexos sem uso** (v2.41.0, `Leftover` no tidy.js): sempre com lista antes, quem apaga é ele. Apagar anexo só por `Store.dropBlob`. Dado novo que cite um anexo fora de notas/meta/configurações precisa entrar no `scan`.
 - **Pasta repetida no Drive** (v2.45.0, relato de 25/12/2026): pasta só nasce por `Drive.folderFor(nome, pai, marca, chave)`; se a procura falhar, o envio para e tenta depois (nunca cria no escuro). O app aberto assina a pasta raiz (`Drive.mine`, properties `tracoDono`); em segundo plano só envia quem assinou. As vazias que sobraram saem em "Arrumar o Drive" (quem executa é ele).
+- **Montagem fora da tela** (v2.64.0, 27/12/2026: ele não quer paliativo para o travamento): trabalho pesado de backup vai no worker (`js/pack-worker.js`), não na linha da tela com pausas.

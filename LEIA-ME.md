@@ -154,10 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.64.0 (com app novo)
+
+- **Cópia no tablet e envio ao Drive sem travar a tela:** ler, compactar e preparar os arquivos passou para outra linha de trabalho do aparelho, separada da que desenha a tela. A cópia pode rodar com você rolando e dando zoom. Os arquivos continuam iguais.
+
 ## Novidades da v2.63.1 (com app novo)
 
 - **Escrita piscando com zoom alto:** ao arrastar a folha bem de perto, a escrita que entra na tela aparece logo, um pouco menos nítida, e fica nítida em seguida. Precisa do app novo (APK).
-- **Tela travando ao voltar a mexer:** a cópia automática no tablet agora para assim que você toca na tela e continua depois de 25 segundos sem toque ou quando você sai do app.
 
 ## Novidades da v2.63.0
 

@@ -96,6 +96,8 @@ const Native = {
   b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); },
   async put(blob, name) {
     const id = TracoNative.fileBegin(name || 'arquivo', blob.type || 'application/octet-stream'), CH = 3 * 256 * 1024;
+    if (blob.size > CH && typeof Pack !== 'undefined' && Pack.ok()) { try { const N = 3 * 64 * 1024; let nx = Pack.b64(blob, 0, N); /* v2.64.0: o worker lê e codifica; a tela só entrega pedaços pequenos ao Android (o próximo já vem vindo) */
+      for (let o = 0; o < blob.size; o += N) { const s = await nx; nx = o + N < blob.size ? Pack.b64(blob, o + N, N) : null; if (nx) nx.catch(() => {}); TracoNative.fileChunk(id, s); await new Promise((r) => setTimeout(r, 0)); } return id; } catch (e) { if (Pack.ok()) throw e; return this.put(blob, name); } }
     for (let o = 0; o < blob.size; o += CH) TracoNative.fileChunk(id, this.b64(new Uint8Array(await blob.slice(o, o + CH).arrayBuffer()))), blob.size > CH && await new Promise((r) => setTimeout(r, 0)); /* v2.40.5: entre um pedaço e outro a tela anda */
     return id;
   },

@@ -35,12 +35,16 @@ const LocalBak = {
   sigOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + ':' + h; },
   /* v2.12.3: os .json também podem esbarrar num arquivo de mesmo nome que o app não possui (relato de 14/12: configuracoes.json e
      estudo.json falhando a cada cópia) → grava como "<nome>~2.json"… e lembra o nome em st.jn; a restauração pega o mais novo */
+  async putPack(key, name, have) { /* v2.64.0: o worker lê, compara e monta; aqui só grava */
+    const jn = this.st.jn || (this.st.jn = {}), cur = jn[key] || name, r = await Pack.json(key, have.has(cur) ? this.st.sig[key] : null, { trash: 1 }); if (!r.blob) return 0; await this.keepJson(key, name, cur, r.blob, r.sig); return 1; },
+  async keepJson(key, name, cur, blob, sig) {
+    let used = cur; try { await this.put(blob, cur); } catch (e) { if (!/unique|exists|UNIQUE/i.test(e.message || '')) throw e; used = await this.putAs(blob, name.replace(/\.json$/, ''), '.json'); }
+    this.st.jn[key] = used; this.st.sig[key] = sig; },
   async putJson(key, name, obj) { if (obj.stop && obj.stop()) { this.again = true; return 0; } const js = JSON.stringify(obj.data()), sig = this.sigOf(js), jn = this.st.jn || (this.st.jn = {}), cur = jn[key] || name; if (this.st.sig[key] === sig && obj.have.has(cur)) return 0;
-    const blob = new Blob(['{"v":1', obj.log ? ',"log":' + js : js.length > 2 ? ',' + js.slice(1, -1) : '', ',"saved":' + Date.now() + '}'], /* v2.63.1: monta com o texto já pronto (antes lia e escrevia os 12 MB outra vez: 417 ms parado) */ { type: 'application/json' }); let used = cur;
-    try { await this.put(blob, cur); } catch (e) { if (!/unique|exists|UNIQUE/i.test(e.message || '')) throw e; used = await this.putAs(blob, name.replace(/\.json$/, ''), '.json'); }
-    jn[key] = used; this.st.sig[key] = sig; return 1; },
+    const blob = new Blob(['{"v":1', obj.log ? ',"log":' + js : js.length > 2 ? ',' + js.slice(1, -1) : '', ',"saved":' + Date.now() + '}'], /* v2.63.1: monta com o texto já pronto (antes lia e escrevia os 12 MB outra vez: 417 ms parado) */ { type: 'application/json' }); await this.keepJson(key, name, cur, blob, sig); return 1; },
   schedule(ms = 90000) { if (!this.on()) return; clearTimeout(this._t); this._t = setTimeout(() => this.run(), ms); },
-  busy() { return document.visibilityState === 'visible' && typeof Drive !== 'undefined' && Drive.userBusy && (Drive.userBusy() || performance.now() - this._tch < 25000); }, /* v2.63.1 (relato "tela travando"): dedo na tela também conta, não só a caneta */
+  busy() { return document.visibilityState === 'visible' && typeof Drive !== 'undefined' && Drive.userBusy && (Drive.userBusy() || (!this.pk() && performance.now() - this._tch < 25000)); }, /* sem o worker (v2.63.1): dedo na tela também adia, porque a montagem segura a tela */
+  pk() { return typeof Pack !== 'undefined' && Pack.ok(); }, /* v2.64.0: a montagem dos arquivos sai da linha da tela */
   async run(manual = false, onProg) {
     if (!this.on()) return 0;
     if (this.running) { this.again = true; return 0; }
@@ -64,15 +68,22 @@ const LocalBak = {
       }
       for (const id of Object.keys(st.b)) if (!kset.has(id)) { await this.del(st.b[id]); delete st.b[id]; }
       /* notas: só as que mudaram desde a última cópia */
+      const keepNote = async (id, blob, up) => { const nm = await this.putAs(blob, 'nota-' + id, '.traco', st.nf[id]); if (nm !== 'nota-' + id + '.traco') st.nf[id] = nm; else delete st.nf[id]; st.n[id] = up; n++; await this.save(); };
       for (const [id, h] of notes) {
         if (!manual && this.busy()) { this.again = true; break; }
         st.sz = st.sz || {}; if (!manual && this.wait(st.sz[id] || 0)) { done++; continue; }
-        const note = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id ? Editor.note : await Store.getNote(id); done++; if (!note) continue;
-        try { const nb = await noteFileBlob(note, null, stop); if (!nb) { this.again = true; break; } st.sz[id] = nb.blob.size; if (!manual && this.wait(nb.blob.size)) { await this.save(); continue; } const nm = await this.putAs(nb.blob, 'nota-' + id, '.traco', st.nf[id]); if (nm !== 'nota-' + id + '.traco') st.nf[id] = nm; else delete st.nf[id]; st.n[id] = h.updated || 0; n++; await this.save(); } catch (e) { fail(e, 'nota ' + ((h && h.title) || id)); }
+        const open = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id;
+        if (this.pk()) { let r = null; try { r = await Pack.note(id); } catch (e) { if (this.pk()) { fail(e, 'nota ' + ((h && h.title) || id)); done++; continue; } } /* worker não abriu: segue pelo caminho antigo */
+          if (r) { done++; if (r.changed) { this.again = true; continue; } if (r.none) continue;
+            try { st.sz[id] = r.blob.size; if (!manual && this.wait(r.blob.size)) { await this.save(); continue; } await keepNote(id, r.blob, r.updated); } catch (e) { fail(e, 'nota ' + ((h && h.title) || id)); } onProg && onProg(done, total); continue; } }
+        const note = open ? Editor.note : await Store.getNote(id); done++; if (!note) continue;
+        try { const nb = await noteFileBlob(note, null, stop); if (!nb) { this.again = true; break; } st.sz[id] = nb.blob.size; if (!manual && this.wait(nb.blob.size)) { await this.save(); continue; } await keepNote(id, nb.blob, h.updated || 0); } catch (e) { fail(e, 'nota ' + ((h && h.title) || id)); }
         onProg && onProg(done, total);
       }
       for (const id of Object.keys(st.n)) if (!Store.heads[id] && !(Store.trash && Store.trash.notes && Store.trash.notes[id])) { await this.del(nName(id)); delete st.n[id]; delete st.nf[id]; } /* apagada de vez (fora da lixeira) */
       /* lista de pastas/notas, histórico de estudo e configurações */
+      if (this.pk()) for (const [k, f] of [['lib', 'biblioteca.json'], ['study', 'estudo.json'], ['set', 'configuracoes.json'], ['ink', 'rascunhos-erros.json']]) { if (stop()) { this.again = true; break; } n += await this.putPack(k, f, have); }
+      else {
       if (Store.folders.length || Object.keys(Store.heads).length) {
         const heads = {}; for (const [k, v] of Object.entries(Store.heads)) heads[k] = { ...v, thumb: undefined, texts: undefined };
         n += await this.putJson('lib', 'biblioteca.json', { have, stop, data: () => ({ folders: Store.folders, heads, groups: Store.settings.presetGroups, fades: Store.settings.fades || {}, trash: Store.trash }) });
@@ -80,6 +91,7 @@ const LocalBak = {
       const L = await DB.get('meta', 'studyLog'); if (L && (L.sessions || L.days)) n += await this.putJson('study', 'estudo.json', { have, stop, data: () => L, log: 1 });
       if (stop()) this.again = true; else { const P = await Drive.configPack(); n += await this.putJson('set', 'configuracoes.json', { have, stop, data: () => P }); } /* v1.90.5: mesmo pacote do Drive (configurações, itens copiados, páginas, Lixeira) */
       if (stop()) this.again = true; else { const I = await Drive.inkPack(); if (Object.keys(I.ink).length) n += await this.putJson('ink', 'rascunhos-erros.json', { have, stop, data: () => I }); }
+      }
       st.at = Date.now(); await this.save(); this.last = bad ? `${bad} ${bad === 1 ? 'arquivo' : 'arquivos'} com erro` : null;
       if (err1) { console.warn('cópia no tablet', err1); logError(err1, 'cópia no tablet'); }
       if (H) { const m = n ? `Cópia no tablet atualizada (${n} ${n === 1 ? 'arquivo' : 'arquivos'})` : 'Cópia no tablet já estava em dia'; if (bad) H.fail(m + ` · ${bad} com erro: ${err1.message}`); else H.ok(m); }

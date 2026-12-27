@@ -405,6 +405,11 @@ const Drive = {
       if (reg.periodicSync && !this._periodic) { this._periodic = true; const st = await navigator.permissions.query({ name: 'periodic-background-sync' }).catch(() => null); if (st && st.state === 'granted') await reg.periodicSync.register('traco-backup', { minInterval: 6 * 3600e3 }); }
     } catch (e) { console.warn('bg sync', e); }
   },
+  /* v2.64.0: lista montada no worker; devolve falso se não há worker (quem chamou usa o caminho antigo) */
+  async packUp(k, sk, name, label, parent, at, key = k) {
+    if (typeof Pack === 'undefined' || !Pack.ok()) return false; let r; try { r = await Pack.json(k, this.cfg[sk]); } catch (e) { if (Pack.ok()) throw e; return false; }
+    if (r.blob) { at(label); await this.upsert(key, { name, mime: 'application/json', data: r.blob, parent, props: { traco: key } }); this.cfg[sk] = r.sig; } return true;
+  },
   async _sync(manual = false, { background = false, noPdf = false, sw = false } = {}) {
     if (!this.configured()) { this.refreshStatus(); return; }
     if (this.restoring) { this.setStatus('pending', 'restaurando — o backup espera'); this.later(60000); return; } /* v1.90.3 */
@@ -432,7 +437,10 @@ const Drive = {
       }
       for (const id of Object.keys(d.notes)) {
         if (!manual && !background && this.userBusy()) { this.again = false; this.later(); throw Object.assign(new Error('adiado'), { deferred: true }); } // voltou a escrever: continua depois
-        const t0 = d.notes[id];
+        let t0 = d.notes[id];
+        if (typeof Pack !== 'undefined' && Pack.ok()) { /* v2.64.0: montada no worker, direto do banco; a tela só envia */
+          const h = Store.heads[id]; at('Nota “' + (h ? h.title : '') + '”'); let r = null; try { await Pack.flush(id); t0 = d.notes[id] || t0; r = await Pack.note(id); } catch (e) { if (Pack.ok()) throw e; }
+          if (r) { if (r.changed) { this.again = true; continue; } if (r.blob) await this.upsert('n:' + id, { name: safeName(r.title) + '.traco', mime: 'application/gzip', data: r.blob, parent: await this.ensureNoteDir(r), props: { traco: 'nota', noteId: id } }); await ok('notes', id, t0); done(); continue; } }
         const note = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id ? Editor.note : await Store.getNote(id); at('Nota “' + (note ? note.title : '') + '”'); // nota aberta: usa a da tela (já é a mais nova; ler do banco de novo pesa)
         if (note) { this.heavyStart({ kind: 'note', id, title: note.title, pages: note.pages.length }); const nb = await noteFileBlob(note, subP); this.heavyEnd(); await this.upsert('n:' + id, { name: safeName(note.title) + '.traco', mime: nb.mime, data: nb.blob, parent: await this.ensureNoteDir(note), props: { traco: 'nota', noteId: id } }); }
         await ok('notes', id, t0); done();
@@ -456,19 +464,20 @@ const Drive = {
       if (this.fadesSig() !== this.cfg.fadesSig) d.lib = true; /* v1.11.4: degradê novo/alterado também sobe a lista */
       if (d.lib && !(Store.folders.length || Object.keys(Store.heads).length)) { d.lib = false; await Store.saveDirty(); } /* v1.0.3: app recém-instalado (vazio) não manda uma lista vazia por cima da do backup */
       if (d.lib) {
-        const l0 = Store.dirty.lib; at('Lista de pastas e notas'); const heads = {}; for (const [k, v] of Object.entries(Store.heads)) heads[k] = { ...v, thumb: undefined, texts: undefined };
-        await this.upsert('lib', { name: 'biblioteca.json', mime: 'application/json', data: JSON.stringify({ v: 1, folders: Store.folders, heads, groups: Store.settings.presetGroups, fades: Store.settings.fades || {}, saved: Date.now() }), parent: data, props: { traco: 'lib' } });
+        const l0 = Store.dirty.lib; at('Lista de pastas e notas'); const pk = typeof Pack !== 'undefined' && Pack.ok() ? await Pack.json('lib').catch(() => null) : null, heads = {}; if (!pk || !pk.blob) for (const [k, v] of Object.entries(Store.heads)) heads[k] = { ...v, thumb: undefined, texts: undefined };
+        await this.upsert('lib', { name: 'biblioteca.json', mime: 'application/json', data: pk && pk.blob ? pk.blob : JSON.stringify({ v: 1, folders: Store.folders, heads, groups: Store.settings.presetGroups, fades: Store.settings.fades || {}, saved: Date.now() }), parent: data, props: { traco: 'lib' } });
         this.cfg.fadesSig = this.fadesSig(); if (Store.dirty.lib === l0) Store.dirty.lib = false; if (d !== Store.dirty) d.lib = false; await Store.saveDirty(); done();
       }
       try { /* v1.0.4: histórico de estudo também no backup (estudo.json na pasta de dados), só quando mudou */
-        const L = await DB.get('meta', 'studyLog');
+        const pk = await this.packUp('study', 'studySig', 'estudo.json', 'Histórico de estudo', data, at), L = pk ? null : await DB.get('meta', 'studyLog');
         if (L && (L.sessions || L.days)) { const js = JSON.stringify(L); let h = 0; for (let i = 0; i < js.length; i++) h = (h * 31 + js.charCodeAt(i)) | 0; const sig = js.length + ':' + h;
           if (sig !== this.cfg.studySig) { at('Histórico de estudo'); await this.upsert('study', { name: 'estudo.json', mime: 'application/json', data: JSON.stringify({ v: 1, log: L, saved: Date.now() }), parent: data, props: { traco: 'study' } }); this.cfg.studySig = sig; } }
       } catch (e) { console.warn('backup do estudo', e); }
       try { /* v1.90.5: configurações e o resto do app (só quando mudou) */
+        if (await this.packUp('set', 'cfgSig', 'configuracoes.json', 'Configurações', data, at, 'cfg')) await this.packUp('ink', 'inkSig', 'rascunhos-erros.json', 'Rascunhos das questões erradas', data, at); else {
         const sg = (o) => { const js = JSON.stringify(o); let h = 0; for (let i = 0; i < js.length; i++) h = (h * 31 + js.charCodeAt(i)) | 0; return js.length + ':' + h; };
         const P = await this.configPack(), s1 = sg(P); if (s1 !== this.cfg.cfgSig) { at('Configurações'); await this.upsert('cfg', { name: 'configuracoes.json', mime: 'application/json', data: JSON.stringify({ v: 1, ...P, saved: Date.now() }), parent: data, props: { traco: 'cfg' } }); this.cfg.cfgSig = s1; }
-        const I = await this.inkPack(); if (Object.keys(I.ink).length) { const s2 = sg(I); if (s2 !== this.cfg.inkSig) { at('Rascunhos das questões erradas'); await this.upsert('ink', { name: 'rascunhos-erros.json', mime: 'application/json', data: JSON.stringify({ v: 1, ...I, saved: Date.now() }), parent: data, props: { traco: 'ink' } }); this.cfg.inkSig = s2; } }
+        const I = await this.inkPack(); if (Object.keys(I.ink).length) { const s2 = sg(I); if (s2 !== this.cfg.inkSig) { at('Rascunhos das questões erradas'); await this.upsert('ink', { name: 'rascunhos-erros.json', mime: 'application/json', data: JSON.stringify({ v: 1, ...I, saved: Date.now() }), parent: data, props: { traco: 'ink' } }); this.cfg.inkSig = s2; } } }
       } catch (e) { console.warn('backup das configurações', e); }
       this.cfg.lastSync = Date.now(); if (sw) this.cfg.lastBgSync = this.cfg.lastSync; Store.saveSettings(); this.pg = null;
       this.refreshStatus(); if (manual) toast(pg.total ? `Backup no Drive concluído (${pg.total} ${pg.total === 1 ? 'item' : 'itens'})` : 'Backup no Drive concluído');
