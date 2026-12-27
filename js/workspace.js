@@ -585,7 +585,7 @@ Object.assign(Editor, {
     const w = this.lastWordLeft(); if (!w) { if (!auto) toast('Escreva algo com a caneta primeiro', 1600); return; }
     const i = this.note.pages.indexOf(w.page), o = this.layout[i]; if (!o) return; const m = this.barMargins(), z = this.cam.z, fr = Math.max(0, Math.min(0.8, (Store.settings.advTo ?? 25) / 100)), x1 = o.x + w.right - (m.mL + 18 + fr * Math.max(0, this.W - m.mL - m.mR - 18)) / z, x0 = this.cam.x; /* v1.87: o FIM da última palavra fica na borda esquerda; v1.88: a S.advTo % da área de escrita (padrão 25 = um quarto) */
     if (Math.abs(x1 - x0) * z < 3) return; const t0 = performance.now(), D = 220, ease = (t) => 1 - Math.pow(1 - t, 3);
-    if (this.stopInertia) this.stopInertia(); const step = (t) => { const k = Math.min(1, (t - t0) / D); this.cam.x = x0 + (x1 - x0) * ease(k); this.clampCam(); this.requestRender(); if (k < 1) requestAnimationFrame(step); else this.updateHud && this.updateHud(); }; requestAnimationFrame(step);
+    if (this.stopInertia) this.stopInertia(); const step = (t) => { const k = clamp((t - t0) / D, 0, 1); /* v2.66.1: a hora do quadro vem um pouco ANTES do t0; negativa, a folha andava para trás antes de avançar */ this.cam.x = x0 + (x1 - x0) * ease(k); this.clampCam(); this.requestRender(); if (k < 1) requestAnimationFrame(step); else this.updateHud && this.updateHud(); }; requestAnimationFrame(step);
   },
 });
 
