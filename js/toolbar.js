@@ -642,17 +642,18 @@ const UI = {
     const cur = () => (page ? page.elements.find((e) => e.id === this.tableEdit) : null);
     if (this.tableEdit && !cur()) { this.tableEdit = null; return this.closePanel(); }
     { const e0 = cur(); if (e0 && e0.tv !== 2) { const u = Editor.undoStack.length; Editor.recReplace(page, e0, Tables.up(e0)); Editor.opCommit(); if (Editor.undoStack.length > u) Editor.undoStack.pop(); } } /* v2.6: formato novo */
-    const RD = isTool ? Tables.ready(st) : null, get = () => cur() || (isTool ? { ...st, ...(RD ? Tables.parts(RD) : {}), bc: Tables.color().bc } : st);
+    const get = () => { if (cur() || !isTool) return cur() || st; const R = Tables.ready(st); /* na hora: mexer numa peça troca o pronto pela montada */ return { ...st, ...(R ? Tables.parts(R) : {}), bc: Tables.color().bc }; };
     const set = (patch) => {
       const e = cur(); if (isTool && Object.keys(patch).some((k) => k !== 'bw' && k !== 'fill' && k !== 'bc')) { const R = Tables.ready(st); if (R) { Object.assign(st, Tables.parts(R)); st.model = null; } if (patch.cols != null) st.colW = null; } /* v2.66: mexeu nas peças de um pronto → vira a montada */
       if (patch.bc) { Tables.setColor(patch.bc); if (!e) patch = {}; }
       if (e) { const n = { ...(patch.bc ? Tables.repaint(e, patch.bc) : e), ...patch }; if (patch.cols != null) n.colW = null; if (patch.rows != null) n.rowH = null; Editor.recReplace(page, e, n); Editor.opCommit(); }
       { const { bc, ...rest } = patch; Object.assign(st, rest); } /* v2.66: a cor é do grupo (Tables.setColor), não do painel */ this.save(); draw(); if (isTool) { this.renderOptions(); marks(); }
     };
-    let marks = () => {};
+    /* v2.66.0 (pedido de 27/12/2026: "dar uma enxugada, sem tirar função"): três abas curtas no lugar de uma lista comprida; a tabela pronta só tem as duas últimas */
+    let marks = () => {}; const tab = isTool ? this._tbTab || 'm' : this._tbTab === 'w' ? 'w' : 'a', re = () => { const y = p.scrollTop; this.buildPanel(); p.scrollTop = y; };
     const x = el('button', { class: 'cbtn', title: 'Fechar', onclick: () => this.closePanel() }); x.innerHTML = icon('x');
-    p.append(el('div', { class: 'tp-head' }, this.tableEdit ? 'Tabela selecionada' : 'Tabela', x));
-    const prev = el('canvas', { class: 'tp-prev', style: { height: '120px' } }); p.append(prev);
+    p.append(el('div', { class: 'tp-head' }, this.tableEdit ? 'Borda, fundo e guia' : 'Tabela', x));
+    const prev = el('canvas', { class: 'tp-prev', style: { height: '112px' } }); p.append(prev, this.seg([...(isTool ? [['m', 'Modelo']] : []), ['a', 'Aparência'], ['w', 'Escrita']], tab, (v) => { this._tbTab = v; this._tmEdit = false; this.buildPanel(); }));
     const draw = () => {
       const r = prev.getBoundingClientRect(), d = devicePixelRatio || 1; if (!r.width) return;
       prev.width = r.width * d; prev.height = r.height * d; const c = prev.getContext('2d'); c.scale(d, d);
@@ -661,7 +662,7 @@ const UI = {
     };
     setTimeout(draw, 0);
     const T = get();
-    if (isTool) { /* v1.44: modelos salvos + peças da estrutura (só para a tabela nova) */
+    if (tab === 'm') { /* v1.44: modelos salvos + peças da estrutura (só para a tabela nova) */
       const L = st.models || [], mdl = Tables.model(st), mrow = el('div', { class: 'tp-models tb-grid' });
       const pick = (id) => { st.model = id; this.save(); this.renderOptions(); this.buildPanel(); };
       const B = []; /* v2.66: Montar, prontos e salvos, em miniatura */
@@ -672,66 +673,40 @@ const UI = {
       }
       marks = () => { const id = Tables.model(st) || Tables.ready(st) ? st.model : null; for (const [b, i] of B) { b.classList.toggle('on', i === id); b.setAttribute('aria-pressed', String(i === id)); } }; marks();
       if (L.length) mrow.append(el('button', { class: 'qk-chip', title: 'Apagar modelos', onclick: () => { this._tmEdit = !this._tmEdit; this.buildPanel(); } }, this._tmEdit ? 'Pronto' : iconEl('trash')));
-      p.append(el('div', { class: 'tp-sub' }, 'Modelos'), mrow);
-      if (!L.length) p.append(el('p', { class: 'tp-hint' }, 'Para guardar uma sua: selecione a tabela, toque em Ajustes e em "Salvar como modelo". Ela sai sempre na cor do grupo da nota.'));
-      if (mdl) { p.append(el('p', { class: 'tp-hint' }, 'Inserindo o modelo "' + mdl.name + '". Toque em "Montar" para escolher as peças.')); if (isTool) p.append(el('p', { style: { color: 'var(--chmuted)', fontSize: '13px' } }, 'Arraste na página para desenhar a tabela no tamanho que quiser, ou toque para usar o tamanho do modelo.')); return; }
-      p.append(el('div', { class: 'tp-sub' }, 'Peças'));
-      p.append(this.switchRow('Linha de título', 'Uma célula de ponta a ponta em cima', !!T.tTitle, (v) => set({ tTitle: v })));
-      p.append(this.switchRow('Linha de rodapé', 'Uma célula de ponta a ponta embaixo', !!T.tFoot, (v) => set({ tFoot: v })));
-      p.append(this.switchRow('Coluna única', 'Uma célula de cima a baixo, à esquerda', !!T.tSide, (v) => set({ tSide: v })));
-    }
-    if (isTool) { p.append(this.switchRow('Coluna de cabeçalho', 'Células de título na 1ª coluna', T.hCol, (v) => set({ hCol: v }))); p.append(this.switchRow('Linha de cabeçalho', 'Células de título na 1ª linha', T.hRow, (v) => set({ hRow: v }))); }
-    /* v1.44.3: numa tabela pronta, a contagem acrescenta/tira no fim com a escrita acompanhando (antes redividia a largura e a escrita se embaralhava) */
-    const count = (k) => async (v) => {
-      if (!cur()) return set({ [k === 'c' ? 'cols' : 'rows']: v });
-      let guard = 60, asked = false;
-      while (guard-- > 0) {
-        const e = cur(); if (!e) break; const n0 = k === 'c' ? e.cols : e.rows; if (n0 === v) break;
-        if (v < n0 && Tables.hasInkAt(page, e, k) && !asked) { asked = true; if (!(await confirmBox(k === 'c' ? 'A última coluna tem escrita. Tirar a coluna e apagar essa escrita?' : 'A última linha tem escrita. Tirar a linha e apagar essa escrita?', 'Tirar'))) break; }
-        const before = n0; Editor.tableOp((t) => (v > before ? (k === 'c' ? Tables.addCol(t) : Tables.addRow(t)) : (k === 'c' ? Tables.delCol(t) : Tables.delRow(t))));
-        const e2 = cur(); if (!e2 || (k === 'c' ? e2.cols : e2.rows) === before) break;
+      p.append(mrow);
+      if (mdl) { p.append(el('p', { class: 'tp-hint' }, 'O modelo "' + mdl.name + '" sai como foi salvo, na cor do grupo. Para mudar as peças: escolha outro, ou coloque na folha e toque em Peças.')); return; }
+      /* contagem: toque muda de 1 em 1; segurar continua */
+      const num = (name, k, max) => { const n = el('b', {}, String(T[k])), go = (d) => { const v = clamp(get()[k] + d, 1, max); if (v === get()[k]) return; set({ [k]: v }); n.textContent = String(v); };
+        const B = (d, ic, lab) => { let t = 0; const b = el('button', { class: 'sz-pm', 'aria-label': name + ': ' + lab }, iconEl(ic)), end = () => { clearTimeout(t); clearInterval(t); t = 0; }; b.onclick = (ev) => { if (!ev.detail || !b._h) go(d); b._h = 0; };
+          b.addEventListener('pointerdown', () => { b._h = 0; end(); t = setTimeout(() => { b._h = 1; t = setInterval(() => (b.isConnected ? go(d) : end()), 110); }, 420); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, end); return b; };
+        return el('div', { class: 'tpp-n' }, el('span', {}, name), B(-1, 'minus', 'menos'), n, B(1, 'plus', 'mais')); };
+      p.append(el('div', { class: 'tpp-2 tb-num' }, num('Colunas', 'cols', 20), num('Linhas', 'rows', 40)));
+      const C = Tables.color(), pc = el('div', { class: 'tb-pcs' });
+      for (const [k, nm, tt] of [['tTitle', 'Título', 'Linha de título: uma célula de ponta a ponta em cima'], ['hRow', '1ª linha', 'Linha de cabeçalho: destaca a 1ª linha'], ['hCol', '1ª coluna', 'Coluna de cabeçalho: destaca a 1ª coluna'], ['tFoot', 'Rodapé', 'Linha de rodapé: uma célula de ponta a ponta embaixo'], ['tSide', 'Lateral', 'Coluna única: uma célula de cima a baixo, à esquerda']]) {
+        const b = el('button', { class: 'tb-card' + (T[k] ? ' on' : ''), title: tt, 'aria-label': tt, 'aria-pressed': String(!!T[k]), onclick: () => { const v = !get()[k]; set({ [k]: v }); b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); } }, this.tableThumb(Tables.build({ cols: 2, rows: 3, bw: 1, bc: C.bc, [k]: true }), 38, 28), el('span', {}, nm)); pc.append(b);
       }
-      draw();
-    };
-    if (!isTool && cur()) { /* v2.7.1: linha de título também numa tabela já criada */
-      const has = Tables.hasTitle(cur());
-      p.append(el('div', { class: 'tp-sub' }, 'Peças'));
-      p.append(this.switchRow('Linha de título', 'Uma célula de ponta a ponta em cima', has, async (v) => {
-        const e = cur(); if (!e || v === Tables.hasTitle(e)) return;
-        if (!v && Tables.inkInRow(page, e, 0) && !(await confirmBox('A linha de título tem escrita. Tirar a linha e apagar essa escrita?', 'Tirar'))) { this.buildPanel(); return; }
-        Editor.tableOp((t) => (v ? Tables.addTitle(t) : Tables.delTitle(t))); this.buildPanel();
-      }));
+      p.append(pc, el('p', { class: 'tp-hint' }, 'Toque na folha para colocar, ou arraste para escolher o tamanho.' + (L.length ? '' : ' Para guardar um modelo seu: selecione a tabela, Mais, "Salvar como modelo".')));
+      return;
     }
-    p.append(...this.sliderRows('Contagem de colunas', T.cols, 1, 20, 1, (v) => v, count('c')));
-    p.append(...this.sliderRows('Contagem de linhas', T.rows, 1, 40, 1, (v) => v, count('r')));
-    p.append(...this.sliderRows('Largura da borda', T.bw, 0.5, 10, 0.5, (v) => fmtW(v), (v) => set({ bw: v })));
-    p.append(this.colorSection('Cor da borda', T.bc, (c) => { set({ bc: c }); this.buildPanel(); }, PALETTE, false));
-    const fillSec = this.colorSection('Cor de preenchimento', T.fill || '', (c) => { set({ fill: c }); this.buildPanel(); }, ['#ffffff'].concat(HL_PALETTE, STICKY_COLORS), false);
-    const none = el('button', { class: 'cdot' + (!T.fill ? ' sel' : ''), title: 'Sem preenchimento', style: { background: 'repeating-linear-gradient(45deg,transparent 0 4px,var(--chline) 4px 6px)' }, onclick: () => { set({ fill: null }); this.buildPanel(); } });
-    fillSec.querySelector('.tp-colors').prepend(none); p.append(fillSec);
-    if (isTool) { /* v1.44: cores do título e do cabeçalho (padrão = tom da cor da borda) */
-      const tcol = (label, key, alpha) => { const sec = this.colorSection(label, T[key] || '', (c) => { set({ [key]: c }); this.buildPanel(); }, ['#ffffff'].concat(HL_PALETTE, STICKY_COLORS), false);
-        const d = el('button', { class: 'cdot' + (!T[key] ? ' sel' : ''), title: 'Padrão (tom da borda)', style: { background: Tables.tone(T.bc, alpha) }, onclick: () => { set({ [key]: null }); this.buildPanel(); } }); sec.querySelector('.tp-colors').prepend(d); return sec; };
-      p.append(tcol('Cor da linha de título', 'tColor', 0.3), tcol('Cor do cabeçalho, rodapé e coluna única', 'hColor', 0.18));
+    if (tab === 'a') {
+      /* cor numa linha só: a bolinha abre a janela de cor; "Padrão" volta ao automático */
+      const row = (label, hintT, c, css, on, reset, o = {}) => { const d = el('button', { class: 'cdot', title: label, 'aria-label': label, style: { background: css } }); d.onclick = () => colorPop(d, c || '#ffffff', on, o.pal || ['#ffffff'].concat(HL_PALETTE, STICKY_COLORS), o.fade ? { fade: o.fade } : {});
+        return el('div', { class: 'tp-row' }, el('span', { class: 'lab' }, label, el('small', {}, hintT)), c && reset ? el('button', { class: 'tb-rs', onclick: () => { reset(); re(); } }, o.rs || 'Padrão') : null, d); };
+      const e = cur(), C = isTool ? Tables.color() : { bc: e.bc, fade: e.fade }, none = 'repeating-linear-gradient(45deg,transparent 0 4px,var(--chline) 4px 6px)';
+      const paint = (c) => { if (isTool) { Tables.setColor(c); this.renderOptions(); } else if (Array.isArray(c)) Editor.fadeTo(Fades.lin(c)); else Editor.recolorSel(c); re(); };
+      const patch = (fn) => { const x = cur(); if (!x) return; Editor.recReplace(page, x, fn(Tables.up(x))); Editor.opCommit(); };
+      p.append(row('Cor da tabela', isTool ? 'A última usada no grupo desta nota' : 'Linhas e títulos', C.bc, C.fade ? Fades.css({ c: C.fade.c }) : C.bc, paint, null, { pal: PALETTE, fade: { cur: () => (isTool ? Tables.color().fade : (cur() || {}).fade) || null, pick: (f) => paint(f ? f.c : C.bc), o: { dirs: false, close: true } } }),
+        row('Fundo das células', T.fill ? 'Cor escolhida' : 'Sem cor', T.fill, T.fill || none, (c) => { set({ fill: c }); re(); }, () => set({ fill: null }), { rs: 'Sem cor' }));
+      if (isTool) p.append(row('Fundo do título', T.tColor ? 'Cor escolhida' : 'Tom da cor da tabela', T.tColor, T.tColor || Tables.tone(T.bc, 0.3), (c) => { set({ tColor: c }); re(); }, () => set({ tColor: null })),
+        row('Fundo dos cabeçalhos', T.hColor ? 'Cor escolhida' : 'Também rodapé e lateral', T.hColor, T.hColor || Tables.tone(T.bc, 0.18), (c) => { set({ hColor: c }); re(); }, () => set({ hColor: null })));
+      else p.append(row('Fundo dos títulos', e.tc ? 'Cor escolhida' : 'Tom da cor da tabela', e.tc, e.tc || Tables.tone(e.bc, 0.18), (c) => { patch((x) => ({ ...x, tc: c })); re(); }, () => patch((x) => ({ ...x, tc: null }))));
+      p.append(...this.sliderRows('Largura da borda', T.bw, 0.5, 10, 0.5, (v) => fmtW(v), (v) => set({ bw: v }))); return;
     }
-    if (!isTool && cur()) { /* v2.6: cor das células de título (padrão = tom da borda) */
-      const E = cur(), pal = ['#ffffff'].concat(HL_PALETTE, STICKY_COLORS);
-      const patch = (fn) => { const e = cur(); if (!e) return; Editor.recReplace(page, e, fn(Tables.up(e))); Editor.opCommit(); this.buildPanel(); };
-      const hSec = this.colorSection('Cor das células de título', E.tc || '', (c) => patch((e) => ({ ...e, tc: c })), pal, false);
-      hSec.querySelector('.tp-colors').prepend(el('button', { class: 'cdot' + (!E.tc ? ' sel' : ''), title: 'Padrão (tom da borda)', style: { background: Tables.tone(E.bc, 0.18) }, onclick: () => patch((e) => ({ ...e, tc: null })) }));
-      p.append(hSec);
-    }
-    { /* v2.6: guia de escrita (linha fina em cada célula; só na tela, não sai no PDF nem na imagem) — vale para todas as tabelas */
-      const G = Tables.guide(), gs = (k, v) => { S.tableGuide = { ...(S.tableGuide || {}), [k]: v }; this.save(); if (Editor.note) { Editor.resetTiles(); Editor.requestRender(); } draw(); };
-      p.append(el('div', { class: 'tp-sub' }, 'Escrita'));
-      p.append(this.switchRow('Linha cresce com a escrita', 'Se a escrita passar do fundo da célula, a linha aumenta e o resto da tabela desce', S.tableGrow !== false, (v) => { S.tableGrow = v; this.save(); }));
-      p.append(el('div', { class: 'tp-sub' }, 'Guia de escrita'));
-      p.append(this.switchRow('Mostrar a guia', 'Linha fina em cada célula para escrever no meio (só na tela; não sai no PDF)', G.on, (v) => { gs('on', v); this.buildPanel(); }));
-      if (G.on) { p.append(...this.sliderRows('Altura da guia na célula', Math.round(G.pos * 100), 40, 90, 1, (v) => v + '%', (v) => gs('pos', v / 100)));
-        p.append(...this.sliderRows('Opacidade da guia', Math.round(G.op * 100), 5, 70, 1, (v) => v + '%', (v) => gs('op', v / 100))); }
-    }
-    if (!isTool && cur()) p.append(el('button', { class: 'btn tp-save', onclick: async () => { const n = await askText('Nome do modelo', 'Minha tabela'); if (!n) return; Tables.saveModel(cur(), n); toast('Modelo salvo: está na barra da ferramenta Tabela'); } }, 'Salvar como modelo'));
-    if (isTool) p.append(el('p', { style: { color: 'var(--chmuted)', fontSize: '13px' } }, 'Arraste na página para desenhar a tabela no tamanho que quiser, ou toque para usar o tamanho padrão. Para mudar uma tabela pronta: toque no quadradinho do canto de cima dela, ou passe o laço numa linha da grade.'));
+    /* Escrita (v2.6: guia só na tela, não sai no PDF nem na imagem) — vale para todas as tabelas */
+    const G = Tables.guide(), gs = (k, v) => { S.tableGuide = { ...(S.tableGuide || {}), [k]: v }; this.save(); if (Editor.note) { Editor.resetTiles(); Editor.requestRender(); } draw(); };
+    p.append(this.switchRow('Linha cresce com a escrita', 'Se a letra passar do fundo, a linha aumenta', S.tableGrow !== false, (v) => { S.tableGrow = v; this.save(); }), this.switchRow('Guia de escrita', 'Linha fina em cada célula; não sai no PDF', G.on, (v) => { gs('on', v); re(); }));
+    if (G.on) p.append(...this.sliderRows('Altura da guia', Math.round(G.pos * 100), 40, 90, 1, (v) => v + '%', (v) => gs('pos', v / 100)), ...this.sliderRows('Opacidade da guia', Math.round(G.op * 100), 5, 70, 1, (v) => v + '%', (v) => gs('op', v / 100)));
+    p.append(el('p', { class: 'tp-hint' }, 'Vale para todas as tabelas.'));
   },
   sliderRows(label, val, min, max, step, fmt, on, plusMinus = true) {
     const v = el('div', { class: 'tp-val' }, fmt(val));
@@ -972,22 +947,21 @@ const UI = {
     const N = this.namedBar(bar), R = t.r2 > t.r1, K = t.c2 > t.c1, cols = ['#ede4fd', '#dbeafe', '#dcfce7', '#fef9c3', '#fee2e2', '#ffedd5', '#f3f4f6', '#ffffff'].concat(HL_PALETTE, PALETTE.slice(4, 16));
     const fb = N('fillCell', 'Cor', 'Cor das células', () => colorPop(fb, (I.cells[O[0]] || {}).f || '#ede4fd', (c) => setCells((v) => ({ ...v, f: c })), cols));
     { const tb = N('cellTitle', 'Título', allT ? 'Tirar o título destas células' : 'Célula de título (fundo e borda de baixo mais forte)', () => setCells((v) => { if (allT) delete v.t; else v.t = 1; return v; })); if (allT) tb.classList.add('tcell-on'); }
-    const lb = N('cellLines', 'Escritas', 'Quantas linhas de escrita cabem em cada célula', () => this.cellLinesPop(lb));
-    N('align', 'Alinhar', 'Alinhar a escrita destas células (meio e linha guia)', () => Editor.tableAlignBtn({ r1: t.r1, r2: t.r2, c1: t.c1, c2: t.c2 })); /* v2.6.3 */
+    const lb = N('cellLines', 'Escrita', 'Linhas de escrita por célula e alinhar a escrita', () => this.cellLinesPop(lb));
     if (nCells > 1) N('merge', 'Juntar', 'Juntar as células escolhidas numa só', () => Editor.tableOp((e) => { const M = (e.merges || []).filter((m) => !(m.r >= t.r1 && m.r + m.rs - 1 <= t.r2 && m.c >= t.c1 && m.c + m.cs - 1 <= t.c2)); M.push({ r: t.r1, c: t.c1, rs: t.r2 - t.r1 + 1, cs: t.c2 - t.c1 + 1 }); return { n: { ...e, merges: M } }; }));
     if ((e.merges || []).some((m) => m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) N('split', 'Separar', 'Separar a célula juntada', () => Editor.tableOp((e) => ({ n: { ...e, merges: (e.merges || []).filter((m) => !(m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) } })));
     N.sep();
     if (t.mode === 'row' || t.mode === 'col') hint('tdrag', 'Arraste a faixa selecionada para mudar a ' + (t.mode === 'row' ? 'linha' : 'coluna') + ' de lugar (a escrita vai junto)', 2600);
-    const rb = N('tRow', R ? 'Linhas' : 'Linha', 'Inserir, duplicar ou excluir linha', () => menu(rb, [
+    if (t.mode !== 'col') { const rb = N('tRow', R ? 'Linhas' : 'Linha', 'Inserir, duplicar ou excluir linha', () => menu(rb, [
       { label: 'Inserir acima', icon: 'rowAbove', run: () => Editor.tableOp((e) => ({ ...Tables.insertRows(e, t.r1), tsel: { r1: t.r1 + 1, r2: t.r2 + 1 } })) },
       { label: 'Inserir abaixo', icon: 'rowBelow', run: () => Editor.tableOp((e) => Tables.insertRows(e, t.r2 + 1)) },
       { label: 'Duplicar, sem a escrita', icon: 'dup', run: () => Editor.tableOp((x) => Tables.dupRows(x, t.r1, t.r2)) },
-      ...(!fullCols || t.mode === 'row' ? ['-', { label: R ? `Excluir as ${t.r2 - t.r1 + 1} linhas` : 'Excluir a linha', icon: 'trash', danger: true, run: () => Editor.tableOp((e) => { const r = Tables.deleteRows(e, t.r1, t.r2); return r && { ...r, keepSel: false }; }) }] : [])]));
-    const kb = N('tCol', K ? 'Colunas' : 'Coluna', 'Inserir, duplicar ou excluir coluna', () => menu(kb, [
-      { label: 'Inserir à esquerda', icon: 'colLeft', run: () => Editor.tableOp((e) => ({ ...Tables.insertCols(e, t.c1), tsel: { c1: t.c1 + 1, c2: t.c2 + 1 } })) },
+      ...(!fullCols || t.mode === 'row' ? ['-', { label: R ? `Excluir as ${t.r2 - t.r1 + 1} linhas` : 'Excluir a linha', icon: 'trash', danger: true, run: () => Editor.tableOp((e) => { const r = Tables.deleteRows(e, t.r1, t.r2); return r && { ...r, keepSel: false }; }) }] : [])])); } /* v2.66: com a coluna escolhida, só o menu dela (e o mesmo com a linha) */
+    if (t.mode !== 'row') { const kb = N('tCol', K ? 'Colunas' : 'Coluna', 'Inserir, duplicar ou excluir coluna', () => menu(kb, [
+      { label: 'Inserir à esquerda', icon: 'colLeft', run: () => Editor.tableLeft((e) => Tables.insertCols(e, t.c1), { c1: t.c1 + 1, c2: t.c2 + 1 }) },
       { label: 'Inserir à direita', icon: 'colRight', run: () => Editor.tableOp((e) => Tables.insertCols(e, t.c2 + 1)) },
       { label: 'Duplicar, sem a escrita', icon: 'dup', run: () => Editor.tableOp((x) => Tables.dupCols(x, t.c1, t.c2)) },
-      ...(!fullRows || t.mode === 'col' ? ['-', { label: K ? `Excluir as ${t.c2 - t.c1 + 1} colunas` : 'Excluir a coluna', icon: 'trash', danger: true, run: () => Editor.tableOp((e) => { const r = Tables.deleteCols(e, t.c1, t.c2); return r && { ...r, keepSel: false }; }) }] : [])]));
+      ...(!fullRows || t.mode === 'col' ? ['-', { label: K ? `Excluir as ${t.c2 - t.c1 + 1} colunas` : 'Excluir a coluna', icon: 'trash', danger: true, run: () => Editor.tableOp((e) => { const r = Tables.deleteCols(e, t.c1, t.c2); return r && { ...r, keepSel: false }; }) }] : [])])); }
     N.sep();
     const mb = N('more', 'Mais', 'Mais opções', () => menu(mb, [
       ...(O.some((k) => I.cells[k] && I.cells[k].f) ? [{ label: 'Tirar a cor das células', icon: 'noColor', run: () => setCells((v) => { delete v.f; return v; }) }] : []),
@@ -997,7 +971,7 @@ const UI = {
         if (K) { const avg = cw.slice(t.c1, t.c2 + 1).reduce((a, b) => a + b, 0) / (t.c2 - t.c1 + 1); for (let c = t.c1; c <= t.c2; c++) ncw[c] = avg; }
         return { n: { ...e, colW: ncw, rowH: nrh } };
       }) }] : []),
-      { label: 'Ajustes da tabela', icon: 'tableSet', run: () => this.openTableEdit(e.id) }, '-',
+      { label: 'Peças da tabela…', icon: 'tParts', run: () => this.tablePartsPop(mb) }, { label: 'Borda, fundo e guia…', icon: 'tableSet', run: () => this.openTableEdit(e.id) }, '-',
       anyGone ? { label: 'Restaurar a célula', icon: 'restore', run: () => setCells((v) => { delete v.x; return v; }) }
         : { label: O.length > 1 ? 'Remover as células (a escrita fica)' : 'Remover a célula (a escrita fica)', icon: 'cellDel', danger: true, run: () => { if (I.blocks.size - I.gone.size - O.length < 1) return toast('A tabela precisa de pelo menos uma célula'); setCells((v) => ({ ...v, x: 1 })); } }]));
     N('check', 'Pronto', 'Concluir seleção de células', () => { Editor.tsel = null; this.buildSelBar(); Editor.requestRender(); });
@@ -1011,11 +985,11 @@ const UI = {
   buildTableBar(bar, e) {
     const N = this.namedBar(bar), S = Store.settings;
     const cb = N('palette', 'Cor', 'Cor da tabela (linhas e título)', () => colorPop(cb, e.bc || '#000000', (c, a) => Editor.recolorSel(c, a), PALETTE, { alpha: true, fade: Fades.selOpts() }));
-    if (!e.rot) { const lb = N('cellLines', 'Escritas', 'Quantas linhas de escrita em cada célula da tabela', () => this.cellLinesPop(lb)); }
-    N('align', 'Alinhar', 'Alinhar a escrita: meio da célula e na linha guia (tabela toda)', () => Editor.tableAlignBtn(null));
-    N('tableSet', 'Ajustes', 'Ajustes da tabela', () => this.openTableEdit(e.id)); N.sep();
-    N('copy', 'Copiar', 'Copiar', () => Editor.copySel()); N('cut', 'Recortar', 'Recortar', () => Editor.cutSel()); N('dup', 'Duplicar', 'Duplicar', () => Editor.duplicateSel()); N.sep();
+    if (!e.rot) { const pb = N('tParts', 'Peças', 'Linhas, colunas, título, cabeçalhos e rodapé', () => this.tablePartsPop(pb)); const lb = N('cellLines', 'Escrita', 'Linhas de escrita por célula e alinhar a escrita', () => this.cellLinesPop(lb)); }
+    N.sep(); N('copy', 'Copiar', 'Copiar', () => Editor.copySel()); N('dup', 'Duplicar', 'Duplicar', () => Editor.duplicateSel()); N.sep();
     const mb = N('more', 'Mais', 'Mais opções', () => menu(mb, [
+      { label: 'Borda, fundo e guia…', icon: 'tableSet', run: () => this.openTableEdit(e.id) }, { label: 'Salvar como modelo…', icon: 'save', run: async () => { const n = await askText('Nome do modelo', 'Minha tabela'); if (!n) return; Tables.saveModel(e, n); toast('Modelo salvo: está na barra da ferramenta Tabela'); } }, '-',
+      { label: 'Recortar', icon: 'cut', run: () => Editor.cutSel() },
       ...(Editor.note && Editor.note.mode !== 'infinite' ? [{ label: 'Adicionar ao sumário', icon: 'listPlus', run: () => Outline.addPop(mb) }] : []),
       { label: 'Trazer para frente', icon: 'front', run: () => Editor.orderSel(true) }, { label: 'Enviar para trás', icon: 'toBack', run: () => Editor.orderSel(false) }, { label: 'Bloquear', icon: 'lock', run: () => Editor.lockSel(true) },
       { label: S.tableEqual ? 'Alças: manter as proporções' : 'Alças: deixar células iguais', icon: 'distribute', run: () => { S.tableEqual = !S.tableEqual; Store.saveSettings(); Editor.requestRender(); toast(S.tableEqual ? 'Alças de baixo e da direita: deixam todas as células iguais' : 'Alças de baixo e da direita: mantêm as proporções', 2000); } }]));
@@ -1025,7 +999,28 @@ const UI = {
   cellLinesPop(anchor) {
     const now = () => { const e = Editor.selTable(), t = Editor.tsel || (e && { r1: 0, c1: 0, r2: e.rows - 1, c2: e.cols - 1 }); if (!e) return 0; const I = Tables.info(Tables.up(e)), n = new Set(); for (let r = t.r1; r <= t.r2; r++) for (let c = t.c1; c <= t.c2; c++) if (Editor.tsel || !(I.cells[I.own[r][c]] || {}).t) n.add(Tables.lnOf(I.cells[I.own[r][c]]).length); return n.size === 1 ? [...n][0] : 0; };
     const row = el('div', { class: 'cl-row' }), draw = () => { const c = now(); row.replaceChildren(...[1, 2, 3, 4].map((n) => el('button', { class: 'cl-b' + (c === n ? ' on' : ''), 'aria-pressed': String(c === n), 'aria-label': n === 1 ? 'Uma linha de escrita' : n + ' linhas de escrita', onclick: () => { Editor.cellLines(n); draw(); } }, el('i', {}, ...Array.from({ length: n }, () => el('u'))), el('span', {}, String(n))))); };
-    draw(); openPop(anchor, el('div', { class: 'cl-pop' }, el('b', {}, 'Linhas de escrita por célula'), row, el('small', {}, 'A linha da tabela cresce só se faltar espaço. Em célula alta, basta escrever embaixo do que já está lá: a segunda linha aparece sozinha.')));
+    draw(); openPop(anchor, el('div', { class: 'cl-pop' }, el('b', {}, 'Linhas de escrita por célula'), row, el('small', {}, 'A linha da tabela cresce só se faltar espaço. Em célula alta, basta escrever embaixo do que já está lá: a segunda linha aparece sozinha.'), el('button', { class: 'cl-al', onclick: () => Editor.tableAlignBtn(Editor.tsel ? { r1: Editor.tsel.r1, r2: Editor.tsel.r2, c1: Editor.tsel.c1, c2: Editor.tsel.c2 } : null) }, iconEl('align'), 'Alinhar a escrita')));
+  },
+  /* v2.66.0 (pedido de 27/12/2026: peças depois da tabela pronta): contagem, coluna à esquerda, linha em cima e as cinco peças; fica aberta para experimentar */
+  tablePartsPop(anchor) {
+    const box = el('div', { class: 'cl-pop tpp' }), E = Editor, cur = () => E.selTable(), pg = () => E.pageById(E.sel.pageId), M = Math.round;
+    const ask = async (has, msg) => !has || confirmBox(msg, 'A escrita que está nela também sai.', 'Tirar', true);
+    const step = (k, d) => async () => { const e = cur(); if (!e) return; const c = k === 'c', n = c ? e.cols : e.rows; if (n + d < 1 || n + d > (c ? 20 : 40)) return;
+      if (d < 0 && !(await ask(Tables.hasInkAt(pg(), e, k), c ? 'Tirar a última coluna?' : 'Tirar a última linha?'))) return; if (!cur()) return;
+      E.tsel = null; E.tableOp((t) => (c ? (d > 0 ? Tables.addCol(t) : Tables.delCol(t)) : d > 0 ? Tables.addRow(t) : Tables.delRow(t))); draw(); };
+    const op = (fn) => { E.tsel = null; fn(); draw(); };
+    const part = (label, hint, on, run, ink) => this.switchRow(label, hint, on, async (v) => { const e = cur(); if (!e) return; if (!v && ink && !(await ask(ink(e), 'Tirar "' + label.toLowerCase() + '"?'))) return draw(); if (cur()) op(() => run(v)); });
+    const num = (k, name, n) => el('div', { class: 'tpp-n' }, el('span', {}, name), el('button', { class: 'sz-pm', 'aria-label': name + ': tirar a última', onclick: step(k, -1) }, iconEl('minus')), el('b', {}, String(n)), el('button', { class: 'sz-pm', 'aria-label': name + ': acrescentar no fim', onclick: step(k, 1) }, iconEl('plus')));
+    const draw = () => {
+      const e = cur(); if (!e) return closePop(); const B = Tables.body(e);
+      box.replaceChildren(el('div', { class: 'tpp-2' }, num('c', 'Colunas', e.cols), num('r', 'Linhas', e.rows)),
+        el('div', { class: 'tpp-2' }, el('button', { class: 'cl-al', onclick: () => op(() => E.tableLeft()) }, iconEl('colLeft'), 'Coluna à esquerda'), el('button', { class: 'cl-al', onclick: () => op(() => E.tableOp((t) => Tables.insertRows(t, 0, 1))) }, iconEl('rowAbove'), 'Linha em cima')),
+        el('div', { class: 'tpp-s' }, part('Linha de título', 'Nova, de ponta a ponta em cima', Tables.hasTitle(e), (v) => E.tableOp((t) => (v ? Tables.addTitle(t) : Tables.delTitle(t))), (x) => Tables.inkInRow(pg(), x, 0)),
+          part('Linha de cabeçalho', 'Destaca a 1ª linha', B.hRow, (v) => E.tableOp((t) => Tables.setHead(t, 'r', v))), part('Coluna de cabeçalho', 'Destaca a 1ª coluna', B.hCol, (v) => E.tableOp((t) => Tables.setHead(t, 'c', v))),
+          part('Linha de rodapé', 'Nova, de ponta a ponta embaixo', Tables.hasFoot(e), (v) => E.tableOp((t) => (v ? Tables.addFoot(t) : Tables.delFoot(t))), (x) => Tables.inkInRow(pg(), x, x.rows - 1)),
+          part('Coluna única', 'Nova, de cima a baixo à esquerda', Tables.sideOf(e), (v) => (v ? E.tableLeft((t) => Tables.addSide(t)) : E.tableOp((t) => Tables.delSide(t))), (x) => Tables.inkInCol(pg(), x, 0))));
+    };
+    draw(); if (cur()) openPop(anchor, box);
   },
 
   /* ---------- auxiliares usados nos diálogos ---------- */

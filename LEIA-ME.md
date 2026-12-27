@@ -159,6 +159,11 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 - **Tabelas prontas na barra:** ao tocar em Tabela, a barra mostra os modelos em miniatura: 2 × 4, 3 × 4, 3 × 6, 4 × 5, com título em cima, Conceito e Comparar, e depois os que você salvou. Toque no modelo e depois na folha, ou arraste para escolher o tamanho.
 - **Cor da tabela pelo grupo:** cada grupo lembra a última cor usada nas tabelas dele e começa no Título 1. As cores do grupo (T1, T2, degradê e as outras) ficam na barra da esquerda. Se você mudar o Título 1 ou o 2 do grupo, as próximas tabelas acompanham.
 - **Seus modelos na cor do grupo:** o modelo salvo sai na cor do grupo da nota. Célula comum pintada à mão continua com a cor dela.
+- **Painel da Tabela mais curto:** três abas no lugar da lista comprida. **Modelo** tem os modelos, a quantidade de linhas e colunas (segure o + para ir rápido) e as peças em miniatura; **Aparência** tem as cores e a borda; **Escrita** tem a guia e a linha que cresce.
+- **Peças depois da tabela pronta:** com a tabela selecionada, o botão Peças liga e desliga linha de título, linha e coluna de cabeçalho, rodapé e coluna única, e muda a quantidade de linhas e colunas.
+- **"+" à esquerda e em cima:** agora dá para criar uma coluna antes da primeira e uma linha acima da primeira. A bolinha de mover ficou um pouco mais afastada do canto.
+- **Barra da tabela mais enxuta:** Cor, Peças, Escrita, Copiar, Duplicar, Mais e Excluir. Alinhar fica em Escrita; Recortar, Salvar como modelo e "Borda, fundo e guia" ficam em Mais.
+- **Correção:** apagar a primeira coluna de uma tabela com título tirava o destaque do título e podia apagar a escrita dele.
 - **Perto da beirada:** tocar no canto da folha não deixa mais a tabela sair para fora.
 
 ## Novidades da v2.65.0

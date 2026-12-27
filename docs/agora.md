@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.66.0 pronta no branch da sessão, falta ele autorizar a `main`** (tabelas prontas na barra e cor pelo grupo; só web). Se relatar algo: `Tables.READY`, `color`/`setColor` (`g.tb`), `UI.tableChips`/`tableDots`, `Editor.tableTint`.
+- **v2.66.0 pronta no branch da sessão, falta ele autorizar a `main`** (tabelas; só web). Se relatar algo: prontos → `Tables.READY`; cor → `Tables.color`/`setColor` (`g.tb`), `Editor.tableTint`; barra → `UI.tableChips`/`tableDots`; painel → `UI.buildTablePanel` (abas em `_tbTab`); peças → `UI.tablePartsPop`, `Tables.body`/`setHead`; "+" à esquerda → `Editor.tableLeft`, `tableHit`.
 - `main` = **v2.65.0** (27/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 27/12, 19h17.
 - **Feito em 27/12, não visto no tablet daqui.** Se relatar algo, comece por:
   - Escrita piscando com zoom alto (v2.63.1, causa provável, não provada): no relatório, `memoria.paginaNativa.escrita` traz `bloco média/pior ms` e `falta N`; `InkLayer.kt` → `ovDiv`, `CAP`, `work`.

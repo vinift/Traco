@@ -91,10 +91,10 @@ const Tables = {
   },
   /* linha/coluna nova copia "título" (e a cor dele) quando fica entre títulos ou depois do último — ex.: coluna nova numa linha de cabeçalho */
   inherit(e, n, axis, at, count) {
-    if (at <= 0) return; const I = this.info(this.up(e)), cl = I.cells, N = axis === 'r' ? e.cols : e.rows, L = axis === 'r' ? e.rows : e.cols;
+    const I = this.info(this.up(e)), cl = I.cells, N = axis === 'r' ? e.cols : e.rows, L = axis === 'r' ? e.rows : e.cols; if (at < 0 || (!at && L < 2)) return; /* v2.66: na borda de cima/esquerda vale a dupla vizinha (coluna nova à esquerda entra no cabeçalho) */
     const get = (i, j) => { const k = axis === 'r' ? I.own[i][j] : I.own[j][i]; return !I.gone.has(k) && cl[k] && (cl[k].t || cl[k].ln) ? cl[k] : null; };
     const inM = new Set(); for (const m of n.merges || []) for (let r = m.r; r < m.r + m.rs; r++) for (let c = m.c; c < m.c + m.cs; c++) if (r !== m.r || c !== m.c) inM.add(r + ',' + c);
-    for (let j = 0; j < N; j++) { const a = get(at - 1, j), b = at < L ? get(at, j) : a; if (!a || !b) continue;
+    for (let j = 0; j < N; j++) { const a = get(at ? at - 1 : 0, j), b = at < L ? get(at || 1, j) : a; if (!a || !b) continue;
       for (let q = 0; q < count; q++) { const k = axis === 'r' ? at + q + ',' + j : j + ',' + (at + q); if (!inM.has(k)) { const o = {}; if (a.t && b.t) { o.t = 1; if (a.f) o.f = a.f; } if (a.ln && b.ln) o.ln = a.ln.slice(); /* v2.58 */ if (o.t || o.ln) n.cells[k] = o; } } }
   },
   dims(e) {
@@ -138,10 +138,10 @@ const Tables = {
     /* v2.58: célula com mais de uma linha de escrita: mudou de altura, cada linha vai com a guia dela */
     const lnDy = (cell, r, c, cy) => { const bo = Io.blocks.get(Io.own[cell.r][cell.c]), bn = In.blocks.get((In.own[r] || [])[c]); if (!bo || !bn) return 0; const a = Io.cells[bo.k], b = In.cells[bn.k]; if (!a || !b || !a.ln || !b.ln || a.ln.length !== b.ln.length) return 0; const p = this.gys(Io, go, bo), q = this.gys(In, gn, bn), i = this.lineOf(p, cy); return q[i] - gn.ys[bn.r] - (p[i] - go.ys[bo.r]); };
     for (const x of attached || this.attached(page, oldE)) {
-      const b = elBBox(x); let cell = this.cellAt(oldE, b.x + b.w / 2, b.y + b.h / 2); if (!cell) continue;
+      const b = elBBox(x); let cell = this.cellAt(oldE, b.x + b.w / 2, b.y + b.h / 2), mr = null, mc = null; if (!cell) continue;
       { const m = (oldE.merges || []).find((q) => cell.r >= q.r && cell.r < q.r + q.rs && cell.c >= q.c && cell.c < q.c + q.cs); /* v1.44.1: célula mesclada (ex.: título) — toda a escrita dela anda junto, presa ao canto da mesclagem (antes cada letra seguia a coluna de baixo e a frase se partia) */
-        if (m && (!rowMap || rowMap[m.r] >= 0) && (!colMap || colMap[m.c] >= 0)) cell = { r: m.r, c: m.c }; }
-      const nr = rowMap ? rowMap[cell.r] : cell.r, nc = colMap ? colMap[cell.c] : cell.c;
+        if (m) { const left = (map, a, n) => { for (let i = a; i < a + n; i++) if (!map || map[i] >= 0) return map ? map[i] : i; return -1; }, R = left(rowMap, m.r, m.rs), C = left(colMap, m.c, m.cs); if (R >= 0 && C >= 0) { cell = { r: m.r, c: m.c }; mr = R; mc = C; } } } /* v2.66: apagou a 1ª coluna da mesclagem → a escrita vai para o canto novo dela (antes sumia) */
+      const nr = mr != null ? mr : rowMap ? rowMap[cell.r] : cell.r, nc = mc != null ? mc : colMap ? colMap[cell.c] : cell.c;
       if (nr < 0 || nc < 0 || nr == null || nc == null) { removed.push(x); continue; }
       const dx = gn.xs[nc] - go.xs[cell.c], dy = gn.ys[nr] - go.ys[cell.r] + lnDy(cell, nr, nc, b.y + b.h / 2);
       if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) map.set(x.id, transformEl(x, { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy }));
@@ -151,16 +151,16 @@ const Tables = {
   },
   remap(e, rowMap, colMap, rows, cols) { // mesclagens e células (título/cor/removida) acompanham as mudanças de índice
     e = this.up(e); const n = { ...e };
-    n.merges = [];
+    n.merges = []; const org = new Map(); /* v2.66: origem antiga → nova; apagar a 1ª coluna (ou linha) de uma mesclagem não tira mais o título/cor dela */
     for (const m of e.merges || []) {
       const rs = []; for (let r = m.r; r < m.r + m.rs; r++) if (rowMap[r] >= 0) rs.push(rowMap[r]);
       const cs = []; for (let c = m.c; c < m.c + m.cs; c++) if (colMap[c] >= 0) cs.push(colMap[c]);
       if (!rs.length || !cs.length) continue;
       const nm = { r: Math.min(...rs), c: Math.min(...cs), rs: Math.max(...rs) - Math.min(...rs) + 1, cs: Math.max(...cs) - Math.min(...cs) + 1 };
-      if (nm.rs * nm.cs > 1) n.merges.push(nm);
+      if (nm.rs * nm.cs > 1) n.merges.push(nm); org.set(m.r + ',' + m.c, nm.r + ',' + nm.c);
     }
     n.cells = {};
-    for (const [k, v] of Object.entries(e.cells || {})) { const [r, c] = k.split(',').map(Number); if (rowMap[r] >= 0 && colMap[c] >= 0) n.cells[rowMap[r] + ',' + colMap[c]] = { ...v }; }
+    for (const [k, v] of Object.entries(e.cells || {})) { const [r, c] = k.split(',').map(Number); if (org.has(k)) n.cells[org.get(k)] = { ...v }; else if (rowMap[r] >= 0 && colMap[c] >= 0) n.cells[rowMap[r] + ',' + colMap[c]] = { ...v }; }
     n.rows = rows; n.cols = cols; return n;
   },
   /* v1.44: estrutura escolhida no painel antes de inserir — linha de título e de rodapé (uma célula de ponta a ponta), coluna única
@@ -192,7 +192,7 @@ const Tables = {
      acompanha as células (Editor.tableOp → relayout) — antes a contagem só redividia a largura e a escrita ficava parada. */
   addCol(e) { return this.insertCols(this.up(e), e.cols, 1); }, /* v2.6: a coluna nova entra no fim; título de ponta a ponta acompanha (insertCols) */
   delCol(e) { if (e.cols < 2) return null; return this.deleteCols(e, e.cols - 1, e.cols - 1); },
-  addRow(e) { const res = this.insertRows(this.up(e), e.rows, 1); for (const m of res.n.merges) if (m.rs > 1 && m.r + m.rs === e.rows) m.rs += 1; return res; }, /* coluna única (mesclada de cima a baixo) acompanha */
+  addRow(e) { const at = e.rows - (this.hasFoot(e) ? 1 : 0), res = this.insertRows(this.up(e), at, 1); for (const m of res.n.merges) if (m.rs > 1 && m.r + m.rs === at) m.rs += 1; return res; }, /* v2.66: com rodapé, a linha nova entra antes dele */ /* coluna única (mesclada de cima a baixo) acompanha */
   delRow(e) { if (e.rows < 2) return null; return this.deleteRows(e, e.rows - 1, e.rows - 1); },
   /* v2.7.1: linha de título numa tabela pronta — uma célula de ponta a ponta EM CIMA, marcada como título (e.cells t). A escrita
      desce junto (tableOp → relayout). hasTitle: a 1ª linha já é uma célula só, de ponta a ponta, de título. */
@@ -203,6 +203,29 @@ const Tables = {
     const cs = {}; for (const [k, v] of Object.entries(n.cells || {})) if (!k.startsWith('0,')) cs[k] = v; cs['0,0'] = { t: 1 }; n.cells = cs;
     return { ...res, keepSel: false };
   },
+  /* v2.66.0: as outras peças numa tabela pronta (botão Peças). O miolo vai de t0 (abaixo do título) a t1 (acima do rodapé) e começa na coluna c0 (depois da coluna única) */
+  hasFoot(e) { const u = this.up(e), I = this.info(u), R = u.rows - 1, b = R > 0 && I.blocks.get(R + ',0'); return !!(b && u.cols > 1 && b.r2 === R && b.c2 === u.cols - 1 && (I.cells[b.k] || {}).t && !I.gone.has(b.k)); },
+  sideOf(e) { const u = this.up(e), I = this.info(u), t0 = this.hasTitle(u) ? 1 : 0, t1 = u.rows - 1 - (this.hasFoot(u) ? 1 : 0), b = I.blocks.get(t0 + ',0'); return !!(b && t1 > t0 && u.cols > 1 && b.c2 === 0 && b.r2 === t1 && (I.cells[b.k] || {}).t && !I.gone.has(b.k)); },
+  body(e) { const u = this.up(e), I = this.info(u), s = this.sideOf(u) ? 1 : 0, t0 = this.hasTitle(u) && u.rows > 1 ? 1 : 0, t1 = u.rows - 1 - (this.hasFoot(u) ? 1 : 0), set = new Set(), keys = (L) => { set.clear(); for (const [r, c] of L) { const k = I.own[r][c]; if (!I.gone.has(k)) set.add(k); } return [...set]; };
+    const row = [], col = []; for (let c = s; c < u.cols; c++) row.push([t0, c]); for (let r = t0; r <= t1; r++) col.push([r, s]); const T = (L) => L.length > 0 && L.every((k) => (I.cells[k] || {}).t), hr = keys(row), all = keys(col), rest = keys(col.slice(1));
+    const hRow = T(hr) && (hr.length > 1 || !T(rest)); return { u, I, hr, hc: hRow ? rest : all, all, hRow, hCol: T(hRow ? rest : all) }; },
+  /* liga/desliga cabeçalho na 1ª linha ('r') ou na 1ª coluna ('c'): só marca as células, nada muda de lugar */
+  setHead(e, ax, on) {
+    const B = this.body(e), cells = { ...B.u.cells }, keep = new Set(ax === 'r' ? (B.hCol ? B.all : []) : B.hRow ? B.hr : []);
+    for (const k of ax === 'r' ? B.hr : B.all) { if (!on && keep.has(k)) continue; const o = { ...(cells[k] || {}) }; if (on) { o.t = 1; } else { delete o.t; if (o.f && /^rgba\(/.test(o.f)) delete o.f; } if (Object.keys(o).length) cells[k] = o; else delete cells[k]; }
+    return { n: { ...B.u, cells }, rowMap: null, colMap: null };
+  },
+  addFoot(e) {
+    const R = e.rows, res = this.insertRows(this.up(e), R, 1), n = res.n; n.merges = (n.merges || []).filter((m) => m.r !== R); if (n.cols > 1) n.merges.push({ r: R, c: 0, rs: 1, cs: n.cols });
+    const cs = {}; for (const [k, v] of Object.entries(n.cells || {})) if (!k.startsWith(R + ',')) cs[k] = v; cs[R + ',0'] = { t: 1 }; n.cells = cs; return { ...res, keepSel: false };
+  },
+  delFoot(e) { const r = this.deleteRows(this.up(e), e.rows - 1, e.rows - 1); return r && { ...r, keepSel: false }; },
+  addSide(e) {
+    const u = this.up(e), t0 = this.hasTitle(u) ? 1 : 0, t1 = u.rows - 1 - (this.hasFoot(u) ? 1 : 0), res = this.insertCols(u, 0, 1), n = res.n;
+    if (t1 > t0) n.merges.push({ r: t0, c: 0, rs: t1 - t0 + 1, cs: 1 }); for (let r = t0; r <= t1; r++) delete n.cells[r + ',0']; n.cells[t0 + ',0'] = { t: 1 }; return { ...res, keepSel: false };
+  },
+  delSide(e) { const r = this.deleteCols(this.up(e), 0, 0); return r && { ...r, keepSel: false }; },
+  inkInCol(page, e, c0) { const u = this.up(e), t = this.hasTitle(u), f = this.hasFoot(u); return this.attached(page, u).some((x) => { const b = elBBox(x), c = this.cellAt(u, b.x + b.w / 2, b.y + b.h / 2); return c && c.c === c0 && !(t && c.r === 0) && !(f && c.r === u.rows - 1); }); },
   delTitle(e) { const r = this.deleteRows(this.up(e), 0, 0); return r && { ...r, keepSel: false }; },
   inkInRow(page, e, row) { const u = this.up(e); return this.attached(page, u).some((x) => { const b = elBBox(x), cell = this.cellAt(u, b.x + b.w / 2, b.y + b.h / 2); return cell && cell.r === row; }); },
   hasInkAt(page, e, k) {
@@ -264,6 +287,7 @@ const Tables = {
     const { cw, rh } = this.dims(e), wNew = cw[Math.min(Math.max(at - 1, 0), cw.length - 1)];
     const colMap = this.ident(e.cols).map((c) => (c >= at ? c + count : c));
     const n = this.remap(e, this.ident(e.rows), colMap, e.rows, e.cols + count);
+    if (!at) for (const m of n.merges) if (m.c === count && m.cs === e.cols && e.cols > 1) { m.c = 0; m.cs += count; const o = n.cells[m.r + ',' + count]; delete n.cells[m.r + ',' + count]; if (o) n.cells[m.r + ',0'] = o; } /* v2.66: coluna à esquerda da 1ª: título e rodapé continuam de ponta a ponta */
     /* v1.44.3: a mesclagem que atravessa o ponto de inserção já sai do remap cobrindo a coluna nova (mín/máx dos índices); o antigo "+count" aqui a alargava 2× e a escrita caía nas células erradas */
     if (at === e.cols && e.cols > 1) for (const m of n.merges) if (m.c === 0 && m.cs === e.cols) m.cs += count; /* v1.44.3: título/rodapé de ponta a ponta acompanham a coluna nova no fim */
     this.inherit(e, n, 'c', at, count); /* v2.6 */
@@ -616,7 +640,8 @@ Object.assign(Editor, {
     if (Math.hypot(p.x - (x1 + 16), p.y - (y1 + 16)) < 18) return { k: 'tscale' }; /* v2.6: canto de baixo = redimensionar a tabela toda */
     if (Math.hypot(p.x - (x1 + 16), p.y - (y0 - 12)) < 16) return { k: 'taddcol' }; /* v2.6: "+" no fim das faixas */
     if (Math.hypot(p.x - (x0 - 12), p.y - (y1 + 16)) < 16) return { k: 'taddrow' };
-    if (Math.hypot(p.x - (x0 - 16), p.y - (y0 - 16)) < 18) return { k: 'tmove' };
+    { const a = Math.hypot(p.x - x0, p.y - (y0 - 12)), b = Math.hypot(p.x - (x0 - 12), p.y - y0); if (Math.min(a, b) < 12) return a <= b ? { k: 'tinscol', at: 0 } : { k: 'tinsrow', at: 0 }; } /* v2.66: "+" antes da 1ª coluna e da 1ª linha */
+    if (Math.hypot(p.x - (x0 - 32), p.y - (y0 - 32)) < 19) return { k: 'tmove' }; /* v2.66: afastada para caberem os dois "+" */
     for (let j = 1; j < xs.length - 1; j++) if (xs[j] - xs[j - 1] >= 30 && xs[j + 1] - xs[j] >= 30 && Math.hypot(p.x - xs[j], p.y - (y0 - 12)) < 10) return { k: 'tinscol', at: j }; /* v2.6: "+" nas divisões */
     for (let i = 1; i < ys.length - 1; i++) if (ys[i] - ys[i - 1] >= 30 && ys[i + 1] - ys[i] >= 30 && Math.hypot(p.x - (x0 - 12), p.y - ys[i]) < 10) return { k: 'tinsrow', at: i };
     if (Math.abs(p.x - (x0 + x1) / 2) < 26 && Math.abs(p.y - (y1 + 14)) < 16) return { k: 'tallrows' }; /* v1.5: alça de baixo = altura de todas as linhas */
@@ -634,7 +659,7 @@ Object.assign(Editor, {
   startTableAct(a) {
     const e = this.selTable(); a.table = e; a.page = this.pageById(this.sel.pageId); a.th0 = a.th;
     const th = a.th;
-    if (th.k === 'tinscol' || th.k === 'tinsrow') { a.done = 1; this.tsel = null; this.tableOp((t) => (th.k === 'tinscol' ? Tables.insertCols(t, th.at) : Tables.insertRows(t, th.at))); return; }
+    if (th.k === 'tinscol' || th.k === 'tinsrow') { a.done = 1; this.tsel = null; if (!th.at && th.k === 'tinscol') this.tableLeft(); else this.tableOp((t) => (th.k === 'tinscol' ? Tables.insertCols(t, th.at) : Tables.insertRows(t, th.at))); return; }
     { const t0 = this.tsel; if (t0 && t0.id === e.id && ((th.k === 'tcolsel' && t0.mode === 'col' && th.c >= t0.c1 && th.c <= t0.c2) || (th.k === 'trowsel' && t0.mode === 'row' && th.r >= t0.r1 && th.r <= t0.r2))) { a.reorder = th.k === 'tcolsel' ? 'c' : 'r'; return; } } /* v2.6: arrastar a faixa já selecionada = mover */
     if (th.k === 'taddcol' || th.k === 'taddrow') { a.done = 1; this.tsel = null; this.tableOp((t) => (th.k === 'taddcol' ? Tables.addCol(t) : Tables.addRow(t))); return; }
     if (th.k === 'tcolsel') { this.tsel = { id: e.id, r1: 0, r2: e.rows - 1, c1: th.c, c2: th.c, a: th.c, mode: 'col' }; UI.buildSelBar(); }
@@ -679,6 +704,11 @@ Object.assign(Editor, {
     if (res.keepSel === false || !this.tsel) this.tsel = null; else if (res.tsel) this.tsel = { ...this.tsel, ...res.tsel };
     UI.buildSelBar(); this.requestRender();
   },
+  /* v2.66: coluna nova à esquerda da 1ª. A tabela cresce para a direita, como nas outras; se não couber na folha e houver lugar à esquerda, cresce para lá (a escrita fica parada) */
+  tableLeft(fn = (t) => Tables.insertCols(t, 0, 1), tsel) {
+    const page = this.sel && this.pageById(this.sel.pageId), inf = this.note.mode === 'infinite';
+    this.tableOp((t) => { const res = fn(t), d = res.n.w - t.w; if (!inf && page && t.x + res.n.w > page.w - 4 && t.x - d >= 4) res.n.x = t.x - d; return tsel ? { ...res, tsel } : res; });
+  },
   /* v2.7.1: seleção de células fora da tabela (excluiu linha/coluna, desfez…) → ajusta ao tamanho atual ou some. Antes a barra
      quebrava (I.own[r] indefinido) dentro do desenho e a nota inteira ficava PRETA (relatório de 13/12, 12:05). */
   tselFit(e) {
@@ -697,8 +727,8 @@ Object.assign(Editor, {
     for (let c = 0; c < e.cols; c++) { const on = this.tsel && this.tsel.mode === 'col' && c >= this.tsel.c1 && c <= this.tsel.c2; ctx.fillStyle = on ? UI_ACCA(.55) : UI_ACCA(.16); ctx.fillRect(xs[c] + 1.5, y0 - 18, xs[c + 1] - xs[c] - 3, 12); }
     for (let r = 0; r < e.rows; r++) { const on = this.tsel && this.tsel.mode === 'row' && r >= this.tsel.r1 && r <= this.tsel.r2; ctx.fillStyle = on ? UI_ACCA(.55) : UI_ACCA(.16); ctx.fillRect(x0 - 18, ys[r] + 1.5, 12, ys[r + 1] - ys[r] - 3); }
     // alça de mover
-    ctx.fillStyle = UI_ACC; ctx.beginPath(); ctx.arc(x0 - 16, y0 - 16, 12, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff';
-    for (const [dx, dy] of [[-4, -4], [0, -4], [4, -4], [-4, 0], [0, 0], [4, 0], [-4, 4], [0, 4], [4, 4]]) { ctx.beginPath(); ctx.arc(x0 - 16 + dx, y0 - 16 + dy, 1.3, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = UI_ACC; ctx.beginPath(); ctx.arc(x0 - 32, y0 - 32, 12, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff';
+    for (const [dx, dy] of [[-4, -4], [0, -4], [4, -4], [-4, 0], [0, 0], [4, 0], [-4, 4], [0, 4], [4, 4]]) { ctx.beginPath(); ctx.arc(x0 - 32 + dx, y0 - 32 + dy, 1.3, 0, Math.PI * 2); ctx.fill(); }
     { /* v1.5: alças de baixo e da direita (todas as linhas / todas as colunas); com "igualar" ligado ficam com um "=" */
       const eq = !!Store.settings.tableEqual, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
       const pill = (x, y, w, h, vert) => { ctx.fillStyle = UI_ACC; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, Math.min(w, h) / 2); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
@@ -712,7 +742,7 @@ Object.assign(Editor, {
       const plus = (x, y) => { ctx.fillStyle = UI_ACC; ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke(); };
       plus(x1 + 16, y0 - 12); plus(x0 - 12, y1 + 16);
       const mini = (x, y) => { ctx.fillStyle = '#fff'; ctx.strokeStyle = UI_ACC; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 3.5, y); ctx.lineTo(x + 3.5, y); ctx.moveTo(x, y - 3.5); ctx.lineTo(x, y + 3.5); ctx.stroke(); };
-      if (!this._tdrop) { for (let j = 1; j < xs.length - 1; j++) if (xs[j] - xs[j - 1] >= 30 && xs[j + 1] - xs[j] >= 30) mini(xs[j], y0 - 12); for (let i = 1; i < ys.length - 1; i++) if (ys[i] - ys[i - 1] >= 30 && ys[i + 1] - ys[i] >= 30) mini(x0 - 12, ys[i]); }
+      if (!this._tdrop) { mini(xs[0], y0 - 12); mini(x0 - 12, ys[0]); for (let j = 1; j < xs.length - 1; j++) if (xs[j] - xs[j - 1] >= 30 && xs[j + 1] - xs[j] >= 30) mini(xs[j], y0 - 12); for (let i = 1; i < ys.length - 1; i++) if (ys[i] - ys[i - 1] >= 30 && ys[i + 1] - ys[i] >= 30) mini(x0 - 12, ys[i]); }
       if (this._tdrop) { const d = this._tdrop; ctx.strokeStyle = UI_ACC; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); if (d.ax === 'r') { ctx.moveTo(x0 - 20, ys[d.i]); ctx.lineTo(x1 + 8, ys[d.i]); } else { ctx.moveTo(xs[d.i], y0 - 20); ctx.lineTo(xs[d.i], y1 + 8); } ctx.stroke(); }
       ctx.fillStyle = '#fff'; ctx.strokeStyle = UI_ACC; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x1 + 16, y1 + 16, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       const I = Tables.info(Tables.up(e)); ctx.setLineDash([4, 4]); ctx.strokeStyle = UI_ACCA(.5); ctx.lineWidth = 1;

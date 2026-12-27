@@ -437,7 +437,7 @@ const Editor = {
     const named = bar.classList.contains('named'), lo = this.barsLeft(); bar.style.maxWidth = named ? Math.max(220, this.W - lo - 6) + 'px' : ''; /* v2.58: barra da tabela cabe na tela (o resto rola) e não fica sob os botões de cima */
     const bw = bar.offsetWidth, bh = bar.offsetHeight, tl = named && !$('#editor').matches('.immersive,.writing') ? $('#editor .ch-topleft') : null;
     const pin = $('#tqPin:not(.out)'), top = pin ? pin.offsetTop + pin.offsetHeight + 6 : tl && tl.offsetHeight ? tl.offsetTop + tl.offsetHeight + 6 : 6; /* v2.48.1: nunca por baixo do enunciado preso */
-    let y = box.y - bh - (named ? 34 : 52); if (y < top) y = box.y + box.h + (named ? 28 : 16); if (y + bh > this.H - 6) y = clamp(box.y + 10, top, Math.max(top, this.H - bh - 6));
+    let y = box.y - bh - (named ? 48 : 52); if (y < top) y = box.y + box.h + (named ? 28 : 16); if (y + bh > this.H - 6) y = clamp(box.y + 10, top, Math.max(top, this.H - bh - 6));
     bar.style.left = Math.max(lo, Math.min(box.x + box.w / 2 - bw / 2, this.W - bw - 6)) + 'px'; bar.style.top = y + 'px'; /* v2.6.7: nunca por baixo das barras da esquerda */
     if (pad && !this.readOnly && !this.selLocked() && !this.vEditEl() && !this.tableCells()) this.placePad(pad, box, { x: parseFloat(bar.style.left), y, w: bw, h: bh });
   },
