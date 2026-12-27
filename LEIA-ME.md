@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.62.1
+
+- **PDF do backup:** fechar o app enquanto ele gerava o PDF de uma nota podia ser contado como travamento, e o PDF daquela nota passava a sair com qualidade menor no Drive (na segunda vez, deixava de ser gerado). Agora, no app do tablet, só conta quando o Android registrou uma queda de verdade. As notas marcadas voltam à qualidade normal.
+
 ## Novidades da v2.62.0
 
 - **Sugestões que entendem a sua organização:** o app agora sabe onde você está escrevendo. Depois do colchete, ele lê o tópico de cima e os itens que você já escreveu; nos tópicos, segue os anteriores. Com isso acerta mais a palavra e a forma dela, principalmente a primeira da linha.

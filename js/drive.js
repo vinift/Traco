@@ -344,10 +344,14 @@ const Drive = {
   },
   heavyEnd() { try { localStorage.removeItem(this.HEAVY); } catch (_) {} },
   checkCrash() {
-    if (this.cfg.pdfCrashV !== 3) { this.cfg.pdfCrash = {}; this.cfg.pdfCrashV = 3; Store.saveSettings(); } // v0.10.1: o PDF ficou leve (de ~500 MB para ~100 MB de memória); religa o PDF automático das notas que tinham falhado
+    if (this.cfg.pdfCrashV !== 4) { this.cfg.pdfCrash = {}; this.cfg.pdfCrashV = 4; Store.saveSettings(); } /* v0.10.1: o PDF ficou leve, religa o das notas que tinham falhado; v2.62.1: de novo, por causa das quedas falsas (TRACO-9) */
     let h = null; try { h = JSON.parse(localStorage.getItem(this.HEAVY) || 'null'); } catch (_) {} this.heavyEnd();
     if (!h || Date.now() - h.at > 864e5) return;
     if (h.hidden) { console.info('backup interrompido com o app fora da tela (não é travamento):', h.title); return; } /* v1.35.2 */
+    if (typeof Native !== 'undefined' && Native.on) setTimeout(() => { if (Native.fell(h.at) === false) { console.info('backup interrompido, mas o Android não registrou queda:', h.title); return; } this.crashed(h); }, 1500); /* v2.62.1 (TRACO-9): fechar nos recentes pode matar a página antes de a marca "saiu da tela" ir para o disco */
+    else this.crashed(h);
+  },
+  crashed(h) {
     logError(`O app fechou enquanto ${h.kind === 'pdf' ? 'gerava o PDF' : 'enviava'} de "${h.title}" (${h.pages} pág.${h.dpi ? ', ' + h.dpi + ' dpi' : ''})`, 'travamento');
     if (h.kind === 'pdf') { const c = (this.cfg.pdfCrash = this.cfg.pdfCrash || {}); c[h.id] = (c[h.id] || 0) + 1; Store.saveSettings(); }
     setTimeout(() => toast(h.kind === 'pdf' && this.cfg.pdfCrash[h.id] >= 2 ? `O PDF automático de "${h.title}" foi desligado: a nota é grande demais para gerar no tablet. Use Exportar PDF quando precisar.` : 'O app fechou durante o backup; vou tentar de um jeito mais leve.', 6000), 1500);
