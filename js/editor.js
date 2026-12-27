@@ -206,7 +206,7 @@ const Editor = {
   goHome() {
     if (!this.note || this.note.mode !== 'infinite') return; this.stopInertia && this.stopInertia();
     const z = this.cam.z, from = { x: this.cam.x, y: this.cam.y }, to = { x: -40 / z, y: -40 / z }, t0 = performance.now(), D = 320;
-    const step = (now) => { const u = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - u, 3); this.cam.x = from.x + (to.x - from.x) * e; this.cam.y = from.y + (to.y - from.y) * e; this.requestRender(); if (u < 1) requestAnimationFrame(step); else { this.updateHud(); this.viewDebounced && this.viewDebounced(); } };
+    const step = (now) => { const u = clamp((now - t0) / D, 0, 1), e = 1 - Math.pow(1 - u, 3); this.cam.x = from.x + (to.x - from.x) * e; this.cam.y = from.y + (to.y - from.y) * e; this.requestRender(); if (u < 1) requestAnimationFrame(step); else { this.updateHud(); this.viewDebounced && this.viewDebounced(); } };
     requestAnimationFrame(step);
   },
   hScrollable() { if (!this.note || this.note.mode === 'infinite') return true; const m = this.barMargins(); return this.maxW * this.cam.z > this.W - m.mL - m.mR + 0.5; },

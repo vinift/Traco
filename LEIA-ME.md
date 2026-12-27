@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.66.1
+
+- **Sugestão na altura certa:** quando as letras se encostavam e havia g, q, j ou p na palavra (como em "Progra"), a palavra apagadinha descia meia letra e saía menor. Agora ela fica na mesma linha e no tamanho da sua escrita.
+- **Botão de avançar sem o tranco:** a folha às vezes andava um pouco para trás antes de ir para a direita. Não anda mais.
+- **Avançar no fim da linha:** quando não cabe outra palavra até a borda da folha, o botão leva ao começo da linha de baixo. Na célula da tabela, leva à guia de baixo, se houver.
+- **Avançar nunca volta:** se a última palavra já está no lugar, cada toque anda mais um trecho para a direita. Onde ela para continua o mesmo das Configurações.
+
 ## Novidades da v2.66.0
 
 - **Tabelas prontas na barra:** ao tocar em Tabela, a barra mostra os modelos em miniatura: 2 × 4, 3 × 4, 3 × 6, 4 × 5, com título em cima, Conceito e Comparar, e depois os que você salvou. Toque no modelo e depois na folha, ou arraste para escolher o tamanho.

@@ -576,16 +576,38 @@ Object.assign(Editor, {
     /* v2.6.6: o avançar mede pela ÚLTIMA LETRA DA LINHA (a mais à direita), não pelo último traço feito — corrigir/acentuar uma
        palavra anterior não muda mais onde a página para. Traços da mesma linha = centro dentro da faixa da palavra e altura ≤ 2,5×
        a linha; vai para a direita enquanto o vão for ≤ 3× a altura (não pula para outra coluna). */
-    const h = Math.max(8, bot - top), mid = [];
-    for (const s of strokes) { const c = elBBox(s); if (!c || c.h > 2.5 * h) continue; const cy = c.y + c.h / 2; if (cy < top - 0.15 * h || cy > bot + 0.15 * h) continue; mid.push(c); }
+    const h = Math.max(8, bot - top), mid = [], cell = this.wordCell(page, { x: (left + right) / 2, y: (top + bot) / 2 }); /* v2.66.1: numa tabela, só a célula (a escrita da célula do lado contava como fim da linha) */
+    for (const s of strokes) { const c = elBBox(s); if (!c || c.h > 2.5 * h) continue; const cy = c.y + c.h / 2, cx = c.x + c.w / 2; if (cy < top - 0.15 * h || cy > bot + 0.15 * h || (cell && (cx < cell.x1 || cx > cell.x2))) continue; mid.push(c); }
     mid.sort((a, b) => a.x - b.x); let end = right; for (const c of mid) { if (c.x + c.w <= end) continue; if (c.x > end + 3 * h) break; end = c.x + c.w; }
-    return { page, left, right: end, word: right };
+    let start = left; for (let i = mid.length - 1; i >= 0; i--) { const c = mid[i]; if (c.x >= start) continue; if (c.x + c.w < start - 3 * h) break; start = c.x; }
+    return { page, left, right: end, word: right, start, top, bot, cell, strokes };
+  },
+  /* v2.66.1 (escolha dele, 27/12/2026): acabou a linha (na borda da folha ou da célula não cabe outra palavra) → a de baixo. Devolve { room, x, dy }: quanto sobra à
+     direita, onde a linha começa e quanto descer. dy null = não há linha de baixo (célula sem outra guia: ela mesma alarga quando se escreve) */
+  lineDown(w) {
+    const { page, cell } = w, cy = (w.top + w.bot) / 2, end = cell ? cell.x2 : page.w, near = w.strokes.filter((e) => { if (e.qg) return false; const b = elBBox(e), x = b.x + b.w / 2, y = b.y + b.h / 2; return x > w.start - 1 && x < w.right + 1 && y > w.top - 10 * Math.max(8, w.bot - w.top) && y < w.bot; });
+    const G = OCR.groupLines(near).filter((L) => L.items.length > 1), me = G.find((L) => cy > L.y1 && cy < L.y2) || { items: near.filter((e) => { const b = elBBox(e), y = b.y + b.h / 2; return y > w.top && y < w.bot; }).map((e) => ({ e, b: elBBox(e) })) }, xh = me.items.length ? Spell.xhOf(me) : Math.max(4, (w.bot - w.top) / 2);
+    const out = { room: (end - w.right) / xh, x: w.start, dy: null }; if (cell) { const Y = Tables.gys(Tables.info(cell.u), tableGrid(cell.u), cell.bl), i = Tables.lineOf(Y, cy); if (i < Y.length - 1) out.dy = Y[i + 1] - Y[i]; return out; }
+    /* na folha: a mesma distância da linha de cima (ele pula 2 quadradinhos); sem linha perto, ou com um vão de outra seção, o que cabe na grade */
+    const base = (L) => Align.baseline(L.items.map((o) => o.e), { y: L.y1, h: L.y2 - L.y1 }), sp = +((page.template || this.note.template || {}).spacing) || 0; let d = 0;
+    if (me.y1 != null) for (const L of G) { if (L === me) continue; const q = base(me) - base(L); if (q > 1.5 * xh && q < 10 * xh && (!d || q < d)) d = q; }
+    if (sp && (!d || Math.abs(d / sp - Math.round(d / sp)) < 0.25)) d = sp * clamp(Math.round(d / sp) || 99, 1, Math.max(1, Math.ceil((5 * xh) / sp))); out.dy = d || 2.6 * xh; return out;
   },
   advanceWrite(auto) {
     const w = this.lastWordLeft(); if (!w) { if (!auto) toast('Escreva algo com a caneta primeiro', 1600); return; }
-    const i = this.note.pages.indexOf(w.page), o = this.layout[i]; if (!o) return; const m = this.barMargins(), z = this.cam.z, fr = Math.max(0, Math.min(0.8, (Store.settings.advTo ?? 25) / 100)), x1 = o.x + w.right - (m.mL + 18 + fr * Math.max(0, this.W - m.mL - m.mR - 18)) / z, x0 = this.cam.x; /* v1.87: o FIM da última palavra fica na borda esquerda; v1.88: a S.advTo % da área de escrita (padrão 25 = um quarto) */
-    if (Math.abs(x1 - x0) * z < 3) return; const t0 = performance.now(), D = 220, ease = (t) => 1 - Math.pow(1 - t, 3);
-    if (this.stopInertia) this.stopInertia(); const step = (t) => { const k = clamp((t - t0) / D, 0, 1); /* v2.66.1: a hora do quadro vem um pouco ANTES do t0; negativa, a folha andava para trás antes de avançar */ this.cam.x = x0 + (x1 - x0) * ease(k); this.clampCam(); this.requestRender(); if (k < 1) requestAnimationFrame(step); else this.updateHud && this.updateHud(); }; requestAnimationFrame(step);
+    const i = this.note.pages.indexOf(w.page), o = this.layout[i]; if (!o) return; const m = this.barMargins(), c = this.cam, z = c.z, fr = clamp((Store.settings.advTo ?? 25) / 100, 0, 0.8), A = Math.max(0, this.W - m.mL - m.mR - 18), px = 3 / z; /* v1.87: o FIM da última palavra fica na borda esquerda; v1.88: a S.advTo % da área de escrita (padrão 25 = um quarto) */
+    const at = (x, y) => { const s = { ...c }; c.x = x; c.y = y; this.clampCam(); const r = { x: c.x, y: c.y }; c.x = s.x; c.y = s.y; return r; }, go = (T) => this.camTo(T.x, T.y), to = at(o.x + w.right - (m.mL + 18 + fr * A) / z, c.y), more = at(c.x + ((1 - fr) * A) / z, c.y);
+    if (auto) { if (to.x > c.x + px) go(to); return; }
+    const L = this.lineDown(w), key = w.page.id + '|' + this._lastInk.id, dn = this._advDn === key, down = () => { const T = at(o.x + L.x - (m.mL + 18 + 0.04 * A) / z, c.y + L.dy); this._advDn = key; go(T); hint('advDown', 'A linha acabou: o avançar leva ao começo da linha de baixo'); }; /* dn = já desceu por esta linha: tocar de novo sem escrever anda para a direita */
+    if (L.dy && L.room < 4 && !dn) return down(); /* 4 × a altura do x: o espaço e uma palavra curta */
+    if (!dn && to.x > c.x + px) return go(to); /* v2.66.1 (escolha dele): nunca volta; a palavra já está no lugar ou mais à esquerda → anda mais um trecho */
+    if (more.x > c.x + px) return go(more); if (L.dy && !dn) down();
+  },
+  /* leva a câmera até lá; a caneta ou o dedo na tela param no meio */
+  camTo(x, y) {
+    if (this.stopInertia) this.stopInertia(); const c = this.cam, x0 = c.x, y0 = c.y, z = c.z, n = this.note, tk = (this._camT = {}), t0 = performance.now(), D = Math.abs(y - y0) * z > 3 ? 300 : 220;
+    const step = (t) => { if (this._camT !== tk || this.note !== n || this.action || this.gesture || c !== this.cam || c.z !== z) return; const k = clamp((t - t0) / D, 0, 1), q = 1 - Math.pow(1 - k, 3); /* v2.66.1: a hora do quadro vem um pouco ANTES do t0; negativa, a folha andava para trás antes de avançar */
+      c.x = x0 + (x - x0) * q; c.y = y0 + (y - y0) * q; this.clampCam(); this.requestRender(); if (k < 1) requestAnimationFrame(step); else { this.updateHud && this.updateHud(); this.viewDebounced && this.viewDebounced(); } }; requestAnimationFrame(step);
   },
 });
 
