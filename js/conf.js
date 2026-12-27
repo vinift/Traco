@@ -132,9 +132,8 @@ const Conf = {
       ], m: [
         B('glassBars', 'Barras em vidro', 'Deixam ver a nota por trás', true, (v) => $('#editor').classList.toggle('noglass', !v)),
         { k: 'glass', n: 'Tom do vidro', t: 'sg', o: GLASS_TONES.map((t) => [t[0], t[1]]), def: 'light', get: () => S.glassTone || 'light', set: (v) => { S.glassTone = v; save(); glassTone(); } },
-        B('advBtn', 'Botão de avançar a escrita', 'Rola de lado até o fim da última palavra e, no fim da linha, desce para a de baixo. Arraste o botão para mudar o lugar', true, adv),
-        { k: 'advz', n: 'Avançar aparece com zoom a partir de', t: 'sl', r: [100, 1000, 50], f: pct, def: 500, get: () => S.advMinZ ?? 500, set: (v) => { S.advMinZ = v; save(); adv(); } },
-        { k: 'advto', n: 'Onde a última letra para ao avançar', d: '0 é a borda esquerda, 50 é o meio', t: 'sl', r: [0, 60, 5], f: pct, def: 25, get: () => S.advTo ?? 25, set: (v) => { S.advTo = v; save(); } },
+        B('advBtn', 'Botão de avançar a escrita', 'Põe a última letra sempre no mesmo lugar da tela. Arraste para mudar o botão de lugar', true, adv),
+        { k: 'advk', n: 'Ajustes do botão de avançar', d: 'Formato, tamanho, opacidade, onde a letra para. Também ao segurar o botão', x: 'redondo barras posicao zoom', t: 'sub', v: 'Ajustar', el: () => AdvBtn.conf() },
         B('autoAdvance', 'Avançar sozinho', 'Ao levantar a caneta perto da borda direita', false),
         B('pageJoin', 'Páginas coladas', 'Uma linha pontilhada mostra onde a página quebra', true, () => ed(() => { if (Editor.resetTiles) Editor.resetTiles(); Editor.computeLayout(); Editor.clampCam(); Editor.requestRender(); })),
         { k: 'zq', n: 'Nitidez ao tirar o zoom', d: 'Mais nítido usa mais memória', t: 'sg', o: [['eco', 'Econômica'], ['high', 'Alta'], ...(nat ? [['ultra', 'Ultra']] : [])], get: () => (S.zoomQuality === 'ultra' && nat ? 'ultra' : S.zoomQuality === 'high' || S.zoomQuality === 'ultra' ? 'high' : 'eco'), set: (v) => { S.zoomQuality = v; save(); if (Editor.evictTiles && Editor.tiles) { if (Editor.pcache) for (const pc of Editor.pcache.values()) if (pc.preview) pc.preview.stale = true; Editor.evictTiles(); } } },

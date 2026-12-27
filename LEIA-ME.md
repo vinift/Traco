@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.67.0
+
+- **Botão de avançar põe a letra no lugar:** cada toque leva a última letra sempre ao mesmo ponto da tela, para a direita ou um pouco de volta. Tocar de novo não pula mais para longe.
+- **Fim da linha:** o botão só desce para a linha de baixo se a última letra já estiver no lugar e não couber outra palavra. Tocar de novo sem escrever volta para onde você estava. Dá para desligar.
+- **Formato e tamanho do botão:** segure o botão para escolher Das barras, Redondo, Alto ou Largo, o tamanho, a opacidade, onde a letra para e o zoom mínimo. Ele usa o mesmo vidro e os mesmos cantos das barras e acompanha o tamanho delas. Também em Configurações › Tela e zoom › Mais ajustes › Ajustes do botão de avançar.
+
 ## Novidades da v2.66.1
 
 - **Sugestão na altura certa:** quando as letras se encostavam e havia g, q, j ou p na palavra (como em "Progra"), a palavra apagadinha descia meia letra e saía menor. Agora ela fica na mesma linha e no tamanho da sua escrita.

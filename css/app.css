@@ -1056,10 +1056,10 @@ input[type=range]:not(.cpk-alpha):focus-visible{outline:2px solid var(--accent);
 .toast.tin{animation:toastIn .18s ease-out}
 @keyframes toastIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* v1.36 — barras de ferramentas em vidro transparente na tela cheia (S.glassBars; #editor.noglass desliga) */
-#editor:not(.noglass) :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-topright .cpill,.ch-topleft>.cbtn.round,.ch-topright>.cbtn.round){background:color-mix(in srgb,var(--ch) var(--glassA,34%),transparent)!important;
+#editor:not(.noglass) :is(.rail,.subrail,.hbar,.adv-btn,.ch-title,.ch-topleft .cpill,.ch-topright .cpill,.ch-topleft>.cbtn.round,.ch-topright>.cbtn.round){background:color-mix(in srgb,var(--ch) var(--glassA,34%),transparent)!important;
   -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px); /* v1.46.3 "vidro leve": benchmark no tablet — blur 10 + saturate custava 2–3 ms por quadro e dobrava os quadros travados; menos desfoque e um pouco mais de cor no fundo para compensar */
   border-color:color-mix(in srgb,#fff 38%,transparent)!important;box-shadow:0 4px 18px rgba(0,0,0,.07),inset 0 1px 0 rgba(255,255,255,.4)!important}
-#editor:not(.noglass) :is(.rail,.subrail,.hbar,.ch-topleft,.ch-topright) svg.ic{filter:drop-shadow(0 0 1.5px color-mix(in srgb,var(--ch) 80%,transparent))} /* v1.36.2: só um halo claro nos ícones (sem sombra escura); espessuras e números limpos */
+#editor:not(.noglass) :is(.rail,.subrail,.hbar,.adv-btn,.ch-topleft,.ch-topright) svg.ic{filter:drop-shadow(0 0 1.5px color-mix(in srgb,var(--ch) 80%,transparent))} /* v1.36.2: só um halo claro nos ícones (sem sombra escura); espessuras e números limpos */
 #editor:not(.noglass) :is(.rail,.subrail) .sep{background:color-mix(in srgb,var(--chfg,#111) 22%,transparent)}
 /* v1.36.6: nome da nota no topo cortado sem aviso — a pílula usa o espaço que sobra entre os grupos de botões dos cantos (bem mais na tela cheia/escrevendo, quando eles somem); o nome encolhe primeiro e termina com reticências */
 #editor .ch-title{max-width:max(30vw,calc(100vw - 600px))}
@@ -1247,10 +1247,11 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .toc-tw.none{cursor:default}
 .toc-tw:not(.none):active{background:var(--line)}
 /* v1.84: botão de avançar a escrita */
-.adv-btn{position:absolute;z-index:12;width:46px;height:46px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--panel,#fff) 55%,transparent);color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.12);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:.75;touch-action:none;cursor:pointer;transition:opacity .15s,transform .12s}
-.adv-btn:active{transform:scale(.9);opacity:1}
+.adv-btn{position:absolute;z-index:12;width:46px;height:46px;padding:0;display:grid;place-items:center;background:var(--ch);color:var(--chfg);border:1px solid transparent;box-shadow:0 4px 18px rgba(0,0,0,.10),0 1px 3px rgba(0,0,0,.06);touch-action:none;cursor:pointer;transition:transform .12s}
+.adv-btn svg.ic{width:var(--ai,22px);height:var(--ai,22px)}
+.adv-btn:active{transform:scale(.92)}.adv-btn.held{transform:scale(1.08)}
 .adv-btn.hidden{display:none}
-#editor.immersive .adv-btn{opacity:.5}
+.adv-menu{min-width:430px;max-width:460px}
 .fr-c.fr-none{background:repeating-linear-gradient(45deg,transparent 0 4px,var(--chline,#ccc) 4px 6px)}
 /* v1.85: plano de revisão por temas (revplan.js) */
 
@@ -1570,7 +1571,7 @@ html.booting,html.booting body{background:var(--home)}
 #library.lib-hold::after { content: ''; position: fixed; top: 0; left: 0; height: 3px; width: 35%; background: var(--accent, #1c6b80); border-radius: 0 3px 3px 0; animation: libHold 0.9s ease-in-out infinite; z-index: 901; }
 @keyframes libHold { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 /* v2.20: desenho nativo da nota — barras em vidro SEM desfoque (a pedido: o liga/desliga da v2.19.1 ficou estranho). O backdrop-filter do WebView lê a nota nativa a cada quadro: sem ele, pinça 21–26% → 4–6% de quadros travados */
-html.natpage #editor :is(.rail,.subrail,.hbar,.ch-title,.ch-topleft .cpill,.ch-topright .cpill,.ch-topleft>.cbtn.round,.ch-topright>.cbtn.round){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.natpage #editor :is(.rail,.subrail,.hbar,.adv-btn,.ch-title,.ch-topleft .cpill,.ch-topright .cpill,.ch-topleft>.cbtn.round,.ch-topright>.cbtn.round){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* v2.45: barra solta das sugestões (Spell.barSync). Variáveis postas por Spell.skin a partir de S.splBar */
 :root{--splon:#fff}
 :root[data-theme="dark"]{--splon:#0c242a}

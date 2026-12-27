@@ -540,22 +540,43 @@ function glassTone() { const e = document.getElementById('editor'); if (!e || !S
 const AdvBtn = {
   el: null,
   make() {
-    const b = el('button', { id: 'btnAdvance', class: 'adv-btn hidden', title: 'Avançar a escrita: a última palavra vai para a esquerda · arraste para mudar o lugar' });
-    b.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16"/><path d="M20 12H9"/><path d="M13 7l-5 5 5 5"/></svg>';
-    let d = null;
-    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); d = { id: e.pointerId, x: e.clientX, y: e.clientY, l: b.offsetLeft, t: b.offsetTop, mv: false }; try { b.setPointerCapture(e.pointerId); } catch (_) {} });
-    b.addEventListener('pointermove', (e) => { if (!d || d.id !== e.pointerId) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.mv && Math.hypot(dx, dy) < 10) return; d.mv = true; this.place(d.l + dx, d.t + dy); });
-    b.addEventListener('pointerup', (e) => { e.stopPropagation(); if (!d || d.id !== e.pointerId) return; const o = d; d = null; if (o.mv) { Store.settings.advPos = { x: b.offsetLeft / innerWidth, y: b.offsetTop / innerHeight }; Store.saveSettings(); } else Editor.advanceWrite(); });
-    b.addEventListener('pointercancel', () => { d = null; });
+    const b = el('button', { id: 'btnAdvance', class: 'adv-btn hidden', title: 'Avançar a escrita: a última letra vai para o lugar marcado · arraste para mudar o lugar · segure para os ajustes' });
+    b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16"/><path d="M20 12H9"/><path d="M13 7l-5 5 5 5"/></svg>';
+    let d = null; const off = () => { clearTimeout(d && d.h); d = null; b.classList.remove('held'); };
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (d) return; const o = (d = { id: e.pointerId, x: e.clientX, y: e.clientY, l: b.offsetLeft, t: b.offsetTop, mv: false, held: false }); o.h = setTimeout(() => { o.held = true; b.classList.add('held'); if (navigator.vibrate) navigator.vibrate(12); }, 420); try { b.setPointerCapture(e.pointerId); } catch (_) {} });
+    b.addEventListener('pointermove', (e) => { if (!d || d.id !== e.pointerId) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.mv && Math.hypot(dx, dy) < 10) return; clearTimeout(d.h); d.held = false; b.classList.remove('held'); d.mv = true; this.place(d.l + dx, d.t + dy); });
+    b.addEventListener('pointerup', (e) => { e.stopPropagation(); if (!d || d.id !== e.pointerId) return; const o = d; off(); if (o.mv) { Store.settings.advPos = { x: b.offsetLeft / innerWidth, y: b.offsetTop / innerHeight }; Store.saveSettings(); } else if (o.held) setTimeout(() => this.menu(), 30); else Editor.advanceWrite(); });
+    b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('click', (e) => e.stopPropagation());
     $('#editor').append(b); this.el = b;
   },
-  place(x, y) { const b = this.el; b.style.left = clamp(x, 4, innerWidth - 50) + 'px'; b.style.top = clamp(y, 40, innerHeight - 56) + 'px'; },
+  place(x, y) { const b = this.el; b.style.left = clamp(x, 4, innerWidth - b.offsetWidth - 4) + 'px'; b.style.top = clamp(y, 40, innerHeight - b.offsetHeight - 10) + 'px'; },
+  /* v2.67.0 (pedido de 27/12/2026: "o tamanho dele, até o formato, e se adequar ao formato das barras"): S.advLook = { sh, sz (% da largura da barra), al (% de opacidade) }.
+     O vidro, o tom e os cantos são os das barras, em qualquer formato; só o Redondo tem o próprio canto */
+  LOOK: { sh: 'barra', sz: 100, al: 100 },
+  SH: [['barra', 'Das barras'], ['redondo', 'Redondo'], ['alto', 'Alto'], ['largo', 'Largo']],
+  look() { return { ...this.LOOK, ...(Store.settings.advLook || {}) }; },
+  dress() {
+    const b = this.el, L = this.look(), k = barScale(), q = L.sz / 100, rw = 58 * k * q, cb = Math.max(24, 44 * k) * q, w = L.sh === 'largo' ? rw * 1.9 : rw, h = L.sh === 'alto' ? rw * 1.9 : rw, key = [L.sh, w, h, L.al].join(); if (b._look === key) return; b._look = key;
+    Object.assign(b.style, { width: w.toFixed(1) + 'px', height: h.toFixed(1) + 'px', borderRadius: L.sh === 'redondo' ? '50%' : (cb / 3.4 + (rw - cb) / 2).toFixed(1) + 'px', opacity: L.al / 100 }); b.style.setProperty('--ai', (rw * 0.5).toFixed(1) + 'px');
+  },
+  /* ajustes: em Configurações › Tela e zoom e ao segurar o botão */
+  conf() {
+    const box = el('div', { class: 'spl-conf spl-gh' }), S = Store.settings, pct = (v) => v + '%', noop = () => {}, row = (n, d, o) => el('div', { class: 'spl-cr' }, el('span', {}, n, d ? el('small', {}, d) : null), el('div', {}, Conf.ctl({ n, ...o }, noop))), save = () => { Store.saveSettings(); this.sync(); };
+    const lk = (k) => ({ get: () => this.look()[k], set: (v) => { S.advLook = { ...(S.advLook || {}), [k]: v }; save(); } }), st = (k, def) => ({ get: () => S[k] ?? def, set: (v) => { S[k] = v; save(); } });
+    const draw = () => box.replaceChildren(row('Formato', '', { t: 'sg', o: this.SH, ...lk('sh') }), row('Tamanho', '100% = as barras', { t: 'sl', r: [60, 200, 5], f: pct, ...lk('sz') }), row('Opacidade', '', { t: 'sl', r: [20, 100, 5], f: pct, ...lk('al') }),
+      row('Onde a letra para', '50% é o meio da tela', { t: 'sl', r: [0, 60, 5], f: pct, ...st('advTo', 25) }), row('Zoom mínimo', 'Abaixo dele, some', { t: 'sl', r: [100, 1000, 50], f: pct, ...st('advMinZ', 500) }), row('Descer no fim da linha', 'Se a letra já está no lugar', { t: 'sw', ...st('advEnd', true) }),
+      el('div', { class: 'spl-cr' }, el('button', { class: 'cf-go td-p', onclick: () => { for (const k of ['advLook', 'advTo', 'advMinZ', 'advEnd', 'advPos']) delete S[k]; save(); draw(); } }, 'Voltar ao padrão'))); draw(); return box;
+  },
+  menu() {
+    const b = this.el, r = b.getBoundingClientRect(), pop = openPop(b, el('div', { class: 'spl-menu spl-look adv-menu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Botão de avançar'), el('small', {}, 'arraste o botão para mudar o lugar'))), this.conf()));
+    const w = pop.offsetWidth, h = pop.offsetHeight, x = r.right + 100 + w < innerWidth ? r.right + 100 : Math.max(8, r.left - w - 12); pop.style.left = x + 'px'; pop.style.top = clamp(r.top - 12, 8, Math.max(8, innerHeight - h - 8)) + 'px'; /* do lado, com folga para o botão crescer à vista */
+  },
   defPos() { const sr = $('#subrail'), rr = $('#rail'), la = document.querySelector('#rail [data-tool="lasso"]'), r = (sr && sr.childElementCount && getComputedStyle(sr).display !== 'none' ? sr : rr).getBoundingClientRect(); return [r.right + 10, la ? la.getBoundingClientRect().top : innerHeight / 2]; },
   sync() {
     const S = Store.settings, ed = $('#editor'), on = !!(ed && !ed.classList.contains('hidden') && Editor.note && Editor.note.mode !== 'infinite' && S.advBtn !== false && Editor.tool === 'pen' && Editor.hScrollable() && Editor.cam.z * 100 >= (S.advMinZ ?? 500) - 0.5); /* v2.22.3: só com zoom ≥ S.advMinZ % (padrão 500) */
-    if (!on) { if (this.el) this.el.classList.add('hidden'); return; } if (!this.el) this.make();
-    const P = S.advPos; if (P) this.place(P.x * innerWidth, P.y * innerHeight); else { const [x, y] = this.defPos(); this.place(x, y); } this.el.classList.remove('hidden');
+    if (!on) { if (this.el) this.el.classList.add('hidden'); return; } if (!this.el) this.make(); this.el.classList.remove('hidden'); this.dress();
+    const P = S.advPos; if (P) this.place(P.x * innerWidth, P.y * innerHeight); else { const [x, y] = this.defPos(); this.place(x, y); }
   },
   /* "Avançar sozinho": a caneta saiu do traço perto da borda direita (últimos 14% da área de escrita) → avança se não voltar a escrever em 0,5 s */
   afterStroke(page, e) {
@@ -596,12 +617,13 @@ Object.assign(Editor, {
   advanceWrite(auto) {
     const w = this.lastWordLeft(); if (!w) { if (!auto) toast('Escreva algo com a caneta primeiro', 1600); return; }
     const i = this.note.pages.indexOf(w.page), o = this.layout[i]; if (!o) return; const m = this.barMargins(), c = this.cam, z = c.z, fr = clamp((Store.settings.advTo ?? 25) / 100, 0, 0.8), A = Math.max(0, this.W - m.mL - m.mR - 18), px = 3 / z; /* v1.87: o FIM da última palavra fica na borda esquerda; v1.88: a S.advTo % da área de escrita (padrão 25 = um quarto) */
-    const at = (x, y) => { const s = { ...c }; c.x = x; c.y = y; this.clampCam(); const r = { x: c.x, y: c.y }; c.x = s.x; c.y = s.y; return r; }, go = (T) => this.camTo(T.x, T.y), to = at(o.x + w.right - (m.mL + 18 + fr * A) / z, c.y), more = at(c.x + ((1 - fr) * A) / z, c.y);
+    const at = (x, y) => { const s = { ...c }; c.x = x; c.y = y; this.clampCam(); const r = { x: c.x, y: c.y }; c.x = s.x; c.y = s.y; return r; }, go = (T) => this.camTo(T.x, T.y), to = at(o.x + w.right - (m.mL + 18 + fr * A) / z, c.y), D = this._advDn, id = w.page.id + '|' + this._lastInk.id;
     if (auto) { if (to.x > c.x + px) go(to); return; }
-    const L = this.lineDown(w), key = w.page.id + '|' + this._lastInk.id, dn = this._advDn === key, down = () => { const T = at(o.x + L.x - (m.mL + 18 + 0.04 * A) / z, c.y + L.dy); this._advDn = key; go(T); hint('advDown', 'A linha acabou: o avançar leva ao começo da linha de baixo'); }; /* dn = já desceu por esta linha: tocar de novo sem escrever anda para a direita */
-    if (L.dy && L.room < 4 && !dn) return down(); /* 4 × a altura do x: o espaço e uma palavra curta */
-    if (!dn && to.x > c.x + px) return go(to); /* v2.66.1 (escolha dele): nunca volta; a palavra já está no lugar ou mais à esquerda → anda mais um trecho */
-    if (more.x > c.x + px) return go(more); if (L.dy && !dn) down();
+    /* v2.67.0 (relato de 27/12: "eu uso ele mais para posicionar onde eu já estou escrevendo"): o toque põe a última letra no lugar marcado, para a direita ou de volta.
+       Só com ela JÁ no lugar (ou a folha no fim) e a linha acabada é que desce; tocar de novo sem escrever volta para a palavra */
+    this._advDn = null; if (D && D.id === id && Math.hypot(c.x - D.x, c.y - D.y) < 3 * px) return go(at(to.x, D.y0));
+    if (Math.abs(to.x - c.x) > 4 * px) return go(to); if (Store.settings.advEnd !== false) { const L = this.lineDown(w); if (L.dy && L.room < 4) { const T = at(o.x + L.x - (m.mL + 18 + 0.04 * A) / z, c.y + L.dy); this._advDn = { id, x: T.x, y: T.y, y0: c.y }; go(T); hint('advDown', 'A linha acabou: desci para a de baixo. Tocar de novo volta'); return; } /* 4 × a altura do x: o espaço e uma palavra curta */ }
+    if (Math.abs(to.x - c.x) > px / 3) go(to);
   },
   /* leva a câmera até lá; a caneta ou o dedo na tela param no meio */
   camTo(x, y) {
