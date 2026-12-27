@@ -462,13 +462,31 @@ const Spell = {
     const A = []; for (let i = wi - 1; i >= 0 && A.length < 5; i--) { const s = (W[i].t || '').length > 1 && this.seg(W[i], W[i].t); if (s) A.push(s.xh); }
     if (A.length) { const xh = A.sort((a, b) => a - b)[A.length >> 1]; this._xr = { pg, xh }; return xh; } return this._xr && this._xr.pg === pg ? this._xr.xh : 0; /* começo da linha: vale a última medida desta página */
   },
+  /* v2.66.1 (relato de 27/12: "Sugestão indo pra baixo, notei algo parecido com o q"): letras encostadas não se separam, e a medida pelo conjunto errava quando a
+     letra mais alta saía da conta (em "Prgra" o "P" ficava acima do "g" e passava por acento: sobrava só o "g", e a linha descia meia letra). Aqui cada traço é
+     encaixado na letra a que pertence, da esquerda para a direita (um traço pode ser várias letras, uma letra pode ter vários traços, e um dos dois pode sobrar);
+     ganha a linha e o tamanho em que tudo fica mais perto da proporção de cada letra (prof). P = proporções das letras lidas; ref = corpo das vizinhas */
+  fitL(w, P, ref) {
+    const mx = Math.max(...w.items.map((o) => o.b.h)), O = w.items.filter((o) => o.b.h >= 0.25 * mx).map((o) => ({ x1: o.b.x, x2: o.b.x + o.b.w, y1: o.b.y, y2: o.b.y + o.b.h, c: o.b.x + o.b.w / 2 })).sort((p, q) => p.c - q.c), n = O.length, m = P.length; if (!n || n > 40 || m > 24) return null;
+    const md = (L) => L.sort((a, b) => a - b)[(L.length - 1) >> 1], u = ref || md(O.map((o) => o.y2 - o.y1)), G = [], Q = []; /* u = unidade das multas */
+    for (let i = 0; i < n; i++) { G[i] = []; let g = null; for (let k = 1; k <= 4 && i + k <= n; k++) { const o = O[i + k - 1]; const sep = g ? Math.max(0, o.x1 - g.x2) : 0; g = g ? { x1: Math.min(g.x1, o.x1), x2: Math.max(g.x2, o.x2), y1: Math.min(g.y1, o.y1), y2: Math.max(g.y2, o.y2), f: g.f + 0.1 * u + 2 * sep } : { ...o, f: 0 }; G[i][k] = g; } }
+    for (let j = 0; j < m; j++) { Q[j] = []; let a = 0, d = 0; for (let k = 1; j + k <= m; k++) { a = Math.max(a, P[j + k - 1].a); d = Math.max(d, P[j + k - 1].d); Q[j][k] = { a, d, f: (k - 1) * 0.12 * u }; } }
+    const go = (xh, base) => { /* C[i][j] = custo de encaixar os i primeiros traços nas j primeiras letras */
+      const C = [], B = []; for (let i = 0; i <= n; i++) { C.push(new Array(m + 1).fill(Infinity)); B.push([]); } C[0][0] = 0; const put = (i, j, c, b) => { if (c < C[i][j]) { C[i][j] = c; B[i][j] = b; } }, dif = (g, q) => Math.abs(g.y1 - base + q.a * xh) + Math.abs(g.y2 - base - q.d * xh) + g.f + q.f;
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const c = C[i][j]; if (c === Infinity) continue; if (i < n) put(i + 1, j, c + 0.9 * u, [i, j]); if (j < m) put(i, j + 1, c + 0.7 * u, [i, j]);
+        if (i < n && j < m) { for (let k = 1; k <= 4 && i + k <= n; k++) put(i + k, j + 1, c + dif(G[i][k], Q[j][1]), [i, j, G[i][k], Q[j][1]]); for (let k = 2; j + k <= m; k++) put(i + 1, j + k, c + dif(G[i][1], Q[j][k]), [i, j, G[i][1], Q[j][k]]); } }
+      const S = []; let i = n, j = m; while (i || j) { const b = B[i][j]; if (b[2]) S.push([b[2], b[3]]); i = b[0]; j = b[1]; } return { c: C[n][m], S }; };
+    const y1 = Math.min(...O.map((o) => o.y1)), y2 = Math.max(...O.map((o) => o.y2)), a = Math.max(...P.map((p) => p.a)), d = Math.max(...P.map((p) => p.d)), h0 = (y2 - y1) / (a + d), T = [[h0, y2 - d * h0], [u, md(O.map((o) => o.y2))], [md(O.map((o) => o.y2 - o.y1)), md(O.map((o) => o.y2))]]; let best = null;
+    for (let [xh, base] of T) for (let r = 0; r < 4; r++) { if (!(xh > 0)) break; const s = go(xh, base); if (!best || s.c < best.c) best = { c: s.c, xh, base }; if (!s.S.length) break; xh = md(s.S.map(([g, q]) => (g.y2 - g.y1) / (q.a + q.d))); base = md(s.S.map(([g, q]) => g.y2 - q.d * xh)); }
+    return best && { xh: Math.max(2, best.xh), base: best.base };
+  },
   est(w, t, ref) {
     if (this.allCap(t)) { const mx = Math.max(...w.items.map((o) => o.b.h)), A = w.items.filter((o) => o.b.h >= 0.6 * mx), md = (L) => L.sort((a, b) => a - b)[L.length >> 1], rad = penRadius((w.items[0].e && w.items[0].e.width) || 1, 1), cap = Math.max(2, md(A.map((o) => o.b.h)) - 2 * rad); return { xh: cap / this.CAP, base: md(A.map((o) => o.b.y + o.b.h)) - rad, cap }; }
     const s = t && this.seg(w, t); if (s) return { xh: s.xh, base: s.base };
     let ch = [...String(t || '')].filter((c) => /[\p{L}\d]/u.test(c)); const md = (L) => L.sort((a, b) => a - b)[(L.length - 1) >> 1], raw = this.xhOf({ items: this.markless(w) }), big = this.markless(w).filter((o) => o.b.h >= raw * 0.5);
     if (ch.length === 1 && ref && /^[ocsuvwxz]$/i.test(ch[0].normalize('NFD')[0])) ch = [Math.max(...big.map((o) => o.b.h)) > ref * Math.sqrt(this.CAP) ? ch[0].toUpperCase() : ch[0].toLowerCase()]; /* o ou O? a forma é a mesma: quem diz é o tamanho das vizinhas */
-    const z = ch.length === [...String(t || '')].length && ch.length > 1 && this.seg(w, ch.join(''), 1), P = ch.map((c) => this.prof(c));
-    if (z) { const A = z.C.map((k, i) => { const B = k.items.map((o) => o.b), mx = Math.max(...B.map((b) => b.h)), g = B.filter((b) => b.h >= 0.45 * mx), y1 = Math.min(...g.map((b) => b.y)), y2 = Math.max(...g.map((b) => b.y + b.h)); return { xh: (y2 - y1) / (P[i].a + P[i].d), y2, d: P[i].d }; }), xh = Math.max(2, (md(A.map((q) => q.xh)) + A.map((q) => q.xh).sort((p, q) => p - q)[A.length >> 1]) / 2); return { xh, base: md(A.map((q) => q.y2 - q.d * xh)) }; }
+    const P = ch.map((c) => this.prof(c));
+    if (ch.length > 1 && big.length) { const f = this.fitL(w, P, ref); if (f) return f; } /* v2.66.1 */
     if (!P.length || !big.length) return { xh: raw, base: w.y2 }; const y1 = Math.min(...big.map((o) => o.b.y)), y2 = Math.max(...big.map((o) => o.b.y + o.b.h)), a = Math.max(...P.map((p) => p.a)), d = Math.max(...P.map((p) => p.d)), xh = Math.max(2, (y2 - y1) / (a + d)); return { xh, base: y2 - d * xh }; /* emendada ou mal separada: a altura do conjunto */
   },
   /* v2.21.2 (pedido de 17/12: "me preocupo se está copiando letras que apaguei em seguida"): a palavra lida só vira amostra da sua letra
