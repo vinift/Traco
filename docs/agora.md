@@ -2,10 +2,10 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.67.0 pronta no branch, falta ele autorizar a publicação** (só web): botão de avançar posiciona sem passar, com formato e tamanho. Se relatar algo: `Editor.advanceWrite`, `lineDown` (desce cedo: `room < 4`; distância: `dy`), `camTo`; aparência → `AdvBtn.dress`/`conf`/`menu`.
+- **Nada pendente de publicação.** v2.67.0 (só web) publicada em 27/12, não vista no tablet daqui: botão de avançar posiciona sem passar, com formato e tamanho. Se relatar algo: `Editor.advanceWrite`, `lineDown` (desce cedo: `room < 4`; distância: `dy`), `camTo`; aparência → `AdvBtn.dress`/`conf`/`menu`.
 - v2.66.1, não vista no tablet daqui: sugestão fora da linha ou do tamanho → `Spell.fitL`/`est`.
 - v2.66.0 (tabelas), também não vista no tablet daqui. Se relatar algo: prontos → `Tables.READY`; cor → `Tables.color`/`setColor` (`g.tb`), `Editor.tableTint`; barra → `UI.tableChips`/`tableDots`; painel → `UI.buildTablePanel` (abas em `_tbTab`); peças → `UI.tablePartsPop`, `Tables.body`/`setHead`; "+" à esquerda → `Editor.tableLeft`, `tableHit`; cresce cedo, tarde ou sem querer → `Editor.cellEnd` (`m`, `med`), trava do desfazer → `_ng`.
-- `main` = **v2.66.1** (27/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 27/12, 20h08.
+- `main` = **v2.67.0** (27/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 27/12, 20h08.
 - **Feito em 27/12, não visto no tablet daqui.** Se relatar algo, comece por:
   - Escrita piscando com zoom alto (v2.63.1, causa provável, não provada): no relatório, `memoria.paginaNativa.escrita` traz `bloco média/pior ms` e `falta N`; `InkLayer.kt` → `ovDiv`, `CAP`, `work`.
   - Travou: `long` e `tar` em `eventos`. Backup, PDF, Exportar e miniatura rodam no worker (`js/pack.js`, `js/pack-worker.js`; se `Pack.ok()` for falso, voltou ao caminho antigo); PDF ou miniatura errados → `Draw`. Dicionário → `Spell.load`/`slice`; leitura para a busca → `OCR.livePage`/`keepLite`.
