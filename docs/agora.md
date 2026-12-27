@@ -2,8 +2,8 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.63.1 e v2.64.0 prontas no branch, esperando ele autorizar (com APK novo):** relatórios de 27/12, 19h15 (escrita piscando, `InkLayer.ovDiv`; se voltar com o APK novo, ver `bloco` e `falta` em `escrita`) e 19h17 (cópia no tablet travando: montagem no worker, `js/pack-worker.js`). Próximo da mesma família, se ele quiser: PDF automático do Drive (`exportNotePdf`) ainda roda na linha da tela.
-- `main` = **v2.63.0** (27/12/2026, só web): cantos concêntricos nas barras e janelas (bloco v2.63.0 no fim do `css/app.css`); a v2.62.1 junto (notificação do cronômetro só fora do app, `StudyTimer.sysSync`). APK mais novo **1.0.54**, já instalado. Relatórios de 26/12 atendidos até o das 15h31.
+- **Nada pendente de publicação.** `main` = **v2.64.0** (27/12/2026) e APK **1.0.55** (ele ainda precisa instalar). Relatórios de 27/12 atendidos: 19h15 escrita piscando (causa provável, `InkLayer.ovDiv`; se voltar com o APK novo, ver `bloco` e `falta` em `escrita`) e 19h17 cópia no tablet travando (montagem no worker, `js/pack-worker.js`). Próximo da mesma família, se ele quiser: PDF automático do Drive (`exportNotePdf`) ainda roda na linha da tela.
+- v2.63.0 (27/12/2026, só web): cantos concêntricos nas barras e janelas (bloco v2.63.0 no fim do `css/app.css`); a v2.62.1 junto (notificação do cronômetro só fora do app, `StudyTimer.sysSync`).  Relatórios de 26/12 atendidos até o das 15h31.
 - **Rolagem com o 1.0.54:** os relatórios de 26/12 14h16 e 15h19 (outros assuntos) não têm quadro lento, mas o das 15h19, com zoom e volta, ainda tem `gfx` 494–745 MB. Se ele relatar de novo: comparar com o de 13h43; depois `OV_WHOLE`/`IDLE_MS`, `NatInk.sprites` e a ponte (`docs/ponte.md`).
 - **Notas das matérias para a folha Extra** (4480 × 6300): quem muda é ele, em Folha e modelo ou em Mais da pasta; Contabilidade já foi.
 - **Feito em 25 e 26/12, não visto no tablet daqui** (sem reclamação dele = resolvido). Se relatar algo, comece por:
