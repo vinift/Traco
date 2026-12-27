@@ -2,9 +2,12 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **Nada pendente de publicação.** `main` = **v2.65.0** (27/12/2026, só web): PDF, exportar e miniatura desenhados no worker (`Draw` em `js/pack-worker.js`); dicionário em pedaços (`Spell.load`); leitura da busca só da página (`OCR.livePage`).
-- v2.64.0 (27/12/2026) e APK **1.0.55** (ele ainda precisa instalar). Relatórios de 27/12 atendidos: 19h15 escrita piscando (causa provável, `InkLayer.ovDiv`; se voltar com o APK novo, ver `bloco` e `falta` em `escrita`) e 19h17 cópia no tablet travando (montagem no worker, `js/pack-worker.js`).
-- v2.63.0 (27/12/2026, só web): cantos concêntricos nas barras e janelas (bloco v2.63.0 no fim do `css/app.css`); a v2.62.1 junto (notificação do cronômetro só fora do app, `StudyTimer.sysSync`).  Relatórios de 26/12 atendidos até o das 15h31.
+- **Nada pendente de publicação.** `main` = **v2.65.0** (27/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 27/12, 19h17.
+- **Feito em 27/12, não visto no tablet daqui.** Se relatar algo, comece por:
+  - Escrita piscando com zoom alto (v2.63.1, causa provável, não provada): no relatório, `memoria.paginaNativa.escrita` traz `bloco média/pior ms` e `falta N`; `InkLayer.kt` → `ovDiv`, `CAP`, `work`.
+  - Travou: `long` e `tar` em `eventos`. Backup, PDF, Exportar e miniatura rodam no worker (`js/pack.js`, `js/pack-worker.js`; se `Pack.ok()` for falso, voltou ao caminho antigo); PDF ou miniatura errados → `Draw`. Dicionário → `Spell.load`/`slice`; leitura para a busca → `OCR.livePage`/`keepLite`.
+  - Cantos das barras e janelas (v2.63.0): bloco v2.63.0 no fim do `css/app.css` (`--br`, `--bs`, `--rj`). Notificação do cronômetro só fora do app (v2.62.1): `StudyTimer.sysSync`.
+  - Ainda na linha da tela, dito a ele: abrir nota grande lê todas as páginas de uma vez (`Store.getNote`). Nada combinado.
 - **Rolagem com o 1.0.54:** os relatórios de 26/12 14h16 e 15h19 (outros assuntos) não têm quadro lento, mas o das 15h19, com zoom e volta, ainda tem `gfx` 494–745 MB. Se ele relatar de novo: comparar com o de 13h43; depois `OV_WHOLE`/`IDLE_MS`, `NatInk.sprites` e a ponte (`docs/ponte.md`).
 - **Notas das matérias para a folha Extra** (4480 × 6300): quem muda é ele, em Folha e modelo ou em Mais da pasta; Contabilidade já foi.
 - **Feito em 25 e 26/12, não visto no tablet daqui** (sem reclamação dele = resolvido). Se relatar algo, comece por:
@@ -13,9 +16,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
   - v2.61 juntar folhas: quebra ou espaço ruim → `Reflow.run` (`brk`, `gap`, `force`). v2.59 tamanho da folha/zoom ao abrir → `Sheet`, `Editor.homeZ`.
   - v2.60 formas ao segurar: curva ou canto errado → `straightPart`, `fitSmooth` (`tight`/`loose`), `S.curveFluid`; tamanho → `Editor.heldScale`.
   - v2.57–2.58 tabela: `Tables.repaint` (cor), `Editor.tableWord` (sugestão), `cellLines`/`cellNewLine` (escritas), `UI.namedBar` (barra); degradê → `Fades.picker`.
-  - v2.54–2.56: `Groups` (cores/títulos), `Mesa.drag`, `Today.barUpd`; `js/imgpage.js` (`MAXPX`, `cuts`), `Inbox.kt` (compartilhar); `mirrorEl`.
-  - v2.50–2.53 estudo: `js/revday.js` (`W`, `MIN`, `LMAX`), `Reread.title`/`gather`, `StudyTimer.review`, `Today.convs`/`acts`.
-  - v2.48–2.49 sugestões: painel "última conta: N ms" e `docs/nativo.md`; apagadinha → `SURE`, `Spell.chance`.
+  - v2.48–2.56: `Groups` (cores/títulos), `Mesa.drag`, `Today.barUpd`, `js/imgpage.js`, `Inbox.kt`; estudo em `js/revday.js`, `Reread`, `StudyTimer.review`; sugestões em `docs/nativo.md`, `SURE`, `Spell.chance`. Detalhe: `achar.sh -v X.Y.Z`.
 - **3º período:** ele criou as 5 pastas em Direito. Os 5 subgrupos são criados por ELE em ⋮ › Cores e títulos › "Criar 5 subgrupos" (daqui não dá para gravar no tablet); lá mesmo ele tira os 6 grupos do 2º período.
 - **Plano dele:** o ciclo 3 Foco + 1 Recuperação começa sozinho quando acabar o período de férias do app. Ele ficou de ajustar à mão a revisão das semanas de Foco (hoje só no fim de semana) e, se precisar, o fim das férias.
 - **Lembretes:** a limpeza de PDFs e imagens sem uso (v2.41.0) quem executa é ele. Se o app travar depois de parado, olhar `tar` no relatório.

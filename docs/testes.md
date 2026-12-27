@@ -43,3 +43,13 @@
 - **Rápido (só ordem das palavras):** no navegador, `LM.ask` trocado por um que guarda `{c, s}` do `rankCands` e devolve null; depois só o modelo, no node (wasm, `docs/nativo.md`), com cada formato de contexto. ~0,2 s por caso, 4 processos; compare em pares (melhoram × pioram), porque diferença de 1 ponto é ruído.
 - **Ponta a ponta:** tire da página os traços à direita e abaixo da palavra e parte dos dela, ponha `Spell._lastId` no último e chame `Spell.complete(pid, id)`; o resultado está em `Spell.sbar.C` e o texto que o modelo leu em `Spell.sbar.ctx`. Leitor de verdade: `page.route` em `inputtools.google.com`, repassado por `curl` com as respostas guardadas em disco. Versão antiga num `git worktree`, noutra porta.
 - **Cuidados:** deixe só as páginas usadas na nota (30 MB de JSON demoram a abrir); `Spell.checkWords` com todos os traços da página compara as marcas do corretor.
+
+## Medir travamentos e cantos (receitas de 27/12/2026)
+
+- **Nota do tamanho da dele:** 37 páginas × ~1.650 traços de 14 a 30 pontos, com passos de ~1 unidade. Números ao acaso em 40 pontos soltos por traço deixam a conta 10× mais pesada que a real.
+- **O que trava:** `cpu: 4`, `PerformanceObserver` de `longtask` e tempos entre quadros; para saber quem é, `Profiler.start/stop` pelo CDP (`t.c`), somando o tempo por função na pilha. Medir em separado: 1º traço, 2º traço, fechar, abrir. O limite de CPU **não** vale para o worker: compare os engasgos, não o tempo total.
+- **Antes × depois:** `git worktree` da `main` noutra porta (`K.open({ port, root })`), os dois ao mesmo tempo.
+- **Backup sem Android nem Drive:** `Native.on = true`, `TracoNative` com `fileBegin`/`fileChunk`, `Native.ask` respondendo `diskStat`, `bakListA` e `bakWriteA`; no `Drive`, troque `upsert`, `mine`, `ensureDataFolder` e `ensureNoteDir` e chame `_sync(true)`. Confira o conteúdo dos arquivos contra o caminho antigo (`noteFileBlob`, `Drive.configPack`).
+- **Desenho no worker × tela:** `Pack.img(id, i, { scale })` contra `renderPageCanvas`, pixel a pixel, com página de cada tipo (canetas, formas, texto, imagem, tabela, PDF, folha de caderno).
+- **Service worker em `localhost`:** o app não registra; registre `sw.js` à mão antes de testar sem internet (`navigator.serviceWorker.ready` espera para sempre).
+- **Cantos:** para cada elemento pintado, ache o pai arredondado e compare o raio com raio do pai − folga, só onde o canto de dentro cai na curva do de fora. Acenda os botões sem fundo por CSS para medi-los também.
