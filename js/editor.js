@@ -85,7 +85,7 @@ const Editor = {
     if (!(pre && pre.fast)) { applyBarSize(); UI.buildToolbar(); UI.renderOptions(); }
     this._mg = null; if (this._fitAfter) { this._fitAfter = false; this.fitHome(); } else this.clampCam(); /* margens medidas com as barras já montadas */
     this.updateUndoBtns(); Instruments.sync(); Focus.restore(); setTimeout(() => this.placeScroll(), 80);
-    this.requestRender();
+    this.requestRender(); clearTimeout(this._spT); this._spT = setTimeout(() => { if (this.note === note && typeof Spell !== 'undefined' && Spell.active()) Spell.load(); }, 1500); /* v2.65.0: o dicionário fica pronto antes do primeiro traço */
     return true;
   },
   async close() {
@@ -94,7 +94,7 @@ const Editor = {
     this.ocrDebounced.cancel(); this.viewDebounced.cancel(); this.thumbDebounced.cancel && this.thumbDebounced.cancel();
     try { await this.saveView(); await this.saveNow(); } catch (e) { logError(e, 'fechar: salvar'); toast('Não consegui salvar a nota: ' + e.message, 4000); }
     const note = this.note;
-    try { if (note) { const t = await makeThumb(note); if (t) await Store.setThumb(note.id, t); } } catch (e) { logError(e, 'fechar: miniatura'); }
+    if (note) this.thumbAfter(note); /* v2.65.0: a miniatura é feita fora da linha da tela; fechar não espera por ela */
     try { Instruments.hideAll(); } catch (e) { logError(e, 'fechar: instrumentos'); }
     if (this.crop) this.cancelCrop();
     this.note = null; this.sel = null; this.selTf = null; this.action = null; this.gesture = null; this.stopInertia();
@@ -116,7 +116,7 @@ const Editor = {
     const w = this.world; this.world = null; this.wFrames = null; this.wLevels = new Map(); this._frDivs = new Map(); this._frSig = null;
     this.tiles = new Map(); this.pcache = new Map(); this._curLvl = null; this._fbLvl = null; this._ovLvl = null; this._ovNext = null; this.imgEpoch = (this.imgEpoch || 0) + 1;
     this.note = null;
-    setTimeout(() => { makeThumb(note).then((t) => t && Store.setThumb(note.id, t)).catch(() => {}); OCR.scheduleNote(note); }, 2500);
+    setTimeout(() => { Pack.thumb(note).then((t) => t && Store.setThumb(note.id, t)).catch(() => {}); OCR.scheduleNote(note); }, 2500);
     return w;
   },
   /* chama fn quando os blocos da tela ficarem prontos (ou depois de ms, o que vier antes) */
@@ -151,7 +151,8 @@ const Editor = {
     const keys = Object.keys(views); if (keys.length > 400) keys.sort((a, b) => views[a].at - views[b].at).slice(0, keys.length - 400).forEach((k) => delete views[k]);
     await DB.put('meta', views, 'views');
   },
-  async updateThumb() { if (!this.note) return; const t = await makeThumb(this.note); if (t) await Store.setThumb(this.note.id, t); },
+  async updateThumb() { const n = this.note; if (!n) return; const t = await Pack.thumb(n); if (t) await Store.setThumb(n.id, t); },
+  async thumbAfter(note) { try { const a = (Store.heads[note.id] || {}).thumb, t = await Pack.thumb(note); if (!t || t === a) return; await Store.setThumb(note.id, t); if (!this.note) for (const m of document.querySelectorAll('#library img')) if (a && m.src === a) m.src = t; } catch (e) { logError(e, 'fechar: miniatura'); } },
 
   /* ---------- Layout e câmera ---------- */
   computeLayout() {

@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.65.0
+
+- **PDF sem travar a tela:** o PDF automático do Drive e o "Exportar" (PDF e imagens) são desenhados fora da linha da tela. Dá para continuar lendo e escrevendo enquanto ele é feito, e o resultado é o mesmo.
+- **Primeiro traço sem engasgo:** o dicionário do corretor fica pronto aos poucos assim que a nota abre. Antes ele era montado de uma vez no primeiro traço.
+- **Fechar e voltar para as pastas mais leve:** a miniatura da nota e a leitura da escrita para a busca não seguram mais a tela.
+
 ## Novidades da v2.64.0 (com app novo)
 
 - **Cópia no tablet e envio ao Drive sem travar a tela:** ler, compactar e preparar os arquivos passou para outra linha de trabalho do aparelho, separada da que desenha a tela. A cópia pode rodar com você rolando e dando zoom. Os arquivos continuam iguais.

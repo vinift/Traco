@@ -128,15 +128,15 @@ function loadPdfLib() {
   return (_pdfLibP = _pdfLibP || new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('vendor/pdf-lib.min.js', document.baseURI).href; s.onload = () => (window.PDFLib ? res(window.PDFLib) : rej(new Error('pdf-lib'))); s.onerror = () => { _pdfLibP = null; rej(new Error('não consegui carregar o gerador de PDF')); }; document.head.append(s); }));
 }
 const canvasBytes = (cv, type, q) => new Promise((r) => cv.toBlob(async (b) => r(new Uint8Array(await b.arrayBuffer())), type, q));
-async function exportNotePdf(note, onProgress, { shouldStop, dpi = PDF_DPI, jpegQ = 0.93, png = false, maxPx = 6000 } = {}) {
+async function exportNotePdf(note, onProgress, { shouldStop, dpi = PDF_DPI, jpegQ = 0.93, png = false, maxPx = 6000, load } = {}) { /* v2.65.0: load(página, true|false) = traz e solta os traços de uma página por vez (no worker) */
   let L = null; if (note.mode !== 'infinite') try { L = await loadPdfLib(); } catch (e) { console.warn(e); }
-  if (!L) return exportNotePdfRaster(note, onProgress, { dpi, jpegQ, maxPx });
+  if (!L) { if (load) for (const p of note.pages) await load(p, true); return exportNotePdfRaster(note, onProgress, { dpi, jpegQ, maxPx }); }
   const out = await L.PDFDocument.create(); out.setTitle(note.title || 'Nota'); out.setCreator('Traço Notas');
   const srcs = new Map(), k = dpi / 96; // pixels por unidade da página (a página é medida a 96 dpi)
   for (let i = 0; i < note.pages.length; i++) {
     onProgress && onProgress(i + 1, note.pages.length);
     if (shouldStop && shouldStop()) throw Object.assign(new Error('PDF adiado'), { deferred: true }); // você voltou a escrever: para e tenta depois
-    const page = note.pages[i], wPt = page.w * 0.75, hPt = page.h * 0.75, sc = Math.min(k, maxPx / Math.max(page.w, page.h)); /* v0.29: qualidade escolhida na exportação (dpi, jpeg/png, limite) */
+    const page = note.pages[i]; if (load) await load(page, true); const wPt = page.w * 0.75, hPt = page.h * 0.75, sc = Math.min(k, maxPx / Math.max(page.w, page.h)); /* v0.29: qualidade escolhida na exportação (dpi, jpeg/png, limite) */
     /* v0.57: área grande (alta resolução) é desenhada em FAIXAS de até BAND pixels — uma tela de 600 dpi inteira passaria de 200 MB e
        derrubava o tablet. Cada faixa é gravada e liberada antes da próxima; sobrepõe ~1 unidade para não aparecer emenda. */
     const BAND = 20e6, bands = async (pg, area, annotOnly, type, q, place) => {
@@ -190,7 +190,7 @@ async function exportNotePdf(note, onProgress, { shouldStop, dpi = PDF_DPI, jpeg
       const pg = out.addPage([wPt, hPt]);
       await bands(pg, { x: 0, y: 0, w: page.w, h: page.h }, false, png ? 'image/png' : 'image/jpeg', jpegQ, (a) => ({ x: a.x * 0.75, y: (page.h - a.y - a.h) * 0.75, width: a.w * 0.75, height: a.h * 0.75 }));
     }
-    await new Promise((r) => setTimeout(r, 30)); // deixa a tela respirar
+    if (load) await load(page, false); else await new Promise((r) => setTimeout(r, 30)); // deixa a tela respirar
   }
   srcs.clear();
   return new Blob([await out.save()], { type: 'application/pdf' });

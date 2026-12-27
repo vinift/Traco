@@ -21,15 +21,20 @@ const Spell = {
   active() { return (this.spellOn() || this.compOn()) && (navigator.onLine || OCR.local.st === 1); }, /* v2.21: com a leitura no aparelho funciona sem internet */ /* v2.15.1: não depende mais da leitura automática da busca */
   load() {
     if (typeof LM !== 'undefined') LM.tick(); if (this.words) return Promise.resolve();
-    if (!this._p) this._p = Promise.all(['vendor/palavras-ptbr.txt', 'vendor/palavras-en.txt'].map((u) => fetch(u).then((r) => (r.ok ? r.text() : '')).catch(() => ''))).then(([pt, en]) => {
-      const W = pt.split('\n'), R = new Map(); let nf = -1, k = 0; const out = [];
-      for (const w of W) { if (!w) continue; if (w === '#') { nf = k; continue; } out.push(w); R.set(w, k++); }
-      this.words = out; this.rank = R; this.nf = nf < 0 ? out.length : nf; this.en = new Set(en.split('\n').filter(Boolean));
-      if (!out.length) { this.words = null; this._p = null; }
-      else setTimeout(() => { try { this.buckets(); this.firsts(); this.accentOf('x'); this.phIdx(); [...'abcdefghijlmnopqrstuvxz'].forEach((c, i) => setTimeout(() => this.tpl(c), 200 + i * 40)); } catch (_) {} }, 3000); /* v2.16.2: prepara as listas fora da hora de escrever (a 1ª ondinha travava montando) */
+    /* v2.65.0: tudo em pedaços de ~5 ms, e as listas de busca prontas antes de alguém usar. Antes o dicionário era montado de uma vez no 1º traço e as listas
+       3 s depois: no Pad, engasgos de 160 a 260 ms (relatório de 27/12); aqui com CPU 4×, 1,5 s */
+    if (!this._p) this._p = Promise.all(['vendor/palavras-ptbr.txt', 'vendor/palavras-en.txt'].map((u) => fetch(u).then((r) => (r.ok ? r.text() : '')).catch(() => ''))).then(async ([pt, en]) => {
+      const R = new Map(), out = [], EN = new Set(), lines = (s, fn) => { let p = 0; return this.slice(() => { if (p >= s.length) return false; let q = s.indexOf('\n', p); if (q < 0) q = s.length; if (q > p) fn(s.slice(p, q)); p = q + 1; return true; }); }; let nf = -1;
+      await lines(pt, (w) => { if (w === '#') nf = out.length; else { R.set(w, out.length); out.push(w); } }); await lines(en, (w) => EN.add(w)); if (!out.length) { this._p = null; return; } if (nf < 0) nf = out.length;
+      const each = (n, fn) => { let i = 0; return this.slice(() => i < n && (fn(i++), true)); }, A = this.ACC, L = [], P = new Map(), f0 = new Array(nf), f1 = new Array(nf), ms = new Int32Array(nf), AC = new Map();
+      await each(nf, (i) => { const w = out[i], n = w.length; (L[n] || (L[n] = [])).push(i); if (n >= 4) { const k = w.slice(0, 3); let a = P.get(k); if (!a) P.set(k, (a = [])); a.push(i); } f0[i] = A[w[0]] || w[0]; f1[i] = A[w[1]] || w[1]; ms[i] = this.mask(w); if (i < 60000) { const s = this.strip(w); if (s !== w && !AC.has(s)) AC.set(s, w); } });
+      Object.assign(this, { rank: R, nf, en: EN, byLen: L, byPre: P, _bkN: out.length, _f0: f0, _f1: f1, _ms: ms, _acc: AC, words: out }); /* mesmos campos de buckets(), firsts() e accentOf() */
+      setTimeout(() => { try { this.phIdx(); [...'abcdefghijlmnopqrstuvxz'].forEach((c, i) => setTimeout(() => this.tpl(c), 200 + i * 40)); } catch (_) {} }, 1500);
     });
     this.loadHand(); this.loadLM(); this.loadForms(); this.autoHand(); return this._p;
   },
+  /* repete fn() até ela devolver falso, soltando a tela a cada ~5 ms */
+  slice(fn) { return new Promise((res, rej) => { const step = () => { try { const t0 = performance.now(); do { for (let k = 0; k < 64; k++) if (!fn()) return res(); } while (performance.now() - t0 < 5); setTimeout(step, 0); } catch (e) { rej(e); } }; step(); }); },
   loadHand() { if (!this._hp) this._hp = DB.get('meta', 'myHand').then((h) => { this.hand = h && h.g ? h : { v: 1, g: {}, gap: 0.22 }; }).catch(() => { this.hand = { v: 1, g: {}, gap: 0.22 }; }); return this._hp; },
   saveHand: debounce(function () { if (Spell.hand) DB.put('meta', Spell.hand, 'myHand').catch(() => {}); }, 2000),
   norm(w) { return String(w || '').toLowerCase().normalize('NFC'); },
@@ -486,7 +491,9 @@ const Spell = {
     this._lq = keep; if (keep.length) this._lqT = setTimeout(() => this.learnFlush(), 5000);
   },
   pruneNote(note) {
-    const H = this.hand; if (!H || !note || note.pages.some((p) => !Array.isArray(p.elements))) return; const ids = new Set(); /* página sem os traços carregados: não dá para conferir */ for (const p of note.pages) for (const e of p.elements || []) ids.add(e.id); if (!ids.size) return; let n = 0; const ok = (x) => x.nid !== note.id || x.src.split(',').every((i) => ids.has(i));
+    const H = this.hand; if (!H || !note || note.pages.some((p) => !Array.isArray(p.elements))) return; /* página sem os traços carregados: não dá para conferir */ if (!note.pages.some((p) => p.elements.length)) return;
+    const miss = new Set(); for (const M of [H.p, H.r, H.g]) for (const A of Object.values(M || {})) for (const x of A) if (x.nid === note.id) for (const i of x.src.split(',')) miss.add(i); if (!miss.size) return; for (const p of note.pages) for (const e of p.elements) if (miss.size && miss.has(e.id)) miss.delete(e.id); /* v2.65.0: procura só os traços das amostras (antes juntava os 60 mil da nota) */
+    let n = 0; const ok = (x) => x.nid !== note.id || !x.src.split(',').some((i) => miss.has(i));
     for (const M of [H.p, H.r, H.g]) for (const k of Object.keys(M || {})) { const A = M[k], B = A.filter(ok); if (B.length === A.length) continue; n += A.length - B.length; M[k] = B; if (M === H.g) this.fill(k); else if (!B.length) delete M[k]; }
     if (n) { this.saveHand(); this.note({ t: `minha letra: ${n} amostra(s) de traços apagados removida(s)`, bad: [], n: 0 }); }
   },

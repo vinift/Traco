@@ -151,7 +151,7 @@ const OCR = {
   },
   /* ---- Índice para a busca: lê as páginas em segundo plano ---- */
   queue: [], busy: false,
-  pageSig(p) { const s = p.elements.filter((e) => e.type === 'stroke' && e.tool === 'pen'); return s.length + ':' + s.map((e) => e.id).join(',').length + ':' + (s.length ? s[s.length - 1].id : ''); },
+  pageSig(p) { let n = 0, L = 0, z = ''; for (const e of p.elements) if (e.type === 'stroke' && e.tool === 'pen') { n++; z = e.id; L += String(z).length; } return n + ':' + (n ? L + n - 1 : 0) + ':' + z; }, /* quantos, tamanho dos ids juntos com vírgula e o último */
   scheduleNote(note) {
     if (!this.enabled() || !navigator.onLine || !note) return;
     for (const p of note.pages) {
@@ -162,19 +162,30 @@ const OCR = {
     this.run();
   },
   async live(noteId) { return Editor.note && Editor.note.id === noteId ? Editor.note : Store.getNote(noteId); }, // sempre a cópia mais nova
+  /* v2.65.0: nota fechada → lê do banco só o cabeçalho e a página pedida (antes a nota inteira, duas vezes por página lida) */
+  async livePage(q) {
+    const open = Editor.note && Editor.note.id === q.noteId ? Editor.note : null, m = open || (DB.mem ? null : await DB.get('notes', q.noteId)); if (!m || (!open && !m.split)) { const n = await this.live(q.noteId); return n && { note: n, page: n.pages.find((p) => p.id === q.pageId) }; }
+    const p = m.pages.find((x) => x.id === q.pageId); if (!p || open) return { note: m, page: p }; const E = (await DB.get('pages', q.noteId + '/' + q.pageId)) || []; for (const e of E) toPts32(e); return { note: m, page: { ...p, elements: E }, lite: 1 };
+  },
+  /* grava só a leitura da página no cabeçalho da nota fechada, numa transação (o que outro gravou nesse meio-tempo fica) */
+  async keepLite(id, pid, ocr) {
+    let at = -1; await DB._run(['notes'], 'readwrite', (t) => { const s = t.objectStore('notes'), r = s.get(id); r.onsuccess = () => { const m = r.result; if (!m) return; at = m.pages.findIndex((p) => p.id === pid); if (at < 0) return; m.pages[at].ocr = ocr; s.put(m); }; }); const h = Store.heads[id]; if (at < 0 || !h) return;
+    const al = (ocr.lines || []).some((L) => L.a) ? '\n' + ocr.lines.map((L) => (L.a || []).join(' ')).join(' ') : '', T = (h.texts || []).filter((x) => !(x[0] === at && x[1] === '')); if (ocr.text) T.push([at, '', (ocr.text + al).slice(0, 1500)]); h.texts = T.sort((a, b) => a[0] - b[0]).slice(0, 300);
+    await Store.saveHeads(); const n = Date.now(); Store.dirty.notes[id] = n; Store.dirty.lib = n; await Store.saveDirty(); Drive.schedule(); /* a leitura não muda o PDF: não manda refazer */
+  },
   async run() {
     if (this.busy) return; this.busy = true; this.lastError = null;
     try {
       while (this.queue.length) {
         const q = this.queue.shift();
         if (Editor.note && Editor.note.id === q.noteId && Editor.action) { this.queue.push(q); await sleep(1500); continue; }
-        let note = await this.live(q.noteId), page = note && note.pages.find((p) => p.id === q.pageId); if (!page) continue;
+        let v = await this.livePage(q), note = v && v.note, page = v && v.page; if (!page) continue;
         const sig = this.pageSig(page); if (page.ocr && page.ocr.sig === sig && page.ocr.v === this.OCR_V) continue;
         let r; await this.addPdfVocab(note);
         try { r = await this.recognizeLines(page.elements); } catch (e) { console.warn('OCR', e); this.lastError = e.message; this.queue = []; break; }
-        note = await this.live(q.noteId); page = note && note.pages.find((p) => p.id === q.pageId); if (!page || this.pageSig(page) !== sig) continue;
+        v = await this.livePage(q); note = v && v.note; page = v && v.page; if (!page || this.pageSig(page) !== sig) continue;
         page.ocr = { sig, text: r.text, lines: r.lines, v: this.OCR_V, at: Date.now() };
-        if (Editor.note === note) Editor.saveDebounced(); else if (Store.heads[note.id]) await Store.putNote(note); /* v0.30: nota que foi para a Lixeira não volta */
+        if (Editor.note === note) Editor.saveDebounced(); else if (v.lite) { if (Store.heads[note.id]) await this.keepLite(note.id, q.pageId, page.ocr); } else if (Store.heads[note.id]) await Store.putNote(note); /* v0.30: nota que foi para a Lixeira não volta */
         await sleep(400);
       }
     } finally { this.busy = false; }

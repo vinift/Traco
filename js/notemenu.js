@@ -70,14 +70,14 @@ const ExportPanel = {
     const H = Progress.open(fmt === 'pdf' ? 'Gerando PDF' : 'Gerando imagens', { unit: 'páginas', phase: base }); /* v2.7.0 */
     try {
       if (fmt === 'pdf') {
-        const blob = await exportNotePdf(sub, (i, t) => H.set({ done: i, total: t }), Q.opts);
+        const say = (i, t) => H.set({ done: i, total: t }), pk = typeof Pack !== 'undefined' ? await Pack.pdf(note.id, { idx: idx.length === n ? null : idx, opts: Q.opts }, say) : null, blob = (pk && pk.blob) || await exportNotePdf(sub, say, Q.opts); /* v2.65.0: no worker, a tela segue livre */
         const name = base + '.pdf'; await RecentPdfs.add(blob, name, note.id); H.ok(`${name} · ${fmtSize(blob.size)}`);
         if (toDrive) { const HD = Progress.open('Enviando o PDF para o Drive', { phase: name }); HD.set({ info: { Tamanho: fmtSize(blob.size) } }); Drive.uploadExportPdf(note, blob).then(() => HD.ok('PDF no Drive atualizado')).catch((e) => HD.fail('Drive: ' + (e.needAuth ? 'conecte o Drive' : e.message))); }
         if (act === 'share') return sharePdfReady(blob, name, note.title);
         downloadBlob(blob, name); toast('PDF salvo em Downloads (também fica em "Gerados recentemente")', 2600);
       } else {
         const files = [];
-        for (const [k, i] of idx.entries()) { H.set({ done: k, total: idx.length, cur: 'Página ' + (i + 1) }); const cv = await renderPageCanvas(note, note.pages[i], 2); const b = await new Promise((r) => cv.toBlob(r, 'image/png')); cv.width = cv.height = 0; files.push(new File([b], base + ' - página ' + (i + 1) + '.png', { type: 'image/png' })); }
+        for (const [k, i] of idx.entries()) { H.set({ done: k, total: idx.length, cur: 'Página ' + (i + 1) }); let b = typeof Pack !== 'undefined' ? await Pack.img(note.id, i, { scale: 2 }) : null; if (!b) { const cv = await renderPageCanvas(note, note.pages[i], 2); b = await new Promise((r) => cv.toBlob(r, 'image/png')); cv.width = cv.height = 0; } files.push(new File([b], base + ' - página ' + (i + 1) + '.png', { type: 'image/png' })); }
         H.ok(files.length + ' imagem(ns) prontas'); if (act === 'share') return shareFilesReady(files, note.title);
         for (const f of files) downloadBlob(f, f.name); toast(files.length + ' imagem(ns) salvas em Downloads', 2200);
       }

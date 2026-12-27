@@ -1,5 +1,5 @@
 /* Service worker: deixa o app funcionando offline */
-const VERSION = 'traco-v2.64.0';
+const VERSION = 'traco-v2.65.0';
 /* backup em segundo plano: o mesmo código do app, rodando sem tela */
 self.window = self;
 self.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, createElement: () => ({ getContext: () => ({}) }), visibilityState: 'hidden' };
@@ -44,6 +44,7 @@ self.addEventListener('fetch', (e) => {
   }
   if (e.request.method === 'GET' && /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) { // fontes: guarda para usar offline
     e.respondWith(caches.open('traco-fonts').then((c) => c.match(e.request).then((hit) => {
+      if (hit && hit.type === 'opaque' && e.request.mode === 'cors') hit = null; /* v2.65.0: guardada pelo <link> (sem leitura); o worker precisa do texto */
       const net = fetch(e.request).then((r) => { if (r.ok || r.type === 'opaque') c.put(e.request, r.clone()); return r; }).catch(() => hit);
       return hit || net;
     })));

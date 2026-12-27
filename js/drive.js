@@ -450,8 +450,11 @@ const Drive = {
         if (this.cfg.pdf === false) { delete d.pdfs[id]; continue; }
         if (noPdf) { pdfWait = !sw; continue; } // segundo plano: PDF fica para quando o app estiver aberto
         if (!manual && !this.pdfAllowed()) { pdfWait = true; continue; } // com nota aberta e em uso: PDF fica para depois (pesa muito)
+        const dpi = this.pdfDpi(id), t0 = d.pdfs[id], h0 = Store.heads[id];
+        if (dpi && h0 && typeof Pack !== 'undefined' && Pack.ok()) { /* v2.65.0: desenhado no worker, uma página na memória por vez */
+          at('PDF “' + h0.title + '”'); this.heavyStart({ kind: 'pdf', id, title: h0.title, pages: h0.pages, dpi }); const r = await Pack.pdf(id, { opts: { dpi } }, subP); this.heavyEnd();
+          if (r) { if (r.changed) { pdfWait = true; continue; } if (r.blob) await this.upsert('p:' + id, { name: safeName(r.title) + '.pdf', mime: 'application/pdf', data: r.blob, parent: await this.ensureNoteDir({ id, title: r.title, folderId: r.folderId }), props: { traco: 'pdf', noteId: id } }); await ok('pdfs', id, t0); done(); continue; } }
         const note = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id ? Editor.note : await Store.getNote(id);
-        const dpi = this.pdfDpi(id), t0 = d.pdfs[id];
         if (note && dpi) { at('PDF “' + note.title + '”'); let pdf;
           this.heavyStart({ kind: 'pdf', id, title: note.title, pages: note.pages.length, dpi });
           try { pdf = await exportNotePdf(note, subP, { dpi, shouldStop: () => !manual && !this.pdfAllowed() && this.userBusy() }); }
