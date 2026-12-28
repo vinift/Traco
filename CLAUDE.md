@@ -22,7 +22,7 @@ Estado do trabalho agora (carregado junto): @docs/agora.md
 - **Responda sempre em português (pt-BR).** Ele é destro, estuda (informática, redes, concurso de Agente da PF) e usa o app todo dia.
 - **Vários pedidos seguidos:** faça todos e publique UMA vez no final; ajuste pequeno espera os outros do mesmo assunto.
 - **Testes:** NÃO peça a ele para confirmar nem liste "falta testar". Sem problema relatado = resolvido.
-- **Sugestões e decisões de produto** com mais de um caminho: caixas de opções (AskUserQuestion, uma "(Recomendado)", `multiSelect` quando couber). No fim, sugestões curtas (ele recusa a maioria).
+- **Sugestões e decisões de produto** com mais de um caminho: caixas de opções (AskUserQuestion, uma "(Recomendado)", `multiSelect` quando couber). No fim, sugestões curtas (ele recusa a maioria). Às vezes ele gosta de um acréscimo seu no que pediu: pode fazer, dizendo no relatório o que foi ideia sua.
 - **Versões:** cada rodada = uma versão (patch para ajuste, minor para recurso), no `LEIA-ME.md` (para ele) e no `HISTORICO.md` (para quem desenvolve).
 - **Relatório final:** o que mudou (linguagem de usuário), como foi testado (com números), limitações honestas e onde ajustar. Se gerou APK (mexeu em `android/**`), diga o número (`gh api repos/vinift/Traco/releases?per_page=1 --jq '.[0].tag_name'`).
 - Quando algo "ficou pior", ele prefere **voltar ao anterior com um ajuste** a uma regra nova.
@@ -61,6 +61,8 @@ Os `docs/` citam seções do CLAUDE.md antigo: 2b = `relatorios.md`, 2c/2d = `po
 
 ## 6. Regras de código que já quebraram coisas
 
+- **Antes de criar, procure:** `achar.sh termo` para ver se já existe uma peça que faça aquilo (ou quase) e use ou estenda essa.
+- **Defeito se corrige na origem:** veja todos os lugares que usam a função (`grep`) antes de mexer e conserte uma vez, no código comum, não só onde ele relatou.
 - Scripts clássicos com globais: `const Editor`, `UI` etc. **não** estão em `window` (use `typeof Editor !== 'undefined'`). `Object.assign(Editor, {...})` **não copia getters**: use métodos.
 - Comentários em linhas longas: `/* */`, nunca `//` (já engoliu código). Código denso: substituições exatas e `node --check` (Edit/Write em `.js` já conferem sozinhos; script/sed não).
 - Tarefa demorada → `Progress.open`. Instrução → `hint(chave, msg)` (1ª vez); `toast` só para erro ou consequência invisível.
