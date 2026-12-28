@@ -355,7 +355,7 @@ const Spell = {
     else { /* troca a palavra inteira, com as letras que vieram depois da leitura */
       const B = more.length ? bboxUnion([...S.w.ids.map((id) => page.elements.find((e) => e.id === id)), ...more]) : null, box = B ? { x: S.w.box.x, y: Math.min(S.w.box.y, B.y), w: Math.max(S.w.box.w, B.x + B.w - S.w.box.x), h: Math.max(S.w.box.y + S.w.box.h, B.y + B.h) - Math.min(S.w.box.y, B.y) } : S.w.box;
       const r = this.replace(page, { ids: [...S.w.ids, ...more.map((e) => e.id)], box, xh: S.est.xh, base: more.length ? S.est.base : null, cap: S.est.cap, word: S.r0 }, c.w, S.fit); if (!r) return fail(); x2 = r.x2; ids = r.els.map((e) => e.id); }
-    this.feedback(word, 2); Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10);
+    Editor.inkAt(page, ids); /* v2.69: a palavra do app conta como a última escrita (botão de avançar) */ this.feedback(word, 2); Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10);
     /* como no teclado: depois de escolher, já mostra a próxima palavra (se as suas notas tiverem pares com esta) */
     const ctx = S.ctx == null ? null : c.k === 'next' ? (S.ctx + ' ' + S.r0).trim() : S.ctx, tk = (this._nxT = (this._nxT || 0) + 1), last = this._lastId;
     this.nextWords(ctx, word).then((nw) => { if (tk !== this._nxT || this.sbar || !nw.length || Editor.action || this._lastId !== last) return; this.showStrip({ ...S, C: nw, aft: 1, ctx, r0: word, x2, w: { ...S.w, ids, box: { ...S.w.box, x: Math.max(S.w.box.x, x2 - 2 * S.est.xh) } }, el: null, raf: 0 }); }).catch(() => {}); /* a faixa vai para o fim do que já está escrito */
@@ -420,6 +420,7 @@ const Spell = {
       const mx = after.length ? Math.max(...after.map((e) => { const b = elBBox(e); return b.x + b.w; })) : 0;
       if (after.length && mx + dx <= page.w - 2) for (const e of after) Editor.recReplace(page, e, { ...e, pts: Array.from(e.pts, (v, i) => (i % 3 === 0 ? r2(v + dx) : v)) });
     }
+    if (Editor._lastInk && ids.has(Editor._lastInk.id)) Editor.inkAt(page, sy.els.map((e) => e.id)); /* corretor trocou a última palavra */
     for (const e of els) Editor.recRemove(page, e); for (const e of sy.els) Editor.recAdd(page, e); Editor.tableWord(page, [...sy.els, ...stay].map((e) => e.id), at); Editor.opCommit();
     this.cache.set(sy.els.map((e) => e.id).sort().join(','), [word]); this.drop(page, m); return sy; /* v2.22: a faixa continua a partir do fim (x2) */
   },

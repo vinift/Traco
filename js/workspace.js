@@ -540,16 +540,18 @@ function glassTone() { const e = document.getElementById('editor'); if (!e || !S
 const AdvBtn = {
   el: null,
   make() {
-    const b = el('button', { id: 'btnAdvance', class: 'adv-btn hidden', title: 'Avançar a escrita: toque põe a última letra no lugar marcado · arraste para baixo para o próximo colchete · segure para os ajustes' }), P = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
-    b.innerHTML = `<i class="adv-grip" title="Puxe para mudar o botão de lugar"><i></i><i></i><i></i></i><span class="adv-ic">${P}<path d="M4 4v16"/><path d="M20 12H9"/><path d="M13 7l-5 5 5 5"/></svg>${P}<path d="M7 3v13a3 3 0 0 0 3 3h8"/></svg></span>`;
+    const b = el('button', { id: 'btnAdvance', class: 'adv-btn hidden', title: 'Avançar a escrita: toque põe a última letra no lugar marcado · puxe para baixo: próximo colchete · para a esquerda: novo tópico · para cima: linha de baixo · segure para os ajustes' }), P = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
+    b.innerHTML = `<i class="adv-grip" title="Puxe para mudar o botão de lugar"><i></i><i></i><i></i></i><span class="adv-ic">${P}<path d="M4 4v16"/><path d="M20 12H9"/><path d="M13 7l-5 5 5 5"/></svg>${P}<path d="M7 3v13a3 3 0 0 0 3 3h8"/></svg>${P}<path d="M3 12h4"/><path d="M11 12h10"/></svg>${P}<path d="M4 8h16"/><path d="M4 16h7"/></svg></span><span class="adv-tag" aria-hidden="true"></span>`;
     /* v2.68.0 (pedido de 28/12/2026): os três pontinhos mudam o botão de lugar; o corpo, puxado para baixo, vai ao próximo colchete. Enquanto puxa, o botão
-       acompanha o dedo cada vez mais pesado (borracha) e o desenho vira o colchete; passou de PULL, está armado (voltar para cima desarma); ao soltar, volta como mola */
-    const g = b.querySelector('.adv-grip'), css = (k, v) => b.style.setProperty(k, v); let d = null;
-    const off = () => { clearTimeout(d && d.h); d = null; b.classList.remove('held', 'drag', 'lift', 'armed'); for (const k of ['--dy', '--p']) b.style.removeProperty(k); };
+       acompanha o dedo cada vez mais pesado (borracha) e o desenho vira o colchete; passou de PULL, está armado (voltar desarma); ao soltar, volta como mola.
+       v2.69.0: para a esquerda = novo tópico; para cima = linha de baixo. Vale o lado que andou mais; já escolhido, só troca com folga (1,3×) */
+    const g = b.querySelector('.adv-grip'), tag = b.querySelector('.adv-tag'), css = (k, v) => b.style.setProperty(k, v); let d = null;
+    const off = () => { clearTimeout(d && d.h); d = null; b.classList.remove('held', 'drag', 'lift', 'armed'); for (const k of ['--dx', '--dy', '--p']) b.style.removeProperty(k); };
     b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (d) return; const o = (d = { id: e.pointerId, x: e.clientX, y: e.clientY, l: b.offsetLeft, t: b.offsetTop, mv: false, held: false, grip: g.contains(e.target) }); if (o.grip) b.classList.add('lift'); else o.h = setTimeout(() => { o.held = true; b.classList.add('held'); if (navigator.vibrate) navigator.vibrate(12); }, 420); try { b.setPointerCapture(e.pointerId); } catch (_) {} });
     b.addEventListener('pointermove', (e) => { const o = d; if (!o || o.id !== e.pointerId) return; const dx = e.clientX - o.x, dy = e.clientY - o.y; if (!o.mv && Math.hypot(dx, dy) < (o.grip ? 4 : 10)) return; clearTimeout(o.h); o.held = false; b.classList.remove('held'); o.mv = true; o.dx = dx; b.classList.add('drag');
-      if (o.grip) return this.place(o.l + dx, o.t + dy); const y = Math.max(0, dy), on = y >= this.PULL && y > Math.abs(dx) * 0.8; css('--dy', (this.PULL * 0.9 * (1 - Math.exp(-y / this.PULL))).toFixed(1) + 'px'); css('--p', Math.min(1, y / this.PULL).toFixed(3)); if (on !== !!o.on) { o.on = on; b.classList.toggle('armed', on); if (on && navigator.vibrate) navigator.vibrate(10); } });
-    b.addEventListener('pointerup', (e) => { e.stopPropagation(); if (!d || d.id !== e.pointerId) return; const o = d; off(); if (o.grip) { if (o.mv) { Store.settings.advPos = { x: b.offsetLeft / innerWidth, y: b.offsetTop / innerHeight }; Store.saveSettings(); } } else if (o.on) Editor.nextBracket(); else if (o.mv) { if (Math.abs(o.dx) > 30) hint('advGrip', 'Para mudar o botão de lugar, puxe pelos três pontinhos'); } else if (o.held) setTimeout(() => this.menu(), 30); else Editor.advanceWrite(); });
+      if (o.grip) return this.place(o.l + dx, o.t + dy); const W = { down: dy, up: -dy, left: -dx }, best = Object.keys(W).reduce((p, q) => (W[q] > W[p] ? q : p)); if (!o.dir || W[o.dir] <= 0 || W[best] > 1.3 * W[o.dir]) { o.dir = best; b.dataset.dir = best; tag.textContent = this.DIR[best][0]; tag.classList.toggle('l', b.offsetLeft + b.offsetWidth + 170 > innerWidth); }
+      const v = Math.max(0, W[o.dir]), on = v >= this.PULL, r = (this.PULL * 0.9 * (1 - Math.exp(-v / this.PULL))) * (o.dir === 'down' ? 1 : -1); css('--dy', (o.dir === 'left' ? 0 : r).toFixed(1) + 'px'); css('--dx', (o.dir === 'left' ? r : 0).toFixed(1) + 'px'); css('--p', Math.min(1, v / this.PULL).toFixed(3)); if (on !== !!o.on) { o.on = on; b.classList.toggle('armed', on); if (on && navigator.vibrate) navigator.vibrate(10); } });
+    b.addEventListener('pointerup', (e) => { e.stopPropagation(); if (!d || d.id !== e.pointerId) return; const o = d; off(); if (o.grip) { if (o.mv) { Store.settings.advPos = { x: b.offsetLeft / innerWidth, y: b.offsetTop / innerHeight }; Store.saveSettings(); } } else if (o.on) Editor[this.DIR[o.dir][1]](); else if (o.mv) { if (o.dx > 30) hint('advGrip', 'Para mudar o botão de lugar, puxe pelos três pontinhos'); } else if (o.held) setTimeout(() => this.menu(), 30); else Editor.advanceWrite(); });
     b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('click', (e) => e.stopPropagation());
     $('#editor').append(b); this.el = b;
@@ -557,7 +559,8 @@ const AdvBtn = {
   place(x, y) { const b = this.el; b.style.left = clamp(x, 4, innerWidth - b.offsetWidth - 4) + 'px'; b.style.top = clamp(y, 40, innerHeight - b.offsetHeight - 10) + 'px'; },
   /* v2.67.0 (pedido de 27/12/2026: "o tamanho dele, até o formato, e se adequar ao formato das barras"): S.advLook = { sh, sz (% da largura da barra), al (% de opacidade) }.
      O vidro, o tom e os cantos são os das barras, em qualquer formato; só o Redondo tem o próprio canto */
-  PULL: 46, /* px de dedo para baixo até armar o próximo colchete */
+  PULL: 46, /* px de dedo até armar */
+  DIR: { down: ['Próximo colchete', 'nextBracket'], left: ['Novo tópico', 'nextTopic'], up: ['Linha de baixo', 'nextLine'] },
   LOOK: { sh: 'barra', sz: 100, al: 100 },
   SH: [['barra', 'Das barras'], ['redondo', 'Redondo'], ['alto', 'Alto'], ['largo', 'Largo']],
   look() { return { ...this.LOOK, ...(Store.settings.advLook || {}) }; },
@@ -574,7 +577,7 @@ const AdvBtn = {
       el('div', { class: 'spl-cr' }, el('button', { class: 'cf-go td-p', onclick: () => { for (const k of ['advLook', 'advTo', 'advMinZ', 'advEnd', 'advPos']) delete S[k]; save(); draw(); } }, 'Voltar ao padrão'))); draw(); return box;
   },
   menu() {
-    const b = this.el, r = b.getBoundingClientRect(), pop = openPop(b, el('div', { class: 'spl-menu spl-look adv-menu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Botão de avançar'), el('small', {}, 'arraste para baixo: próximo colchete · pontinhos: muda de lugar'))), this.conf()));
+    const b = this.el, r = b.getBoundingClientRect(), pop = openPop(b, el('div', { class: 'spl-menu spl-look adv-menu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Botão de avançar'), el('small', {}, 'Puxe para baixo: colchete. Esquerda: novo tópico. Cima: linha de baixo'))), this.conf()));
     const w = pop.offsetWidth, h = pop.offsetHeight, x = r.right + 100 + w < innerWidth ? r.right + 100 : Math.max(8, r.left - w - 12); pop.style.left = x + 'px'; pop.style.top = clamp(r.top - 12, 8, Math.max(8, innerHeight - h - 8)) + 'px'; /* do lado, com folga para o botão crescer à vista */
   },
   defPos() { const sr = $('#subrail'), rr = $('#rail'), la = document.querySelector('#rail [data-tool="lasso"]'), r = (sr && sr.childElementCount && getComputedStyle(sr).display !== 'none' ? sr : rr).getBoundingClientRect(); return [r.right + 10, la ? la.getBoundingClientRect().top : innerHeight / 2]; },
@@ -592,10 +595,15 @@ const AdvBtn = {
 };
 Object.assign(Editor, {
   /* a 1ª letra da última palavra escrita: volta pelos traços da caneta (ordem em que foram feitos) enquanto estiverem na mesma linha e colados */
+  /* v2.69: a última escrita passa a ser esta (ids dos traços): o mais à direita, sem contar pingo e acento */
+  inkAt(page, ids) { const S = new Set(ids), A = page.elements.filter((e) => S.has(e.id)).map((e) => ({ e, b: elBBox(e) })); this._inkNew = null; if (!A.length) { this._inkNew = { pg: page.id, ids: S }; return; } const mx = Math.max(...A.map((o) => o.b.h)), B = A.filter((o) => o.b.h > 0.35 * mx).sort((p, q) => q.b.x + q.b.w - p.b.x - p.b.w); this._lastInk = { pg: page.id, id: B[0].e.id }; },
   lastWordLeft() {
+    if (this._inkNew) { const n = this._inkNew, p = this.pageById(n.pg); this._inkNew = null; if (p) { this.inkAt(p, n.ids); this._inkNew = null; } }
     const L = this._lastInk, page = L && this.pageById(L.pg); let strokes, idx;
-    if (page) { strokes = page.elements.filter((e) => e.type === 'stroke' && e.tool === 'pen'); idx = strokes.findIndex((e) => e.id === L.id); }
+    if (page) { strokes = page.elements.filter((e) => e.type === 'stroke' && e.tool === 'pen'); idx = strokes.findIndex((e) => e.id === L.id); if (idx < 0) idx = strokes.length - 1; /* v2.69: apagada ou desfeita → a última que ficou na folha */ }
     if (!page || idx < 0) return null;
+    { const b = elBBox(strokes[idx]), cx = b.x + b.w / 2; let k = idx, h = b.h; if (b.h < 9 && b.w < 9) for (let i = idx - 1; i >= 0 && idx - i < 14; i--) { const c = elBBox(strokes[i]); if (c.h > 1.6 * Math.max(4, h) && cx > c.x - 6 && cx < c.x + c.w + 6 && b.y + b.h > c.y - 1.2 * c.h && b.y < c.y + 1.5 * c.h) { k = i; break; } } idx = k; } /* v2.69: pingo, acento ou ponto por último → a letra dele (a faixa da linha saía da altura do pingo) */
+    if (strokes[idx].id !== L.id && !page.elements.some((e) => e.id === L.id)) this._lastInk = { pg: page.id, id: strokes[idx].id };
     const b0 = elBBox(strokes[idx]); let left = b0.x, top = b0.y, bot = b0.y + b0.h, right = b0.x + b0.w;
     for (let i = idx - 1; i >= 0 && idx - i < 80; i--) { const c = elBBox(strokes[i]); if (!c) continue; const h = Math.max(8, bot - top), ov = Math.min(bot, c.y + c.h) - Math.max(top, c.y); if (ov < -0.15 * h) break;
       const gap = left - (c.x + c.w); if (gap > Math.max(5, 0.32 * h)) break; if (c.x > left + 2 * h) break; left = Math.min(left, c.x); right = Math.max(right, c.x + c.w); top = Math.min(top, c.y); bot = Math.max(bot, c.y + c.h); }
@@ -633,7 +641,7 @@ Object.assign(Editor, {
   /* v2.68.0 (pedido de 28/12/2026: "segurar e arrastar para baixo e soltar, ele joga para a linha de baixo lá no próximo colchete"; ele quis o colchete já desenhado):
      acha o colchete (ou o tópico) da linha em que ele escreveu, continua com o mesmo colchete do toque da caneta (bracketChain) e leva a tela até ele.
      Já existe um ali: só leva. Item de várias linhas: o novo desce o que faltar para ficar 2 quadradinhos abaixo da ÚLTIMA linha. */
-  bracketOf(w) {
+  bracketOf(w, lax) {
     const { page } = w, rg = this.ruledFor(page), s = rg && rg.s > 0 ? rg.s : 0, u = s || 28, cy = (w.top + w.bot) / 2, B = [], Q = [], G = new Map(), near = (y) => Math.abs(y - cy) < 0.6 * u;
     for (const e of page.elements) {
       if (e.qg) { const b = elBBox(e), k = e.qg + '|' + Math.round((b.y + b.h / 2) / (3 * u)); let q = G.get(k); if (!q) { G.set(k, (q = { e, qk: e.qk || '', x: Infinity, x2: -Infinity, y1: Infinity, y2: -Infinity })); Q.push(q); } q.x = Math.min(q.x, b.x); q.x2 = Math.max(q.x2, b.x + b.w); q.y1 = Math.min(q.y1, b.y); q.y2 = Math.max(q.y2, b.y + b.h); continue; }
@@ -651,19 +659,55 @@ Object.assign(Editor, {
       const z = g[g.length - 1], hs = Math.max(...g.map((o) => o.b.h)), P = z && z.e.pts, n = P && P.length / 3, bulge = n > 4 && z.b.h > 0.7 * hs && z.b.w < 0.5 * z.b.h && P[(n >> 1) * 3] > Math.max(P[0], P[n * 3 - 3]) + 0.08 * z.b.h;
       if (g.length > 1 && g.length < L.length && x2 - w.start < 1.3 * u && ((z.b.h < 0.35 * hs && z.b.w < 0.35 * hs && mid(z) > Math.max(...g.map((o) => o.b.y + o.b.h)) - 0.3 * hs) || bulge)) a = { e: g[0].e, x: w.start, x2: z.b.x, y: mid(g[0]), hand: 1 }; }
     if (!a) a = A.filter((q) => cy - q.y >= 0.6 * u && cy - q.y < 8 * u && w.start > q.x - 0.2 * u && w.start < q.x2 + 1.6 * u).sort((p, q) => q.y - p.y)[0] || null; /* 2ª, 3ª linha do mesmo item */
-    if (!a) return null;
+    if (!a) return lax ? { B, Q, ink, a, u, s, cy } : null;
     const next = (q) => (q.br ? B.find((b) => b !== q && Math.abs(b.x - q.x) < 3 && Math.abs(b.top - q.y) < 0.35 * u && b.y > q.y + 4) : B.find((b) => b.x > q.x - 0.3 * u && b.x < q.x2 + 0.3 * u && b.top > q.y - 0.1 * u && b.top < q.y + 1.6 * u)); let n = next(a); for (let g = 0; n && n.y < cy + 0.5 * u && g < 40; g++) { a = n; n = next(a); }
-    return { a, n, u, cy, dy: s ? Math.max(0, Math.round((cy - a.y) / s)) * s : Math.max(0, cy - a.y > 0.6 * u ? cy - a.y : 0) };
+    return { B, Q, ink, a, n, u, s, cy, dy: s ? Math.max(0, Math.round((cy - a.y) / s)) * s : Math.max(0, cy - a.y > 0.6 * u ? cy - a.y : 0) };
+  },
+  /* para onde a tela vai nos gestos do botão: x = o que fica junto da margem; dy = quanto a escrita desce. Tocar depois volta (_advDn) */
+  advGo(w, tag, x, dy, e) {
+    const o = this.layout[this.note.pages.indexOf(w.page)], m = this.barMargins(), c = this.cam, z = c.z, A = Math.max(0, this.W - m.mL - m.mR - 18), cy = (w.top + w.bot) / 2, ys = (o.y + cy - c.y) * z, s = { ...c }; if (ys < 50 || ys > this.H - 50) dy = o.y + cy + dy - (this.H * 0.5) / z - c.y; /* a linha estava fora da vista: a nova vai para o meio */
+    c.x = o.x + x - (m.mL + 18 + 0.04 * A) / z; c.y += dy; this.clampCam(); const T = { x: c.x, y: c.y }; c.x = s.x; c.y = s.y; this._advDn = { id: w.page.id + '|' + this._lastInk.id, x: T.x, y: T.y, y0: c.y, tag, e }; this.camTo(T.x, T.y);
+  },
+  /* o último gesto foi este, sem escrever nem mexer na tela depois? */
+  advSame(w, tag) { const D = this._advDn, c = this.cam; return D && D.tag === tag && D.id === w.page.id + '|' + this._lastInk.id && Math.hypot(c.x - D.x, c.y - D.y) < 9 / c.z && (!D.e || w.page.elements.includes(D.e)) ? D : null; },
+  advWord() { const w = this.lastWordLeft(); if (!w) toast('Escreva algo com a caneta primeiro', 1600); return w && this.layout[this.note.pages.indexOf(w.page)] ? w : null; },
+  /* tabela: a guia de baixo; depois, a célula de baixo */
+  cellDown(w, tag) {
+    const { u, bl } = w.cell, I = Tables.info(u), g = tableGrid(u), Y = Tables.gys(I, g, bl), li = Tables.lineOf(Y, (w.top + w.bot) / 2); if (li < Y.length - 1) return this.advGo(w, tag, w.cell.x1, Y[li + 1] - Y[li]);
+    const d = bl.r2 + 1 < u.rows && I.blocks.get(I.own[bl.r2 + 1][bl.c]); return d ? this.advGo(w, tag, g.xs[d.c], Tables.gys(I, g, d)[0] - Y[li]) : toast('Esta é a última linha da tabela', 1600);
   },
   nextBracket() {
-    const w = this.lastWordLeft(); if (!w) return toast('Escreva algo com a caneta primeiro', 1600); const i = this.note.pages.indexOf(w.page), o = this.layout[i]; if (!o) return; const m = this.barMargins(), c = this.cam, z = c.z, A = Math.max(0, this.W - m.mL - m.mR - 18), id = w.page.id + '|' + this._lastInk.id, D = this._advDn, cy = (w.top + w.bot) / 2, ys = (o.y + cy - c.y) * z;
-    if (D && D.id === id && D.nb && Math.hypot(c.x - D.x, c.y - D.y) < 9 / z && (!D.nb.e || w.page.elements.includes(D.nb.e))) return; /* já está nele, sem escrever: nada a fazer */
-    const go = (x, dy, e) => { const s = { ...c }; if (ys < 50 || ys > this.H - 50) dy = o.y + cy + dy - (this.H * 0.5) / z - c.y; /* a linha estava fora da vista: a nova vai para o meio */ c.x = o.x + x - (m.mL + 18 + 0.04 * A) / z; c.y += dy; this.clampCam(); const T = { x: c.x, y: c.y }; c.x = s.x; c.y = s.y; this._advDn = { id, x: T.x, y: T.y, y0: c.y, nb: { e } }; this.camTo(T.x, T.y); };
-    if (w.cell) { const { u, bl } = w.cell, I = Tables.info(u), g = tableGrid(u), Y = Tables.gys(I, g, bl), li = Tables.lineOf(Y, cy); if (li < Y.length - 1) return go(w.cell.x1, Y[li + 1] - Y[li]); /* tabela: a guia de baixo; depois, a célula de baixo */
-      const d = bl.r2 + 1 < u.rows && I.blocks.get(I.own[bl.r2 + 1][bl.c]); return d ? go(g.xs[d.c], Tables.gys(I, g, d)[0] - Y[li]) : toast('Esta é a última linha da tabela', 1600); }
-    const F = this.bracketOf(w); if (!F) { const L = this.lineDown(w); return go(L.x, L.dy || 0); }
-    let n = F.n; this._brNew = null; if (!n) { if (F.a.y + F.dy + 2.2 * F.u > w.page.h) return toast('Não cabe outro colchete nesta folha', 1600); const b = elBBox(F.a.e); this._brNew = null;  this.bracketChain(null, { page: w.page, l: { x: b.x + b.w / 2, y: b.y + b.h / 2 }, e: F.a.e, k: F.a.k, box: F.a.hand ? F.a : null, dy: F.dy }); const e = this._brNew, k = e && bracketBottom(e); if (!k) return go(w.start, 2 * F.u); n = k; this.requestRender(); }
-    go(n.x, n.y - F.cy, this._brNew);
+    const w = this.advWord(); if (!w || this.advSame(w, 'br')) return; if (w.cell) return this.cellDown(w, 'br');
+    const F = this.bracketOf(w); if (!F) { const L = this.lineDown(w); return this.advGo(w, 'br', L.x, L.dy || 0); }
+    let n = F.n; this._brNew = null; if (!n) { if (F.a.y + F.dy + 2.2 * F.u > w.page.h) return toast('Não cabe outro colchete nesta folha', 1600); const b = elBBox(F.a.e); this.bracketChain(null, { page: w.page, l: { x: b.x + b.w / 2, y: b.y + b.h / 2 }, e: F.a.e, k: F.a.k, box: F.a.hand ? F.a : null, dy: F.dy }); const e = this._brNew, k = e && bracketBottom(e); if (!k) return this.advGo(w, 'br', w.start, 2 * F.u); n = k; this.requestRender(); }
+    this.advGo(w, 'br', n.x, n.y - F.cy, this._brNew);
+  },
+  /* v2.69.0 (pedido de 28/12/2026: "arrastar para a esquerda, e levar a linha de baixo para adicionar um novo atalho seguindo o padrão que estava usando"):
+     o tópico a que a linha pertence (subindo pelos colchetes) diz o tipo, a coluna e quantas linhas pular. t = {kind (null = número à mão: só leva), x, x2, y} */
+  topicOf(w) {
+    const F = this.bracketOf(w, 1), { B, Q, ink, u } = F; let a = F.a, t = null; for (let g = 0; a && a.br && g < 60; g++) {
+      const up = B.find((b) => b !== a && Math.abs(b.x - a.x) < 3 && Math.abs(b.y - a.top) < 0.35 * u && b.y < a.y - 4); if (up) { a = up; continue; }
+      const over = (x, x2, y) => a.x > x - 0.5 * u && a.x < x2 + 0.5 * u && y < a.top + 0.3 * u && a.top - y < 2.2 * u, q = Q.filter((q) => over(q.x, q.x2, q.y)).sort((p, q) => q.y - p.y)[0]; if (q) { a = q; break; }
+      const f = ink.map((o) => ({ e: o.e, x: o.b.x, x2: o.b.x + o.b.w, y: o.b.y + o.b.h / 2, b: o.b })).filter((o) => over(o.x, o.x2, o.y) && o.b.w < 1.3 * u).sort((p, q) => q.y - p.y || p.x - q.x)[0]; a = f ? { ...f, hand: !(f.b.w >= 3 && f.b.h <= Math.max(3 * (f.e.width || 1), 0.3 * f.b.w)) } : { x: a.x, x2: a.x, y: a.top, hand: 1 }; }
+    if (!a) a = Q.filter((q) => q.y < F.cy && q.x < w.start + u).sort((p, q) => q.y - p.y)[0] || null; if (!a) return { F, t: null };
+    if (a.qk === 'roman') for (let g = 0; g < 9; g++) { const l = Q.find((q) => q !== a && q.qk === 'roman' && Math.abs(q.y - a.y) < 0.6 * u && q.x < a.x && a.x - q.x2 < 4 * u); if (!l) break; a = l; }
+    t = { qn: (a.e && a.e.qn) || 0, kind: a.qk || (a.hand ? null : 'hyphen'), x: a.x, x2: a.x2, y: a.y, gap: 2 };
+    /* quantas linhas ele costuma deixar entre a última escrita e um tópico destes: a do meio dos últimos 5 da folha (medido: em Contabilidade 2, em Constitucional 1 ou 2) */
+    const I = ink.map((o) => ({ x: o.b.x, h: o.b.h, y: o.b.y + o.b.h / 2 })).filter((o) => o.h > 0.15 * u), gaps = [];
+    for (const q of [t, ...Q.filter((q) => q.qk === t.kind && Math.abs(q.x - t.x) < 0.8 * u && q.y < t.y - 0.6 * u).sort((p, q) => q.y - p.y)]) { if (gaps.length > 4) break; let y = -Infinity; for (const o of I) if (o.x > q.x - 0.3 * u && o.x < q.x + 16 * u && o.y < q.y - 0.6 * u && o.y > y) y = o.y; const g = Math.round((q.y - y) / u); if (g >= 1 && g <= 3) gaps.push(g); }
+    if (gaps.length) t.gap = gaps.sort((p, q) => p - q)[gaps.length >> 1]; return { F, t };
+  },
+  nextTopic() {
+    const w = this.advWord(); if (!w || this.advSame(w, 'tp')) return; if (w.cell) return this.cellDown(w, 'tp'); const { F, t } = this.topicOf(w), { Q, u, s, cy } = F; if (!t) { const L = this.lineDown(w); return this.advGo(w, 'tp', L.x, L.dy || 2 * u); }
+    const dy = t.gap * u, y = cy + dy, ex = Q.find((q) => q.y > cy + 0.6 * u && q.y < y + 0.8 * u && Math.abs(q.x - t.x) < 0.7 * u); if (ex) return this.advGo(w, 'tp', ex.x, ex.y - cy); /* já há um tópico ali */
+    if (y + 0.6 * u > w.page.h) return toast('Não cabe outro tópico nesta folha', 1600); if (!t.kind) return this.advGo(w, 'tp', t.x, dy); const n0 = new Set(w.page.elements), tpl = w.page.template || this.note.template, cols = tpl && tpl.type !== 'blank' && this.gridLines(tpl, w.page, 0), hw = (t.x2 - t.x) / 2; if (t.qn && this.SEQ[t.kind]) this.setSeqNext(t.kind, t.qn + 1); /* continua a contagem deste tópico, mesmo depois de desfazer */
+    this.quickPlace(t.kind, { page: w.page, l: { x: t.x + (cols && cols.s > 0 ? Math.min(0.1 * u, hw) : hw), y: y - (s ? 0.08 * u : 0) } }); this.requestRender();
+    this.advGo(w, 'tp', t.x, dy, w.page.elements.find((e) => !n0.has(e)));
+  },
+  /* v2.69.0 ("arrastar para cima, que só pula uma linha e adequa a tela para a futura escrita"): continua o mesmo item, uma linha abaixo, sem desenhar nada. De novo sem escrever = mais uma */
+  nextLine() {
+    const w = this.advWord(); if (!w) return; if (w.cell) return this.cellDown(w, 'ln'); const F = this.bracketOf(w, 1), D = this.advSame(w, 'ln'); if (!D) return this.advGo(w, 'ln', F.a ? Math.min(F.a.x, w.start) : w.start, F.u);
+    const c = this.cam, y0 = c.y; c.y += F.u; this.clampCam(); const y = c.y; c.y = y0; this._advDn = { ...D, y }; this.camTo(c.x, y);
   },
   /* leva a câmera até lá; a caneta ou o dedo na tela param no meio */
   camTo(x, y) {

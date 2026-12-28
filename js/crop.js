@@ -277,8 +277,8 @@ Object.assign(Editor, {
      `quickEls(kind, c, n)`, usado tanto para colocar na folha quanto para a prévia da telinha. c = {s (lado do quadrado),
      cx/cy (centro; sem grade: o ponto tocado), left (borda esquerda), rows/cols (tem pauta/grade)}. */
   quickCell(p) {
-    const w = this.toWorld(p.x, p.y), pi = this.pageIndexAt(w.x, w.y, true), page = this.note.pages[pi]; if (!page) return null;
-    const l = this.local(pi, w.x, w.y), tpl = page.template || this.note.template, has = tpl && tpl.type !== 'blank';
+    let page = p.page, l = p.l; /* v2.69: p = {page, l}: ponto da folha */ if (!l) { const w = this.toWorld(p.x, p.y), pi = this.pageIndexAt(w.x, w.y, true); page = this.note.pages[pi]; if (!page) return null; l = this.local(pi, w.x, w.y); }
+    const tpl = page.template || this.note.template, has = tpl && tpl.type !== 'blank';
     const rows = has ? this.gridLines(tpl, page, 1) : null, cols = has ? this.gridLines(tpl, page, 0) : null;
     const c = { page, s: 0, cx: l.x, cy: l.y, left: null, rows: !!(rows && rows.s > 0), cols: !!(cols && cols.s > 0) };
     if (c.rows) { const k = Math.floor((l.y - rows.o) / rows.s); c.cy = rows.o + (k + 0.5) * rows.s; c.s = rows.s; }
@@ -411,8 +411,8 @@ Object.assign(Editor, {
   },
   quickPlace(kind, p) {
     this.qkSync();
-    const c = this.quickCell(p); if (!c) return false; const seq = !!this.SEQ[kind], els = this.quickEls(kind, c, seq ? this.seqNext(kind) : 0);
-    const g = uid(), gr = seq && els.length > 1; for (const e of els) { e.qg = g; e.qk = kind; if (gr) e.grp = g; /* v1.83: número = um grupo só */ this.recAdd(c.page, e); } this.opCommit(); if (seq) this.setSeqNext(kind, this.seqNext(kind) + 1); if ((Store.settings.qkToc || {})[kind] && typeof Outline !== 'undefined') Outline.syncQk(this.note); /* v1.87: atalho ligado ao sumário */
+    const c = this.quickCell(p); if (!c) return false; const seq = !!this.SEQ[kind], qn = seq ? this.seqNext(kind) : 0, els = this.quickEls(kind, c, qn);
+    const g = uid(), gr = seq && els.length > 1; for (const e of els) { e.qg = g; e.qk = kind; if (qn) e.qn = qn; /* v2.69: o número dele (o botão de avançar continua a partir daqui) */ if (gr) e.grp = g; /* v1.83: número = um grupo só */ this.recAdd(c.page, e); } this.opCommit(); if (seq) this.setSeqNext(kind, this.seqNext(kind) + 1); if ((Store.settings.qkToc || {})[kind] && typeof Outline !== 'undefined') Outline.syncQk(this.note); /* v1.87: atalho ligado ao sumário */
     if (this.tool !== 'pen' && typeof UI !== 'undefined' && UI.setTool) UI.setTool('pen'); /* v1.76: depois do atalho, já na caneta para escrever */
     { const sty = this.qkStyle(kind); if (sty.follow) { this.penStyle(sty.d.c, sty.d.w > 0 ? sty.d.w : (sty.a.w > 0 ? sty.a.w : 0)); } } /* v1.41/v1.91: a caneta acompanha — cor e espessura da "escrita depois" (sem espessura própria: a do atalho) */
     return true;

@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.69.0
+
+- **O botão de avançar enxerga as sugestões:** a palavra completada ou corrigida pelo app conta como sua escrita, e a tela vai até o fim dela. Antes, quando a sugestão trocava uma letra ou um acento, o botão perdia a referência.
+- **Puxar para a esquerda, novo tópico:** o app põe o próximo atalho igual ao que você estava usando (hífen, bolinha, seta, letra, número ou romano, já na contagem), na mesma coluna e com o espaço que você costuma deixar naquela folha. A tela vai até ele.
+- **Puxar para cima, linha de baixo:** desce uma linha só, no mesmo item, sem desenhar nada. Puxe de novo para descer mais uma.
+- **Etiqueta no gesto:** ao puxar, o botão mostra o nome do que vai fazer antes de você soltar.
+
 ## Novidades da v2.68.0
 
 - **Próximo colchete pelo botão de avançar:** puxe o botão para baixo e solte. O app desenha o próximo colchete, igual ao do toque da caneta, e leva a tela até ele, pronto para escrever. Num tópico (hífen, bolinha, número ou letra, do atalho ou à mão), nasce o primeiro colchete dele. Se o item tem mais de uma linha, o colchete desce o que falta.
