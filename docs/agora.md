@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.71.0 pronta no branch, falta ele autorizar a publicação** (só web; inclui a v2.70.2, que também não saiu): ideias de cor da tabela → `Tables.inUse`/`hints`/`ideas`; modelos → `Tables.READY`, `spec`; margem da guia no joystick → `S.advCellX`, `cellMove`.
+- **Nada pendente de publicação.** v2.71.0 (só web, com a v2.70.2 junto) publicada em 28/12, não vista no tablet daqui: ideias de cor da tabela → `Tables.inUse`/`hints`/`ideas`; modelos → `Tables.READY`, `spec`; margem da guia no joystick → `S.advCellX`, `cellMove`.
 - v2.70.1 (só web) publicada em 28/12, não vista no tablet daqui: colchete (botão e toque) com a cor e a espessura do atalho → `Editor.brSty`, `topicUp`; sugestão em degradê → `Fades.ofWord`/`step`/`resume`, `Spell.styleOf`.
 - v2.70.0 (só web) publicada em 28/12, não vista no tablet daqui. Se relatar algo: célula errada no joystick → `Editor.cellTo`; lugar da tela → `cellMove` (`sy`, `guidePad`); não reconhece a tabela → `advCell`; gesto → `AdvBtn.make` (`o.cell`, `CELL`); tabela errada, faltando ou borrada no Android → `NatInk.table`, `Tables.drawing`; item errado some ao apagar → `NatInk._n`.
 - v2.69.1 (só web) publicada em 28/12, não vista no tablet daqui: sugestão com metade do tamanho quando c, o, s, u, v… é lida maiúscula → `Spell.est`/`est1` (`c`, `ref`).
@@ -11,7 +11,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
 - v2.67.0, não vista no tablet daqui: toque do botão → `Editor.advanceWrite`, `lineDown` (desce cedo: `room < 4`); aparência → `AdvBtn.dress`/`conf`/`menu`.
 - v2.66.1: sugestão fora da linha ou do tamanho → `Spell.fitL`/`est1`.
 - v2.66.0 (tabelas), também não vista no tablet daqui. Se relatar algo: prontos → `Tables.READY`; cor → `Tables.color`/`setColor` (`g.tb`), `Editor.tableTint`; barra → `UI.tableChips`/`tableDots`; painel → `UI.buildTablePanel` (abas em `_tbTab`); peças → `UI.tablePartsPop`, `Tables.body`/`setHead`; "+" à esquerda → `Editor.tableLeft`, `tableHit`; cresce cedo, tarde ou sem querer → `Editor.cellEnd` (`m`, `med`), trava do desfazer → `_ng`.
-- `main` = **v2.70.1** (28/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 28/12, 11h28.
+- `main` = **v2.71.0** (28/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 28/12, 11h28.
 - **Feito em 27/12, não visto no tablet daqui.** Se relatar algo, comece por:
   - Escrita piscando com zoom alto (v2.63.1, causa provável, não provada): no relatório, `memoria.paginaNativa.escrita` traz `bloco média/pior ms` e `falta N`; `InkLayer.kt` → `ovDiv`, `CAP`, `work`.
   - Travou: `long` e `tar` em `eventos`. Backup, PDF, Exportar e miniatura rodam no worker (`js/pack.js`, `js/pack-worker.js`; se `Pack.ok()` for falso, voltou ao caminho antigo); PDF ou miniatura errados → `Draw`. Dicionário → `Spell.load`/`slice`; leitura para a busca → `OCR.livePage`/`keepLite`.
