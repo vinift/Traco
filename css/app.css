@@ -1254,11 +1254,11 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .adv-ic svg.ic{position:absolute;inset:0;width:100%;height:100%;transition:transform .3s cubic-bezier(.3,1.4,.5,1),opacity .2s}
 .adv-ic svg:first-child{opacity:calc(1 - var(--p,0)*1.3);transform:scale(calc(1 - var(--p,0)*.35))}
 .adv-ic svg:not(:first-child){opacity:0;transform:scale(.65)}
-.adv-btn[data-dir=down] .adv-ic svg:nth-child(2),.adv-btn[data-dir=left] .adv-ic svg:nth-child(3),.adv-btn[data-dir=up] .adv-ic svg:nth-child(4){opacity:calc(var(--p,0)*1.5 - .4);transform:translate(calc((1 - var(--p,0))*var(--fx,0px)),calc((1 - var(--p,0))*var(--fy,0px))) scale(calc(.65 + var(--p,0)*.35))}
-.adv-btn[data-dir=down]{--fy:-9px}.adv-btn[data-dir=up]{--fy:9px}.adv-btn[data-dir=left]{--fx:9px}
+.adv-btn:not(.cell)[data-dir=down] .adv-ic svg:nth-child(2),.adv-btn:not(.cell)[data-dir=left] .adv-ic svg:nth-child(3),.adv-btn:not(.cell)[data-dir=up] .adv-ic svg:nth-child(4),.adv-btn.cell .adv-ic svg:nth-child(5){opacity:calc(var(--p,0)*1.5 - .4);transform:translate(calc((1 - var(--p,0))*var(--fx,0px)),calc((1 - var(--p,0))*var(--fy,0px))) scale(calc(.65 + var(--p,0)*.35)) rotate(var(--rot,0deg))}
+.adv-btn[data-dir=right]{--fx:-9px;--rot:-90deg}.adv-btn[data-dir=down]{--fy:-9px}.adv-btn[data-dir=up]{--fy:9px}.adv-btn[data-dir=left]{--fx:9px}.adv-btn.cell[data-dir=up]{--rot:180deg}.adv-btn.cell[data-dir=left]{--rot:90deg}
 .adv-tag{position:absolute;left:calc(100% + 10px);top:50%;margin-top:-14px;height:28px;padding:0 11px;display:flex;align-items:center;white-space:nowrap;border-radius:10px;background:var(--panel);color:var(--text);font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.16);pointer-events:none;opacity:0;transform:translateX(-6px);transition:opacity .16s,transform .22s cubic-bezier(.3,1.4,.5,1)}
 .adv-tag.l{left:auto;right:calc(100% + 10px);transform:translateX(6px)}
-.adv-btn.armed .adv-tag{opacity:1;transform:none}
+.adv-btn:is(.armed,.nope) .adv-tag{opacity:1;transform:none}.adv-btn.nope .adv-tag{color:var(--muted)}
 .adv-grip{position:absolute;z-index:2;left:0;right:0;top:0;height:calc(var(--ag,11px) + 3px);display:flex;align-items:center;justify-content:center;gap:4px;cursor:grab}
 .adv-grip::before{content:"";position:absolute;inset:-14px -8px 0}
 .adv-grip>i{width:4px;height:4px;border-radius:50%;background:var(--chmuted);transition:transform .2s;pointer-events:none}

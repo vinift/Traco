@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.70.0
+
+- **Joystick de células na tabela:** quando você está escrevendo numa tabela, puxar o botão de avançar leva à célula daquele lado: esquerda, direita, cima ou baixo. Pode puxar várias vezes seguidas para andar pela tabela sem escrever.
+- **Sempre no ponto da guia:** a guia da célula para sempre na mesma altura da tela, com o começo dela pronto para escrever. Se a célula já tem escrita, a tela para depois da última letra. A guia de destino fica acesa.
+- **Na beirada da tabela:** o botão não anda e avisa ("Última coluna"). Tocar no botão volta para a última palavra que você escreveu.
+- Fora da tabela, os gestos continuam iguais: colchete, novo tópico e linha de baixo.
+
 ## Novidades da v2.69.1
 
 - **Sugestão do tamanho certo:** palavras que começam com c, o, s, u, v, x ou z às vezes recebiam uma sugestão com metade do tamanho da sua letra (como em "co" + "mo"). O app lia a primeira letra como maiúscula. Agora ele confere pelo tamanho da sua escrita.

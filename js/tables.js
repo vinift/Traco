@@ -33,6 +33,7 @@ const Tables = {
   LMAX: 4,
   lnOf(o) { return o && o.ln && o.ln.length ? o.ln : [this.guide().pos]; },
   gys(I, g, bl) { const y0 = g.ys[bl.r], h = g.ys[bl.r2 + 1] - y0; return this.lnOf(I.cells[bl.k]).map((f) => y0 + h * f); },
+  guidePad: (w) => Math.min(8, w * 0.1), /* a guia começa e acaba a esta distância das bordas da célula */
   lineOf(ys, cy) { let i = 0; while (i < ys.length - 1 && cy > ys[i] + 0.3 * (ys[i + 1] - ys[i])) i++; return i; }, /* a letra fica em cima da guia dela */
   evenLn(n) { const p = this.guide().pos; return Array.from({ length: n }, (_, i) => (i + p) / n); },
   /* a linha r da tabela muda de altura sem tirar do lugar as guias das células com mais de uma linha (o espaço novo fica embaixo) */
@@ -55,7 +56,7 @@ const Tables = {
     if (RENDER_PRINT) return;
     const G = this.guide();
     if (G.on && G.op > 0) { ctx.save(); ctx.globalAlpha = G.op; ctx.lineWidth = Math.max(0.6, Math.min(1, bw * 0.5)); ctx.lineCap = 'round'; ctx.beginPath();
-      for (const b of I.blocks.values()) { if (!pres(b.k)) continue; const x0 = xs[b.c], x1 = xs[b.c2 + 1], pad = Math.min(8, (x1 - x0) * 0.1); for (const y of this.gys(I, g, b)) { ctx.moveTo(x0 + pad, y); ctx.lineTo(x1 - pad, y); } }
+      for (const b of I.blocks.values()) { if (!pres(b.k)) continue; const x0 = xs[b.c], x1 = xs[b.c2 + 1], pad = this.guidePad(x1 - x0); for (const y of this.gys(I, g, b)) { ctx.moveTo(x0 + pad, y); ctx.lineTo(x1 - pad, y); } }
       ctx.stroke(); ctx.restore(); }
     if (!e.rot) { const s = this.GRIP; ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = bc; ctx.beginPath(); ctx.roundRect(e.x - s - 4, e.y - s - 4, s, s, 2.5); ctx.fill(); ctx.restore(); }
   },
@@ -612,7 +613,7 @@ Object.assign(Editor, {
     const T = this._tg, page = this.note && this.note.pages[T.pi], o = this.layout[T.pi], t = page && page.elements.find((e) => e.id === T.id), G = Tables.guide();
     if (!t || !o || !G.on) { this._tg = null; return; }
     const u = Tables.up(t), I = Tables.info(u), bl = I.blocks.get(T.k); if (!bl || I.gone.has(T.k)) { this._tg = null; return; }
-    const g = tableGrid(u), x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], pad = Math.min(8, (x1 - x0) * 0.1), Y = Tables.gys(I, g, bl), y = Y[Math.min(T.i || 0, Y.length - 1)]; /* v2.58: só a linha em que está escrevendo */
+    const g = tableGrid(u), x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], pad = Tables.guidePad(x1 - x0), Y = Tables.gys(I, g, bl), y = Y[Math.min(T.i || 0, Y.length - 1)]; /* v2.58: só a linha em que está escrevendo */
     let mx = 0, my = 0; const tf = this.selTf; if (tf && this.sel && this.sel.ids.has(T.id)) { if (tf.node || tf.rot != null || tf.sx !== 1 || tf.sy !== 1) return; mx = tf.dx; my = tf.dy; } /* v2.7.1: a guia acesa anda junto com a tabela (antes ficava no lugar antigo até soltar); redimensionando/girando some */
     if (this.tPreview && this.tPreview.map.has(T.id)) return;
     const a = this.toScreen(x0 + pad + o.x + mx, y + o.y + my), b = this.toScreen(x1 - pad + o.x + mx, y + o.y + my), d = this.dpr;

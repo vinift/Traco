@@ -2,7 +2,8 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **Nada pendente de publicação.** v2.69.1 (só web) publicada em 28/12, não vista no tablet daqui: sugestão com metade do tamanho quando c, o, s, u, v… é lida maiúscula → `Spell.est`/`est1` (`c`, `ref`).
+- **v2.70.0 pronta no branch, falta ele autorizar a publicação** (só web): joystick de células. Se relatar algo: célula errada → `Editor.cellTo`; lugar da tela → `cellMove` (`sy`, `guidePad`); não reconhece a tabela → `advCell`; gesto → `AdvBtn.make` (`o.cell`, `CELL`).
+- v2.69.1 (só web) publicada em 28/12, não vista no tablet daqui: sugestão com metade do tamanho quando c, o, s, u, v… é lida maiúscula → `Spell.est`/`est1` (`c`, `ref`).
 - v2.69.0 (só web) publicada em 28/12, não vista no tablet daqui: botão de avançar: esquerda = novo tópico, cima = linha de baixo, sugestão conta como escrita. Se relatar algo: tipo, coluna ou espaço do tópico → `Editor.topicOf` (`gap`), `nextTopic`; linha → `nextLine`; não vai ao fim da palavra → `inkAt`, `lastWordLeft`; direção trocada → `AdvBtn.make` (1,3×), `PULL`, `DIR`.
 - v2.68.0, não vista no tablet daqui: colchete errado → `Editor.bracketOf`; criação → `bracketChain` (`at.e`, `at.dy`); tela → `advGo`, `camTo`; animação engasgando → sombra e `filter` do `.adv-btn`.
 - v2.67.0, não vista no tablet daqui: toque do botão → `Editor.advanceWrite`, `lineDown` (desce cedo: `room < 4`); aparência → `AdvBtn.dress`/`conf`/`menu`.

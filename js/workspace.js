@@ -540,18 +540,19 @@ function glassTone() { const e = document.getElementById('editor'); if (!e || !S
 const AdvBtn = {
   el: null,
   make() {
-    const b = el('button', { id: 'btnAdvance', class: 'adv-btn hidden', title: 'Avançar a escrita: toque põe a última letra no lugar marcado · puxe para baixo: próximo colchete · para a esquerda: novo tópico · para cima: linha de baixo · segure para os ajustes' }), P = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
-    b.innerHTML = `<i class="adv-grip" title="Puxe para mudar o botão de lugar"><i></i><i></i><i></i></i><span class="adv-ic">${P}<path d="M4 4v16"/><path d="M20 12H9"/><path d="M13 7l-5 5 5 5"/></svg>${P}<path d="M7 3v13a3 3 0 0 0 3 3h8"/></svg>${P}<path d="M3 12h4"/><path d="M11 12h10"/></svg>${P}<path d="M4 8h16"/><path d="M4 16h7"/></svg></span><span class="adv-tag" aria-hidden="true"></span>`;
+    const b = el('button', { id: 'btnAdvance', class: 'adv-btn hidden', title: 'Avançar a escrita: toque põe a última letra no lugar marcado · puxe para baixo: próximo colchete · para a esquerda: novo tópico · para cima: linha de baixo · numa tabela: a célula daquele lado · segure para os ajustes' }), P = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
+    b.innerHTML = `<i class="adv-grip" title="Puxe para mudar o botão de lugar"><i></i><i></i><i></i></i><span class="adv-ic">${P}<path d="M4 4v16"/><path d="M20 12H9"/><path d="M13 7l-5 5 5 5"/></svg>${P}<path d="M7 3v13a3 3 0 0 0 3 3h8"/></svg>${P}<path d="M3 12h4"/><path d="M11 12h10"/></svg>${P}<path d="M4 8h16"/><path d="M4 16h7"/></svg>${P}<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 8v8M8.500 12.500l3.500 3.500 3.500-3.500"/></svg></span><span class="adv-tag" aria-hidden="true"></span>`;
     /* v2.68.0 (pedido de 28/12/2026): os três pontinhos mudam o botão de lugar; o corpo, puxado para baixo, vai ao próximo colchete. Enquanto puxa, o botão
        acompanha o dedo cada vez mais pesado (borracha) e o desenho vira o colchete; passou de PULL, está armado (voltar desarma); ao soltar, volta como mola.
-       v2.69.0: para a esquerda = novo tópico; para cima = linha de baixo. Vale o lado que andou mais; já escolhido, só troca com folga (1,3×) */
+       v2.69.0: para a esquerda = novo tópico; para cima = linha de baixo. Vale o lado que andou mais; já escolhido, só troca com folga (1,3×).
+       v2.70.0: com a última escrita numa tabela, os quatro lados vão à célula daquele lado (o.cell); na beirada, não arma e a etiqueta diz por quê */
     const g = b.querySelector('.adv-grip'), tag = b.querySelector('.adv-tag'), css = (k, v) => b.style.setProperty(k, v); let d = null;
-    const off = () => { clearTimeout(d && d.h); d = null; b.classList.remove('held', 'drag', 'lift', 'armed'); for (const k of ['--dx', '--dy', '--p']) b.style.removeProperty(k); };
-    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (d) return; const o = (d = { id: e.pointerId, x: e.clientX, y: e.clientY, l: b.offsetLeft, t: b.offsetTop, mv: false, held: false, grip: g.contains(e.target) }); if (o.grip) b.classList.add('lift'); else o.h = setTimeout(() => { o.held = true; b.classList.add('held'); if (navigator.vibrate) navigator.vibrate(12); }, 420); try { b.setPointerCapture(e.pointerId); } catch (_) {} });
+    const off = () => { clearTimeout(d && d.h); d = null; b.classList.remove('held', 'drag', 'lift', 'armed', 'nope'); for (const k of ['--dx', '--dy', '--p']) b.style.removeProperty(k); };
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (d) return; const o = (d = { id: e.pointerId, x: e.clientX, y: e.clientY, l: b.offsetLeft, t: b.offsetTop, mv: false, held: false, grip: g.contains(e.target) }); if (!o.grip) o.cell = Editor.advCell(); b.classList.toggle('cell', !!o.cell); if (o.grip) b.classList.add('lift'); else o.h = setTimeout(() => { o.held = true; b.classList.add('held'); if (navigator.vibrate) navigator.vibrate(12); }, 420); try { b.setPointerCapture(e.pointerId); } catch (_) {} });
     b.addEventListener('pointermove', (e) => { const o = d; if (!o || o.id !== e.pointerId) return; const dx = e.clientX - o.x, dy = e.clientY - o.y; if (!o.mv && Math.hypot(dx, dy) < (o.grip ? 4 : 10)) return; clearTimeout(o.h); o.held = false; b.classList.remove('held'); o.mv = true; o.dx = dx; b.classList.add('drag');
-      if (o.grip) return this.place(o.l + dx, o.t + dy); const W = { down: dy, up: -dy, left: -dx }, best = Object.keys(W).reduce((p, q) => (W[q] > W[p] ? q : p)); if (!o.dir || W[o.dir] <= 0 || W[best] > 1.3 * W[o.dir]) { o.dir = best; b.dataset.dir = best; tag.textContent = this.DIR[best][0]; tag.classList.toggle('l', b.offsetLeft + b.offsetWidth + 170 > innerWidth); }
-      const v = Math.max(0, W[o.dir]), on = v >= this.PULL, r = (this.PULL * 0.9 * (1 - Math.exp(-v / this.PULL))) * (o.dir === 'down' ? 1 : -1); css('--dy', (o.dir === 'left' ? 0 : r).toFixed(1) + 'px'); css('--dx', (o.dir === 'left' ? r : 0).toFixed(1) + 'px'); css('--p', Math.min(1, v / this.PULL).toFixed(3)); if (on !== !!o.on) { o.on = on; b.classList.toggle('armed', on); if (on && navigator.vibrate) navigator.vibrate(10); } });
-    b.addEventListener('pointerup', (e) => { e.stopPropagation(); if (!d || d.id !== e.pointerId) return; const o = d; off(); if (o.grip) { if (o.mv) { Store.settings.advPos = { x: b.offsetLeft / innerWidth, y: b.offsetTop / innerHeight }; Store.saveSettings(); } } else if (o.on) Editor[this.DIR[o.dir][1]](); else if (o.mv) { if (o.dx > 30) hint('advGrip', 'Para mudar o botão de lugar, puxe pelos três pontinhos'); } else if (o.held) setTimeout(() => this.menu(), 30); else Editor.advanceWrite(); });
+      if (o.grip) return this.place(o.l + dx, o.t + dy); const W = { down: dy, up: -dy, left: -dx, ...(o.cell ? { right: dx } : {}) }, best = Object.keys(W).reduce((p, q) => (W[q] > W[p] ? q : p)); if (!o.dir || W[o.dir] <= 0 || W[best] > 1.3 * W[o.dir]) { o.dir = best; b.dataset.dir = best; o.nope = !!o.cell && !Editor.cellTo(o.cell, best); tag.textContent = o.cell ? this.CELL[best][o.nope ? 1 : 0] : this.DIR[best][0]; tag.classList.toggle('l', b.offsetLeft + b.offsetWidth + 170 > innerWidth); }
+      const v = Math.max(0, W[o.dir]), on = v >= this.PULL && !o.nope, r = this.PULL * (o.nope ? 0.3 : 0.9) * (1 - Math.exp(-v / this.PULL)) * (o.dir === 'down' || o.dir === 'right' ? 1 : -1), hz = o.dir === 'left' || o.dir === 'right'; css('--dy', (hz ? 0 : r).toFixed(1) + 'px'); css('--dx', (hz ? r : 0).toFixed(1) + 'px'); css('--p', Math.min(1, v / this.PULL).toFixed(3)); b.classList.toggle('nope', !!o.nope && v >= this.PULL); if (on !== !!o.on) { o.on = on; b.classList.toggle('armed', on); if (on && navigator.vibrate) navigator.vibrate(10); } });
+    b.addEventListener('pointerup', (e) => { e.stopPropagation(); if (!d || d.id !== e.pointerId) return; const o = d; off(); if (o.grip) { if (o.mv) { Store.settings.advPos = { x: b.offsetLeft / innerWidth, y: b.offsetTop / innerHeight }; Store.saveSettings(); } } else if (o.on) o.cell ? Editor.cellMove(o.dir) : Editor[this.DIR[o.dir][1]](); else if (o.mv) { if (!o.cell && o.dx > 30) hint('advGrip', 'Para mudar o botão de lugar, puxe pelos três pontinhos'); } else if (o.held) setTimeout(() => this.menu(), 30); else Editor.advanceWrite(); });
     b.addEventListener('pointercancel', off); b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('click', (e) => e.stopPropagation());
     $('#editor').append(b); this.el = b;
@@ -561,6 +562,7 @@ const AdvBtn = {
      O vidro, o tom e os cantos são os das barras, em qualquer formato; só o Redondo tem o próprio canto */
   PULL: 46, /* px de dedo até armar */
   DIR: { down: ['Próximo colchete', 'nextBracket'], left: ['Novo tópico', 'nextTopic'], up: ['Linha de baixo', 'nextLine'] },
+  CELL: { left: ['Célula à esquerda', 'Primeira coluna'], right: ['Célula à direita', 'Última coluna'], up: ['Célula de cima', 'Primeira linha'], down: ['Célula de baixo', 'Última linha'] },
   LOOK: { sh: 'barra', sz: 100, al: 100 },
   SH: [['barra', 'Das barras'], ['redondo', 'Redondo'], ['alto', 'Alto'], ['largo', 'Largo']],
   look() { return { ...this.LOOK, ...(Store.settings.advLook || {}) }; },
@@ -577,7 +579,7 @@ const AdvBtn = {
       el('div', { class: 'spl-cr' }, el('button', { class: 'cf-go td-p', onclick: () => { for (const k of ['advLook', 'advTo', 'advMinZ', 'advEnd', 'advPos']) delete S[k]; save(); draw(); } }, 'Voltar ao padrão'))); draw(); return box;
   },
   menu() {
-    const b = this.el, r = b.getBoundingClientRect(), pop = openPop(b, el('div', { class: 'spl-menu spl-look adv-menu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Botão de avançar'), el('small', {}, 'Puxe para baixo: colchete. Esquerda: novo tópico. Cima: linha de baixo'))), this.conf()));
+    const b = this.el, r = b.getBoundingClientRect(), pop = openPop(b, el('div', { class: 'spl-menu spl-look adv-menu' }, el('div', { class: 'nm-head' }, el('div', {}, el('b', {}, 'Botão de avançar'), el('small', {}, 'Puxe para baixo: colchete. Esquerda: novo tópico. Cima: linha de baixo. Na tabela, a célula daquele lado'))), this.conf()));
     const w = pop.offsetWidth, h = pop.offsetHeight, x = r.right + 100 + w < innerWidth ? r.right + 100 : Math.max(8, r.left - w - 12); pop.style.left = x + 'px'; pop.style.top = clamp(r.top - 12, 8, Math.max(8, innerHeight - h - 8)) + 'px'; /* do lado, com folga para o botão crescer à vista */
   },
   defPos() { const sr = $('#subrail'), rr = $('#rail'), la = document.querySelector('#rail [data-tool="lasso"]'), r = (sr && sr.childElementCount && getComputedStyle(sr).display !== 'none' ? sr : rr).getBoundingClientRect(); return [r.right + 10, la ? la.getBoundingClientRect().top : innerHeight / 2]; },
@@ -671,13 +673,27 @@ Object.assign(Editor, {
   /* o último gesto foi este, sem escrever nem mexer na tela depois? */
   advSame(w, tag) { const D = this._advDn, c = this.cam; return D && D.tag === tag && D.id === w.page.id + '|' + this._lastInk.id && Math.hypot(c.x - D.x, c.y - D.y) < 9 / c.z && (!D.e || w.page.elements.includes(D.e)) ? D : null; },
   advWord() { const w = this.lastWordLeft(); if (!w) toast('Escreva algo com a caneta primeiro', 1600); return w && this.layout[this.note.pages.indexOf(w.page)] ? w : null; },
-  /* tabela: a guia de baixo; depois, a célula de baixo */
-  cellDown(w, tag) {
-    const { u, bl } = w.cell, I = Tables.info(u), g = tableGrid(u), Y = Tables.gys(I, g, bl), li = Tables.lineOf(Y, (w.top + w.bot) / 2); if (li < Y.length - 1) return this.advGo(w, tag, w.cell.x1, Y[li + 1] - Y[li]);
-    const d = bl.r2 + 1 < u.rows && I.blocks.get(I.own[bl.r2 + 1][bl.c]); return d ? this.advGo(w, tag, g.xs[d.c], Tables.gys(I, g, d)[0] - Y[li]) : toast('Esta é a última linha da tabela', 1600);
+  /* v2.70.0 (pedido de 28/12/2026: escrevendo numa tabela, "estilo um joystick… esquerda, célula da esquerda… posicionando sempre no ponto da guia para escrever").
+     A célula de agora: a da última escrita ou, sem escrever depois, a que o joystick já alcançou (_advDn.cell). null = a última escrita não é numa tabela */
+  advCell() {
+    const w = this.lastWordLeft(), i = w ? this.note.pages.indexOf(w.page) : -1; if (!w || !w.cell || !this.layout[i]) return null; const D = this._advDn, id = w.page.id + '|' + this._lastInk.id, g = w.cell, I = Tables.info(g.u);
+    if (D && D.cell && D.id === id && D.cell.u === g.u.id) { const bl = I.blocks.get(D.cell.k); if (bl && !I.gone.has(bl.k)) return { w, id, u: g.u, bl, c: D.cell.c, r: D.cell.r, sy: D.cell.sy, y0: D.y0 }; }
+    const { bl } = g, Y = Tables.gys(I, tableGrid(g.u), bl), y = Y[Tables.lineOf(Y, (w.top + w.bot) / 2)], sy = (this.layout[i].y + y - this.cam.y) * this.cam.z; return { w, id, u: g.u, bl, c: bl.c, r: bl.r, sy: sy > this.H * 0.2 && sy < this.H * 0.8 ? sy : this.H * 0.45, y0: this.cam.y };
+  },
+  /* a célula daquele lado (pula peças tiradas; célula mesclada conta uma vez, sem perder a linha e a coluna de antes) */
+  cellTo(C, dir) {
+    const { u, bl } = C, I = Tables.info(u), [dc, dr] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[dir]; let c = dc ? (dc > 0 ? bl.c2 + 1 : bl.c - 1) : clamp(C.c, bl.c, bl.c2), r = dr ? (dr > 0 ? bl.r2 + 1 : bl.r - 1) : clamp(C.r, bl.r, bl.r2);
+    for (; c >= 0 && r >= 0 && c < u.cols && r < u.rows; c += dc, r += dr) { const n = I.blocks.get(I.own[r][c]); if (n && !I.gone.has(n.k)) return { bl: n, c, r }; } return null;
+  },
+  /* vai para ela: célula vazia, o começo da guia na margem; com escrita, a última letra no lugar marcado (como no toque). A guia fica sempre na mesma altura da tela */
+  cellMove(dir) {
+    const C = this.advCell(), n = C && this.cellTo(C, dir); if (!n) return; const { u, w } = C, { bl } = n, I = Tables.info(u), g = tableGrid(u), Y = Tables.gys(I, g, bl), o = this.layout[this.note.pages.indexOf(w.page)], m = this.barMargins(), c = this.cam, z = c.z, A = Math.max(0, this.W - m.mL - m.mR - 18), x1 = g.xs[bl.c], W = g.xs[bl.c2 + 1] - x1;
+    let li = 0, end = null; for (const e of this.cellInk(w.page, u, bl)) { const b = elBBox(e), k = Tables.lineOf(Y, b.y + b.h / 2); if (end == null || k > li) { li = k; end = b.x + b.w; } else if (k === li) end = Math.max(end, b.x + b.w); }
+    const X = end == null ? o.x + x1 + Tables.guidePad(W) - (m.mL + 18 + 0.04 * A) / z : o.x + end - (m.mL + 18 + clamp((Store.settings.advTo ?? 25) / 100, 0, 0.8) * A) / z, s = { ...c };
+    c.x = X; c.y = o.y + Y[li] - C.sy / z; this.clampCam(); const T = { x: c.x, y: c.y }; c.x = s.x; c.y = s.y; this._advDn = { id: C.id, x: T.x, y: T.y, y0: C.y0, tag: 'cell', cell: { u: u.id, k: bl.k, c: n.c, r: n.r, sy: C.sy } }; if (Tables.guide().on) this._tg = { pi: this.note.pages.indexOf(w.page), id: u.id, k: bl.k, i: li }; /* a guia dela acende */ this.camTo(T.x, T.y);
   },
   nextBracket() {
-    const w = this.advWord(); if (!w || this.advSame(w, 'br')) return; if (w.cell) return this.cellDown(w, 'br');
+    const w = this.advWord(); if (!w || this.advSame(w, 'br')) return;
     const F = this.bracketOf(w); if (!F) { const L = this.lineDown(w); return this.advGo(w, 'br', L.x, L.dy || 0); }
     let n = F.n; this._brNew = null; if (!n) { if (F.a.y + F.dy + 2.2 * F.u > w.page.h) return toast('Não cabe outro colchete nesta folha', 1600); const b = elBBox(F.a.e); this.bracketChain(null, { page: w.page, l: { x: b.x + b.w / 2, y: b.y + b.h / 2 }, e: F.a.e, k: F.a.k, box: F.a.hand ? F.a : null, dy: F.dy }); const e = this._brNew, k = e && bracketBottom(e); if (!k) return this.advGo(w, 'br', w.start, 2 * F.u); n = k; this.requestRender(); }
     this.advGo(w, 'br', n.x, n.y - F.cy, this._brNew);
@@ -698,7 +714,7 @@ Object.assign(Editor, {
     if (gaps.length) t.gap = gaps.sort((p, q) => p - q)[gaps.length >> 1]; return { F, t };
   },
   nextTopic() {
-    const w = this.advWord(); if (!w || this.advSame(w, 'tp')) return; if (w.cell) return this.cellDown(w, 'tp'); const { F, t } = this.topicOf(w), { Q, u, s, cy } = F; if (!t) { const L = this.lineDown(w); return this.advGo(w, 'tp', L.x, L.dy || 2 * u); }
+    const w = this.advWord(); if (!w || this.advSame(w, 'tp')) return; const { F, t } = this.topicOf(w), { Q, u, s, cy } = F; if (!t) { const L = this.lineDown(w); return this.advGo(w, 'tp', L.x, L.dy || 2 * u); }
     const dy = t.gap * u, y = cy + dy, ex = Q.find((q) => q.y > cy + 0.6 * u && q.y < y + 0.8 * u && Math.abs(q.x - t.x) < 0.7 * u); if (ex) return this.advGo(w, 'tp', ex.x, ex.y - cy); /* já há um tópico ali */
     if (y + 0.6 * u > w.page.h) return toast('Não cabe outro tópico nesta folha', 1600); if (!t.kind) return this.advGo(w, 'tp', t.x, dy); const n0 = new Set(w.page.elements), tpl = w.page.template || this.note.template, cols = tpl && tpl.type !== 'blank' && this.gridLines(tpl, w.page, 0), hw = (t.x2 - t.x) / 2; if (t.qn && this.SEQ[t.kind]) this.setSeqNext(t.kind, t.qn + 1); /* continua a contagem deste tópico, mesmo depois de desfazer */
     this.quickPlace(t.kind, { page: w.page, l: { x: t.x + (cols && cols.s > 0 ? Math.min(0.1 * u, hw) : hw), y: y - (s ? 0.08 * u : 0) } }); this.requestRender();
@@ -706,7 +722,7 @@ Object.assign(Editor, {
   },
   /* v2.69.0 ("arrastar para cima, que só pula uma linha e adequa a tela para a futura escrita"): continua o mesmo item, uma linha abaixo, sem desenhar nada. De novo sem escrever = mais uma */
   nextLine() {
-    const w = this.advWord(); if (!w) return; if (w.cell) return this.cellDown(w, 'ln'); const F = this.bracketOf(w, 1), D = this.advSame(w, 'ln'); if (!D) return this.advGo(w, 'ln', F.a ? Math.min(F.a.x, w.start) : w.start, F.u);
+    const w = this.advWord(); if (!w) return; const F = this.bracketOf(w, 1), D = this.advSame(w, 'ln'); if (!D) return this.advGo(w, 'ln', F.a ? Math.min(F.a.x, w.start) : w.start, F.u);
     const c = this.cam, y0 = c.y; c.y += F.u; this.clampCam(); const y = c.y; c.y = y0; this._advDn = { ...D, y }; this.camTo(c.x, y);
   },
   /* leva a câmera até lá; a caneta ou o dedo na tela param no meio */
