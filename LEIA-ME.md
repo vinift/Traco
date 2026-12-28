@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.69.1
+
+- **Sugestão do tamanho certo:** palavras que começam com c, o, s, u, v, x ou z às vezes recebiam uma sugestão com metade do tamanho da sua letra (como em "co" + "mo"). O app lia a primeira letra como maiúscula. Agora ele confere pelo tamanho da sua escrita.
+
 ## Novidades da v2.69.0
 
 - **O botão de avançar enxerga as sugestões:** a palavra completada ou corrigida pelo app conta como sua escrita, e a tela vai até o fim dela. Antes, quando a sugestão trocava uma letra ou um acento, o botão perdia a referência.

@@ -479,9 +479,16 @@ const Spell = {
       const S = []; let i = n, j = m; while (i || j) { const b = B[i][j]; if (b[2]) S.push([b[2], b[3]]); i = b[0]; j = b[1]; } return { c: C[n][m], S }; };
     const y1 = Math.min(...O.map((o) => o.y1)), y2 = Math.max(...O.map((o) => o.y2)), a = Math.max(...P.map((p) => p.a)), d = Math.max(...P.map((p) => p.d)), h0 = (y2 - y1) / (a + d), T = [[h0, y2 - d * h0], [u, md(O.map((o) => o.y2))], [md(O.map((o) => o.y2 - o.y1)), md(O.map((o) => o.y2))]]; let best = null;
     for (let [xh, base] of T) for (let r = 0; r < 4; r++) { if (!(xh > 0)) break; const s = go(xh, base); if (!best || s.c < best.c) best = { c: s.c, xh, base }; if (!s.S.length) break; xh = md(s.S.map(([g, q]) => (g.y2 - g.y1) / (q.a + q.d))); base = md(s.S.map(([g, q]) => g.y2 - q.d * xh)); }
-    return best && { xh: Math.max(2, best.xh), base: best.base };
+    return best && { xh: Math.max(2, best.xh), base: best.base, c: best.c / u / m };
   },
+  /* v2.69.1 (relato de 28/12: "Sugestão em baixo e menor", com "co"): c, o, s, u, v, w, x e z têm a mesma forma maiúsculas e minúsculas. O leitor devolve "Co" para "co"
+     e, pela proporção do C, a letra saía com metade do tamanho. Leitura com uma dessas maiúsculas → mede dos dois jeitos e fica o que encaixa melhor nos traços (c) e
+     chega mais perto do corpo das palavras vizinhas (ref) */
   est(w, t, ref) {
+    const A = this.est1(w, t, ref), lo = String(t || '').normalize('NFC').replace(/./gu, (c) => (/^[OCSUVWXZ]/.test(c.normalize('NFD')) ? c.toLowerCase() : c)); if (lo === t || [...lo].length < 2) return A;
+    const B = this.est1(w, lo, ref), k = (e) => (e.c || 0) + (ref ? 0.25 * Math.abs(Math.log2(e.xh / ref)) : 0); return k(B) < k(A) ? B : A;
+  },
+  est1(w, t, ref) {
     if (this.allCap(t)) { const mx = Math.max(...w.items.map((o) => o.b.h)), A = w.items.filter((o) => o.b.h >= 0.6 * mx), md = (L) => L.sort((a, b) => a - b)[L.length >> 1], rad = penRadius((w.items[0].e && w.items[0].e.width) || 1, 1), cap = Math.max(2, md(A.map((o) => o.b.h)) - 2 * rad); return { xh: cap / this.CAP, base: md(A.map((o) => o.b.y + o.b.h)) - rad, cap }; }
     const s = t && this.seg(w, t); if (s) return { xh: s.xh, base: s.base };
     let ch = [...String(t || '')].filter((c) => /[\p{L}\d]/u.test(c)); const md = (L) => L.sort((a, b) => a - b)[(L.length - 1) >> 1], raw = this.xhOf({ items: this.markless(w) }), big = this.markless(w).filter((o) => o.b.h >= raw * 0.5);
