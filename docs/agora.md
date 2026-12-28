@@ -2,7 +2,8 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **Nada pendente de publicação.** v2.69.0 (só web) publicada em 28/12, não vista no tablet daqui: botão de avançar: esquerda = novo tópico, cima = linha de baixo, sugestão conta como escrita. Se relatar algo: tipo, coluna ou espaço do tópico → `Editor.topicOf` (`gap`), `nextTopic`; linha → `nextLine`; não vai ao fim da palavra → `inkAt`, `lastWordLeft`; direção trocada → `AdvBtn.make` (1,3×), `PULL`, `DIR`.
+- **v2.69.1 pronta no branch `claude/sentry-2026-12-27`, falta ele autorizar** (Sentry: TRACO-2 e TRACO-9; só web). Substitui os branches `claude/sentry-2026-12-24`, `-25` e `-26`.
+- v2.69.0 (só web) publicada em 28/12, não vista no tablet daqui: botão de avançar: esquerda = novo tópico, cima = linha de baixo, sugestão conta como escrita. Se relatar algo: tipo, coluna ou espaço do tópico → `Editor.topicOf` (`gap`), `nextTopic`; linha → `nextLine`; não vai ao fim da palavra → `inkAt`, `lastWordLeft`; direção trocada → `AdvBtn.make` (1,3×), `PULL`, `DIR`.
 - v2.68.0, não vista no tablet daqui: colchete errado → `Editor.bracketOf`; criação → `bracketChain` (`at.e`, `at.dy`); tela → `advGo`, `camTo`; animação engasgando → sombra e `filter` do `.adv-btn`.
 - v2.67.0, não vista no tablet daqui: toque do botão → `Editor.advanceWrite`, `lineDown` (desce cedo: `room < 4`); aparência → `AdvBtn.dress`/`conf`/`menu`.
 - v2.66.1, não vista no tablet daqui: sugestão fora da linha ou do tamanho → `Spell.fitL`/`est`.
