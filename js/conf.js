@@ -132,7 +132,7 @@ const Conf = {
       ], m: [
         B('glassBars', 'Barras em vidro', 'Deixam ver a nota por trás', true, (v) => $('#editor').classList.toggle('noglass', !v)),
         { k: 'glass', n: 'Tom do vidro', t: 'sg', o: GLASS_TONES.map((t) => [t[0], t[1]]), def: 'light', get: () => S.glassTone || 'light', set: (v) => { S.glassTone = v; save(); glassTone(); } },
-        B('advBtn', 'Botão de avançar a escrita', 'Põe a última letra sempre no mesmo lugar da tela. Arraste para mudar o botão de lugar', true, adv),
+        B('advBtn', 'Botão de avançar a escrita', 'Toque: a última letra vai para o mesmo lugar da tela. Arrastar para baixo: próximo colchete. Os três pontinhos mudam o botão de lugar', true, adv),
         { k: 'advk', n: 'Ajustes do botão de avançar', d: 'Formato, tamanho, opacidade, onde a letra para. Também ao segurar o botão', x: 'redondo barras posicao zoom', t: 'sub', v: 'Ajustar', el: () => AdvBtn.conf() },
         B('autoAdvance', 'Avançar sozinho', 'Ao levantar a caneta perto da borda direita', false),
         B('pageJoin', 'Páginas coladas', 'Uma linha pontilhada mostra onde a página quebra', true, () => ed(() => { if (Editor.resetTiles) Editor.resetTiles(); Editor.computeLayout(); Editor.clampCam(); Editor.requestRender(); })),

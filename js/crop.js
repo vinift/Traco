@@ -219,17 +219,17 @@ Object.assign(Editor, {
      em (canto − raio), como no encadear da v0.34.1, então passa direto pela junção. Sem pauta: o mesmo comprimento do colchete tocado */
   bracketChain(pos, at) {
     /* v1.64: `at` = {page, l} (toque SIMPLES da caneta, penTap): só vale encostando no próprio colchete/atalho (8 px de tela), sem o hífen à mão */
-    let page, l, m = 18 / this.cam.z; const one = !!at, tol = 8 / this.cam.z, onIt = (e) => !one || hitElement(e, l.x, l.y, tol);
+    let page, l, m = 18 / this.cam.z; const one = !!at, tol = 8 / this.cam.z, only = one ? at.e : null, onIt = (e) => (only ? e === only : !one || hitElement(e, l.x, l.y, tol)), more = (one && at.dy) || 0; /* v2.68: at.e = este colchete ou atalho e nenhum outro; at.k = canto dele (à mão); at.dy = desce mais isto; o novo fica em _brNew */
     if (one) { page = at.page; l = at.l; m = tol; } else { const r = this.stage.getBoundingClientRect(), w = this.toWorld(pos.x - r.left, pos.y - r.top), pi = this.pageIndexAt(w.x, w.y, true); page = this.note.pages[pi]; if (!page) return false; l = this.local(pi, w.x, w.y); }
     this.qkSync();
     for (let i = page.elements.length - 1; i >= 0; i--) {
-      const e = page.elements[i]; if (e.type !== 'shape' || e.kind !== 'path' || e.lock) continue;
-      const b = elBBox(e); if (l.x < b.x - m || l.x > b.x + b.w + m || l.y < b.y - m || l.y > b.y + b.h + m) continue;
-      const k = bracketBottom(e); if (!k || !onIt(e)) continue;
-      const rg = this.ruledFor(page), step = rg && rg.s > 0 ? 2 * rg.s : Math.max(20, k.len), y2 = k.y + step;
+      const e = page.elements[i]; if (only ? e !== only : e.type !== 'shape' || e.kind !== 'path' || e.lock) continue;
+      const b = elBBox(e); if (!only && (l.x < b.x - m || l.x > b.x + b.w + m || l.y < b.y - m || l.y > b.y + b.h + m)) continue;
+      const k = (only && at.k) || bracketBottom(e); if (!k || !onIt(e)) continue;
+      const rg = this.ruledFor(page), step = rg && rg.s > 0 ? 2 * rg.s : Math.max(20, k.len), y2 = k.y + step + more;
       const n = { id: uid(), type: 'shape', kind: 'path', pts: [k.x, k.y - k.r, k.x, y2, k.x + k.tip, y2].map(r2), rr: [0, r2(k.r), 0], color: (Store.settings.tools.pen || {}).color || e.color, width: e.width, fill: null }; /* v0.47.3: cor da caneta selecionada */
       if (e.dash) n.dash = e.dash; if (e.opacity != null) n.opacity = e.opacity;
-      this.recAdd(page, n); this.opCommit(); { for (const kd of Object.keys(this.QKP)) { const sty = this.qkStyle(kd); if (sty.follow && sty.b.w > 0 && Math.abs(n.width - sty.b.w) < 0.01) { this.penStyle(null, sty.b.w); break; } } } return true;
+      this._brNew = n; this.recAdd(page, n); this.opCommit(); { for (const kd of Object.keys(this.QKP)) { const sty = this.qkStyle(kd); if (sty.follow && sty.b.w > 0 && Math.abs(n.width - sty.b.w) < 0.01) { this.penStyle(null, sty.b.w); break; } } } return true;
     }
     /* v0.41.4: toque duplo num HÍFEN → colchete embaixo dele (como na foto do usuário): reta no meio do hífen, começando logo abaixo da
        linha do hífen (topo do quadrado seguinte + 22%), descendo até o CENTRO do quadrado duas linhas abaixo; ponta até o fim do hífen,
@@ -237,17 +237,18 @@ Object.assign(Editor, {
     const rg = this.ruledFor(page);
     /* colchete embaixo de [x1, x2] × [y1, y2] (reta no meio, ponta até x2) */
     const under = (x1, x2, y1, y2, e, kind) => {
-      const s = rg && rg.s > 0 ? rg.s : (x2 - x1) * 4, hy = (y1 + y2) / 2, o = rg && rg.s > 0 ? rg.o : hy - s * 0.6, gm = this.bracketGeom(x1, x2, y1, y2, s, o), pen = Store.settings.tools.pen || {};
+      const s = rg && rg.s > 0 ? rg.s : (x2 - x1) * 4, hy = (y1 + y2) / 2, o = rg && rg.s > 0 ? rg.o : hy - s * 0.6, gm = this.bracketGeom(x1, x2, y1, y2, s, o); if (more) { gm.pts[3] += more; gm.pts[5] += more; } const pen = Store.settings.tools.pen || {};
       const sty = this.qkStyle(kind || 'hyphen'), bc = sty.b.c === 'atalho' ? e.color : sty.b.c, bw = sty.b.w === 'atalho' ? e.width : sty.b.w; /* v1.91: estilo do colchete (todas as notas ou só esta) */
       const n = { id: uid(), type: 'shape', kind: 'path', pts: gm.pts.map(r2), rr: gm.rr.map(r2), color: bc || pen.color || e.color, width: bw > 0 ? bw : pen.width || e.width, fill: null };
       if (e.dash && e.dash !== 'solid') n.dash = e.dash;
-      this.recAdd(page, n); this.opCommit(); if (sty.follow) this.penStyle(bc || null, bw > 0 ? bw : 0); /* …e a caneta fica nele para escrever embaixo */ return true;
+      this._brNew = n; this.recAdd(page, n); this.opCommit(); if (sty.follow) this.penStyle(bc || null, bw > 0 ? bw : 0); /* …e a caneta fica nele para escrever embaixo */ return true;
     };
+    if (only && at.box) { const c = (at.box.x + at.box.x2) / 2, h = ((rg && rg.s > 0 ? rg.s : 28) * this.quickOpt().hL) / 2; return under(c - h, c + h, at.box.y, at.box.y, only, 'num'); } /* v2.68: número ou letra escritos à mão */
     /* v0.47.2: toque duplo em QUALQUER atalho rápido (número, letra, romano, tópico, seta, caixa — marcados com `qg` no quickPlace) →
        colchete embaixo do atalho inteiro (todas as peças do grupo), como no hífen */
     for (let i = page.elements.length - 1; i >= 0; i--) {
-      const e = page.elements[i]; if (!e.qg || e.lock) continue;
-      const b = elBBox(e); if (l.x < b.x - m || l.x > b.x + b.w + m || l.y < b.y - m || l.y > b.y + b.h + m) continue;
+      const e = page.elements[i]; if (!e.qg || (only ? e !== only : e.lock)) continue;
+      const b = elBBox(e); if (!only && (l.x < b.x - m || l.x > b.x + b.w + m || l.y < b.y - m || l.y > b.y + b.h + m)) continue;
       if (!onIt(e)) continue;
       let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity, first = null;
       const near = (rg && rg.s > 0 ? rg.s : 40) * 3; /* cópias coladas longe têm o mesmo qg: só as peças perto da tocada */
@@ -258,13 +259,13 @@ Object.assign(Editor, {
         const s = cols && cols.s > 0 ? cols.s : rg && rg.s > 0 ? rg.s : 40, cx = cols && cols.s > 0 ? cols.o + (Math.floor((x1 + Math.min(s * 0.1, (x2 - x1) / 2) - cols.o) / s) + 0.5) * s : (x1 + x2) / 2, h = (s * o.hL) / 2;
         return under(cx - h, cx + h, y1, y2, first, first.qk || 'hyphen'); }
     }
-    if (one) return false; /* hífen desenhado à mão: só no toque duplo (um toque simples perto do corte do "t" ou de um "=" viraria colchete) */
+    if (one && !only) return false; /* hífen desenhado à mão: só no toque duplo (um toque simples perto do corte do "t" ou de um "=" viraria colchete) */
     for (let i = page.elements.length - 1; i >= 0; i--) {
-      const e = page.elements[i]; if (e.lock || !(e.type === 'stroke' && e.tool === 'pen') && !(e.type === 'shape' && e.kind === 'line')) continue;
+      const e = page.elements[i]; if (only && e !== only) continue; if (e.lock || !(e.type === 'stroke' && e.tool === 'pen') && !(e.type === 'shape' && e.kind === 'line')) continue;
       let x1, x2, y1, y2; if (e.type === 'shape') { x1 = Math.min(e.x1, e.x2); x2 = Math.max(e.x1, e.x2); y1 = Math.min(e.y1, e.y2); y2 = Math.max(e.y1, e.y2); }
       else { x1 = y1 = Infinity; x2 = y2 = -Infinity; for (let k = 0; k < e.pts.length; k += 3) { x1 = Math.min(x1, e.pts[k]); x2 = Math.max(x2, e.pts[k]); y1 = Math.min(y1, e.pts[k + 1]); y2 = Math.max(y2, e.pts[k + 1]); } }
       const L = x2 - x1, H = y2 - y1, s = rg && rg.s > 0 ? rg.s : L * 4; if (L < 2 || L > s * 1.3 || H > Math.max((e.width || 1) * 1.5, L * 0.25)) continue;
-      if (l.x < x1 - m || l.x > x2 + m || l.y < y1 - m || l.y > y2 + m) continue;
+      if (!only && (l.x < x1 - m || l.x > x2 + m || l.y < y1 - m || l.y > y2 + m)) continue;
       return under(x1, x2, y1, y2, e, 'hyphen'); /* v0.41.4–6: hífen comum (desenhado à mão) */
     }
     return false;

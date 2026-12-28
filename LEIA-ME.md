@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.68.0
+
+- **Próximo colchete pelo botão de avançar:** puxe o botão para baixo e solte. O app desenha o próximo colchete, igual ao do toque da caneta, e leva a tela até ele, pronto para escrever. Num tópico (hífen, bolinha, número ou letra, do atalho ou à mão), nasce o primeiro colchete dele. Se o item tem mais de uma linha, o colchete desce o que falta.
+- **Já existe um colchete ali?** O botão só leva até ele. Desfazer tira o colchete criado. Na tabela, puxar para baixo leva à guia ou à célula de baixo.
+- **Três pontinhos para mudar de lugar:** agora o botão só muda de lugar puxando pelos pontinhos em cima.
+- **Animação:** o botão acompanha o dedo, a seta vira um colchete e ele muda de cor quando pode soltar. Voltou para cima antes de soltar, nada acontece. A folha também sai e chega com mais suavidade.
+
 ## Novidades da v2.67.0
 
 - **Botão de avançar põe a letra no lugar:** cada toque leva a última letra sempre ao mesmo ponto da tela, para a direita ou um pouco de volta. Tocar de novo não pula mais para longe.
