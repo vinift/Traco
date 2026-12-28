@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.68.0 pronta no branch, falta ele autorizar a publicação** (só web): puxar o botão de avançar para baixo = próximo colchete; pontinhos mudam de lugar. Se relatar algo: colchete errado → `Editor.bracketOf`; criação → `bracketChain` (`at.e`, `at.dy`); gesto e animação → `AdvBtn.make` (`PULL`), `.adv-*` no CSS; tela → `nextBracket`, `camTo`.
+- **v2.68.0 pronta no branch, falta ele autorizar a publicação** (só web): puxar o botão de avançar para baixo = próximo colchete; pontinhos mudam de lugar. Se relatar algo: colchete errado → `Editor.bracketOf`; criação → `bracketChain` (`at.e`, `at.dy`); gesto e animação → `AdvBtn.make` (`PULL`), `.adv-*` no CSS; tela → `nextBracket`, `camTo`; animação engasgando no tablet → sombra e `filter` do `.adv-btn` (com a CPU limitada, sem elas não houve quadro lento).
 - v2.67.0, não vista no tablet daqui: toque do botão → `Editor.advanceWrite`, `lineDown` (desce cedo: `room < 4`); aparência → `AdvBtn.dress`/`conf`/`menu`.
 - v2.66.1, não vista no tablet daqui: sugestão fora da linha ou do tamanho → `Spell.fitL`/`est`.
 - v2.66.0 (tabelas), também não vista no tablet daqui. Se relatar algo: prontos → `Tables.READY`; cor → `Tables.color`/`setColor` (`g.tb`), `Editor.tableTint`; barra → `UI.tableChips`/`tableDots`; painel → `UI.buildTablePanel` (abas em `_tbTab`); peças → `UI.tablePartsPop`, `Tables.body`/`setHead`; "+" à esquerda → `Editor.tableLeft`, `tableHit`; cresce cedo, tarde ou sem querer → `Editor.cellEnd` (`m`, `med`), trava do desfazer → `_ng`.
