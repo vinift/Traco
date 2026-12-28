@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **v2.70.1 pronta no branch, falta ele autorizar a publicação** (só web): colchete do botão com a cor e a espessura do atalho → `Editor.bracketSty`; sugestão em degradê → `Fades.ofWord`/`step`/`resume`, `Spell.styleOf`.
+- **v2.70.1 pronta no branch, falta ele autorizar a publicação** (só web): colchete (botão e toque) com a cor e a espessura do atalho → `Editor.brSty`, `topicUp`; sugestão em degradê → `Fades.ofWord`/`step`/`resume`, `Spell.styleOf`.
 - v2.70.0 (só web) publicada em 28/12, não vista no tablet daqui. Se relatar algo: célula errada no joystick → `Editor.cellTo`; lugar da tela → `cellMove` (`sy`, `guidePad`); não reconhece a tabela → `advCell`; gesto → `AdvBtn.make` (`o.cell`, `CELL`); tabela errada, faltando ou borrada no Android → `NatInk.table`, `Tables.drawing`; item errado some ao apagar → `NatInk._n`.
 - v2.69.1 (só web) publicada em 28/12, não vista no tablet daqui: sugestão com metade do tamanho quando c, o, s, u, v… é lida maiúscula → `Spell.est`/`est1` (`c`, `ref`).
 - v2.69.0 (só web) publicada em 28/12, não vista no tablet daqui: botão de avançar: esquerda = novo tópico, cima = linha de baixo, sugestão conta como escrita. Se relatar algo: tipo, coluna ou espaço do tópico → `Editor.topicOf` (`gap`), `nextTopic`; linha → `nextLine`; não vai ao fim da palavra → `inkAt`, `lastWordLeft`; direção trocada → `AdvBtn.make` (1,3×), `PULL`, `DIR`.

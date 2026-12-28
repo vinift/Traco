@@ -156,8 +156,8 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 ## Novidades da v2.70.1
 
-- **Colchete com o estilo do atalho:** ao puxar o botão de avançar para baixo, o colchete vem com a cor e a espessura escolhidas para o colchete daquele atalho, e não mais com a cor em que a caneta estava. Só usa a cor da caneta se for essa a escolha no atalho.
-- **Caneta pronta:** a caneta já passa para essa cor e essa espessura, para você escrever o item em seguida.
+- **Colchete com o estilo do atalho:** tocando com a caneta num colchete ou puxando o botão de avançar para baixo, o colchete novo vem com a cor e a espessura escolhidas para o colchete daquele atalho, e não mais com a cor em que a caneta estava. Só usa a cor da caneta se for essa a escolha no atalho.
+- **Caneta pronta:** ao puxar o botão, a caneta já passa para essa cor e essa espessura, para você escrever o item em seguida. No toque, isso segue o ajuste "a caneta acompanha" do atalho.
 - **Sugestão em degradê:** escrevendo com degradê, a palavra completada ou corrigida pelo app também sai em degradê. Ela continua de onde a sua letra parou, e a sua escrita seguinte continua de onde ela parou. A palavra apagadinha já aparece nas cores certas.
 
 ## Novidades da v2.70.0

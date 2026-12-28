@@ -227,9 +227,10 @@ Object.assign(Editor, {
       const b = elBBox(e); if (!only && (l.x < b.x - m || l.x > b.x + b.w + m || l.y < b.y - m || l.y > b.y + b.h + m)) continue;
       const k = (only && at.k) || bracketBottom(e); if (!k || !onIt(e)) continue;
       const rg = this.ruledFor(page), step = rg && rg.s > 0 ? 2 * rg.s : Math.max(20, k.len), y2 = k.y + step + more;
-      const n = { id: uid(), type: 'shape', kind: 'path', pts: [k.x, k.y - k.r, k.x, y2, k.x + k.tip, y2].map(r2), rr: [0, r2(k.r), 0], color: (at && at.sty && at.sty.c) || (Store.settings.tools.pen || {}).color || e.color, width: (at && at.sty && at.sty.w) || e.width, fill: null }; /* v0.47.3: cor da caneta selecionada; v2.70.1: pelo botão de avançar, a do colchete do atalho (at.sty) */
+      const sty = (at && at.sty) || this.bracketStyAt(page, e); /* v2.70.1: cor e espessura do colchete escolhidas no atalho do tópico, também no toque */
+      const n = { id: uid(), type: 'shape', kind: 'path', pts: [k.x, k.y - k.r, k.x, y2, k.x + k.tip, y2].map(r2), rr: [0, r2(k.r), 0], color: sty.c || (Store.settings.tools.pen || {}).color || e.color, width: sty.w || e.width, fill: null }; /* v0.47.3: sem cor escolhida no atalho, a da caneta */
       if (e.dash) n.dash = e.dash; if (e.opacity != null) n.opacity = e.opacity;
-      this._brNew = n; this.recAdd(page, n); this.opCommit(); if (!(at && at.sty)) { for (const kd of Object.keys(this.QKP)) { const sty = this.qkStyle(kd); if (sty.follow && sty.b.w > 0 && Math.abs(n.width - sty.b.w) < 0.01) { this.penStyle(null, sty.b.w); break; } } } return true;
+      this._brNew = n; this.recAdd(page, n); this.opCommit(); if (!(at && at.sty) && sty.follow !== undefined) { if (sty.follow) this.penStyle(sty.c, sty.w); } else if (!(at && at.sty)) { for (const kd of Object.keys(this.QKP)) { const sty = this.qkStyle(kd); if (sty.follow && sty.b.w > 0 && Math.abs(n.width - sty.b.w) < 0.01) { this.penStyle(null, sty.b.w); break; } } } return true;
     }
     /* v0.41.4: toque duplo num HÍFEN → colchete embaixo dele (como na foto do usuário): reta no meio do hífen, começando logo abaixo da
        linha do hífen (topo do quadrado seguinte + 22%), descendo até o CENTRO do quadrado duas linhas abaixo; ponta até o fim do hífen,

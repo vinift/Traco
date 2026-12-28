@@ -643,13 +643,17 @@ Object.assign(Editor, {
   /* v2.68.0 (pedido de 28/12/2026: "segurar e arrastar para baixo e soltar, ele joga para a linha de baixo lá no próximo colchete"; ele quis o colchete já desenhado):
      acha o colchete (ou o tópico) da linha em que ele escreveu, continua com o mesmo colchete do toque da caneta (bracketChain) e leva a tela até ele.
      Já existe um ali: só leva. Item de várias linhas: o novo desce o que faltar para ficar 2 quadradinhos abaixo da ÚLTIMA linha. */
-  bracketOf(w, lax) {
-    const { page } = w, rg = this.ruledFor(page), s = rg && rg.s > 0 ? rg.s : 0, u = s || 28, cy = (w.top + w.bot) / 2, B = [], Q = [], G = new Map(), near = (y) => Math.abs(y - cy) < 0.6 * u;
+  /* colchetes (B), atalhos (Q) e escrita (ink) da folha; u = lado do quadradinho */
+  brMap(page) {
+    const rg = this.ruledFor(page), s = rg && rg.s > 0 ? rg.s : 0, u = s || 28, B = [], Q = [], G = new Map(), ink = [];
     for (const e of page.elements) {
       if (e.qg) { const b = elBBox(e), k = e.qg + '|' + Math.round((b.y + b.h / 2) / (3 * u)); let q = G.get(k); if (!q) { G.set(k, (q = { e, qk: e.qk || '', x: Infinity, x2: -Infinity, y1: Infinity, y2: -Infinity })); Q.push(q); } q.x = Math.min(q.x, b.x); q.x2 = Math.max(q.x2, b.x + b.w); q.y1 = Math.min(q.y1, b.y); q.y2 = Math.max(q.y2, b.y + b.h); continue; }
-      if (e.type !== 'shape' && e.type !== 'stroke') continue; const k = Spell.brk(e); if (k && k.tip > 0) B.push({ e, br: 1, x: k.x, x2: k.x + k.tip, y: k.y, top: k.top, k: e.type === 'stroke' ? { x: k.x, y: k.y, tip: k.tip, r: 0, len: k.y - k.top } : null });
+      if (e.type === 'stroke' && e.tool === 'pen') ink.push({ e, b: elBBox(e) }); if (e.type !== 'shape' && e.type !== 'stroke') continue; const k = Spell.brk(e); if (k && k.tip > 0) B.push({ e, br: 1, x: k.x, x2: k.x + k.tip, y: k.y, top: k.top, k: e.type === 'stroke' ? { x: k.x, y: k.y, tip: k.tip, r: 0, len: k.y - k.top } : null });
     }
-    for (const q of Q) q.y = (q.y1 + q.y2) / 2; const ink = w.strokes.filter((e) => !e.qg).map((e) => ({ e, b: elBBox(e) })), mid = (o) => o.b.y + o.b.h / 2;
+    for (const q of Q) q.y = (q.y1 + q.y2) / 2; return { B, Q, ink, u, s };
+  },
+  bracketOf(w, lax) {
+    const { page } = w, { B, Q, ink, u, s } = this.brMap(page), cy = (w.top + w.bot) / 2, near = (y) => Math.abs(y - cy) < 0.6 * u, mid = (o) => o.b.y + o.b.h / 2;
     /* hífen, bolinha ou seta no MEIO da frase não abre tópico */
     const A = [...B, ...Q.filter((q) => !/^(hyphen|bullet|arrow|box)$/.test(q.qk) || !ink.some((o) => Math.abs(mid(o) - q.y) < 0.5 * u && o.b.h > 0.12 * u && o.b.x + o.b.w <= q.x + 2 && o.b.x + o.b.w > q.x - 2.5 * u))];
     let a = A.filter((q) => near(q.y) && q.x2 > w.start - 2.5 * u && q.x < w.left + 1).sort((p, q) => q.x - p.x)[0] || null;
@@ -694,9 +698,12 @@ Object.assign(Editor, {
   },
   /* v2.70.1 (pedido de 28/12/2026: o colchete "deve vir da cor que está para vir no atalho, não na cor da caneta… e a espessura já deve vir a de escrever depois"):
      cor e espessura do colchete do atalho a que a linha pertence (só nesta nota ou em todas, como no toque). c null = a da caneta; w 0 = não escolhida */
-  bracketSty(w) {
-    this.qkSync(); const { F, t } = this.topicOf(w), kind = t && (t.kind || (t.hand && 'num')); if (!kind || !this.QKP[kind]) { const q = F.a && F.a.br && F.a.e; return q ? { c: q.color, w: q.width } : { c: null, w: 0 }; } /* sem tópico em cima: igual ao colchete de antes */
-    const s = this.qkStyle(kind), e = t.e || {}; return { c: s.b.c === 'atalho' ? e.color || s.a.c : s.b.c, w: s.b.w === 'atalho' ? e.width || s.a.w || 0 : +s.b.w || 0 };
+  bracketSty(w) { this.qkSync(); const { F, t } = this.topicOf(w); return this.brSty(t, F.a && F.a.br && F.a.e); },
+  /* o mesmo a partir de um colchete tocado (bracketChain) */
+  bracketStyAt(page, e) { const M = this.brMap(page), a = M.B.find((b) => b.e === e), t = a && this.topicUp(M, a); return this.brSty(t && t !== a ? { kind: t.qk || (t.hand ? null : 'hyphen'), hand: !!(t.hand && t.e), e: t.e } : null, null); },
+  brSty(t, prev) {
+    const kind = t && (t.kind || (t.hand && 'num')); if (!kind || !this.QKP[kind]) return prev ? { c: prev.color, w: prev.width } : { c: null, w: 0 }; /* sem tópico em cima: igual ao colchete de antes */
+    const s = this.qkStyle(kind), e = t.e || {}; return { c: s.b.c === 'atalho' ? e.color || s.a.c : s.b.c, w: s.b.w === 'atalho' ? e.width || s.a.w || 0 : +s.b.w || 0, follow: s.follow };
   },
   nextBracket() {
     const w = this.advWord(); if (!w || this.advSame(w, 'br')) return;
@@ -706,11 +713,15 @@ Object.assign(Editor, {
   },
   /* v2.69.0 (pedido de 28/12/2026: "arrastar para a esquerda, e levar a linha de baixo para adicionar um novo atalho seguindo o padrão que estava usando"):
      o tópico a que a linha pertence (subindo pelos colchetes) diz o tipo, a coluna e quantas linhas pular. t = {kind (null = número à mão: só leva), x, x2, y} */
-  topicOf(w) {
-    const F = this.bracketOf(w, 1), { B, Q, ink, u } = F; let a = F.a, t = null; for (let g = 0; a && a.br && g < 60; g++) {
+  /* sobe do colchete a até o tópico dele (atalho, hífen ou número à mão) */
+  topicUp({ B, Q, ink, u }, a) {
+    for (let g = 0; a && a.br && g < 60; g++) {
       const up = B.find((b) => b !== a && Math.abs(b.x - a.x) < 3 && Math.abs(b.y - a.top) < 0.35 * u && b.y < a.y - 4); if (up) { a = up; continue; }
       const over = (x, x2, y) => a.x > x - 0.5 * u && a.x < x2 + 0.5 * u && y < a.top + 0.3 * u && a.top - y < 2.2 * u, q = Q.filter((q) => over(q.x, q.x2, q.y)).sort((p, q) => q.y - p.y)[0]; if (q) { a = q; break; }
-      const f = ink.map((o) => ({ e: o.e, x: o.b.x, x2: o.b.x + o.b.w, y: o.b.y + o.b.h / 2, b: o.b })).filter((o) => over(o.x, o.x2, o.y) && o.b.w < 1.3 * u).sort((p, q) => q.y - p.y || p.x - q.x)[0]; a = f ? { ...f, hand: !(f.b.w >= 3 && f.b.h <= Math.max(3 * (f.e.width || 1), 0.3 * f.b.w)) } : { x: a.x, x2: a.x, y: a.top, hand: 1 }; }
+      const f = ink.map((o) => ({ e: o.e, x: o.b.x, x2: o.b.x + o.b.w, y: o.b.y + o.b.h / 2, b: o.b })).filter((o) => over(o.x, o.x2, o.y) && o.b.w < 1.3 * u).sort((p, q) => q.y - p.y || p.x - q.x)[0]; a = f ? { ...f, hand: !(f.b.w >= 3 && f.b.h <= Math.max(3 * (f.e.width || 1), 0.3 * f.b.w)) } : { x: a.x, x2: a.x, y: a.top, hand: 1 }; } return a;
+  },
+  topicOf(w) {
+    const F = this.bracketOf(w, 1), { Q, ink, u } = F; let a = this.topicUp(F, F.a), t = null;
     if (!a) a = Q.filter((q) => q.y < F.cy && q.x < w.start + u).sort((p, q) => q.y - p.y)[0] || null; if (!a) return { F, t: null };
     if (a.qk === 'roman') for (let g = 0; g < 9; g++) { const l = Q.find((q) => q !== a && q.qk === 'roman' && Math.abs(q.y - a.y) < 0.6 * u && q.x < a.x && a.x - q.x2 < 4 * u); if (!l) break; a = l; }
     t = { e: a.e, hand: !!(a.hand && a.e), qn: (a.e && a.e.qn) || 0, kind: a.qk || (a.hand ? null : 'hyphen'), x: a.x, x2: a.x2, y: a.y, gap: 2 };
