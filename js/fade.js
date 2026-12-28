@@ -36,6 +36,19 @@ const Fades = {
     if (f.m === 'stroke') { a.color = this.mix(f.c, (f.n || 0) / Math.max(1, f.s || 3)); f.n = ((f.n || 0) + 1) % (Math.max(1, f.s || 3) * f.c.length); Store.saveSettings(); return; }
     a.fade = { c: f.c.slice(), p: Math.max(10, f.p || 200), o: f.o || 0 }; a.fadeDef = f; a.color = this.mix(a.fade.c, a.fade.o / a.fade.p); a.inc = false;
   },
+  /* v2.70.1 (pedido de 28/12/2026: a palavra da sugestão vinha sem o degradê): o degradê de uma palavra escrita, para o app continuar (ou refazer) a palavra nele.
+     items = [{e, b}]; ini = desde o começo dela (palavra trocada), senão de onde ela parou. Devolve {c, p, o} (dentro do traço) | {c, s, n} (uma cor por traço) | null */
+  ofWord(items, ini) {
+    if (!items.length) return null; const e = items.reduce((p, q) => ((ini ? q.b.x < p.b.x : q.b.x + q.b.w > p.b.x + p.b.w) ? q : p)).e, st = Store.settings.tools && Store.settings.tools.pen, A = this.active(st), f = e.fade;
+    if (f && f.c && f.p > 0) return { c: f.c, p: f.p, o: ini ? f.o || 0 : A && A.m !== 'stroke' && Math.max(10, A.p || 200) === f.p && A.c.join() === f.c.join() ? A.o || 0 : (f.o || 0) + this.len(e.pts) }; /* a caneta ainda está nele: a posição dela já é a do próximo traço */
+    if (f || !A || A.m !== 'stroke') return null; const s = Math.max(1, A.s || 3), N = s * A.c.length, C = new Set(items.map((o) => o.e.color)); for (let i = 0; i < N; i++) { const n = ini ? i : ((A.n || 0) - 1 - i + 2 * N) % N; if (this.mix(A.c, n / s) === e.color && (C.size > 1 || items.length === 1)) return { c: A.c, s, n: ini ? n : A.n || 0 }; } return null;
+  },
+  /* põe o próximo pedaço do degradê (fd) no traço feito pelo app e anda fd */
+  step(fd, e) { if (fd.s) { e.color = this.mix(fd.c, fd.n / fd.s); fd.n = (fd.n + 1) % (fd.s * fd.c.length); return; } const o = fd.o % (fd.p * fd.c.length); e.fade = { c: fd.c.slice(), p: fd.p, o: Math.round(o * 10) / 10 }; e.color = this.mix(fd.c, o / fd.p); fd.o = o + this.len(e.pts); },
+  /* a caneta continua de onde a palavra do app parou, se ainda estiver neste degradê */
+  resume(fd) { const A = fd && this.active(Store.settings.tools && Store.settings.tools.pen); if (!A || A.c.join() !== fd.c.join()) return; if (fd.s && A.m === 'stroke') A.n = fd.n; else if (!fd.s && A.m !== 'stroke') A.o = fd.o % (fd.p * fd.c.length); else return; Store.saveSettings(); },
+  /* o degradê de vários traços da esquerda para a direita, como um só (a palavra apagadinha é pintada de uma vez) */
+  across(ctx, els, box) { const g = ctx.createLinearGradient(box.x, 0, box.x + Math.max(1, box.w), 0); for (const e of els) { const b = elBBox(e), f = e.fade; for (const k of f ? [0, 0.5, 1] : [0.5]) g.addColorStop(clamp((b.x + b.w * k - box.x) / Math.max(1, box.w), 0, 1), f ? this.mix(f.c, (f.o + this.len(e.pts) * k) / f.p) : e.color); } return g; },
   len(P) { let l = 0; for (let i = 3; i < P.length; i += 3) l += Math.hypot(P[i] - P[i - 3], P[i + 1] - P[i - 2]); return l; },
   /* endDraw: grava o degradê no traço e avança a posição para o próximo traço */
   end(a, el) {

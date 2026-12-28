@@ -347,14 +347,15 @@ const Spell = {
   shove(page, after, x) { if (!after.length) return; const B = bboxUnion(after), dx = r2(x - B.x); if (dx <= 0.5 || B.x + B.w + dx > page.w - 2) return; for (const e of after) Editor.recReplace(page, e, { ...e, pts: Array.from(e.pts, (v, i) => (i % 3 === 0 ? r2(v + dx) : v)) }); },
   accept(k) {
     this.barCheck(); const S = this.sbar, c = S && S.C[k]; this.hideStrip(); if (!c) return; const page = this.page(S.pg); if (!page) return;
-    let x2 = S.x2, word = c.w; const at = { x: S.w.box.x + Math.min(S.w.box.w, S.est.xh) / 2, y: S.est.base - S.est.xh / 2 }, { more, after: after0 } = this.since(S, page, c.k === 'next'), after = Editor.sameCell(page, at, after0), grow = (sy) => Editor.tableWord(page, [...S.w.ids, ...sy.els, ...after].map((e) => e.id || e), at), /* v2.57.1: numa tabela, a célula abre espaço para a palavra */ fail = (m) => { this.sbar = S; this.fillBar(); if (m) toast(m, 1400); }; let ids = S.w.ids; const gs = S.g && S.g.k === k ? S.g.sy : null; /* v2.49: os traços que já estavam apagadinhos na folha */
+    let x2 = S.x2, word = c.w; const at = { x: S.w.box.x + Math.min(S.w.box.w, S.est.xh) / 2, y: S.est.base - S.est.xh / 2 }, { more, after: after0 } = this.since(S, page, c.k === 'next'), after = Editor.sameCell(page, at, after0), grow = (sy) => Editor.tableWord(page, [...S.w.ids, ...sy.els, ...after].map((e) => e.id || e), at), /* v2.57.1: numa tabela, a célula abre espaço para a palavra */ fail = (m) => { this.sbar = S; this.fillBar(); if (m) toast(m, 1400); }; let ids = S.w.ids; let fd = null; const gs = S.g && S.g.k === k ? S.g.sy : null; /* v2.49: os traços que já estavam apagadinhos na folha */
     if (c.k === 'next') { /* o que ele já tinha começado da próxima palavra dá lugar a ela */
       const sy = gs || this.synth(c.w, { x: S.x2 + S.wg, base: S.est.base, xh: S.est.xh, ...S.st, ...S.fit }); if (!sy.els.length) return; if (sy.x2 > page.w - 2) return fail('A palavra não cabe nesta linha');
-      for (const e of more) Editor.recRemove(page, e); this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); grow(sy); Editor.opCommit(); x2 = sy.x2; ids = sy.els.map((e) => e.id); }
-    else if (c.k === 'add' && !more.length) { const rest = c.w.slice(S.r0.length); if (!rest) return; const sy = gs || this.synth(rest, { x: S.x2, after: S.r0.slice(-1), base: S.est.base, xh: S.est.xh, cap: S.est.cap, ...S.st, ...S.fit }); if (!sy.els.length) return; this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); grow(sy); Editor.opCommit(); x2 = sy.x2; ids = [...ids, ...sy.els.map((e) => e.id)]; }
+      for (const e of more) Editor.recRemove(page, e); this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); grow(sy); Editor.opCommit(); x2 = sy.x2; fd = sy.fd; ids = sy.els.map((e) => e.id); }
+    else if (c.k === 'add' && !more.length) { const rest = c.w.slice(S.r0.length); if (!rest) return; const sy = gs || this.synth(rest, { x: S.x2, after: S.r0.slice(-1), base: S.est.base, xh: S.est.xh, cap: S.est.cap, ...S.st, ...S.fit }); if (!sy.els.length) return; this.shove(page, after, sy.x2 + S.wg); for (const e of sy.els) Editor.recAdd(page, e); grow(sy); Editor.opCommit(); x2 = sy.x2; fd = sy.fd; ids = [...ids, ...sy.els.map((e) => e.id)]; }
     else { /* troca a palavra inteira, com as letras que vieram depois da leitura */
       const B = more.length ? bboxUnion([...S.w.ids.map((id) => page.elements.find((e) => e.id === id)), ...more]) : null, box = B ? { x: S.w.box.x, y: Math.min(S.w.box.y, B.y), w: Math.max(S.w.box.w, B.x + B.w - S.w.box.x), h: Math.max(S.w.box.y + S.w.box.h, B.y + B.h) - Math.min(S.w.box.y, B.y) } : S.w.box;
-      const r = this.replace(page, { ids: [...S.w.ids, ...more.map((e) => e.id)], box, xh: S.est.xh, base: more.length ? S.est.base : null, cap: S.est.cap, word: S.r0 }, c.w, S.fit); if (!r) return fail(); x2 = r.x2; ids = r.els.map((e) => e.id); }
+      const r = this.replace(page, { ids: [...S.w.ids, ...more.map((e) => e.id)], box, xh: S.est.xh, base: more.length ? S.est.base : null, cap: S.est.cap, word: S.r0 }, c.w, S.fit); if (!r) return fail(); x2 = r.x2; fd = r.fd; ids = r.els.map((e) => e.id); }
+    if (fd) { Fades.resume(fd); S.st = { ...S.st, fd }; } /* a escrita dele e a próxima palavra seguem dali */
     Editor.inkAt(page, ids); /* v2.69: a palavra do app conta como a última escrita (botão de avançar) */ this.feedback(word, 2); Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10);
     /* como no teclado: depois de escolher, já mostra a próxima palavra (se as suas notas tiverem pares com esta) */
     const ctx = S.ctx == null ? null : c.k === 'next' ? (S.ctx + ' ' + S.r0).trim() : S.ctx, tk = (this._nxT = (this._nxT || 0) + 1), last = this._lastId;
@@ -413,7 +414,7 @@ const Spell = {
   replace(page, m, word, fit) {
     const els = m.ids.map((id) => page.elements.find((e) => e.id === id)).filter(Boolean); if (!els.length) return this.drop(page, m);
     const w = { items: els.map((e) => ({ e, b: elBBox(e) })), x1: m.box.x, x2: m.box.x + m.box.w, y1: m.box.y, y2: m.box.y + m.box.h, h: m.box.h, xh: m.xh };
-    const est = m.base != null ? { base: m.base, xh: m.xh, cap: m.cap } : this.est(w, m.word), sy = this.synth(word, { x: m.box.x, base: est.base, xh: est.xh, cap: est.cap, ...this.styleOf(w.items), ...(fit || this.fitOf([this.sxOf(w, m.word, est.xh)])) }); /* v2.22.3: mesma largura (letras e espaços) da palavra que você escreveu */ if (!sy.els.length) return;
+    const est = m.base != null ? { base: m.base, xh: m.xh, cap: m.cap } : this.est(w, m.word), sy = this.synth(word, { x: m.box.x, base: est.base, xh: est.xh, cap: est.cap, ...this.styleOf(w.items, true), ...(fit || this.fitOf([this.sxOf(w, m.word, est.xh)])) }); /* v2.22.3: mesma largura (letras e espaços) da palavra que você escreveu */ if (!sy.els.length) return;
     const dx = r2(sy.x2 - w.x2), ids = new Set(m.ids), at = { x: m.box.x + Math.min(m.box.w, est.xh) / 2, y: est.base - est.xh / 2 }, stay = Editor.sameCell(page, at, this.pens(page).filter((e) => { const b = elBBox(e), cy = b.y + b.h / 2; return !ids.has(e.id) && cy >= w.y1 && cy <= w.y2; }));
     if (dx > 0.5) { /* empurra o resto da linha para a direita (se couber na folha) */
       const after = stay.filter((e) => elBBox(e).x >= w.x2 - 0.5);
@@ -425,7 +426,7 @@ const Spell = {
     this.cache.set(sy.els.map((e) => e.id).sort().join(','), [word]); this.drop(page, m); return sy; /* v2.22: a faixa continua a partir do fim (x2) */
   },
   /* cor e caneta da MAIORIA dos traços da palavra (v2.49.1; antes, do 1º: vinha a cor do que estivesse colado antes dela) */
-  styleOf(items) { const N = new Map(); let e = {}, mx = 0; for (const o of items) { const k = [o.e.color, o.e.width, o.e.pen].join(), n = (N.get(k) || 0) + 1; N.set(k, n); if (n > mx) { mx = n; e = o.e; } } const pr = this.presOf(items.map((o) => o.e.pts || [])); return { color: e.color || '#222', width: e.width || 1.5, pen: e.pen, ...(pr != null ? { pr } : {}) }; },
+  styleOf(items, ini) { const N = new Map(), fd = Fades.ofWord(items, ini); let e = {}, mx = 0; for (const o of items) { const k = [fd ? '' : o.e.color, o.e.width, o.e.pen].join(), n = (N.get(k) || 0) + 1; N.set(k, n); if (n > mx) { mx = n; e = o.e; } } const pr = this.presOf(items.map((o) => o.e.pts || [])); return { color: e.color || '#222', width: e.width || 1.5, pen: e.pen, ...(pr != null ? { pr } : {}), ...(fd ? { fd } : {}) }; }, /* fd = degradê (Fades.ofWord); ini = palavra refeita desde o começo */
 
   /* ---------- minha letra ---------- */
   seg(w, t, any) {
@@ -575,15 +576,15 @@ const Spell = {
      x2 devolvido = borda direita da tinta. v2.46: cada amostra trazia a pressão do dia em que foi escrita (0,04 numas notas, 0,5 em outras: letra 2,4× mais
      grossa que a vizinha); agora a palavra toda fica com uma pressão só */
   synth(text, o) {
-    const out = [], G = [...text].map((c) => { if (c === ' ') return null; const g = this.glyph(c, o.width && o.xh ? o.width / o.xh : 0); return o.cap ? this.capG(g) : g; }), PR = G.map((g) => (g ? this.presOf(g.s) : null)), pm = PR.filter((v) => v != null).sort((a, b) => a - b), pr = o.pr ?? pm[(pm.length - 1) >> 1] ?? 0.5, rad = penRadius(o.width || 1, 1); /* a mesma folga do elBBox */
+    const out = [], fd = o.fd ? { ...o.fd } : null, G = [...text].map((c) => { if (c === ' ') return null; const g = this.glyph(c, o.width && o.xh ? o.width / o.xh : 0); return o.cap ? this.capG(g) : g; }), PR = G.map((g) => (g ? this.presOf(g.s) : null)), pm = PR.filter((v) => v != null).sort((a, b) => a - b), pr = o.pr ?? pm[(pm.length - 1) >> 1] ?? 0.5, rad = penRadius(o.width || 1, 1); /* a mesma folga do elBBox */
     const sx = o.sx || 1, kx = o.xh * sx; /* v2.22.3: sx = largura da SUA escrita de agora ÷ a das amostras (letras e espaços juntos) */
     let x = o.x, end = o.x, pv = o.after || '', k = 0, mx = -Infinity;
     for (const c of text) { const g = G[k++], dp = pr - (PR[k - 1] ?? pr); if (c === ' ') { x = end + this.wordGap() * o.xh; pv = ''; continue; } if (!g) { x += 0.5 * kx; end = x; pv = ''; continue; }
       if (pv) x = end + (o.gap ?? this.gapOf(pv, c)) * kx; else { let x0 = Infinity; for (const s of g.s) for (let i = 0; i < s.length; i += 3) x0 = Math.min(x0, s[i]); x += rad - x0 * kx; } /* a amostra tem uma folga antes da tinta: no começo da palavra ela sai */
       for (const s of g.s) { const pts = []; for (let i = 0; i < s.length; i += 3) { const px = r2(x + s[i] * kx); if (px > mx) mx = px; pts.push(px, r2(o.base + s[i + 1] * o.xh), +clamp((s[i + 2] ?? 0.5) + dp, 0.01, 1).toFixed(3)); } if (pts.length === 3) pts.push(pts[0] + 0.05, pts[1], pts[2]);
-        const e = { id: uid(), type: 'stroke', tool: 'pen', color: o.color, width: o.width, pts, syn: 1 }; if (o.pen) e.pen = o.pen; out.push(e); }
+        const e = { id: uid(), type: 'stroke', tool: 'pen', color: o.color, width: o.width, pts, syn: 1 }; if (o.pen) e.pen = o.pen; if (fd) Fades.step(fd, e); out.push(e); }
       end = x + g.w * kx; pv = c; }
-    return { els: out, x2: mx === -Infinity ? end : r2(mx + rad) };
+    return { els: out, x2: mx === -Infinity ? end : r2(mx + rad), fd };
   },
 
   /* ---------- desenho (Editor.draw) ---------- */

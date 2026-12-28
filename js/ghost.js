@@ -54,7 +54,7 @@ Object.assign(Spell, {
   ghPaint(ctx, g, col, al) { const P = this.ghPath(g); ctx.save(); ctx.globalAlpha = al; ctx.fillStyle = ctx.strokeStyle = col; if (P.F) ctx.fill(P.F, 'nonzero'); if (P.K) { ctx.lineWidth = P.w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(P.K); } ctx.restore(); },
   ghDraw(ctx) {
     const v = this.ghVis(); if (!v) return; const S = this.sbar, E = Editor, pi = E.note.pages.findIndex((p) => p.id === S.pg); if (pi < 0 || !E.layout[pi]) return;
-    ctx.save(); E.pageTf(ctx, pi); this.ghPaint(ctx, S.g, this.ghCol(S, E.note.pages[pi]), (v * this.ghCfg().al) / 100); ctx.restore(); if (v < 1) E.requestRender();
+    ctx.save(); E.pageTf(ctx, pi); this.ghPaint(ctx, S.g, S.st.fd && this.ghCfg().col !== 'petroleo' ? Fades.across(ctx, S.g.sy.els, S.g.box) : this.ghCol(S, E.note.pages[pi]), (v * this.ghCfg().al) / 100); ctx.restore(); if (v < 1) E.requestRender();
   },
   /* a caneta está andando (Editor.moveAction): passou do tamanho de um toque, é escrita. Sai da frente na hora */
   tapMax() { const S = this.sbar; return S ? clamp(0.35 * S.est.xh * Editor.cam.z, 4, 10) / Editor.cam.z : 0; },
