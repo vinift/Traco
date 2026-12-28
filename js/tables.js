@@ -266,6 +266,26 @@ const Tables = {
     return k.startsWith('fd:') ? fd(k.slice(3).split(',')) : { bc: k };
   },
   /* c = cor, 'fade:<id>' ou a lista de cores de um degradê */
+  /* v2.71.0 (pedido de 28/12/2026: "sugestões de cores para a tabela que se complementassem as cores que to usando na nota para nem sempre usar as mesmas cores de títulos")
+     cores em uso na nota, da mais à menos usada, sem preto e cinza; a folha de agora pesa mais (3 para cada lado entram); tons quase iguais contam juntos. [{c, w}] */
+  inUse(n = Editor.note) {
+    const M = new Map(), add = (c, w) => { if (typeof c !== 'string' || c[0] !== '#') return; c = c.slice(0, 7).toLowerCase(); if (c.length === 7) M.set(c, (M.get(c) || 0) + w); }, { t1, t2 } = this.roles(n), now = Editor.note === n ? Math.max(0, Editor.currentPageIndex()) : 0;
+    ((n && n.pages) || []).forEach((p, i) => { const k = i === now ? 4 : Math.abs(i - now) < 4 ? 1 : 0; if (!k) return; /* só as folhas por perto */ for (const e of p.elements) { if (uiTag(e) || e.tool === 'highlighter') continue; const w = e.type === 'table' ? 40 * k : k; if (e.fade && e.fade.c) for (const c of e.fade.c) add(c, w / e.fade.c.length); else add(e.type === 'table' ? e.bc : e.color, w); } });
+    let L = [...M].map(([c, w]) => ({ c, w })).filter((x) => { const q = Groups.lab(x.c); return Math.hypot(q[1], q[2]) > 0.045; }).sort((a, b) => b.w - a.w); const tot = L.reduce((a, x) => a + x.w, 0), O = []; for (const x of L) { const y = O.find((o) => Groups.dif(o.c, x.c) < 0.07); if (y) y.w += x.w; else O.push({ ...x }); }
+    L = O.sort((a, b) => b.w - a.w).filter((x) => x.w > 0.015 * tot).slice(0, 8); for (const c of [t1, t2]) if (c && Math.hypot(...Groups.lab(c).slice(1)) > 0.045 && !L.some((x) => Groups.dif(x.c, c) < 0.07)) L.push({ c: c.toLowerCase(), w: 0.02 * tot || 1 }); return L;
+  },
+  /* cores que combinam com elas sem repetir nenhuma: no círculo das cores, vizinha (±40°), em triângulo (±120°) ou do lado oposto (150° a 180°) das mais usadas; boas de ler na
+     folha (contraste ≥ Groups.MIN), longe do vermelho de marcar e diferentes entre si. A que ele usar numa tabela passa a contar como em uso, e a lista se renova sozinha */
+  hints(n = Editor.note, k = 4) {
+    const U = this.inUse(n), lch = (c) => { const [L, a, b] = Groups.lab(c); return [L, Math.hypot(a, b), (Math.atan2(b, a) * 180) / Math.PI]; }, base = U.length ? U : [{ c: Groups.from((Store.settings.tools.table || {}).bc || '#1c6b80')[0], w: 1 }], B = base.slice(0, 3).map((x) => ({ ...x, q: lch(x.c) })), tot = B.reduce((a, x) => a + x.w, 0), C0 = clamp(B.reduce((a, x) => a + x.q[1] * x.w, 0) / tot, 0.15, 0.22), out = [];
+    const ang = (d) => { d = Math.abs(((d % 360) + 540) % 360 - 180); return Math.max(...[[40, 14, 0.85], [120, 20, 0.95], [165, 24, 1]].map(([m, s, w]) => w * Math.exp(-(((d - m) / s) ** 2)))); }, D = [];
+    for (let h = 0; h < 360; h += 12) for (const L of [0.46, 0.56]) { const r = (h * Math.PI) / 180; let c = null; for (let C = C0; C > 0.05; C -= 0.01) { const x = Groups.hex([L, C * Math.cos(r), C * Math.sin(r)]), q = lch(x); if (Math.abs(q[0] - L) < 0.02 && Math.abs(q[1] - C) < 0.015) { c = Groups.fit(x); break; } } /* a mais viva que existe nesse tom */ if (!c || Groups.ctr(c) < Groups.MIN || Groups.dif(c, Groups.RED) < 0.1) continue;
+      const near = Math.min(...base.map((x) => Groups.dif(x.c, c))); if (near < 0.11) continue; D.push({ c, s: B.reduce((a, x) => a + ang(h - x.q[2]) * (x.w / tot) ** 0.5, 0) + Math.min(0.25, near) + 4 * lch(c)[1] - (h > 82 && h < 128 ? 0.7 : 0) }); } /* amarelo escuro o bastante para ler vira oliva: só se não houver outra */
+    D.sort((a, b) => b.s - a.s); for (const min of [0.13, 0.09]) for (const x of D) { if (out.length >= k) break; if (out.every((c) => Groups.dif(c, x.c) >= min)) out.push(x.c); } return out;
+  },
+  SUG: 'combinam com a nota',
+  /* as mesmas até a nota, a folha ou a quantidade de itens mudar (a barra é refeita a cada toque) */
+  ideas() { const n = Editor.note; if (!n) return []; const i = Editor.currentPageIndex(), { t1, t2 } = this.roles(n), k = [n.id, i, t1, t2, ...n.pages.slice(Math.max(0, i - 3), i + 4).map((p) => p.elements.length)].join(); if (!this._id || this._id.k !== k) this._id = { k, L: this.hints(n) }; return this._id.L; },
   setColor(c, n = Editor.note) {
     const { g, t1, t2 } = this.roles(n), lo = (x) => String(x || '').toLowerCase();
     if (Array.isArray(c)) { const k = Groups.pens(g).find((x) => { const f = Fades.isKey(x) && Fades.get(Fades.idOf(x)); return f && lo(f.c.join()) === lo(c.join()); }); g.tb = k || 'fd:' + c.join(); }

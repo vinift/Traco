@@ -615,8 +615,9 @@ const UI = {
       const cs = Array.isArray(c) ? c : Fades.isKey(c) ? (Fades.get(Fades.idOf(c)) || {}).c : null; if (Fades.isKey(c) && !cs) return; const k = cs ? lo(cs.join()) : lo(c); if (!k || seen.has(k)) return; seen.add(k);
       box.append(el('button', { class: 'cdot tb-dot' + (cs ? ' fdot-g' : '') + (k === cur ? ' sel' : ''), title: name, 'aria-label': name, 'aria-pressed': String(k === cur), style: { background: cs ? Fades.css({ c: cs }) : c, color: !cs && Groups.ctr(c) < 3 ? '#111827' : '#fff' }, onclick: () => pick(c) }, tag || null));
     };
-    add(t1, 'Tabela na cor do Título 1', 'T1'); add(t2, 'Tabela na cor do Título 2', 'T2'); const P = this.colorList('pen'); for (const c of P) if (Fades.isKey(c)) add(c, 'Tabela em degradê'); for (const c of P) if (!Fades.isKey(c)) add(c, 'Tabela nesta cor'); add(C.fade ? C.fade.c : C.bc, 'Cor em uso');
-    const w = el('button', { class: 'cdot wheel', title: 'Outra cor', 'aria-label': 'Outra cor' }); w.onclick = () => colorPop(w, C.bc, pick, PALETTE, { fade: { cur: () => Tables.color().fade || null, pick: (f) => pick(f ? f.c : Tables.color().bc), o: { dirs: false, close: true } } });
+    add(t1, 'Tabela na cor do Título 1', 'T1'); add(t2, 'Tabela na cor do Título 2', 'T2'); const P = this.colorList('pen'); for (const c of P) if (Fades.isKey(c)) add(c, 'Tabela em degradê'); for (const c of P) if (!Fades.isKey(c)) add(c, 'Tabela nesta cor'); const H = Tables.ideas(), own = C.fade || !H.some((c) => lo(c) === cur); if (own) add(C.fade ? C.fade.c : C.bc, 'Cor em uso');
+    if (H.length) { box.append(el('span', { class: 'tb-idea' }, 'Ideias')); for (const c of H) add(c, 'Sugestão: combina com as cores da nota'); } /* v2.71 */
+    const w = el('button', { class: 'cdot wheel', title: 'Outra cor', 'aria-label': 'Outra cor' }); w.onclick = () => colorPop(w, C.bc, pick, Tables.ideas(), { sug: Tables.SUG, fade: { cur: () => Tables.color().fade || null, pick: (f) => pick(f ? f.c : Tables.color().bc), o: { dirs: false, close: true } } });
     box.append(w); sr.append(box);
   },
   /* miniatura da tabela: linhas na cor do texto da barra, títulos na cor da tabela */
@@ -690,12 +691,12 @@ const UI = {
     }
     if (tab === 'a') {
       /* cor numa linha só: a bolinha abre a janela de cor; "Padrão" volta ao automático */
-      const row = (label, hintT, c, css, on, reset, o = {}) => { const d = el('button', { class: 'cdot', title: label, 'aria-label': label, style: { background: css } }); d.onclick = () => colorPop(d, c || '#ffffff', on, o.pal || ['#ffffff'].concat(HL_PALETTE, STICKY_COLORS), o.fade ? { fade: o.fade } : {});
+      const row = (label, hintT, c, css, on, reset, o = {}) => { const d = el('button', { class: 'cdot', title: label, 'aria-label': label, style: { background: css } }); d.onclick = () => colorPop(d, c || '#ffffff', on, o.pal || ['#ffffff'].concat(HL_PALETTE, STICKY_COLORS), o.fade ? { fade: o.fade, sug: o.sug } : {});
         return el('div', { class: 'tp-row' }, el('span', { class: 'lab' }, label, el('small', {}, hintT)), c && reset ? el('button', { class: 'tb-rs', onclick: () => { reset(); re(); } }, o.rs || 'Padrão') : null, d); };
       const e = cur(), C = isTool ? Tables.color() : { bc: e.bc, fade: e.fade }, none = 'repeating-linear-gradient(45deg,transparent 0 4px,var(--chline) 4px 6px)';
       const paint = (c) => { if (isTool) { Tables.setColor(c); this.renderOptions(); } else if (Array.isArray(c)) Editor.fadeTo(Fades.lin(c)); else Editor.recolorSel(c); re(); };
       const patch = (fn) => { const x = cur(); if (!x) return; Editor.recReplace(page, x, fn(Tables.up(x))); Editor.opCommit(); };
-      p.append(row('Cor da tabela', isTool ? 'A última usada no grupo desta nota' : 'Linhas e títulos', C.bc, C.fade ? Fades.css({ c: C.fade.c }) : C.bc, paint, null, { pal: PALETTE, fade: { cur: () => (isTool ? Tables.color().fade : (cur() || {}).fade) || null, pick: (f) => paint(f ? f.c : C.bc), o: { dirs: false, close: true } } }),
+      p.append(row('Cor da tabela', isTool ? 'A última usada no grupo desta nota' : 'Linhas e títulos', C.bc, C.fade ? Fades.css({ c: C.fade.c }) : C.bc, paint, null, { pal: Tables.ideas(), sug: Tables.SUG, fade: { cur: () => (isTool ? Tables.color().fade : (cur() || {}).fade) || null, pick: (f) => paint(f ? f.c : C.bc), o: { dirs: false, close: true } } }),
         row('Fundo das células', T.fill ? 'Cor escolhida' : 'Sem cor', T.fill, T.fill || none, (c) => { set({ fill: c }); re(); }, () => set({ fill: null }), { rs: 'Sem cor' }));
       if (isTool) p.append(row('Fundo do título', T.tColor ? 'Cor escolhida' : 'Tom da cor da tabela', T.tColor, T.tColor || Tables.tone(T.bc, 0.3), (c) => { set({ tColor: c }); re(); }, () => set({ tColor: null })),
         row('Fundo dos cabeçalhos', T.hColor ? 'Cor escolhida' : 'Também rodapé e lateral', T.hColor, T.hColor || Tables.tone(T.bc, 0.18), (c) => { set({ hColor: c }); re(); }, () => set({ hColor: null })));
@@ -985,7 +986,7 @@ const UI = {
   /* tabela inteira selecionada */
   buildTableBar(bar, e) {
     const N = this.namedBar(bar), S = Store.settings;
-    const cb = N('palette', 'Cor', 'Cor da tabela (linhas e título)', () => colorPop(cb, e.bc || '#000000', (c, a) => Editor.recolorSel(c, a), PALETTE, { alpha: true, fade: Fades.selOpts() }));
+    const cb = N('palette', 'Cor', 'Cor da tabela (linhas e título)', () => colorPop(cb, e.bc || '#000000', (c, a) => Editor.recolorSel(c, a), Tables.ideas(), { sug: Tables.SUG, alpha: true, fade: Fades.selOpts() }));
     if (!e.rot) { const pb = N('tParts', 'Peças', 'Linhas, colunas, título, cabeçalhos e rodapé', () => this.tablePartsPop(pb)); const lb = N('cellLines', 'Escritas', 'Quantas linhas de escrita em cada célula da tabela', () => this.cellLinesPop(lb)); }
     N('align', 'Alinhar', 'Alinhar a escrita: meio da célula e na linha guia (tabela toda)', () => Editor.tableAlignBtn(null));
     N.sep(); N('copy', 'Copiar', 'Copiar', () => Editor.copySel()); N('dup', 'Duplicar', 'Duplicar', () => Editor.duplicateSel()); N.sep();

@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.71.0
+
+- **Ideias de cor para a tabela:** com a ferramenta Tabela aberta, a barra das cores mostra quatro cores que combinam com as que você está usando na nota, sem repetir nenhuma delas. Elas também aparecem em "Sugestões" na janela de cor, inclusive para mudar uma tabela pronta.
+- **As ideias mudam sozinhas:** quando você usa uma delas, aparecem outras. As cores são sempre boas de ler na folha branca e diferentes do vermelho de marcar.
+
 ## Novidades da v2.70.2
 
 - **Mais margem na tabela:** ao mudar de célula pelo botão de avançar, a guia começa mais para a direita da tela. Para ajustar, segure o botão › Margem na tabela.
