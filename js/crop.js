@@ -227,9 +227,9 @@ Object.assign(Editor, {
       const b = elBBox(e); if (!only && (l.x < b.x - m || l.x > b.x + b.w + m || l.y < b.y - m || l.y > b.y + b.h + m)) continue;
       const k = (only && at.k) || bracketBottom(e); if (!k || !onIt(e)) continue;
       const rg = this.ruledFor(page), step = rg && rg.s > 0 ? 2 * rg.s : Math.max(20, k.len), y2 = k.y + step + more;
-      const n = { id: uid(), type: 'shape', kind: 'path', pts: [k.x, k.y - k.r, k.x, y2, k.x + k.tip, y2].map(r2), rr: [0, r2(k.r), 0], color: (Store.settings.tools.pen || {}).color || e.color, width: e.width, fill: null }; /* v0.47.3: cor da caneta selecionada */
+      const n = { id: uid(), type: 'shape', kind: 'path', pts: [k.x, k.y - k.r, k.x, y2, k.x + k.tip, y2].map(r2), rr: [0, r2(k.r), 0], color: (at && at.sty && at.sty.c) || (Store.settings.tools.pen || {}).color || e.color, width: (at && at.sty && at.sty.w) || e.width, fill: null }; /* v0.47.3: cor da caneta selecionada; v2.70.1: pelo botão de avançar, a do colchete do atalho (at.sty) */
       if (e.dash) n.dash = e.dash; if (e.opacity != null) n.opacity = e.opacity;
-      this._brNew = n; this.recAdd(page, n); this.opCommit(); { for (const kd of Object.keys(this.QKP)) { const sty = this.qkStyle(kd); if (sty.follow && sty.b.w > 0 && Math.abs(n.width - sty.b.w) < 0.01) { this.penStyle(null, sty.b.w); break; } } } return true;
+      this._brNew = n; this.recAdd(page, n); this.opCommit(); if (!(at && at.sty)) { for (const kd of Object.keys(this.QKP)) { const sty = this.qkStyle(kd); if (sty.follow && sty.b.w > 0 && Math.abs(n.width - sty.b.w) < 0.01) { this.penStyle(null, sty.b.w); break; } } } return true;
     }
     /* v0.41.4: toque duplo num HÍFEN → colchete embaixo dele (como na foto do usuário): reta no meio do hífen, começando logo abaixo da
        linha do hífen (topo do quadrado seguinte + 22%), descendo até o CENTRO do quadrado duas linhas abaixo; ponta até o fim do hífen,
@@ -241,7 +241,7 @@ Object.assign(Editor, {
       const sty = this.qkStyle(kind || 'hyphen'), bc = sty.b.c === 'atalho' ? e.color : sty.b.c, bw = sty.b.w === 'atalho' ? e.width : sty.b.w; /* v1.91: estilo do colchete (todas as notas ou só esta) */
       const n = { id: uid(), type: 'shape', kind: 'path', pts: gm.pts.map(r2), rr: gm.rr.map(r2), color: bc || pen.color || e.color, width: bw > 0 ? bw : pen.width || e.width, fill: null };
       if (e.dash && e.dash !== 'solid') n.dash = e.dash;
-      this._brNew = n; this.recAdd(page, n); this.opCommit(); if (sty.follow) this.penStyle(bc || null, bw > 0 ? bw : 0); /* …e a caneta fica nele para escrever embaixo */ return true;
+      this._brNew = n; this.recAdd(page, n); this.opCommit(); if (sty.follow && !(at && at.sty)) this.penStyle(bc || null, bw > 0 ? bw : 0); /* …e a caneta fica nele para escrever embaixo */ return true;
     };
     if (only && at.box) { const c = (at.box.x + at.box.x2) / 2, h = ((rg && rg.s > 0 ? rg.s : 28) * this.quickOpt().hL) / 2; return under(c - h, c + h, at.box.y, at.box.y, only, 'num'); } /* v2.68: número ou letra escritos à mão */
     /* v0.47.2: toque duplo em QUALQUER atalho rápido (número, letra, romano, tópico, seta, caixa — marcados com `qg` no quickPlace) →

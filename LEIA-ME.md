@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.70.1
+
+- **Colchete com o estilo do atalho:** ao puxar o botão de avançar para baixo, o colchete vem com a cor e a espessura escolhidas para o colchete daquele atalho, e não mais com a cor em que a caneta estava. Só usa a cor da caneta se for essa a escolha no atalho.
+- **Caneta pronta:** a caneta já passa para essa cor e essa espessura, para você escrever o item em seguida.
+
 ## Novidades da v2.70.0
 
 - **Joystick de células na tabela:** quando você está escrevendo numa tabela, puxar o botão de avançar leva à célula daquele lado: esquerda, direita, cima ou baixo. Pode puxar várias vezes seguidas para andar pela tabela sem escrever.

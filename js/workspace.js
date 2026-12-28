@@ -692,11 +692,17 @@ Object.assign(Editor, {
     const X = end == null ? o.x + x1 + Tables.guidePad(W) - (m.mL + 18 + 0.04 * A) / z : o.x + end - (m.mL + 18 + clamp((Store.settings.advTo ?? 25) / 100, 0, 0.8) * A) / z, s = { ...c };
     c.x = X; c.y = o.y + Y[li] - C.sy / z; this.clampCam(); const T = { x: c.x, y: c.y }; c.x = s.x; c.y = s.y; this._advDn = { id: C.id, x: T.x, y: T.y, y0: C.y0, tag: 'cell', cell: { u: u.id, k: bl.k, c: n.c, r: n.r, sy: C.sy } }; if (Tables.guide().on) this._tg = { pi: this.note.pages.indexOf(w.page), id: u.id, k: bl.k, i: li }; /* a guia dela acende */ this.camTo(T.x, T.y);
   },
+  /* v2.70.1 (pedido de 28/12/2026: o colchete "deve vir da cor que está para vir no atalho, não na cor da caneta… e a espessura já deve vir a de escrever depois"):
+     cor e espessura do colchete do atalho a que a linha pertence (só nesta nota ou em todas, como no toque). c null = a da caneta; w 0 = não escolhida */
+  bracketSty(w) {
+    this.qkSync(); const { F, t } = this.topicOf(w), kind = t && (t.kind || (t.hand && 'num')); if (!kind || !this.QKP[kind]) { const q = F.a && F.a.br && F.a.e; return q ? { c: q.color, w: q.width } : { c: null, w: 0 }; } /* sem tópico em cima: igual ao colchete de antes */
+    const s = this.qkStyle(kind), e = t.e || {}; return { c: s.b.c === 'atalho' ? e.color || s.a.c : s.b.c, w: s.b.w === 'atalho' ? e.width || s.a.w || 0 : +s.b.w || 0 };
+  },
   nextBracket() {
     const w = this.advWord(); if (!w || this.advSame(w, 'br')) return;
     const F = this.bracketOf(w); if (!F) { const L = this.lineDown(w); return this.advGo(w, 'br', L.x, L.dy || 0); }
-    let n = F.n; this._brNew = null; if (!n) { if (F.a.y + F.dy + 2.2 * F.u > w.page.h) return toast('Não cabe outro colchete nesta folha', 1600); const b = elBBox(F.a.e); this.bracketChain(null, { page: w.page, l: { x: b.x + b.w / 2, y: b.y + b.h / 2 }, e: F.a.e, k: F.a.k, box: F.a.hand ? F.a : null, dy: F.dy }); const e = this._brNew, k = e && bracketBottom(e); if (!k) return this.advGo(w, 'br', w.start, 2 * F.u); n = k; this.requestRender(); }
-    this.advGo(w, 'br', n.x, n.y - F.cy, this._brNew);
+    const sty = this.bracketSty(w); let n = F.n; this._brNew = null; if (!n) { if (F.a.y + F.dy + 2.2 * F.u > w.page.h) return toast('Não cabe outro colchete nesta folha', 1600); const b = elBBox(F.a.e); this.bracketChain(null, { page: w.page, l: { x: b.x + b.w / 2, y: b.y + b.h / 2 }, e: F.a.e, k: F.a.k, box: F.a.hand ? F.a : null, dy: F.dy, sty }); const e = this._brNew, k = e && bracketBottom(e); if (!k) return this.advGo(w, 'br', w.start, 2 * F.u); n = k; this.requestRender(); }
+    this.penStyle(sty.c, sty.w); /* a caneta já vem pronta para escrever o item, mesmo com "a caneta acompanha" desligado */ this.advGo(w, 'br', n.x, n.y - F.cy, this._brNew);
   },
   /* v2.69.0 (pedido de 28/12/2026: "arrastar para a esquerda, e levar a linha de baixo para adicionar um novo atalho seguindo o padrão que estava usando"):
      o tópico a que a linha pertence (subindo pelos colchetes) diz o tipo, a coluna e quantas linhas pular. t = {kind (null = número à mão: só leva), x, x2, y} */
@@ -707,7 +713,7 @@ Object.assign(Editor, {
       const f = ink.map((o) => ({ e: o.e, x: o.b.x, x2: o.b.x + o.b.w, y: o.b.y + o.b.h / 2, b: o.b })).filter((o) => over(o.x, o.x2, o.y) && o.b.w < 1.3 * u).sort((p, q) => q.y - p.y || p.x - q.x)[0]; a = f ? { ...f, hand: !(f.b.w >= 3 && f.b.h <= Math.max(3 * (f.e.width || 1), 0.3 * f.b.w)) } : { x: a.x, x2: a.x, y: a.top, hand: 1 }; }
     if (!a) a = Q.filter((q) => q.y < F.cy && q.x < w.start + u).sort((p, q) => q.y - p.y)[0] || null; if (!a) return { F, t: null };
     if (a.qk === 'roman') for (let g = 0; g < 9; g++) { const l = Q.find((q) => q !== a && q.qk === 'roman' && Math.abs(q.y - a.y) < 0.6 * u && q.x < a.x && a.x - q.x2 < 4 * u); if (!l) break; a = l; }
-    t = { qn: (a.e && a.e.qn) || 0, kind: a.qk || (a.hand ? null : 'hyphen'), x: a.x, x2: a.x2, y: a.y, gap: 2 };
+    t = { e: a.e, hand: !!(a.hand && a.e), qn: (a.e && a.e.qn) || 0, kind: a.qk || (a.hand ? null : 'hyphen'), x: a.x, x2: a.x2, y: a.y, gap: 2 };
     /* quantas linhas ele costuma deixar entre a última escrita e um tópico destes: a do meio dos últimos 5 da folha (medido: em Contabilidade 2, em Constitucional 1 ou 2) */
     const I = ink.map((o) => ({ x: o.b.x, h: o.b.h, y: o.b.y + o.b.h / 2 })).filter((o) => o.h > 0.15 * u), gaps = [];
     for (const q of [t, ...Q.filter((q) => q.qk === t.kind && Math.abs(q.x - t.x) < 0.8 * u && q.y < t.y - 0.6 * u).sort((p, q) => q.y - p.y)]) { if (gaps.length > 4) break; let y = -Infinity; for (const o of I) if (o.x > q.x - 0.3 * u && o.x < q.x + 16 * u && o.y < q.y - 0.6 * u && o.y > y) y = o.y; const g = Math.round((q.y - y) / u); if (g >= 1 && g <= 3) gaps.push(g); }
