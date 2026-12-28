@@ -243,15 +243,21 @@ const Tables = {
   model(st) { return st.model ? (st.models || []).find((m) => m.id === st.model) || null : null; },
   /* v2.66.0: modelos prontos (st.model = id daqui). Só a estrutura: borda e preenchimento são os do painel, a cor é a do grupo. rows não conta a linha
      de título; colW = proporção das colunas; w = largura ao tocar na folha (sem ele, 130 por coluna) */
+  /* v2.71.0 ("não sei se gostei muito dos modelos pré-prontos"): os seis primeiros saíram das tabelas que ele já faz (9 em 12 têm título em cima; quase nenhuma é a grade
+     pura que enchia a barra); os três últimos, da pesquisa. colW/rowH = proporções; mg = junções e hd = células de cabeçalho além das peças; ln = guias por célula */
   READY: [
-    { id: 'p24', nm: '2 × 4', tt: '2 colunas e 4 linhas', cols: 2, rows: 4, hRow: true }, { id: 'p34', nm: '3 × 4', tt: '3 colunas e 4 linhas', cols: 3, rows: 4, hRow: true },
-    { id: 'p36', nm: '3 × 6', tt: '3 colunas e 6 linhas', cols: 3, rows: 6, hRow: true }, { id: 'p45', nm: '4 × 5', tt: '4 colunas e 5 linhas', cols: 4, rows: 5, hRow: true }, null,
-    { id: 't2', nm: 'Título', tt: 'Título em cima, 2 colunas', cols: 2, rows: 4, hRow: true, tTitle: true }, { id: 't3', nm: 'Título', tt: 'Título em cima, 3 colunas', cols: 3, rows: 4, hRow: true, tTitle: true }, null,
-    { id: 'co', nm: 'Conceito', tt: 'Conceito e explicação', cols: 2, rows: 4, hCol: true, colW: [3, 7], w: 520 },
-    { id: 'c3', nm: 'Comparar', tt: 'Comparativo de 2', cols: 3, rows: 5, hRow: true, hCol: true }, { id: 'c4', nm: 'Comparar', tt: 'Comparativo de 3', cols: 4, rows: 5, hRow: true, hCol: true }],
+    { id: 'it', nm: 'Itens', tt: 'Título, itens e a explicação de cada um', cols: 2, rows: 4, hCol: true, tTitle: true, colW: [1, 2], w: 480 },
+    { id: 't2', nm: 'Dois lados', tt: 'Título e dois lados para comparar', cols: 2, rows: 4, hRow: true, tTitle: true, w: 480 },
+    { id: 't3', nm: 'Três lados', tt: 'Título e três lados para comparar', cols: 3, rows: 4, hRow: true, tTitle: true, w: 520 },
+    { id: 'c4', nm: 'Critérios', tt: 'Comparativo com os critérios em cima', cols: 4, rows: 5, hRow: true, hCol: true, w: 560 },
+    { id: 'va', nm: 'Valores', tt: 'Título, descrição e valor (como a DRE)', cols: 2, rows: 5, tTitle: true, colW: [7, 3], w: 420 },
+    { id: 'ba', nm: 'Balanço', tt: 'Balanço patrimonial: ativo, passivo e patrimônio líquido', cols: 4, rows: 6, hRow: true, tTitle: true, w: 480, mg: [{ r: 1, c: 0, rs: 1, cs: 2 }, { r: 1, c: 2, rs: 1, cs: 2 }, { r: 3, c: 2, rs: 1, cs: 2 }], hd: ['3,2'] }, null,
+    { id: 're', nm: 'Regra', tt: 'Tema, regra e exceção', cols: 3, rows: 5, hRow: true, colW: [2, 3, 3], w: 540 },
+    { id: 'dt', nm: 'Datas', tt: 'Linha do tempo: data ou prazo e o que acontece', cols: 2, rows: 5, hCol: true, colW: [1, 3], w: 480 },
+    { id: 'cn', nm: 'Cornell', tt: 'Cornell: tema, perguntas, anotações e resumo', cols: 2, rows: 1, tTitle: true, tFoot: true, colW: [3, 7], rowH: [2, 8, 3], ln: { '1,0': 4, '1,1': 4 }, w: 540, h: 325 }],
   ready(st) { return st.model ? this.READY.find((m) => m && m.id === st.model) || null : null; },
   /* as peças de um pronto, no formato do painel (mexer numa peça no painel passa para "Montar" a partir daqui) */
-  parts(R) { return { cols: R.cols, rows: R.rows, hRow: !!R.hRow, hCol: !!R.hCol, tTitle: !!R.tTitle, tFoot: false, tSide: false, tColor: null, hColor: null, colW: R.colW || null }; },
+  parts(R) { return { cols: R.cols, rows: R.rows, hRow: !!R.hRow, hCol: !!R.hCol, tTitle: !!R.tTitle, tFoot: !!R.tFoot, tSide: false, tColor: null, hColor: null, colW: R.colW || null }; },
   /* v2.66.0 (pedido de 27/12/2026): cor da tabela nova = a última usada no GRUPO da nota. g.tb = 't1' | 't2' (acompanha se o grupo mudar de cor),
      'fade:<id>' (degradê do grupo), 'fd:#a,#b' (outro degradê) ou a cor. Sem nada guardado: o Título 1. Grupo sem títulos nem cores: a cor antiga do painel */
   roles(n = Editor.note) {
@@ -295,7 +301,8 @@ const Tables = {
   /* o que a tabela nova vai ser: pronto, modelo salvo ou a estrutura do painel (sem posição), já na cor do grupo */
   spec(st, C = this.color()) {
     const m = this.model(st), R = this.ready(st), t = m ? { ...this.repaint({ ...clone(m.t), type: 'table' }, C.bc), _w: m.w, _h: m.h } : this.up({ type: 'table', ...this.build({ ...st, ...(R ? this.parts(R) : {}), bc: C.bc }) });
-    const o = { ...t }; if (C.fade) o.fade = C.fade; if (R && R.w) o._w = R.w; return o;
+    const o = { ...t }; if (C.fade) o.fade = C.fade; if (!R) return o; if (R.w) o._w = R.w; if (R.h) o._h = R.h; if (R.rowH) o.rowH = R.rowH.slice();
+    if (R.mg || R.ln || R.hd) { o.cells = { ...o.cells }; const put = (k, v) => { o.cells[k] = { ...(o.cells[k] || {}), ...v }; }; for (const k of R.hd || []) put(k, { t: 1 }); for (const k in R.ln || {}) put(k, { ln: this.evenLn(R.ln[k]) }); if (R.mg) { o.merges = [...(o.merges || []), ...R.mg]; } } return o;
   },
   saveModel(e, name) {
     const st = Store.settings.tools.table, L = (st.models = st.models || []);

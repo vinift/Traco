@@ -158,6 +158,8 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 - **Ideias de cor para a tabela:** com a ferramenta Tabela aberta, a barra das cores mostra quatro cores que combinam com as que você está usando na nota, sem repetir nenhuma delas. Elas também aparecem em "Sugestões" na janela de cor, inclusive para mudar uma tabela pronta.
 - **As ideias mudam sozinhas:** quando você usa uma delas, aparecem outras. As cores são sempre boas de ler na folha branca e diferentes do vermelho de marcar.
+- **Modelos de tabela novos:** seis montagens que você já usa nas suas notas (Itens, Dois lados, Três lados, Critérios, Valores e Balanço) e três da pesquisa (Regra e exceção, Datas e Cornell). Saíram as grades 2 × 4, 3 × 4, 3 × 6 e 4 × 5: para uma grade simples, use Montar.
+- **Sombra dos nomes na barra:** não aparece mais cortada num retângulo atrás das letras.
 
 ## Novidades da v2.70.2
 

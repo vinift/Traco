@@ -3366,7 +3366,7 @@ button.ia-sb{cursor:pointer}
 #editor .hbar .tb-chip{width:auto;min-width:calc(var(--wcw,44px) + 6px);max-width:calc(var(--wcw,44px)*2);padding:0 4px;gap:3px}
 .tb-th{display:block;line-height:0}.tb-th svg{display:block}
 #editor .hbar .tb-th svg{height:calc(var(--wch,40px)*.52);width:auto}
-.tb-chip .n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-chip .n{max-width:calc(100% + 14px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 7px;margin:-4px -7px} /* v2.71: a folga cabe a sombra das letras; sem ela, era cortada num retângulo */
 .tb-chip:active,.tb-card:active{transform:scale(.96)}
 .tb-dot{font-size:10.5px;font-weight:700;line-height:1;display:grid;place-items:center;padding:0;font-family:inherit}
 .tb-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
