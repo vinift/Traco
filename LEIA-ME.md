@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.70.2
+
+- **Mais margem na tabela:** ao mudar de célula pelo botão de avançar, a guia começa mais para a direita da tela. Para ajustar, segure o botão › Margem na tabela.
+
 ## Novidades da v2.70.1
 
 - **Colchete com o estilo do atalho:** tocando com a caneta num colchete ou puxando o botão de avançar para baixo, o colchete novo vem com a cor e a espessura escolhidas para o colchete daquele atalho, e não mais com a cor em que a caneta estava. Só usa a cor da caneta se for essa a escolha no atalho.
