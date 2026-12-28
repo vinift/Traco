@@ -44,21 +44,28 @@ const Tables = {
   },
   /* desenho: fundos → linhas (célula removida não tem borda própria; embaixo do título a linha é mais grossa) → guia de escrita
      (só na tela, nunca no PDF/imagem: RENDER_PRINT) → botãozinho do canto (tocar seleciona a tabela) */
-  draw(ctx, e0) {
-    const e = this.up(e0), g = tableGrid(e), I = this.info(e), R = e.rows, C = e.cols, bw = e.bw || 1, bc = e.bc || '#7c3aed', cl = I.cells, tc = e.tc || this.tone(bc, 0.18), xs = g.xs, ys = g.ys;
-    const pres = (k) => k != null && !I.gone.has(k), isT = (k) => pres(k) && cl[k] && cl[k].t;
-    for (const b of I.blocks.values()) { if (!pres(b.k)) continue; const o = cl[b.k] || {}, f = o.f || (o.t ? tc : e.fill); if (f) { const q = o.t && e.fade && e.fade.c && /^rgba\(.*,([\d.]+)\)$/.exec(f); /* v2.57: tabela em degradê → o título também, no tom claro dele */ ctx.fillStyle = q ? Fades.grad(ctx, { ...e.fade, c: e.fade.c.map((c) => this.tone(c, +q[1])) }, e.x, e.y, e.w, e.h) : f; ctx.fillRect(xs[b.c], ys[b.r], xs[b.c2 + 1] - xs[b.c], ys[b.r2 + 1] - ys[b.r]); } }
-    const thin = new Path2D(), thick = new Path2D(); let nT = 0;
-    for (let i = 0; i <= R; i++) for (let j = 0; j < C; j++) { const a = i > 0 ? I.own[i - 1][j] : null, b = i < R ? I.own[i][j] : null; if (a === b || (!pres(a) && !pres(b))) continue; const P = isT(a) && !isT(b) ? (nT++, thick) : thin; P.moveTo(xs[j], ys[i]); P.lineTo(xs[j + 1], ys[i]); }
-    for (let j = 0; j <= C; j++) for (let i = 0; i < R; i++) { const a = j > 0 ? I.own[i][j - 1] : null, b = j < C ? I.own[i][j] : null; if (a === b || (!pres(a) && !pres(b))) continue; thin.moveTo(xs[j], ys[i]); thin.lineTo(xs[j], ys[i + 1]); }
-    ctx.strokeStyle = e.fade && e.fade.c ? Fades.grad(ctx, e.fade, e.x, e.y, e.w, e.h) : bc; ctx.lineCap = 'square'; ctx.lineWidth = bw; ctx.stroke(thin);
-    if (nT) { ctx.lineWidth = Math.max(bw * 2.2, bw + 1.2); ctx.lineCap = 'butt'; ctx.stroke(thick); }
+  draw(ctx, e0, only) {
+    const e = this.up(e0), P = this.drawing(e), fade = e.fade && e.fade.c;
+    if (only !== 'lines') for (const f of P.fills) { ctx.fillStyle = f.t && fade ? this.titleGrad(ctx, e, f.c) || f.c : f.c; ctx.fillRect(f.x, f.y, f.w, f.h); }
+    if (only === 'fills') return;
+    const seg = (L) => { const q = new Path2D(); for (const [x1, y1, x2, y2] of L) { q.moveTo(x1, y1); q.lineTo(x2, y2); } return q; };
+    ctx.strokeStyle = fade ? Fades.grad(ctx, e.fade, e.x, e.y, e.w, e.h) : P.bc; ctx.lineCap = 'square'; ctx.lineWidth = P.bw; ctx.stroke(seg(P.thin));
+    if (P.thick.length) { ctx.lineWidth = P.bw2; ctx.lineCap = 'butt'; ctx.stroke(seg(P.thick)); }
     if (RENDER_PRINT) return;
-    const G = this.guide();
-    if (G.on && G.op > 0) { ctx.save(); ctx.globalAlpha = G.op; ctx.lineWidth = Math.max(0.6, Math.min(1, bw * 0.5)); ctx.lineCap = 'round'; ctx.beginPath();
-      for (const b of I.blocks.values()) { if (!pres(b.k)) continue; const x0 = xs[b.c], x1 = xs[b.c2 + 1], pad = this.guidePad(x1 - x0); for (const y of this.gys(I, g, b)) { ctx.moveTo(x0 + pad, y); ctx.lineTo(x1 - pad, y); } }
-      ctx.stroke(); ctx.restore(); }
-    if (!e.rot) { const s = this.GRIP; ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = bc; ctx.beginPath(); ctx.roundRect(e.x - s - 4, e.y - s - 4, s, s, 2.5); ctx.fill(); ctx.restore(); }
+    if (P.guides.length) { ctx.save(); ctx.globalAlpha = P.gop; ctx.lineWidth = P.gw; ctx.lineCap = 'round'; ctx.stroke(seg(P.guides)); ctx.restore(); }
+    if (P.grip) { ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = P.bc; ctx.beginPath(); ctx.roundRect(...P.grip, 2.5); ctx.fill(); ctx.restore(); }
+  },
+  /* v2.57: tabela em degradê → o título também, no tom claro dele */
+  titleGrad(ctx, e, f) { const q = /^rgba\(.*,([\d.]+)\)$/.exec(f); return q && Fades.grad(ctx, { ...e.fade, c: e.fade.c.map((c) => this.tone(c, +q[1])) }, e.x, e.y, e.w, e.h); },
+  /* v2.70.0: as peças do desenho (fundos, linhas finas e grossas, guias, botãozinho), uma conta só para a tela (draw) e para o Android (NatInk.table) */
+  drawing(e) {
+    const g = tableGrid(e), I = this.info(e), R = e.rows, C = e.cols, bw = e.bw || 1, bc = e.bc || '#7c3aed', cl = I.cells, tc = e.tc || this.tone(bc, 0.18), xs = g.xs, ys = g.ys, pres = (k) => k != null && !I.gone.has(k), isT = (k) => pres(k) && cl[k] && cl[k].t;
+    const fills = [], thin = [], thick = [], guides = [], add = (L, x1, y1, x2, y2) => { const q = L[L.length - 1]; if (q && (y1 === y2 && q[1] === y1 && q[3] === y1 && q[2] === x1 || x1 === x2 && q[0] === x1 && q[2] === x1 && q[3] === y1)) { q[2] = x2; q[3] = y2; } else L.push([x1, y1, x2, y2]); }; /* trechos seguidos viram um só */
+    for (const b of I.blocks.values()) { if (!pres(b.k)) continue; const o = cl[b.k] || {}, f = o.f || (o.t ? tc : e.fill); if (f) fills.push({ x: xs[b.c], y: ys[b.r], w: xs[b.c2 + 1] - xs[b.c], h: ys[b.r2 + 1] - ys[b.r], c: f, t: !!o.t }); }
+    for (let i = 0; i <= R; i++) for (let j = 0; j < C; j++) { const a = i > 0 ? I.own[i - 1][j] : null, b = i < R ? I.own[i][j] : null; if (a === b || (!pres(a) && !pres(b))) continue; add(isT(a) && !isT(b) ? thick : thin, xs[j], ys[i], xs[j + 1], ys[i]); }
+    for (let j = 0; j <= C; j++) for (let i = 0; i < R; i++) { const a = j > 0 ? I.own[i][j - 1] : null, b = j < C ? I.own[i][j] : null; if (a === b || (!pres(a) && !pres(b))) continue; add(thin, xs[j], ys[i], xs[j], ys[i + 1]); }
+    const G = this.guide(); if (G.on && G.op > 0) for (const b of I.blocks.values()) { if (!pres(b.k)) continue; const x0 = xs[b.c], x1 = xs[b.c2 + 1], pad = this.guidePad(x1 - x0); for (const y of this.gys(I, g, b)) guides.push([x0 + pad, y, x1 - pad, y]); }
+    const s = this.GRIP; return { fills, thin, thick, guides, bw, bc, bw2: Math.max(bw * 2.2, bw + 1.2), gop: G.op, gw: Math.max(0.6, Math.min(1, bw * 0.5)), grip: e.rot ? null : [e.x - s - 4, e.y - s - 4, s, s] };
   },
   /* v2.6: duplicar linhas/colunas (estrutura: tamanho, título, cor, mesclagens de dentro; sem a escrita) logo depois delas */
   dupRows(e, r1, r2) {

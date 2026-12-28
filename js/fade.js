@@ -124,6 +124,11 @@ const Fades = {
   DIRS: [[0, 'Lado'], [45, 'Diagonal'], [90, 'Para baixo']],
   READY: [['#0f5f73', '#2dd4bf'], ['#1d4ed8', '#22d3ee'], ['#15803d', '#a3e635'], ['#b91c1c', '#f59e0b'], ['#be185d', '#fb923c'], ['#111827', '#64748b']],
   lin(c, a = 45) { return { c: c.slice(), lin: 1, a }; },
+  /* a cor do mesmo degradê num ponto (para quem não sabe desenhar degradê) */
+  at(f, x, y, w, h) {
+    const r = ((f.a || 0) * Math.PI) / 180, dx = Math.cos(r), dy = Math.sin(r), k = Math.max(0.5, (Math.abs(w * dx) + Math.abs(h * dy)) / 2), cx = x + w / 2, cy = y + h / 2, C = f.c.map((c) => { const v = NatInk.argb(c); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; }), n = C.length - 1;
+    return (px, py) => { const t = clamp(((px - cx) * dx + (py - cy) * dy) / (2 * k) + 0.5, 0, 1) * n, i = Math.min(n - 1, Math.floor(t)), u = t - i; return '#' + C[i].map((v, q) => Math.round(v + (C[i + 1][q] - v) * u).toString(16).padStart(2, '0')).join(''); };
+  },
   grad(ctx, f, x, y, w, h) { /* mesma conta do linear-gradient do CSS: a caixa de digitar fica igual à folha */
     const r = (f.a || 0) * Math.PI / 180, dx = Math.cos(r), dy = Math.sin(r), k = Math.max(0.5, (Math.abs(w * dx) + Math.abs(h * dy)) / 2), cx = x + w / 2, cy = y + h / 2;
     const g = ctx.createLinearGradient(cx - dx * k, cy - dy * k, cx + dx * k, cy + dy * k); f.c.forEach((c, i) => g.addColorStop(f.c.length > 1 ? i / (f.c.length - 1) : 0, c)); return g;

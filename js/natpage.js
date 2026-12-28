@@ -173,6 +173,7 @@ const NatInk = {
   num(pid) { let n = this.nums.get(pid); if (!n) { n = this.nextNum++; this.nums.set(pid, n); } return n; },
   SHAPES: new Set(['line', 'arrow', 'rect', 'ellipse', 'triangle', 'diamond', 'path', 'poly']),
   elOk(e) {
+    if (e.type === 'table') return !this.tblFig(e); /* v2.70.0: desenho, não figurinha (table) */
     if (e.fade && e.fade.c) return false;
     if (e.holes) return false; /* v2.25.3: preenchimento com buracos (lata de tinta) vai como figurinha até o InkLayer saber 'evenodd' */
     if (e.type === 'stroke') return !!(e.pts && e.pts.length >= 3);
@@ -220,7 +221,27 @@ const NatInk = {
   },
   PEN: { ball: 0, natural: 1, fountain: 2, calli: 3, brush: 4 },
   /* um item da página → 1 ou 2 registros (seta tracejada = linha tracejada + ponta lisa, como no drawElement) */
-  el(w, e) {
+  el(w, e) { const n = e.type === 'table' ? this.table(w, e) : this.el1(w, e); this._n.set(e, n); return n; },
+  tblFig(e) { return !!(e.fade && e.fade.c && Tables.drawing(Tables.up(e)).fills.length); }, /* degradê com fundo: o fundo é figurinha */
+  _n: new WeakMap(), /* quantos registros cada item tem no Android (tirar um item manda o lugar de todos os dele) */
+  /* v2.70.0 (relato de 28/12: "Falta de nitidez nas linhas da tabela + linhas meio que piscam ao aumentar e distorcem muito"): a tabela ia como figurinha, com teto
+     de MAXPX: uma de 600 × 213 saía ~4× menor que o preciso no zoom 7,5 e era refeita (até 16 MB) a cada parada do zoom. Agora vão as peças dela (Tables.drawing):
+     linha = retângulo cheio (a ponta "quadrada" não existe no InkLayer), guia = traço. Em degradê, só o fundo do título é figurinha; as linhas vão em pedaços de cor */
+  table(w, e0) {
+    const e = Tables.up(e0), P = Tables.drawing(e), bb = this.sprBox(e0), op = e.opacity ?? 1, rot = e.rot && hasRot(e) ? e.rot : 0, c = rot ? rawCenter(e) : { x: 0, y: 0 }, fade = e.fade && e.fade.c && e.fade.c.length > 1; let n = 0;
+    const rec = (ops, col, a, width) => { if (!ops.length) return; const k = this.argb(col); this.head(w, 3, k, a, width || 0, 0, 0, bb, []); this.i(w, width ? 0 : 1); this.i(w, width ? 0 : k); this.fl(w, 1); this.fl(w, rot); this.fl(w, c.x); this.fl(w, c.y); this.i(w, ops.length); this.arr(w, ops); n++; };
+    const box = ([x1, y1, x2, y2], b, cap) => { const h = b / 2; return y1 === y2 ? [4, x1 - (cap ? h : 0), y1 - h, x2 - x1 + (cap ? b : 0), b] : [4, x1 - h, y1 - (cap ? h : 0), b, y2 - y1 + (cap ? b : 0)]; };
+    if (this.tblFig(e0)) { this.head(w, 4, 0, 1, 0, 0, 0, bb, []); this.i(w, oid(e0)); n++; } else { const by = new Map(); for (const f of P.fills) { let a = by.get(f.c); if (!a) by.set(f.c, (a = [])); a.push(4, f.x, f.y, f.w, f.h); } for (const [k, a] of by) rec(a, k, op); }
+    for (const [L, b, cap] of [[P.thin, P.bw, 1], [P.thick, P.bw2, 0]]) {
+      if (!fade) { rec(L.flatMap((q) => box(q, b, cap)), e.fade && e.fade.c ? e.fade.c[0] : P.bc, op); continue; }
+      const by = new Map(), at = Fades.at(e.fade, e.x, e.y, e.w, e.h); for (const q of L) { const hz = q[1] === q[3], len = hz ? q[2] - q[0] : q[3] - q[1], m = Math.max(1, Math.ceil((40 * len) / Math.max(e.w, e.h)));
+        for (let i = 0; i < m; i++) { const a = (len * i) / m, z = (len * (i + 1)) / m, p = hz ? [q[0] + a, q[1], q[0] + z, q[1]] : [q[0], q[1] + a, q[0], q[1] + z], col = at((p[0] + p[2]) / 2, (p[1] + p[3]) / 2); let A = by.get(col); if (!A) by.set(col, (A = [])); A.push(...box(p, b, cap || i < m - 1)); } }
+      for (const [k, a] of by) rec(a, k, op); }
+    if (P.guides.length) { const o = []; for (const [x1, y1, x2, y2] of P.guides) o.push(0, x1, y1, 1, x2, y2); rec(o, e.fade && e.fade.c ? e.fade.c[0] : P.bc, op * P.gop, P.gw); }
+    if (P.grip) { const [x, y, s] = P.grip, q = 2.5, o = []; [[x + s - q, y + q, -90], [x + s - q, y + s - q, 0], [x + q, y + s - q, 90], [x + q, y + q, 180]].forEach(([cx, cy, a0]) => { for (let k = 0; k <= 4; k++) { const a = ((a0 + k * 22.5) * Math.PI) / 180; o.push(o.length ? 1 : 0, cx + q * Math.cos(a), cy + q * Math.sin(a)); } }); o.push(2); rec(o, P.bc, op * 0.3); }
+    return n;
+  },
+  el1(w, e) {
     if (!this.elOk(e)) { const bb = this.sprBox(e); this.head(w, 4, 0, 1, 0, 0, 0, bb, []); this.i(w, oid(e)); return 1; } /* figurinha: o Android cola a imagem que a página desenhou (spr) */
     const bb = elBBox(e);
     if (e.type === 'stroke') {
@@ -251,8 +272,8 @@ const NatInk = {
       if (prefix && E.length === st.order.length) { this.remember(page, E, rs, now, sig); return; }
       let area = null; for (const [k, e] of now) if (!st.map.has(k)) area = unionBox(area, elBBox(e)); for (const [k, e] of st.map) if (!now.has(k)) area = unionBox(area, elBBox(e));
       if (E.length < st.order.length && area) { /* só remoções (borracha, excluir): manda os índices removidos, não a página inteira */
-        const rm = []; let j = 0; for (let i = 0; i < st.order.length; i++) { if (j < E.length && oid(E[j]) === st.order[i]) j++; else rm.push(i); }
-        if (j === E.length && rm.length === st.order.length - E.length) { const w = this.W(64 + rm.length * 4); w.o = 16; this.fl(w, area.x - 14); this.fl(w, area.y - 14); this.fl(w, area.w + 28); this.fl(w, area.h + 28); for (const i of rm) this.i(w, i); this.post(w, pnum, rm.length, 1, 13); this.remember(page, E, rs, now, sig); return; }
+        const rm = []; let j = 0, k = 0, out = 0; for (let i = 0; i < st.order.length; i++) { const m = this._n.get(st.map.get(st.order[i])) ?? 1; if (j < E.length && oid(E[j]) === st.order[i]) j++; else { out++; for (let q = 0; q < m; q++) rm.push(k + q); } k += m; } /* v2.70.0: k = lugar no Android; um item pode ter vários registros (seta tracejada, tabela) */
+        if (j === E.length && out === st.order.length - E.length) { const w = this.W(64 + rm.length * 4); w.o = 16; this.fl(w, area.x - 14); this.fl(w, area.y - 14); this.fl(w, area.w + 28); this.fl(w, area.h + 28); for (const i of rm) this.i(w, i); this.post(w, pnum, rm.length, 1, 13); this.remember(page, E, rs, now, sig); return; }
       }
       this.full(note, page, pnum, sep, tpl, area); this.remember(page, E, rs, now, sig); return;
     }
@@ -302,7 +323,7 @@ const NatInk = {
       if (!J || J.S !== S || J.k !== key) { /* desenha uma vez; os pedaços de 512 px saem aos poucos (getImageData de uma figurinha grande travava ~60 ms) */
         const fx = Math.floor(bb.x * S), fy = Math.floor(bb.y * S), W = Math.max(1, Math.ceil((bb.x + bb.w) * S) - fx), H = Math.max(1, Math.ceil((bb.y + bb.h) * S) - fy);
         const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', { willReadFrequently: true });
-        c.setTransform(S, 0, 0, S, -fx, -fy); try { drawElement(c, e); } catch (err) { console.warn('natink spr', err); }
+        c.setTransform(S, 0, 0, S, -fx, -fy); try { if (e.type === 'table') Tables.draw(c, e, 'fills'); else drawElement(c, e); } catch (err) { console.warn('natink spr', err); }
         const P = []; for (let y = 0; y < H; y += 512) for (let x = 0; x < W; x += 512) P.push([x, y]);
         J = { S, k: key, cv, c, fx, fy, P, i: 0 }; this.jobs.set(id, J);
       }

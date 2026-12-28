@@ -160,6 +160,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 - **Sempre no ponto da guia:** a guia da célula para sempre na mesma altura da tela, com o começo dela pronto para escrever. Se a célula já tem escrita, a tela para depois da última letra. A guia de destino fica acesa.
 - **Na beirada da tabela:** o botão não anda e avisa ("Última coluna"). Tocar no botão volta para a última palavra que você escreveu.
 - Fora da tabela, os gestos continuam iguais: colchete, novo tópico e linha de baixo.
+- **Linhas da tabela nítidas:** as bordas não ficam mais borradas com zoom alto, não piscam ao aumentar nem distorcem ao tirar o zoom. As tabelas também passam a gastar bem menos memória no tablet.
 
 ## Novidades da v2.69.1
 
