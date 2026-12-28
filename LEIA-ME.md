@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.71.1
+
+- **Tabela sem piscar ao redimensionar:** ao soltar a alça da tabela, de uma linha ou de uma coluna, aparecia por um instante o tamanho antigo. Não aparece mais. O mesmo vale para o recorte de imagem.
+
 ## Novidades da v2.71.0
 
 - **Ideias de cor para a tabela:** com a ferramenta Tabela aberta, a barra das cores mostra quatro cores que combinam com as que você está usando na nota, sem repetir nenhuma delas. Elas também aparecem em "Sugestões" na janela de cor, inclusive para mudar uma tabela pronta.

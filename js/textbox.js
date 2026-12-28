@@ -124,7 +124,7 @@ Object.assign(Editor, {
     else if (from) { this.recRemove(from, orig); this.recAdd(page, n); }
     else if (JSON.stringify(n) !== base) this.recReplace(page, orig, n);
     else { this.requestRender(); return; }
-    this._mvHold = { pids: new Set([page.id]), t: performance.now() }; /* a camada de cima segura a página até os blocos terem o texto novo (não pisca) */
+    this.holdPage(page, true); /* a camada de cima segura a página até os blocos terem o texto novo (não pisca) */
     this.opCommit(); this.requestRender();
   },
 

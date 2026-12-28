@@ -495,6 +495,9 @@ Object.assign(Editor, {
     }
     this.requestRender();
   },
+  /* a prévia estava na camada de cima e vai ser gravada: a camada segura a página, já com o resultado, até o Android mostrar o desenho novo (draw). Todo gesto que
+     grava o que estava em prévia passa por aqui */
+  holdPage(page, web) { if (page && (web || (typeof NatPage !== 'undefined' && NatPage.on()))) this._mvHold = { pids: new Set([page.id]), t: performance.now() }; },
   endMoveSel() {
     const a = this.action || this._lastAction; if (a && a.lp && this.selTf && this.selTf.box) { a.fim = 1; const A = this.action; this.action = a; this.moveSel(a.lp); this.action = A; } /* solta com a letra num número inteiro */ Align.clear(this); this.ratioLabel = null;
     if (this.tPreview) return this.commitTablePreview();
@@ -503,7 +506,7 @@ Object.assign(Editor, {
     /* v2.28.3 (relato de 19/12: rastro/fantasma ao mover a seleção numa nota comum): na escrita nativa (NatInk) o Android recebe a página
        nova depois; a camada de cima continua cobrindo a página (já com os itens no lugar novo) até ele confirmar (draw, _mvHold, máx. 0,9 s) */
     /* v2.47: vale também na tela infinita e na página com PDF, em que os blocos da página web vão um a um para o Android */
-    if (typeof NatPage !== 'undefined' && NatPage.on()) this._mvHold = { pids: new Set([page.id]), t: performance.now() };
+    this.holdPage(page);
     const apply = (e) => (t.node ? { ...t.node, id: e.id } : t.rot != null ? rotateEl(txAuto(e), t.rot, t.cx, t.cy) : transformEl(e, t));
     /* v0.58: ao MOVER, se o centro do que foi movido cai em outra página, os itens passam para ela (coordenadas convertidas; um passo do desfazer) */
     const moved = [...this.selElements(), ...(!t.free ? page.elements.filter((x) => att.has(x.id)) : [])], plain = a && a.kind === 'move' && !t.node && t.rot == null && t.sx === 1 && t.sy === 1 && this.note.mode !== 'infinite';
@@ -673,7 +676,7 @@ Object.assign(Editor, {
   },
   tableAlignBtn(rng) { const n = this.tableAlignInk(rng); toast(n ? `Escrita alinhada em ${n} ${n === 1 ? 'célula' : 'células'}` : 'A escrita já está alinhada', 1600); },
   commitTablePreview() {
-    const pv = this.tPreview; this.tPreview = null; const page = this.pageById(this.sel.pageId); if (!pv || !page) return this.requestRender();
+    const pv = this.tPreview; this.tPreview = null; const page = this.pageById(this.sel.pageId); if (!pv || !page) return this.requestRender(); this.holdPage(page); /* v2.71.1 (relato de 28/12: "Pisca a tabela ao redimensionar"): sem a trava, aparecia por um instante o tamanho antigo */
     for (const [id, n] of pv.map) { const old = page.elements.find((x) => x.id === id); if (old) this.recReplace(page, old, n); }
     for (const x of pv.removed) { const old = page.elements.find((y) => y.id === x.id); if (old) this.recRemove(page, old); }
     this.opCommit(); UI.buildSelBar();

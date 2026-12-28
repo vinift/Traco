@@ -127,7 +127,7 @@ Object.assign(Editor, {
     if (cur.rot) { const q = rotPt(nx + nw / 2, ny + nh / 2, K.pc.x, K.pc.y, cur.rot); nx = q[0] - nw / 2; ny = q[1] - nh / 2; }
     const n = { ...cur, x: nx, y: ny, w: nw, h: nh };
     if (nc.x < 1e-4 && nc.y < 1e-4 && nc.w > 0.9999 && nc.h > 0.9999) delete n.crop; else n.crop = cropFlip(cur, nc);
-    this.recReplace(page, cur, n); this.opCommit();
+    this.holdPage(page); this.recReplace(page, cur, n); this.opCommit();
     this.sel = { pageId: page.id, ids: new Set([cur.id]) }; UI.buildSelBar(); this.requestRender();
   },
 
