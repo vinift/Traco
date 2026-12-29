@@ -12,10 +12,19 @@ Funciona desde 29/12/2026 (testado com um reel e um carrossel). Ele encaminha o 
 - Skill, plugin ou repositório de terceiros: veja o que é e quanto vale antes de sugerir; não instale sem ele pedir. O Ponytail foi avaliado em 28/12/2026 e recusado (só duas regras dele entraram no `CLAUDE.md`, seção 6).
 - Não apague nem marque os posts salvos dele sem pedido. Não commite `id` dos posts salvos nem link assinado de vídeo.
 
-## A conferir (pedido de 29/12/2026, ainda não começado)
+## Pedidos de 29/12/2026
 
 **1. Reel "20 detalhes que fazem o app parecer caro"** (https://www.instagram.com/reel/DfQczY4FE9Z/). Pedido: ver no Traço quais já existem e quais valem a pena. A lista, para não precisar buscar de novo:
 1 esqueleto no lugar da rodinha de carregar · 2 a tela muda antes de o servidor responder · 3 menu de comandos (cmd+K) · 4 dica do atalho no botão · 5 "desfazer" no lugar de "tem certeza?" · 6 mostra o dado guardado e atualiza por trás · 7 preparar antes as páginas mais abertas · 8 imagem borrada enquanto carrega · 9 transição entre telas · 10 arrastar para fechar as folhas · 11 animação que dá para interromper no meio · 12 gesto de voltar com prévia (Android) · 13 área de toque maior que o ícone · 14 respeitar recorte da câmera e barra de gestos · 15 código por SMS preenchido sozinho · 16 números de largura fixa (não tremem) · 17 título sem palavra sozinha na última linha · 18 cantos suaves contínuos · 19 chave contra cobrança dupla · 20 triângulo de segurança do submenu (mouse).
-Impressão inicial, **não conferida no código**: não se aplicam 15, 19 e 20; pouco úteis no tablet 3 e 4; provavelmente já existem, ao menos em parte, 5, 13, 16 e 18; os que mais prometem são 1, 7, 8, 10, 11 e 12.
+**Conferido em 29/12/2026** (código da v2.71.1 + medição no navegador, 1164×777; não no tablet):
+- **Já existem:** 2 e 6 (tudo é gravado e lido no tablet, o Drive vem depois), 8 nas páginas (miniatura esticada até o bloco nítido), 13 (telas iniciais ≥ 36 px; botões da nota 38 px, 11 deles com 29 a 32 px numa das direções), 14 (`--sat`/`--sab`), 16 (`tabular-nums` em dezenas de lugares).
+- **Em parte, com ganho concreto:**
+  - 5: "Excluir sessões" do Relatório pergunta E dá Desfazer; "Excluir sessão", "Excluir cartão" e a resposta do TEC só perguntam. Peça pronta: `Today.snack`.
+  - 11: folhas da nota (`Pane`) fechadas nos primeiros ~280 ms da abertura somem num quadro só (medido a 60, 110 e 200 ms); com a abertura terminada, saem deslizando. Causa provável: `.np.out` usa `transition` enquanto a animação `npL`/`npR` ainda roda.
+  - 9: Configurações abre e fecha sem transição nenhuma; pasta e Relatório já têm (`Today.grow`, `Slide`).
+  - 8 nas imagens coladas: retângulo cinza até carregar (`render.js`, tipo `image`); medido ~0,5 s ao pular para página distante, foto de 3000 px, CPU 4× mais lenta.
+- **Não existem:** 10 (arrastar a folha para fora não fecha; só tocar fora, no x ou Voltar), 12 (Voltar sem prévia; precisa de APK novo: `handleOnBackProgressed`), 18 (`corner-shape`).
+- **Pouco ganho:** 1 (quase nada espera a rede; só a lista de PDFs do Drive), 7 (páginas vizinhas já são preparadas), 17 (só em dois títulos), 18, 3 e 4 (teclado). **Não se aplicam:** 15, 19, 20.
+- Recomendado: 5, 8, 9, 10 e 11 numa versão web só; 12 fica para quando houver outro motivo de APK. **Só mexer no que ele escolher.**
 
 **2. Carrossel "10 skills para o Claude"**: só chegou o slide do **/unslop** (tira a "cara de feito por IA" das telas; o post diz 26 mil estrelas, não conferido). As outras nove, só com prints dele. Pedido: ver se alguma vale para o projeto.
