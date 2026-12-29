@@ -10,11 +10,34 @@ const Pane = {
   open(side, name, { onClose, w } = {}) {
     this.close(true); closePop();
     const sheet = el('section', { class: `np-sheet np-${side}`, 'aria-label': name }), root = el('div', { class: 'np' }, el('div', { class: 'np-veil', onpointerdown: (e) => { e.preventDefault(); this.close(); } }), sheet);
-    if (w) sheet.style.width = w + 'px'; document.body.append(root); this.cur = { root, sheet, side, onClose }; return sheet;
+    if (w) sheet.style.width = w + 'px'; document.body.append(root); this.cur = { root, sheet, side, onClose }; this.swipe(this.cur); return sheet;
   },
-  close(now) {
+  /* v2.72.0: para a folha onde ela está (abrindo, voltando ou no dedo) e diz onde: fechar no meio da abertura sumia num quadro só */
+  freeze(s) { const c = getComputedStyle(s), t = c.transform, o = c.opacity; s.style.transition = s.style.animation = 'none'; s.style.transform = t; s.style.opacity = o; void s.offsetWidth; return t === 'none' ? 0 : new DOMMatrix(t).m41; },
+  /* v2.72.0: arrastar a folha para o lado de onde veio fecha (soltar antes de ~90 px volta). Segurar primeiro continua sendo do conteúdo (escolher
+     página, excluir nota); na vertical, a rolagem é do navegador (touch-action: pan-y no CSS) */
+  swipe(c) {
+    const s = c.sheet, d = c.side === 'l' ? -1 : 1; let g = null;
+    s.addEventListener('pointerdown', (e) => { if (g && g.on) return; g = e.button > 0 || e.target.closest('input,textarea,[role=slider],.toc-hd') ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }; });
+    s.addEventListener('pointermove', (e) => {
+      if (!g || e.pointerId !== g.id || this.cur !== c) return; const dx = (e.clientX - g.x) * d, dy = Math.abs(e.clientY - g.y);
+      if (!g.on) {
+        if (Math.max(Math.abs(dx), dy) < 10) return; if (dx < 10 || dx < dy * 1.3 || e.timeStamp - g.t > 350) { g = null; return; }
+        g.on = 1; g.z = uiScale() || 1; g.b = this.freeze(s) * d; g.h = [[g.b - dx / g.z, g.t]]; g.x = e.clientX; try { s.setPointerCapture(g.id); } catch (_) { /* sem captura */ } s.style.opacity = ''; s.classList.add('drag');
+      }
+      g.p = Math.max(0, g.b + ((e.clientX - g.x) * d) / g.z); s.style.transform = `translateX(${g.p * d}px)`; g.h.push([g.p, e.timeStamp]); if (g.h.length > 5) g.h.shift();
+    });
+    const up = (e) => {
+      if (!g || e.pointerId !== g.id) return; const q = g; g = null; if (!q.on) return; s.classList.remove('drag'); if (this.cur !== c) return;
+      const a = q.h[0], n = q.h[q.h.length - 1], v = e.timeStamp - n[1] > 120 ? 0 : (n[0] - a[0]) / Math.max(1, n[1] - a[1]); /* px/ms; parou antes de soltar = 0 */
+      if (e.type === 'pointerup' && v > -0.1 && (q.p > 90 || (v > 0.5 && q.p > 20))) return this.close(false, (s.offsetWidth + 24) * d);
+      s.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; s.style.transform = 'none';
+    };
+    s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up);
+  },
+  close(now, to) {
     const c = this.cur; if (!c) return false; this.cur = null; const a = document.activeElement; if (a && c.sheet.contains(a)) a.blur();
-    if (c.onClose) c.onClose(); if (now) c.root.remove(); else { c.root.classList.add('out'); setTimeout(() => c.root.remove(), 230); } return true;
+    if (c.onClose) c.onClose(); if (now) c.root.remove(); else { const st = c.sheet.style; this.freeze(c.sheet); c.root.classList.add('out'); st.transition = st.opacity = ''; st.transform = to ? `translateX(${to}px)` : ''; setTimeout(() => c.root.remove(), 230); } return true;
   },
   /* "voltar" do Android: primeiro desfaz o que está aberto dentro da folha */
   back() { const c = this.cur; if (!c) return false; if (c.back && c.back()) return true; return this.close(); },

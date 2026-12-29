@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.72.0
+
+- **Arrastar para fechar:** a folha de Páginas, Sumário e Busca, o menu da nota, o Exportar e o painel do caderno de questões fecham quando você empurra a folha de volta para a borda. Se soltar antes, ela volta para o lugar. Tocar fora, no x e no Voltar continuam funcionando.
+- **Sem sumir de repente:** fechar uma dessas folhas enquanto ela ainda está abrindo faz com que ela volte de onde estava.
+- **Configurações com entrada e saída:** a tela abre e fecha com um movimento curto.
+- **Excluir sem pergunta, com Desfazer:** excluir uma sessão do relatório ou um cartão acontece na hora, e aparece o Desfazer por 5 segundos. Na lista de sessões, a faixa de Desfazer no alto continua por 2 minutos. O que é definitivo, como esvaziar a Lixeira, ainda pergunta.
+
 ## Novidades da v2.71.1
 
 - **Tabela sem piscar ao redimensionar:** ao soltar a alça da tabela, de uma linha ou de uma coluna, aparecia por um instante o tamanho antigo. Não aparece mais. O mesmo vale para o recorte de imagem.

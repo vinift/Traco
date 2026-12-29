@@ -25,6 +25,6 @@ Funciona desde 29/12/2026 (testado com um reel e um carrossel). Ele encaminha o 
   - 8 nas imagens coladas: retângulo cinza até carregar (`render.js`, tipo `image`); medido ~0,5 s ao pular para página distante, foto de 3000 px, CPU 4× mais lenta.
 - **Não existem:** 10 (arrastar a folha para fora não fecha; só tocar fora, no x ou Voltar), 12 (Voltar sem prévia; precisa de APK novo: `handleOnBackProgressed`), 18 (`corner-shape`).
 - **Pouco ganho:** 1 (quase nada espera a rede; só a lista de PDFs do Drive), 7 (páginas vizinhas já são preparadas), 17 (só em dois títulos), 18, 3 e 4 (teclado). **Não se aplicam:** 15, 19, 20.
-- Recomendado: 5, 8, 9, 10 e 11 numa versão web só; 12 fica para quando houver outro motivo de APK. **Só mexer no que ele escolher.**
+- **Feito na v2.72.0** (escolha dele): 5 (sessões e cartões; a resposta do TEC ainda pergunta), 9 (Configurações), 10 e 11. **Não marcou:** 8 nas imagens coladas. **12:** ele deixou para eu avaliar (APK novo não é problema para ele); não feito, porque com a nota aberta a tela de trás não está desenhada e manter as duas custaria memória.
 
 **2. Carrossel "10 skills para o Claude"**: só chegou o slide do **/unslop** (tira a "cara de feito por IA" das telas; o post diz 26 mil estrelas, não conferido). As outras nove, só com prints dele. Pedido: ver se alguma vale para o projeto.

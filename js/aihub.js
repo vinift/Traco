@@ -179,7 +179,7 @@ const AIHub = {
     const A = (ic, t, fn) => { const b = el('button', { class: 'td-p', onclick: fn }); b.innerHTML = iaSvg(ic); b.append(el('span', {}, t)); return b; }; B.innerHTML = '';
     B.append(el('span', { class: 'rl-bt' }, el('b', {}, 'Cartão'), el('small', {}, c.l ? `errado ${this.pl(c.l, 'vez', 'vezes')}` : 'nunca errado')), A('pen', 'Editar', () => Cards.edit(c, () => this.refresh())), A('note', c.src && c.src.k === 'q' ? 'Ver a questão' : 'Ver na nota', () => Cards.goSrc(c)),
       A('pause', c.sus ? 'Reativar' : 'Suspender', async () => { const was = c.sus, set = async (v) => { if (v) c.sus = 1; else delete c.sus; await Cards.save(); this.paint(); }; this.card = null; await set(!was); Today.snack(was ? 'Cartão reativado' : 'Cartão suspenso', () => set(was)); }),
-      A('bin', 'Apagar', async () => { const D = Cards.D, i = D.list.indexOf(c); this.card = null; D.list = D.list.filter((x) => x !== c); await Cards.save(); this.paint(); Today.snack('Cartão apagado', async () => { if (!D.list.includes(c)) D.list.splice(Math.min(i, D.list.length), 0, c); await Cards.save(); this.paint(); }); }), el('button', { class: 'shf-x td-p', title: 'Fechar', html: tdSvg('x'), onclick: () => { this.card = null; this.paint(); } }));
+      A('bin', 'Apagar', async () => { this.card = null; await Cards.drop(c, () => this.paint()); }), el('button', { class: 'shf-x td-p', title: 'Fechar', html: tdSvg('x'), onclick: () => { this.card = null; this.paint(); } }));
   },
 
   /* ---------- Pedidos ---------- */

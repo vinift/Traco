@@ -36,11 +36,11 @@ const Conf = {
     this.nav = el('nav', { class: 'cf-nav np-sc', 'aria-label': 'Partes' }, inp, ...this.P.map((s) => el('button', { class: 'cf-p td-p', 'data-k': s.k, onclick: () => this.show(s.k) }, el('span', { html: `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${this.ICO[s.k]}"/></svg>` }), el('span', {}, el('b', {}, s.n), el('small', {})))));
     this.inp = inp; this.main = el('section', { class: 'cf-main np-sc' });
     this.page = el('div', { class: 'settings-page cf-page' }, el('header', { class: 'cf-hd' }, el('button', { class: 'np-ib td-p cf-back', title: 'Voltar', 'aria-label': 'Voltar', onclick: () => this.back() }, iconEl('back')), el('h1', {}, 'Configurações'), el('span', { class: 'td-sp' }), el('button', { class: 'cf-go td-p', onclick: (e) => App.checkUpdate(e.currentTarget) }, 'Verificar atualização')), el('div', { class: 'cf-body' }, this.nav, this.main));
-    document.body.append(this.page); this.paint(); return new Promise((r) => (this._done = r));
+    document.body.append(this.page); this.paint(); pageIn(this.page); return new Promise((r) => (this._done = r));
   },
   back() {
     if (this.sub) { this.sub = null; return this.paint(); } if (this.q) { this.q = this.inp.value = ''; return this.paint(); }
-    this.page.remove(); this.page = null; this.P = null; saveDriveIds(); applyBarSize(); if (Editor.note) { UI.buildToolbar(); UI.renderOptions(); Editor.requestRender(); } this._done && this._done();
+    pageOut(this.page); this.page = null; this.P = null; saveDriveIds(); applyBarSize(); if (Editor.note) { UI.buildToolbar(); UI.renderOptions(); Editor.requestRender(); } this._done && this._done();
   },
   show(k, opt) {
     const s = this.P.find((x) => x.k === k); this.k = k; this.sub = null; this.q = this.inp.value = ''; this.more = !!opt && (s.m || []).some((o) => o.k === opt); this.paint(true); if (!opt) return;

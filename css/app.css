@@ -288,7 +288,7 @@ code.k{background:var(--panel2);padding:2px 6px;border-radius:6px;font-size:12px
 #editor .subrail .shp{width:calc(var(--cb) - 2px);height:calc(var(--cb) - 4px)}
 
 /* ===== v0.6 — Página de configurações (cozy) ===== */
-.settings-page{position:fixed;inset:0;z-index:45;background:var(--home);display:flex;flex-direction:column;color:var(--text)}
+:is(.settings-page,.sp-bye){position:fixed;inset:0;z-index:45;background:var(--home);display:flex;flex-direction:column;color:var(--text)}
 .sp-head{display:flex;align-items:center;gap:12px;padding:max(12px,var(--sat,0px)) 24px 12px;background:radial-gradient(900px 200px at 50% 0%,var(--hero1),var(--hero2) 75%)}
 .sp-head h1{margin:0;font-size:26px;font-weight:700;flex:1}
 .sp-head .cbtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--tile-line);background:var(--tile);display:grid;place-items:center;cursor:pointer;color:var(--text)}
@@ -863,7 +863,7 @@ select{border-radius:14px!important}
 .rp-goalrow small{color:var(--muted);font-size:11.5px;flex-basis:100%}
 /* v0.50.1: sem piscar a tela inicial ao abrir/trocar páginas inteiras */
 body.sp-open #library{visibility:hidden}
-.settings-page{isolation:isolate;contain:layout paint;transform:translateZ(0);backface-visibility:hidden}
+:is(.settings-page,.sp-bye){isolation:isolate;contain:layout paint;transform:translateZ(0);backface-visibility:hidden}
 /* v0.51: Configurações em abas que expandem */
 .set-sub{margin:18px 0 6px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--accent)}
 /* v0.52: barras deslizantes que enchem (caixa arredondada, roxo até o valor, marquinhas a cada 20%) — --p vem do RangeFill (navigation.js) */
@@ -2406,7 +2406,7 @@ button.ia-sb{cursor:pointer}
 
 /* ===== v2.34.0: escala da interface (S.uiScale → --ui, uiScale() no toolbar.js). As barras da nota têm a escala delas (applyBarSize) ===== */
 :root{--zst:calc(var(--sat,0px) / var(--ui,1));--zsb:calc(var(--sab,0px) / var(--ui,1));--zsl:calc(var(--sal,0px) / var(--ui,1));--zsr:calc(var(--sar,0px) / var(--ui,1))}
-#library,.settings-page,.np-sheet,.qu,.tmc-in,.modal,.pop>:is(.menu,.pu),#tdSnack{zoom:var(--ui,1);--sat:var(--zst);--sab:var(--zsb);--sal:var(--zsl);--sar:var(--zsr)}
+#library,.settings-page,.sp-bye,.np-sheet,.qu,.tmc-in,.modal,.pop>:is(.menu,.pu),#tdSnack{zoom:var(--ui,1);--sat:var(--zst);--sab:var(--zsb);--sal:var(--zsl);--sar:var(--zsr)}
 #library{height:calc(var(--appH,100vh) / var(--ui,1))}
 .ui-comp .today{--aw:188px;padding-left:32px;padding-right:32px}
 .ui-comp .td-act{padding:0 14px 0 12px;gap:9px}
@@ -3384,3 +3384,11 @@ button.ia-sb{cursor:pointer}
 .tb-rs{border:0;background:var(--ch2);color:inherit;border-radius:12px;height:34px;padding:0 11px;font:inherit;font-size:13px;cursor:pointer}
 #toolPanel .tp-row>.cdot{width:34px;height:34px}
 .tb-idea{flex:none;font-size:9.5px;font-weight:600;line-height:12px;color:var(--chfg);opacity:.8;padding:4px 0 0;margin-top:2px;border-top:1px solid var(--chline);width:86%;text-align:center}
+
+/* ===== v2.72.0: folha da nota que se arrasta para fechar (Pane.swipe) e entrada/saída das Configurações (pageIn/pageOut) ===== */
+.np-sheet,.np-sheet .np-sc{touch-action:pan-y}
+.np-sheet.drag{will-change:transform}
+.np-sheet.drag *{pointer-events:none}
+.sp-in>*{animation:cfIn .22s cubic-bezier(.2,.8,.2,1)}
+.sp-bye{pointer-events:none;animation:spBye .15s ease-in both}
+@keyframes spBye{to{opacity:0}}

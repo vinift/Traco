@@ -285,6 +285,10 @@ function bye(n, cls) {
   if (!n.isConnected || typeof Today === 'undefined' || Today.calm()) return n.remove();
   const mb = n.querySelector('.mb') || n, y = mb.scrollTop; n.className = cls; document.body.append(n); mb.scrollTop = y; setTimeout(() => n.remove(), 140);
 }
+/* v2.72.0: página inteira (.settings-page) que entra e sai com movimento curto. Entrando, só o conteúdo anda (o fundo já cobre a tela); saindo, deixa
+   de ser .settings-page na hora (o Voltar e o SpCover não a veem mais) e apaga por cima do que estava embaixo */
+function pageIn(p) { if (typeof Today === 'undefined' || Today.calm()) return; p.classList.add('sp-in'); setTimeout(() => p.classList.remove('sp-in'), 260); }
+function pageOut(p) { if (!p.isConnected || typeof Today === 'undefined' || Today.calm()) return p.remove(); p.classList.replace('settings-page', 'sp-bye'); p.inert = true; SpCover.upd(); setTimeout(() => p.remove(), 150); }
 function openModal({ title, body, buttons = [], wide = false, onClose, focus = false }) {
   return new Promise((resolve) => {
     const back = el('div', { class: 'modal-back' });

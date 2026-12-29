@@ -341,12 +341,17 @@ const Cards = {
     const G = L.slice(i0, i1 + 1), x = Math.min(...G.map((l) => l.x)), y = Math.min(...G.map((l) => l.y)), x2 = Math.max(...G.map((l) => l.x + l.w)), y2 = Math.max(...G.map((l) => l.y + l.h));
     return { x: x - 6, y: y - 6, w: x2 - x + 12, h: y2 - y + 12 };
   },
-  edit(c, done) {
+  edit(c, done, del) { /* del = quem está estudando apaga do jeito dele (com o Desfazer de lá) */
     const fIn = el('textarea', { class: 'rp-in fc-ta', rows: 3 }, c.f), bIn = el('textarea', { class: 'rp-in fc-ta', rows: 4 }, c.b);
     const sus = UI.check('Suspender (não aparece no estudo)', !!c.sus, (v) => { c.sus = v ? 1 : 0; });
     openModal({ title: 'Cartão', body: el('div', { class: 'fc-edit' }, el('label', {}, 'Frente', fIn), el('label', {}, 'Verso', bIn), sus, el('button', { class: 'btn ghost', onclick: () => { closeModalTop(); this.goSrc(c); } }, c.src && c.src.k === 'q' ? 'Ver a questão' : 'Ver na nota')),
-      buttons: [{ label: 'Excluir', cls: 'danger', action: async () => { if (!(await confirmBox('Excluir cartão', 'Ele sai da lista (a origem continua marcada como usada).', 'Excluir', true))) return false; this.D.list = this.D.list.filter((x) => x !== c); await this.save(); done && done(); } },
+      buttons: [{ label: 'Excluir', cls: 'danger', action: async () => { if (del) return void del(); await this.drop(c, done); } },
         { label: 'Cancelar' }, { label: 'Salvar', cls: 'primary', action: async () => { const f = fIn.value.trim(), b = bIn.value.trim(); if (!f || !b) { toast('Frente e verso não podem ficar vazios'); return false; } if (f !== c.f || b !== c.b) c.ed = 1; c.f = f; c.b = b; c.u = Date.now(); await this.save(); done && done(); } }] });
+  },
+  /* v2.72.0: apaga na hora, com Desfazer (sem perguntar) */
+  async drop(c, done) {
+    const D = this.D, i = D.list.indexOf(c); D.list = D.list.filter((x) => x !== c); await this.save(); done && done();
+    Today.snack('Cartão apagado', async () => { if (!D.list.includes(c)) D.list.splice(Math.min(i, D.list.length), 0, c); await this.save(); done && done(); });
   },
   /* v2.0.3: sessão de estudo em cartões EMPILHADOS (pedido: "arrastar para passar", referência de app de celular).
      Tocar vira o cartão. Arrastar: → lembrei (Bom), ← errei, ↑ fácil, ↓ difícil. Botões: ↶ desfaz, ✗, virar, ✓, ⤼ pular.
@@ -393,7 +398,7 @@ const Cards = {
     const snack = el('div', { class: 'fc-snack', role: 'status' }); let st = 0;
     const say = (m) => { clearTimeout(st); snack.innerHTML = ''; snack.append(el('span', {}, m), el('button', { class: 'td-p', onclick: () => { hush(); undo(); } }, 'Desfazer')); snack.classList.add('on'); st = setTimeout(hush, 5000); }, hush = () => { clearTimeout(st); snack.classList.remove('on'); };
     const wrap = el('div', { class: 'settings-page fc-study' }, el('header', { class: 'fc-hd' }, IB(tdSvg('x'), 'Sair', () => close()), who, el('span', { class: 'td-sp' }), typeof StudyTimer !== 'undefined' ? StudyTimer.widget() : null, undoB, moreB), prog, stage, ctr, snack);
-    const more = (b) => { const c = q[i]; if (!c || !card) return; menu(b, [{ label: `Pular por ${this.SKIP_D} dias`, svg: iaSvg('skip'), run: () => skip() }, ...(chain ? [{ label: 'Próxima matéria', svg: iaSvg('next'), run: skipSubj }] : []), { label: 'Editar', svg: tdSvg('pen'), run: () => this.edit(c, after) }, { label: c.src && c.src.k === 'q' ? 'Ver a questão' : 'Ver na nota', svg: rlSvg('note'), run: () => this.goSrc(c) }, { label: 'Suspender', svg: iaSvg('pause'), run: () => susp() }, { label: 'Apagar', svg: tdSvg('bin'), run: () => del() }]); };
+    const more = (b) => { const c = q[i]; if (!c || !card) return; menu(b, [{ label: `Pular por ${this.SKIP_D} dias`, svg: iaSvg('skip'), run: () => skip() }, ...(chain ? [{ label: 'Próxima matéria', svg: iaSvg('next'), run: skipSubj }] : []), { label: 'Editar', svg: tdSvg('pen'), run: () => this.edit(c, after, del) }, { label: c.src && c.src.k === 'q' ? 'Ver a questão' : 'Ver na nota', svg: rlSvg('note'), run: () => this.goSrc(c) }, { label: 'Suspender', svg: iaSvg('pause'), run: () => susp() }, { label: 'Apagar', svg: tdSvg('bin'), run: () => del() }]); };
     const after = () => { const c = q[i]; if (c && (c.sus || !this.D.list.includes(c))) q.splice(i, 1); paint(); }; /* editado; excluído ou suspenso na edição sai da fila */
     const days = (n) => (n <= 1 ? 'volta amanhã' : n === 2 ? 'volta em 2 dias' : n < 60 ? `volta em uns ${n} dias` : `volta em uns ${Math.round(n / 30)} meses`);
     const still = (c) => opt.free && c.r + c.l > 0 && c.due >= this.d0(Date.now()) + 864e5; /* estudo livre: "Lembrei" antes da hora não mexe na data */

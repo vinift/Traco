@@ -280,7 +280,7 @@ const StudyReport = {
     const selBtn = el('button', { class: 'btn' + (sm ? ' on' : ''), onclick: () => { this.sessSel = sm ? null : new Set(); render(); } }, sm ? 'Cancelar seleção' : 'Selecionar');
     const out = el('div', { class: 'rp-sess' + (sm ? ' selmode' : '') }, el('div', { class: 'rp-shead' }, el('div', { class: 'rp-sbtns' }, sm ? null : add, selBtn), gapRow),
       el('p', { class: 'tm-hint' }, sm ? 'Toque nas sessões que quer excluir (a sessão inteira, com todos os trechos) ou use "Selecionar o dia".' : 'Toque numa sessão para ajustar. Sessões sem matéria aparecem apagadas e não contam.'));
-    const U = this._sessUndo; if (U && Date.now() - U.t < 120000) out.append(el('div', { class: 'rp-undo' }, el('span', {}, `${U.n} ${U.n === 1 ? 'trecho excluído' : 'trechos excluídos'} (${T.fmtDur(U.ms)})`), el('button', { class: 'btn', onclick: () => { const L = T.log, have = new Set(L.sessions.map((x) => x.id)); L.sessions.push(...U.list.filter((x) => !have.has(x.id))); L.sessions.sort((p, q) => p.s - q.s); T.saveLog(); this._sessUndo = null; toast('Sessões de volta', 1500); render(); } }, 'Desfazer')));
+    const U = this._sessUndo; if (U && Date.now() - U.t < 120000) out.append(el('div', { class: 'rp-undo' }, el('span', {}, `${U.n} ${U.n === 1 ? 'trecho excluído' : 'trechos excluídos'} (${T.fmtDur(U.ms)})`), el('button', { class: 'btn', onclick: () => this.backSess(U, render) }, 'Desfazer')));
     if (!list.length) out.append(el('p', { class: 'tm-hint rp-empty' }, 'Nenhuma sessão neste período.'));
     const dotC = (x, s) => (x.q ? this.qColor(s.color) : s.color);
     /* linha em dois andares: cor + tipo + matéria e a duração em cima; horário e detalhe embaixo */
@@ -315,10 +315,8 @@ const StudyReport = {
     }
     if (sm) { /* barra de baixo: quantos e quanto tempo, Excluir */
       const xs = list.filter((x) => sm.has(x.id)), ms = xs.reduce((a, x) => a + (x.e - x.s), 0);
-      const del = async () => {
-        if (!xs.length) return; if (!(await confirmBox('Excluir sessões', `${xs.length} ${xs.length === 1 ? 'trecho' : 'trechos'} (${T.fmtDur(ms)}) saem do relatório. Dá para desfazer logo depois.`, 'Excluir', true))) return;
-        const L = T.log, ids = new Set(xs.map((x) => x.id)), gone = L.sessions.filter((x) => ids.has(x.id)); L.sessions = L.sessions.filter((x) => !ids.has(x.id)); T.saveLog();
-        this._sessUndo = { list: gone, n: gone.length, ms, t: Date.now() }; this.sessSel = null; render();
+      const del = () => {
+        if (!xs.length) return; this.sessSel = null; this.dropSess(xs, render);
       };
       out.append(el('div', { class: 'rp-selbar' }, el('span', {}, xs.length ? `${xs.length} ${xs.length === 1 ? 'trecho' : 'trechos'} · ${T.fmtDur(ms)}` : 'Nada selecionado'), el('button', { class: 'btn', onclick: () => { this.sessSel = null; render(); } }, 'Cancelar'), el('button', { class: 'btn danger', disabled: !xs.length, onclick: del }, 'Excluir')));
     }
@@ -330,6 +328,13 @@ const StudyReport = {
     const why = E.includes('p') || E.includes('s') ? 'cronômetro pausado' : E.includes('h') || E.includes('v') ? 'app fora da tela (não contou)' : 'sem registro';
     return el('div', { class: 'rp-gaprow' + (why === 'sem registro' ? ' unk' : '') }, `${hm(a)}–${hm(b)} · ${StudyTimer.fmtDur(b - a)} · ${why}`);
   },
+  /* v2.72.0: excluir sessões sem perguntar. O Desfazer é a faixa no alto da lista (2 min, viewSess); sem ela à vista, o aviso de 5 s */
+  dropSess(xs, render) {
+    const T = StudyTimer, L = T.log, ids = new Set(xs.map((x) => x.id)), gone = L.sessions.filter((x) => ids.has(x.id)), ms = gone.reduce((a, x) => a + (x.e - x.s), 0); L.sessions = L.sessions.filter((x) => !ids.has(x.id)); T.saveLog();
+    const U = this._sessUndo = { list: gone, n: gone.length, ms, t: Date.now() }; render(); const b = $('.rp-undo'), r = b && b.getBoundingClientRect(); if (r && r.height && r.top >= 0 && r.bottom <= innerHeight) return;
+    Today.snack(`${gone.length === 1 ? 'Sessão excluída' : gone.length + ' trechos excluídos'} (${T.fmtDur(ms)})`, () => this.backSess(U, render));
+  },
+  backSess(U, render) { const T = StudyTimer, L = T.log, have = new Set(L.sessions.map((x) => x.id)); L.sessions.push(...U.list.filter((x) => !have.has(x.id))); L.sessions.sort((p, q) => p.s - q.s); T.saveLog(); if (this._sessUndo === U) this._sessUndo = null; toast(U.n === 1 ? 'Sessão de volta' : 'Sessões de volta', 1500); render(); },
   editSess(x, render, r) {
     const T = StudyTimer, L = T.log, isNew = !x, now = Date.now();
     const pad = (n) => String(n).padStart(2, '0'), dstr = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }, tstr = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -368,7 +373,7 @@ const StudyReport = {
       if (isNew) L.sessions.push(o); L.sessions.sort((p, q) => p.s - q.s); T.saveLog();
       toast(isNew ? 'Sessão adicionada' : 'Sessão alterada', 1500); render();
     };
-    const del = async () => { if (!(await confirmBox('Excluir sessão', 'O tempo dela sai do relatório.', 'Excluir', true))) return false; L.sessions = L.sessions.filter((y) => y !== x); T.saveLog();  render(); };
+    const del = () => { this.dropSess([x], render); };
     openModal({ title: isNew ? 'Adicionar sessão' : 'Editar sessão', body, buttons: [...(isNew ? [] : [{ label: 'Excluir', cls: 'danger', action: del }]), { label: 'Cancelar' }, { label: 'Salvar', cls: 'primary', action: save }] });
   },
 

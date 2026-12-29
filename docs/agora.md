@@ -2,8 +2,8 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **20 detalhes do reel: conferidos em 29/12**, resultado em `docs/reels.md`. Falta ele escolher o que entra (recomendados: 5, 8, 9, 10 e 11, só web); nada foi mexido no app. Do carrossel das 10 skills, faltam os prints dele.
-- **v2.71.1 pronta no branch `claude/nifty-fermat-ay7wbc`, NÃO publicada** (ele quer juntar mais coisas; só web): piscada ao redimensionar a tabela e ao recortar imagem → `Editor.holdPage`, `commitTablePreview`. Continue deste branch, não da `main`; só documentação foi para a `main`. Se a piscada continuar, ver se é DURANTE o arrasto (`skipPages`), não ao soltar.
+- **20 detalhes do reel:** feitos na v2.72.0 os que ele escolheu; o resto e o porquê em `docs/reels.md`. Do carrossel das 10 skills, faltam os prints dele.
+- **v2.72.0 pronta no branch `claude/nifty-fermat-ay7wbc` (leva junto a v2.71.1), NÃO publicada:** esperar ele autorizar; só web. Continue deste branch, não da `main`; só documentação foi para a `main`. Se relatar algo: folha aos saltos no dedo → `Pane.swipe` (o cartão de estudo teve de virar rolagem nativa por isso); piscada ao redimensionar a tabela e ao recortar imagem → `Editor.holdPage`, `commitTablePreview` (se for DURANTE o arrasto, `skipPages`).
 - **Publicadas em 27 e 28/12, não vistas no tablet daqui** (sem reclamação = resolvido). Se relatar algo, comece por:
   - Tabela: cores sugeridas → `Tables.inUse`/`hints`/`ideas`; modelos → `Tables.READY`, `spec`; errada, faltando ou borrada no Android → `NatInk.table`, `Tables.drawing`; item errado some ao apagar → `NatInk._n`; barra, painel, peças → `UI.tableChips`, `buildTablePanel`, `tablePartsPop`; cresce sem querer → `Editor.cellEnd`, `_ng`.
   - Botão de avançar: toque → `advanceWrite`, `lineDown`; colchete → `bracketOf`, `bracketChain`, cor → `brSty`/`topicUp`; tópico → `topicOf` (`gap`), `nextTopic`; linha → `nextLine`; joystick na tabela → `advCell`, `cellTo`, `cellMove` (`S.advCellX`); gesto e aparência → `AdvBtn.make` (`PULL`, `DIR`, `CELL`), `dress`, `.adv-*`; não vai ao fim da palavra → `inkAt`, `lastWordLeft`.
