@@ -30,7 +30,7 @@ const Pane = {
     const up = (e) => {
       if (!g || e.pointerId !== g.id) return; const q = g; g = null; if (!q.on) return; s.classList.remove('drag'); if (this.cur !== c) return;
       const a = q.h[0], n = q.h[q.h.length - 1], v = e.timeStamp - n[1] > 120 ? 0 : (n[0] - a[0]) / Math.max(1, n[1] - a[1]); /* px/ms; parou antes de soltar = 0 */
-      if (e.type === 'pointerup' && v > -0.1 && (q.p > 90 || (v > 0.5 && q.p > 20))) return this.close(false, (s.offsetWidth + 24) * d);
+      if (e.type === 'pointerup' && v > -0.1 && (q.p > 90 || (v > 0.35 && q.p > 20))) return this.close(false, (s.offsetWidth + 24) * d);
       s.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; s.style.transform = 'none';
     };
     s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up);
