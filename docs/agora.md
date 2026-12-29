@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **Próximo passo (pedido de 29/12):** conferir os dois posts do Instagram que ele mandou, a começar pelos 20 detalhes do reel: lista, o que já se sabe e como receber outros vídeos em `docs/reels.md`. Trazer em opções; só mexer depois de ele escolher.
+- **20 detalhes do reel: conferidos em 29/12**, resultado em `docs/reels.md`. Falta ele escolher o que entra (recomendados: 5, 8, 9, 10 e 11, só web); nada foi mexido no app. Do carrossel das 10 skills, faltam os prints dele.
 - **v2.71.1 pronta no branch `claude/nifty-fermat-ay7wbc`, NÃO publicada** (ele quer juntar mais coisas; só web): piscada ao redimensionar a tabela e ao recortar imagem → `Editor.holdPage`, `commitTablePreview`. Continue deste branch, não da `main`; só documentação foi para a `main`. Se a piscada continuar, ver se é DURANTE o arrasto (`skipPages`), não ao soltar.
 - **Publicadas em 27 e 28/12, não vistas no tablet daqui** (sem reclamação = resolvido). Se relatar algo, comece por:
   - Tabela: cores sugeridas → `Tables.inUse`/`hints`/`ideas`; modelos → `Tables.READY`, `spec`; errada, faltando ou borrada no Android → `NatInk.table`, `Tables.drawing`; item errado some ao apagar → `NatInk._n`; barra, painel, peças → `UI.tableChips`, `buildTablePanel`, `tablePartsPop`; cresce sem querer → `Editor.cellEnd`, `_ng`.
