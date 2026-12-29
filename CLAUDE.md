@@ -53,6 +53,7 @@ Estado do trabalho agora (carregado junto): @docs/agora.md
 | Flashcards/orientação/IA direto no tablet | skill `tablet` |
 | Escolher, imprimir ou conferir questões do TEC | skill `tec` |
 | Relatório de problema do app; erros do Sentry | `docs/relatorios.md` |
+| Reel ou post do Instagram que ele mandou (AgentDood) | `docs/reels.md` |
 | Teste no navegador além do kit | `docs/testes.md` |
 | APK antigo do PWABuilder, `assetlinks` | `docs/apk-pwabuilder.md` |
 | Formato `.notewise` | `docs/notewise.md` |
