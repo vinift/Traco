@@ -140,6 +140,11 @@ const Tables = {
     }
     return out;
   },
+  /* v2.77.1: tabela que chegou por cima (movida, colada, duplicada ou que cresceu): o que já estava ali não é dela (noAtt). mine = o que é dela */
+  keepOut(els, n, mine) {
+    const keep = []; if (!n.rot) for (const x of els) { if (x.type === 'table' || (mine && mine.has(x.id))) continue; const b = elBBox(x), cx = b.x + b.w / 2, cy = b.y + b.h / 2; if (cx >= n.x && cx <= n.x + n.w && cy >= n.y && cy <= n.y + n.h) keep.push(x.id); }
+    n = { ...n }; if (keep.length) n.noAtt = keep.slice(0, 2000); else delete n.noAtt; return n;
+  },
   /* v2.73.0: lado da escrita na célula: cells[k].al = 'l' | 'c' | 'r' (sem al = nunca alinhada pelo botão; ao arrastar, vale o centro) */
   inkBox(els) { let x1 = Infinity, x2 = -Infinity; for (const e of els) { const b = Align.box(e); if (!b) continue; x1 = Math.min(x1, b.x); x2 = Math.max(x2, b.x + b.w); } return { x: x1, w: x2 - x1 }; }, /* na horizontal, de tinta a tinta */
   /* a escrita de cada célula (uma por linha de escrita): [{bl, els, x, w}]. O que atravessa a célula (linha comprida, chave) fica de fora */
@@ -595,9 +600,7 @@ Object.assign(Editor, {
     }
     for (const e of this.selElements()) { let n = apply(e);
       if (e.type === 'table' && !n.rot) { /* v1.44.2: escrita que já estava onde a tabela foi solta não vira "da tabela" (noAtt); a lista guarda só o que ainda está por cima dela */
-        const moving = new Set([...this.sel.ids, ...att]), keep = [];
-        for (const x of page.elements) { if (x.type === 'table' || moving.has(x.id)) continue; const b = elBBox(x), cx = b.x + b.w / 2, cy = b.y + b.h / 2; if (cx >= n.x && cx <= n.x + n.w && cy >= n.y && cy <= n.y + n.h) keep.push(x.id); }
-        n = { ...n }; if (keep.length) n.noAtt = keep.slice(0, 2000); else delete n.noAtt; }
+        n = Tables.keepOut(page.elements, n, new Set([...this.sel.ids, ...att])); }
       this.recReplace(page, e, n); }
     if (!t.free || (a && a.inkScale)) for (const e of page.elements.filter((x) => att.has(x.id))) this.recReplace(page, e, apply(e)); // escrita dentro da tabela vai junto
     this.raiseOverTables(page, this.sel.ids);
@@ -848,7 +851,8 @@ Object.assign(Editor, {
   tableOp(fn) {
     const e0 = this.selTable(); if (!e0) return; const page = this.pageById(this.sel.pageId), e = Tables.up(e0);
     const res = fn(e); if (res && res.err) return toast(res.err, 2800); if (!res) return toast('A tabela precisa de pelo menos uma linha e uma coluna');
-    const n = { ...res.n, id: e.id }, pv = Tables.relayout(page, e, n, res.rowMap, res.colMap);
+    const mine = Tables.attached(page, e), n = { ...res.n, id: e.id }, pv = Tables.relayout(page, e, n, res.rowMap, res.colMap, mine);
+    pv.map.set(n.id, Tables.keepOut(page.elements, pv.map.get(n.id), new Set(mine.map((x) => x.id)))); /* v2.77.1: linha ou coluna nova passou por cima do que está em volta */
     this.tPreview = pv; this.commitTablePreview();
     if (res.keepSel === false || !this.tsel) this.tsel = null; else if (res.tsel) this.tsel = { ...this.tsel, ...res.tsel };
     UI.buildSelBar(); this.requestRender();

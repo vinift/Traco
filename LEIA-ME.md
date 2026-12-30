@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.77.1
+
+- **Duplicar tabela não cai mais em cima do que está escrito:** a cópia vai para um lugar livre da folha (logo abaixo, ao lado ou o primeiro espaço vazio) e a tela anda até ela, se precisar.
+- **A tabela não "sequestra" mais o tópico:** o que já estava na folha não vira da tabela quando ela é duplicada, colada ou ganha linhas e colunas por cima. Só anda com ela o que foi escrito nela.
+
 ## Novidades da v2.77.0
 
 - **Linha só de um lado da tabela:** num balanço com Ativo e Passivo lado a lado, toque na célula, depois em Linha, e escolha "Só deste lado: acima", "abaixo" ou "excluir". O outro lado não anda. Primeiro são usadas as linhas vazias daquele lado; quando acabam, a tabela ganha uma linha antes da última, para o total dos dois lados continuar junto. O app reconhece os lados pelas células juntadas (como "Ativo" e "Passivo") ou quando a tabela tem só duas colunas.
