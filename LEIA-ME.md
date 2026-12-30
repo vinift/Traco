@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.79.0
+
+- **Como fiz antes, sem precisar responder:** no caderno de erros, as questões com escrita guardada têm o ícone antes das estrelas, e "Como fiz antes" também está no ⋮. Depois de responder, o botão continua na linha do resultado.
+- **Desfazer e refazer com o comentário aberto:** a escrita volta sempre para o lugar dela no rascunho, nunca em cima do comentário. Se você desfizer a resposta, o comentário fecha junto.
+
 ## Novidades da v2.78.0
 
 - **Cor da matéria no caderno de erros:** cada questão tem o nome da matéria em cima do assunto e uma faixa ao lado, na cor da capa da pasta daquela matéria. A faixa segue até o fim do rascunho. Se duas matérias tiverem cores parecidas, uma delas aparece com outra cor no caderno, sem mudar a capa.

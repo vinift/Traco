@@ -63,7 +63,7 @@
 - `Library.render` grava pasta/visão em `localStorage` 'traco-lib-place' (v0.29); `App.restorePlace` lê `sessionStorage` (atualização) ou `localStorage`; `reopenLast` reabre a nota ('traco-last-note', removido ao fechar a nota); tela dividida em `S.split`.
 
 ### Cadernos de questões e de erros (`js/tec.js` + `js/tecui.js`, v2.35)
-- Folha contínua sem caixas: assunto e prova no alto, Certo/Errado (ou A–E), à direita Termos (só ícone), Dúvida e Rascunho. Depois de responder, embaixo: resultado, Comentário, "Como fiz antes" (caderno de erros) e Refazer (só ícone, pedido dele).
+- Folha contínua sem caixas: assunto e prova no alto, Certo/Errado (ou A–E), à direita Termos (só ícone), Dúvida e Rascunho. Depois de responder, embaixo: resultado, Comentário, "Como fiz antes" (caderno de erros; antes de responder, ícone ao lado das estrelas e ⋮) e Refazer (só ícone, pedido dele).
 - Botão já respondido não troca a resposta: é pelo Refazer (com "Desfazer"). Segurar ~0,5 s = responder com dúvida.
 - Rascunho abre com 320 un. e cresce 260 quando a escrita chega a 90 do fim. No grupo, "Dividir" põe a linha; a alça arrasta.
 - Enunciado preso: só com rascunho aberto e enunciado fora da tela. Caneta em botão do caderno não entra em tela cheia (`TecUI.onUi`, `Focus.writing`).

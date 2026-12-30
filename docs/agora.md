@@ -3,6 +3,7 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **Comentário no TEC** (v2.77.2, 30/12): pronta no branch, falta ele autorizar a publicação. Se relatar algo: `TecUI.card` (peça `tec`), `openTec` no Android.
+- **Como fiz antes sem responder; desfazer com o comentário aberto** (v2.79.0, 30/12): no branch com a v2.77.2 e a v2.78.0, falta ele autorizar. Se relatar algo: `TecUI.hasOld`, `Tec.histShift`.
 - **Cor da matéria no caderno de erros** (v2.78.0, 30/12): pronta no branch junto com a v2.77.2, falta ele autorizar. Se relatar algo: `TecUI.mats`, peça `mb` no `card`.
 - **Travada de 1,9 s** (relatório de 30/12, 14h20): analisado, app inteiro parado sem tarefa do JS; suspeita de memória, não provada (HISTORICO v2.78.0). Se repetir: comparar `pss`/`livre`, vão entre amostras `s` e rajada em `entradaAndroid`; depois, reduzir memória no nativo (`CAP`, figurinhas, `Lm`).
 - **Duplicar tabela sobre o tópico** (v2.77.1, 30/12): publicada, testada só no navegador. Se relatar algo: `Editor.freeSpot`, `showSel`, `Tables.keepOut`.

@@ -234,7 +234,7 @@ const Tec = {
     const T = note && note.tec; if (!T) return; const seen = new Map();
     const dv = new Set(); for (const p of note.pages) for (const e of p.elements) { if (e.tqa && e.tq != null) seen.set(String(e.tq), e.tqa); if (e.tqd != null) dv.add(String(e.tqd)); }
     let ch = 0; const HID = this.gHidden(T); for (const k of Object.keys(T.d)) if (!dv.has(k) && !HID.has(k)) { delete T.d[k]; ch++; } for (const k of dv) if (!T.d[k]) { T.d[k] = 1; ch++; } /* dúvida = marca laranja */
-    for (const num of Object.keys(T.ans)) { if (HID.has(num)) continue; const r = seen.get(num); if (!r || r.t !== T.ans[num].t) { if (r) continue; this.forget(note, num, T.ans[num]); ch++; } }
+    for (const num of Object.keys(T.ans)) { if (HID.has(num)) continue; const r = seen.get(num); if (!r || r.t !== T.ans[num].t) { if (r) continue; this.forget(note, num, T.ans[num]); if (T.roll && typeof Estr !== 'undefined') Estr.closeCm(note, num); /* v2.79.0: desfez a resposta → o comentário dela fecha */ ch++; } }
     for (const [num, r] of seen) if (!T.ans[num]) { T.ans[num] = { a: r.a, ok: r.ok, d: r.d, t: r.t }; ch++;
       if (typeof StudyTimer !== 'undefined' && StudyTimer.log) { const L = StudyTimer.log; if (r.x && !(L.qa || []).some((y) => y[0] === r.t && y[6] === 'tec')) (L.qa = L.qa || []).push(r.x); if (r.er && !(L.errs || []).some((y) => y.id === r.er.id)) (L.errs = L.errs || []).push(r.er); StudyTimer.saveLog(); } }
     if (ch) { this._seen = this._rev = null; Editor.markChanged(); if (T.roll && Editor.note === note) { this.rollSync(note); TecUI.view(true); } if (typeof QuizPad !== 'undefined') QuizPad.sync(true); }
@@ -1149,11 +1149,18 @@ null);
     const xc = Math.round((ah + (k ? y - P0 - ah + 8 : 0)) * 10) / 10, dy = xc - oc;
     for (const e of rms) rm(e);
     if (Math.abs(dy) > 0.01) for (const e of page.elements.slice()) { if (e.tqs != null || e.tqk != null) continue; const b = elBBox(e); if (b && b.y >= P0 + oc - 1) rep(e, mv(e, dy)); }
+    if (open && Math.abs(dy) > 0.01) this.histShift(page.id, P0 + oc - 1, dy);
     for (const e of adds) { const b = e.tqk == null && xc ? elBBox(e) : null; add(b && b.y >= P0 - 1 ? mv(e, xc) : e); }
     page.xc = xc; page.xs = xs; page.h = Math.round((P0 + xc + xs) * 10) / 10; if (!xc) delete page.xc; if (!xs) delete page.xs;
     for (const e of page.elements.filter((x) => x.tqs != null)) rm(e); const c = TecUI.on(note.tec) ? TecUI.card(note, page) : null; if (c) add(c);
     if (open && !this._rsync) { const o = Editor.layout && Editor.layout[note.pages.indexOf(page)], cy = Editor.cam.y; /* mudou acima do que está na tela: a tela não pula */
       if (o) { if (cy >= o.y + h0 - 1) Editor.cam.y += page.h - h0; else if (cy >= o.y + P0 + oc - 1) Editor.cam.y += dy; } this.rollDone(); }
+  },
+  /* v2.79.0: o que está guardado no desfazer/refazer anda junto com a folha. Antes ficava com a posição de quando foi escrito: abrir ou fechar o
+     comentário (ou responder) e depois refazer, ou desfazer um apagado, punha o traço em cima do comentário */
+  histShift(pid, y0, dy) {
+    const M = new Map(), sh = (e) => { if (!e || this.isTag(e)) return e; let n = M.get(e); if (!n) { const b = elBBox(e); M.set(e, (n = b && b.y >= y0 ? transformEl(e, { sx: 1, sy: 1, ox: 0, oy: 0, dx: 0, dy }) : e)); } return n; };
+    for (const op of [...Editor.undoStack, ...Editor.redoStack]) for (const c of op.changes) if (c.p === pid) { if (c.el) c.el = sh(c.el); if (c.old) c.old = sh(c.old); }
   },
   rollDone() { const op = Editor.curOp, R = Editor.redoStack; Editor.opCommit(); const U = Editor.undoStack; if (op && U[U.length - 1] === op) U.pop(); Editor.redoStack = R; Editor.updateUndoBtns && Editor.updateUndoBtns(); /* não conta como ação nem apaga o refazer */ Editor.computeLayout(); Editor.clampCam(); Editor.markChanged(); Editor.requestRender(); },
   /* cartão certo numa folha (e no alto do caderno de erros, que conta as feitas) */

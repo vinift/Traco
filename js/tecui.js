@@ -96,6 +96,8 @@ const TecUI = {
     const hy = q.hy != null ? q.hy : q.nr ? q.nr[2] + q.nr[4] / 2 : 40; add({ a: 'more', s: 'mo', x: X.r - 24, y: hy - H / 2, w: 34, h: H });
     if (typeof PFoco !== 'undefined' && PFoco.on()) { const f = PFoco.of(q); if (f.off) { const w = this.mw('Fora do foco', 10, 500); add({ a: 'pf', x: X.r - 32 - w - 8, y: hy - H / 2, w: w + 8, h: H, t: 'Fora do foco', z: 10, wt: 500, c: 'dim' }); } else add({ a: 'pf', s: 'st', n: f.st, x: X.r - 82, y: hy - H / 2, w: 50, h: H }); }
     if (note.bank) { const m = this.mats(note).of(num), x = q.nr ? q.nr[1] + q.nr[3] + 13.3 : X.l; if (m) { add({ s: 'mb', x: X.l - 17, y: hy - 14, w: 5, h: page.h - hy + 4, c: m.bar }); add({ s: 't', l: 1, t: this.fit(m.name, 11, 700, X.r - x - 40), z: 11, wt: 700, c: m.tx, x, y: hy - 30, w: 10, h: 14 }); } }
+    /* v2.79.0: como fiz antes, à mão antes de responder (depois, fica na linha do resultado). Assunto comprido demais: só no ⋮ */
+    if (!A && this.hasOld(note, q)) { const x = Math.min(...P.filter((o) => o.a === 'pf' || o.a === 'more').map((o) => o.x)) - 36, tx = q.nr ? q.nr[1] + q.nr[3] + 13.3 : X.l; if (tx + this.mw(q.ass || q.mat || '', 12.7, 700) + 8 < x) add({ a: 'old', i: 'hist', x, y: hy - H / 2, w: 34, h: H, c: 'teal' }); }
     /* abas dos itens (enunciado igual) */
     if (g) { const per = g.per || 12, M = Tec.seen(), y0 = g.ty != null ? g.ty : g.box[2] + 2; g.items.forEach((n, i) => { const a = T.ans[n], me = n === num, sn = !a && M.get(T.q[n].id), was = sn && sn.n !== note.id, ic = a ? (a.ok === false ? 'x' : a.ok ? (a.d ? 'ask' : 'check') : null) : T.d[n] ? 'ask' : was ? 'hist' : null, col = a ? (a.ok === false ? 'no' : a.ok ? (a.d ? 'warn' : 'ok') : 'sub') : T.d[n] ? 'warn' : me ? 'teal' : 'sub'; add({ a: 'tab', v: n, x: X.l + (i % per) * 47, y: y0 + Math.floor(i / per) * 48 + 3, w: 43, h: H, in: 5.5, r: 12, t: n, z: 11.5, wt: me ? 700 : 500, c: col, b: me ? 'pale' : null, i: ic, ir: 1, iz: 9.5, lw: 2.6 }); /* v2.40.4: item menor e mais leve que o número da questão (o grupo manda) */ }); }
     /* linha dos botões */
@@ -110,7 +112,7 @@ const TecUI = {
     let y = page.pdfH - 8;
     if (A) { const [t, col, sub] = this.volta(note, q, { ...A, n: num }); let x = X.l; add({ s: 't', l: 1, t, z: 12, wt: 700, c: col, x, y, w: 10, h: H }); x += this.mw(t, 12, 700) + 10; if (sub) { add({ s: 't', l: 1, t: sub, z: 11.5, wt: 500, x, y, w: 10, h: H }); x += this.mw(sub, 11.5, 500) + 10; }
       const lk = (a, i, t2, on) => { const w = t2 ? 20 + 15 + 6 + this.mw(t2, 11.5, 600) : H; add({ a, i, t: t2, x, y, w, h: H, c: a === 'redo' ? 'sub' : 'teal', b: on ? 'pale' : null }); x += w + 2; };
-      if (q.cm) lk('cm', 'talk', 'Comentário', page.elements.some((e) => String(e.tqk) === String(num))); else if (!q.est && /^\d+$/.test(q.id)) { /* v2.77.2: o PDF do TEC não traz comentário; o botão abre a questão lá */ lk('tec', 'ext', 'Comentário no TEC'); } if (note.bank && Tec._oink && Tec._oink.has(q.id)) lk('old', 'hist', 'Como fiz antes'); lk('redo', 'loop', ''); y += 38; }
+      if (q.cm) lk('cm', 'talk', 'Comentário', page.elements.some((e) => String(e.tqk) === String(num))); else if (!q.est && /^\d+$/.test(q.id)) { /* v2.77.2: o PDF do TEC não traz comentário; o botão abre a questão lá */ lk('tec', 'ext', 'Comentário no TEC'); } if (this.hasOld(note, q)) lk('old', 'hist', 'Como fiz antes'); lk('redo', 'loop', ''); y += 38; }
     if (d) for (const p of this.chips(note, page, num).P) add({ ...p, y: p.y + y + 1 });
     /* rascunho do grupo: dividir */
     if (g && page.xs) { const r0 = page.pdfH + (page.xc || 0), sh = +((T.gsh || {})[q.gid]) || 0, t = sh ? 'Tirar a divisão' : 'Dividir', w = 26 + 15 + 6 + this.mw(t, 11.5, 600); add({ a: 'div', i: 'split', t, x: X.w - w - 10, y: r0 + 8, w, h: H, r: H / 2, b: 'btn', c: 'sub' }); if (sh) { add({ s: 'dv', x: 0, y: r0 + sh - 1, w: X.w, h: 2 }); add({ a: 'divh', s: 'dh', x: X.w / 2 - 28, y: r0 + sh - 17, w: 56, h: 34 }); } }
@@ -150,9 +152,11 @@ const TecUI = {
     const note = Editor.note, S = Store.settings; S.tecPin = v; Store.saveSettings(); if (note && this.on(note.tec)) Tec.rollSync(note); this.view(true); Editor.requestRender();
     if (!quiet) Today.snack(v ? 'Enunciado fixado no alto quando você descer no rascunho' : 'Enunciado solto', () => this.setPin(!v, true));
   },
+  hasOld(note, q) { return !!(note.bank && Tec._oink && Tec._oink.has(q.id)); },
   more(note, page, num, p) {
     const q = note.tec.q[num];
     menu(this.anchor(page, p), [
+      this.hasOld(note, q) ? { label: 'Como fiz antes', icon: 'oldInk', run: () => Tec.oldInk(note, num) } : null,
       q.est ? null : { label: `Abrir no TEC, questão ${q.id}`, icon: 'external', run: () => window.open(Tec.url(q.id), '_blank') },
       { label: 'Remover, foi anulada', icon: 'trash', run: () => Tec.dropQ(note, num) },
     ].filter(Boolean));
@@ -309,7 +313,7 @@ const TecUI = {
     f.append(el('button', { class: 'np-go td-p', onclick: () => { Pane.close(true); Tec.bankMount(n, [...M.sel], M.st); } }, B.st === M.st && [...M.sel].join() === (B.mats || []).join() && !B.ass ? 'Atualizar o caderno' : 'Montar'));
   },
   init() {
-    Object.assign(ICONS, { ask: `<path d="${this.I.ask}"/>`, pin: `<path d="${this.I.pin}"/>` });
+    Object.assign(ICONS, { ask: `<path d="${this.I.ask}"/>`, pin: `<path d="${this.I.pin}"/>`, oldInk: `<path d="${this.I.hist}"/>` });
     { const f = Editor.updateHud; Editor.updateHud = function (...a) { const r = f.apply(this, a); TecUI.view(); return r; }; } { const f = Editor.endAction; Editor.endAction = function (...a) { const r = f.apply(this, a); TecUI.grow(); return r; }; }
     const st = document.getElementById('stage'); st.addEventListener('pointerdown', (e) => this.down(e), true); const end = (e) => { const h = this._h; if (h && h.id === e.pointerId) this.holdEnd(); }; window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true); window.addEventListener('pointermove', (e) => { const h = this._h; if (h && h.id === e.pointerId && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 9) this.holdEnd(); }, true);
     window.addEventListener('resize', () => { this._pt = 0; this.view(); });
