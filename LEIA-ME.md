@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.75.0
+- **PDF de aula marcado no computador aparece no Traço.** Passe marca-texto, faça um traço ou deixe um recado no PDF pelo computador e salve: o app busca a mudança no Drive e mostra na nota. O que você escreveu por cima no tablet não muda.
+- Se a nota estiver aberta, o Traço avisa e atualiza quando você fechar. O texto dos recados aparece ao lado do ícone.
+- O PDF precisa continuar com as mesmas páginas. Se alguém acrescentar ou tirar páginas, a nota fica com o PDF de antes e o app avisa.
+
 ## Novidades da v2.74.1
 
 - **Cronômetro verde antes da hora:** com a sobra curta só de flashcards, ele ficava verde sem a meta cumprida, nos primeiros segundos dos cartões e fora da tela deles. Agora só fica verde quando os cartões acabam.

@@ -101,6 +101,7 @@ const Editor = {
     this.resetTiles(); PdfCache.clear(); ImgCache.clear(); PathLRU.clear(); // libera a memória dos blocos, do PDF e das imagens
     for (const c of [this.cMain, this.cLive, this.cInk]) if (c) { c.width = 1; c.height = 1; } this._inkKey = null; clearTimeout(this._mainT); clearTimeout(this._liveIdleT); this._mainT = this._liveIdleT = null; this._mainOff = this._liveOff = false; /* v0.34: as 3 telas do editor (~50 MB no Pad 7) não ficam ocupando memória com a nota fechada; open() → resize() refaz */
     if (note) OCR.scheduleNote(note);
+    if (typeof PdfExt !== 'undefined' && PdfExt.told.size) { PdfExt.told.clear(); setTimeout(() => PdfExt.check(true), 1200); } /* v2.75.0: o PDF desta nota mudou no computador e esperava fechar */
   },
   /* v0.25 (tela dividida): solta a nota sem o trabalho pesado do close() — salva em segundo plano e devolve a "folha" com os
      blocos que estão na tela (o lado passivo mostra essa imagem até as páginas dele ficarem prontas) */

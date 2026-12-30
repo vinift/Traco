@@ -496,10 +496,10 @@ const Drive = {
       if (typeof BugRec !== 'undefined') setTimeout(() => BugRec.flush(), 1500); /* v2.38.2: relatório que ficou para trás */
     }
   },
-  async query(q) {
+  async query(q, extra = '') { /* v2.75.0: extra = campos a mais (',sha256Checksum') */
     const out = []; let pageToken = '';
     do {
-      const r = await this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q + ' and trashed=false')}&fields=nextPageToken,files(id,name,parents,appProperties,size,modifiedTime,createdTime)&pageSize=1000${pageToken ? '&pageToken=' + pageToken : ''}`);
+      const r = await this.api('GET', `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q + ' and trashed=false')}&fields=nextPageToken,files(id,name,parents,appProperties,size,modifiedTime,createdTime${extra})&pageSize=1000${pageToken ? '&pageToken=' + pageToken : ''}`);
       out.push(...r.files); pageToken = r.nextPageToken || '';
     } while (pageToken);
     return out;
@@ -689,7 +689,7 @@ const Drive = {
       /* v1.90.1: anexos (PDFs/imagens) DEPOIS das notas; anexo que falhar não para o resto */
       r.phase = 'PDFs e imagens';
       for (const f of blobs) { const id = blobId(f); if (!this.entry('b:' + id)) Store.driveMap['b:' + id] = { id: f.id, parent: (f.parents || [])[0] }; }
-      await pool(bTodo, 4, async (f) => { await DB.put('blobs', await this.download(f, 'blob'), blobId(f)); r.blobs++; if (r.done % 25 === 0) await Store.saveDriveMap(); });
+      await pool(bTodo, 4, async (f) => { let b = await this.download(f, 'blob'); if (f.appProperties && f.appProperties.ext && typeof PdfExt !== 'undefined') try { b = (await PdfExt.flat(b)) || b; } catch (e) { console.warn('PDF de fora', e); } /* v2.75.0 */ await DB.put('blobs', b, blobId(f)); r.blobs++; if (r.done % 25 === 0) await Store.saveDriveMap(); });
       await Store.saveDriveMap();
       /* miniaturas no fim (com os PDFs já baixados); notas sem miniatura ganham uma */
       r.phase = 'Miniaturas'; r.cur.clear(); const thumbs = [...new Set(restored.concat(Object.keys(Store.heads).filter((id) => !Store.heads[id].thumb)))]; r.th = [0, thumbs.length];
