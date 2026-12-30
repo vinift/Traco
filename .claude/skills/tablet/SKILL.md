@@ -61,6 +61,12 @@ return { msg, novos, por: Cards.D.list.slice(antes).reduce((m, c) => { const s =
 ## 4. Ferramentas da aba IA (ocr, resumo, simulado, sumario, plano, semana, edital)
 `return await AITools.build(tipo, sel, () => {})` monta o pedido (veja em `js/aitools.js` o `sel` de cada tipo: `sel.notes` = ids das notas). Responda seguindo `.claude/skills/ia/SKILL.md` (`{"traco_ia": tipo, …}`) e grave com `AITools.route(json)`.
 
+## 4b. Questões inéditas no caderno da matéria (feito em 30/12/2026, Constitucional)
+Quando faltam questões do que ele já estudou, escreva no estilo CEBRASPE (Certo/Errado, metade de cada) SÓ do que está nas anotações dele, sem repetir as do caderno, e ponha direto no tablet:
+- PDF no formato das aulas do Estratégia (o app mostra o comentário depois da resposta): blocos "Questões Comentadas", "Lista de Questões" e "Gabarito" (Helvetica-Bold 21); assunto em bold 15,6 pt (a altura lida tem de ficar entre 21 e 25; maior vira título e o assunto sai com o nome do PDF); cada questão `N. (INÉDITA / CLAUDE / 2026)` sozinha na linha, enunciado em 12 pt, `Comentários:`, texto e `Gabarito: Certo`. Topo da página a 70 pt; questão nunca dividida entre páginas; sem "Julgue o item…" (juntaria todas num grupo). A origem é sempre dita como inédita, nunca como prova real.
+- Gravar: `Store.putBlob` → `S0 = {name, blobId, kind: 'estr', mat, at}` → `Estr.read(S0)` (confira quantidade, `cm` e `gab`) → com `Tec._mounting = true`, `Tec.remount(note, [...T.srcs, S0], {only, keep, skip: null, ex: null}, after)`; `keep` = {id: número} com as novas primeiro e as antigas depois na ordem de antes. No fim, `Tec.viewTop(id)`.
+- Teste antes no navegador (skill `testar`, `Tec.qbook(f)` numa pasta de teste). Para tirar: ⋯ do caderno → Remover PDF adicionado.
+
 ## 5. Ler notas (para responder perguntas dele)
 ```js
 const n = await Store.getNote(id); return n.pages.map((p, i) => `--- página ${i + 1}\n` + Cards.pageText(p)).join('\n');
