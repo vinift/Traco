@@ -153,7 +153,7 @@ const UI = {
     r.append(el('div', { class: 'sep' }));
     /* v1.65.0: ferramentas, plugins, imagem, biblioteca, régua e transferidor numa lista que se reordena (segurar e arrastar); ordem em S.railOrder */
     const mid = el('div', { class: 'rail-mid' }), items = [], dragAt = () => mid._dragT && Date.now() - mid._dragT < 500;
-    const M = (k, ic, title, fn, cls = '', html) => { const b = el('button', { class: 'cbtn ' + cls, title: title + ' · segure e arraste para mudar a ordem', onclick: (e) => { if (!dragAt()) fn(e); } }); b.innerHTML = html || icon(ic); items.push({ k, b }); return b; };
+    const M = (k, ic, title, fn, cls = '', html) => { const b = el('button', { class: 'cbtn ' + cls, title: title + '. Segure e arraste para mudar a ordem', onclick: (e) => { if (!dragAt()) fn(e); } }); b.innerHTML = html || icon(ic); items.push({ k, b }); return b; };
     for (const t of TOOLS) {
       const b = M(t.id, t.icon, t.name, () => this.setTool(t.id), Editor.tool === t.id ? 'on' : ''); b.dataset.tool = t.id;
       if ((t.id === 'pen' || t.id === 'highlighter' || t.id === 'fill') && Editor.tool !== t.id) b.append(el('span', { style: { position: 'absolute', right: '7px', bottom: '7px', width: '9px', height: '9px', borderRadius: '50%', background: S.tools[t.id].color, boxShadow: '0 0 0 1.5px var(--ch)' } }));
@@ -342,7 +342,7 @@ const UI = {
       const c = cur(), cols = (this.groupColors ? this.groupColors() : []).slice(0, 12), ws = [...new Set((this.widthList ? this.widthList('pen') : []).map(Number).filter((x) => x > 0))].sort((a, b) => a - b);
       if (c && !ws.some((x) => Math.abs(x - c.w) < 0.01)) ws.push(c.w); ws.sort((a, b) => a - b);
       box.innerHTML = '';
-      box.append(el('b', {}, (lv === 1 ? 'T1 · ' : 'T2 · ') + nm),
+      box.append(el('b', {}, `${nm} (T${lv})`),
         el('small', { class: 'tm-hint' }, own() || !G.ttl ? `Só nesta nota.` : `Vem do grupo ${G.name}. Mudar aqui vale só para esta nota.`),
         el('div', { class: 'qk-srow' }, el('small', {}, 'cor'), ...cols.map((cc) => el('button', { class: 'qk-dot' + (c && c.c.toLowerCase() === cc.toLowerCase() ? ' on' : ''), title: cc, style: { background: cc }, onclick: () => set({ c: cc }) }))),
         el('div', { class: 'qk-srow' }, el('small', {}, 'espessura'), ...ws.map((w) => { const bt = el('button', { class: 'qk-chip qk-w' + (c && Math.abs(c.w - w) < 0.01 ? ' on' : ''), title: String(w).replace('.', ',') + ' px', onclick: () => set({ w }) }); bt.append(el('i', { style: { height: Math.max(1, Math.min(8, w)) + 'px' } }), el('small', {}, String(Math.round(w * 10) / 10).replace('.', ','))); return bt; })),
@@ -399,7 +399,7 @@ const UI = {
     const st = Store.settings.tools[t], list = this.widthList(t), key = this.widthKey(t);
     const box = el('div', { class: 'scol' });
     list.forEach((w, i) => {
-      const ch = el('button', { class: 'wchip' + (Math.abs(st[key] - w) < 0.01 ? ' sel' : ''), title: fmtW(w) + 'px · arraste para reordenar' }); ch.dataset.i = i;
+      const ch = el('button', { class: 'wchip' + (Math.abs(st[key] - w) < 0.01 ? ' sel' : ''), title: fmtW(w) + 'px. Arraste para reordenar' }); ch.dataset.i = i;
       if (t === 'text') ch.append(el('span', { style: { fontWeight: 600, fontSize: Math.min(20, 9 + w / 4) + 'px', lineHeight: 1 } }, 'A'));
       else if (t === 'eraser') ch.append(el('span', { class: 'ln', style: { width: Math.min(26, 6 + w / 3) + 'px', height: Math.min(26, 6 + w / 3) + 'px', borderRadius: '50%', background: 'transparent', border: '1.5px solid var(--chfg)' } }));
       else ch.append(el('span', { class: 'ln', style: { height: clamp(t === 'highlighter' ? w / 3 : w * 1.1, 1, 12) + 'px', opacity: t === 'highlighter' ? 0.6 : 1 } }));
@@ -466,7 +466,7 @@ const UI = {
     list.forEach((c, i) => {
       const fk = Fades.isKey(c), fd = fk && Fades.get(Fades.idOf(c)); /* v0.38: degradê na lista de cores */
       const on = fk ? !!fa && st.fade === Fades.idOf(c) : !fa && st.color.toLowerCase() === c.toLowerCase();
-      const d = el('button', { class: 'cdot' + (fk ? ' fdot-g' : '') + (on ? ' sel' : ''), style: { background: fk ? Fades.css(fd) : c }, title: (fk ? 'Degradê · toque de novo para configurar' : c) + ' · arraste para reordenar' }); d.dataset.i = i;
+      const d = el('button', { class: 'cdot' + (fk ? ' fdot-g' : '') + (on ? ' sel' : ''), style: { background: fk ? Fades.css(fd) : c }, title: (fk ? 'Degradê. Toque de novo para configurar' : c) + '. Arraste para reordenar' }); d.dataset.i = i;
       if (this.editMode) d.append(el('span', { class: 'xbadge', onclick: (e) => { e.stopPropagation(); list.splice(i, 1); /* v1.42.4: o × tira só deste grupo (para todos: "Limpar cores…") */ this.save(); this.renderOptions(); } }, '×'));
       box.append(d);
     });
@@ -557,8 +557,8 @@ const UI = {
       p.append(this.switchRow('Preferir os ângulos comuns', 'A faixa aceita qualquer ângulo e é puxada por 0°, 30°, 45°, 60° e 90°', S.angleSnap !== false, (v) => { S.angleSnap = v; this.save(); }));
     }
     if (t === 'pen') { const pt = st.type || 'ball', nm = (PEN_TYPES.find((x) => x[0] === pt) || [, 'caneta'])[1];
-      p.append(...this.sliderRows('Estabilização · ' + nm, stabLevel('pen', pt), 0, STAB_MAX, 1, (v) => (v === 0 ? 'Desligada' : v > 10 ? v + ' · forte' : String(v)), (v) => { S.stabPen = { ...(S.stabPen || {}), [pt]: v }; this.save(); }, false)); }
-    if (t === 'highlighter') p.append(...this.sliderRows('Estabilização', stabLevel('highlighter'), 0, STAB_MAX, 1, (v) => (v === 0 ? 'Desligada' : v > 10 ? v + ' · forte' : String(v)), (v) => { S.stabHl = v; this.save(); }, false));
+      p.append(...this.sliderRows('Estabilização: ' + nm, stabLevel('pen', pt), 0, STAB_MAX, 1, (v) => (v === 0 ? 'Desligada' : v > 10 ? v + ', forte' : String(v)), (v) => { S.stabPen = { ...(S.stabPen || {}), [pt]: v }; this.save(); }, false)); }
+    if (t === 'highlighter') p.append(...this.sliderRows('Estabilização', stabLevel('highlighter'), 0, STAB_MAX, 1, (v) => (v === 0 ? 'Desligada' : v > 10 ? v + ', forte' : String(v)), (v) => { S.stabHl = v; this.save(); }, false));
     if (t === 'eraser') {
       p.append(this.switchRow('Apagar só marca-texto', 'Mantém a escrita da caneta', st.onlyHl, (v) => { st.onlyHl = v; this.save(); }));
       p.append(this.switchRow('Rabiscar para apagar (com a caneta)', 'Funciona com a ferramenta Caneta ativa', S.scribbleErase, (v) => { S.scribbleErase = v; this.save(); }));
@@ -768,7 +768,7 @@ const UI = {
   stickyDots(sr) {
     const st = Store.settings.tools.sticky, list = this.stickyList(), box = el('div', { class: 'scol' });
     list.forEach((c, i) => {
-      const d = el('button', { class: 'cdot' + (String(st.bg).toLowerCase() === c.toLowerCase() ? ' sel' : ''), style: { background: c, borderRadius: '8px' }, title: 'Cor do post-it · arraste para reordenar' }); d.dataset.i = i;
+      const d = el('button', { class: 'cdot' + (String(st.bg).toLowerCase() === c.toLowerCase() ? ' sel' : ''), style: { background: c, borderRadius: '8px' }, title: 'Cor do post-it. Arraste para reordenar' }); d.dataset.i = i;
       if (this.editMode) d.append(el('span', { class: 'xbadge', onclick: (e) => { e.stopPropagation(); if (list.length > 1) list.splice(i, 1); this.save(); this.renderOptions(); } }, '×'));
       box.append(d);
     });

@@ -79,7 +79,7 @@ function describeCustomTemplate(t) {
   if (t.hl && t.hl.length) parts.push(`${t.hl.length} linhas horizontais`);
   if (t.vl && t.vl.length) parts.push(`${t.vl.length} verticais`);
   if (t.dots) parts.push(`${t.dots.xs.length * t.dots.ys.length} pontos`);
-  return `Modelo de ${TPL_KIND_NAMES[t.kind] || 'PDF'}: ${parts.join(', ') || 'sem linhas'} · espaçamento ${fmtW(t.spacing)}`;
+  return `Modelo de ${TPL_KIND_NAMES[t.kind] || 'PDF'}: ${parts.join(', ') || 'sem linhas'}, espaçamento ${fmtW(t.spacing)}`;
 }
 
 /* desenho do modelo importado (posições exatas, escaladas pela largura da página) */

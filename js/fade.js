@@ -202,7 +202,7 @@ const Fades = {
       speed.innerHTML = '';
       speed.append(f.m === 'stroke'
         ? UI.slider('Traços para trocar de cor', 1, 12, 1, f.s || 3, (v) => { f.s = v; f.n = 0; changed(true); }, (v) => (v === 1 ? '1 (a cada traço)' : String(v)))
-        : UI.slider('Tamanho de cada troca', 20, 800, 10, f.p || 200, (v) => { f.p = v; changed(true); }, (v) => (v < 120 ? v + ' · rápido' : v > 400 ? v + ' · lento' : String(v))));
+        : UI.slider('Tamanho de cada troca', 20, 800, 10, f.p || 200, (v) => { f.p = v; changed(true); }, (v) => (v < 120 ? v + ', rápido' : v > 400 ? v + ', lento' : String(v))));
     };
     const changed = (keepChips) => { if (!keepChips) paintChips(); paintPrev(); Store.saveSettings(); onChange && onChange(); };
     const mode = UI.seg([['len', 'Dentro do traço'], ['stroke', 'Uma cor por traço/letra']], f.m || 'len', (v) => { f.m = v; paintSpeed(); changed(true); });

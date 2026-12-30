@@ -45,7 +45,7 @@ Object.assign(Editor, {
     const st = Store.settings.tools.text, sk = Store.settings.tools.sticky, inf = this.note.mode === 'infinite';
     if (this.tool === 'sticky') { /* v1.7: cola o post-it vazio e volta para a caneta (escrever por cima); para digitar, toque duas vezes nele */
       this.recAdd(page, { id: uid(), type: 'text', sticky: true, bg: sk.bg, x: l.x - 20, y: l.y - 20, w: 220, minH: 200, text: '', size: sk.size, color: sk.color, bold: false, font: st.font || 'sys' });
-      this.opCommit(); UI.setTool('pen'); hint('sticky', 'Post-it colado — escreva com a caneta · toque duas vezes para digitar', 2200); return;
+      this.opCommit(); UI.setTool('pen'); hint('sticky', 'Post-it colado. Escreva com a caneta ou toque duas vezes para digitar', 2200); return;
     }
     const al = st.align || 'left', room = inf ? 600 : Math.max(60, page.w - l.x - 16);
     const el = { id: uid(), type: 'text', x: l.x, y: l.y - st.size * 0.6, auto: true, maxW: width || room, w: 20, text: '', size: st.size, color: st.color, bold: !!st.bold, font: st.font || 'sys', align: al };

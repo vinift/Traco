@@ -178,7 +178,7 @@ function templateEditor(tplIn, size = { w: 1000, h: 4000 * NW_SCALE }) {
     try {
       const det = await detectTemplateFromPdf(f);
       for (const k of Object.keys(tpl)) delete tpl[k]; Object.assign(tpl, det);
-      impInfo.textContent = '✓ ' + describeCustomTemplate(det) + (Math.abs(det.bh / det.bw - size.h / size.w) > 0.02 ? ' · atenção: a proporção do PDF é diferente desta página' : '');
+      impInfo.textContent = '✓ ' + describeCustomTemplate(det) + (Math.abs(det.bh / det.bw - size.h / size.w) > 0.02 ? '. Atenção: a proporção do PDF é diferente desta página' : '');
       syncPick(); paintPapers(); buildFields(); redraw();
     } catch (e) { console.error(e); impInfo.textContent = 'Não consegui ler o PDF: ' + e.message; }
     imp.disabled = false;
@@ -249,7 +249,7 @@ async function pickPdf(multiple = false, accept = 'application/pdf') {
   const paintOk = () => { if (okBtn) { okBtn.textContent = sel.size ? `Importar (${sel.size})` : 'Importar'; okBtn.disabled = !sel.size; } };
   const take = async (fs) => {
     const out = []; toast(fs.length > 1 ? `Baixando ${fs.length} PDFs do Drive…` : 'Baixando do Drive…', 60000);
-    try { for (const f of fs) out.push(await Drive.fetchPdf(f)); toast(''); } catch (e) { toast('Não deu para baixar: ' + e.message, 5000); return null; }
+    try { for (const f of fs) out.push(await Drive.fetchPdf(f)); toast(''); } catch (e) { toast('Não deu para baixar. ' + whyMsg(e), 5000); return null; }
     return multiple ? out : out[0];
   };
   const load = async () => {
@@ -257,7 +257,7 @@ async function pickPdf(multiple = false, accept = 'application/pdf') {
     try { fs = await Drive.listPdfs(inp.value.trim()); } catch (e) { if (my !== tok) return; list.replaceChildren(el('p', { class: 'tm-hint' }, 'Não deu para ler o Drive (' + e.message + '). Use "Arquivos do aparelho".')); return; }
     if (my !== tok) return;
     list.replaceChildren(...(fs.length ? fs.map((f) => {
-      const row = el('button', { class: 'dp-it' + (sel.has(f.id) ? ' on' : '') }, el('span', { class: 'dp-ic' }, 'PDF'), el('span', { class: 'dp-nm' }, f.name), el('small', {}, when(f.modifiedTime || f.createdTime) + (f.size ? ' · ' + kb(+f.size) : '')));
+      const row = el('button', { class: 'dp-it' + (sel.has(f.id) ? ' on' : '') }, el('span', { class: 'dp-ic' }, 'PDF'), el('span', { class: 'dp-nm' }, f.name), el('small', {}, when(f.modifiedTime || f.createdTime) + (f.size ? ', ' + kb(+f.size) : '')));
       row.onclick = async () => { if (!multiple) { done && done([f]); return; } if (sel.has(f.id)) sel.delete(f.id); else sel.set(f.id, f); row.classList.toggle('on', sel.has(f.id)); paintOk(); };
       return row;
     }) : [el('p', { class: 'tm-hint' }, inp.value.trim() ? 'Nenhum PDF com esse nome.' : 'Nenhum PDF no Drive.')]));
@@ -355,7 +355,7 @@ const PageManager = {
         A('Duplicar', () => { const ids = [...this.selected]; Editor.recPages(() => { for (const id of ids) { const i = n.pages.findIndex((p) => p.id === id); const c = clone(n.pages[i]); c.id = uid(); c.elements.forEach((e) => (e.id = uid())); n.pages.splice(i + 1, 0, c); } }); this.selected.clear(); this.render(); }),
         holdAct(A('Excluir', null, true), async () => { /* v2.27: segurar para excluir */
           if (this.selected.size >= n.pages.length) return toast('A nota precisa de pelo menos uma página');
-          const k = this.selected.size; Editor.sel = null; Editor.recPages(() => { n.pages = n.pages.filter((p) => !this.selected.has(p.id)); }); this.selected.clear(); this.render(); toast(`${k} página(s) excluída(s) · Desfazer traz de volta`, 2200);
+          const k = this.selected.size; Editor.sel = null; Editor.recPages(() => { n.pages = n.pages.filter((p) => !this.selected.has(p.id)); }); this.selected.clear(); this.render(); toast(`${k === 1 ? 'Página excluída' : k + ' páginas excluídas'}. Desfazer traz de volta`, 2200);
         })));
     }
     const grid = el('div', { class: 'pm-grid' });
@@ -385,7 +385,7 @@ const PageManager = {
     });
     if (!io) pump();
     if (!grid.childElementCount) grid.append(el('p', { style: { color: 'var(--chmuted)' } }, 'Nenhuma página marcada. Toque no marcador de uma página para encontrá-la aqui depois.'));
-    box.append(grid, el('div', { class: 'pm-hint' }, 'Toque para abrir · segure e arraste para mudar a ordem · ▾ para mais opções'));
+    box.append(grid, el('div', { class: 'pm-hint' }, 'Toque para abrir. Segure e arraste para mudar a ordem.'));
     this.root.innerHTML = ''; this.root.append(box);
     if (keepTop != null) grid.scrollTop = keepTop; else { const cc = grid.children[cur]; if (cc && this.filter === 'all') cc.scrollIntoView({ block: 'center' }); } /* 1ª vez: abre na página atual */
   },
@@ -433,14 +433,14 @@ const PageManager = {
       '-',
       { label: 'Excluir página', icon: 'trash', danger: true, hold: true, run: async () => { /* v2.27: segurar para excluir (Desfazer traz de volta) no lugar da confirmação */
         if (n.pages.length <= 1) return toast('A nota precisa de pelo menos uma página');
-        Editor.sel = null; Editor.recPages(() => n.pages.splice(n.pages.indexOf(p), 1)); this.render(); toast('Página excluída · Desfazer traz de volta', 2000);
+        Editor.sel = null; Editor.recPages(() => n.pages.splice(n.pages.indexOf(p), 1)); this.render(); toast('Página excluída. Desfazer traz de volta', 2000);
       } },
     ]);
   },
   async insertPdf() {
     const f = await pickPdf(); if (!f) return;
     try { const pages = await importPdfUI(f, 'Inserindo PDF'); if (!pages) return; Editor.recPages(() => Editor.note.pages.push(...pages)); this.render(); } /* v2.7.0 */
-    catch (e) { toast('Erro ao abrir PDF: ' + e.message, 5000); }
+    catch (e) { toast('Não deu para abrir o PDF. ' + whyMsg(e), 5000); }
   },
 };
 
@@ -456,7 +456,7 @@ function sharePdfReady(blob, name, title) {
   const f = new File([blob], name, { type: 'application/pdf' });
   const can = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [f] }));
   if (!can) { downloadBlob(blob, name); return toast('Este aparelho não deixou compartilhar direto: o PDF foi salvo em Downloads', 3500); }
-  const doShare = () => { navigator.share({ files: [f], title }).catch((e) => { if (e && e.name !== 'AbortError') { toast('Não deu para compartilhar (' + e.message + '). Salvando o PDF…', 3500); downloadBlob(blob, name); } }); return true; };
+  const doShare = () => { navigator.share({ files: [f], title }).catch((e) => { if (e && e.name !== 'AbortError') { toast('Não deu para compartilhar. Salvando o PDF…', 3500); downloadBlob(blob, name); } }); return true; };
   return openModal({ title: 'PDF pronto', body: el('p', {}, `"${name}" (${Math.max(1, Math.round(blob.size / 1024))} KB)`), buttons: [
     { label: 'Salvar', action: () => { downloadBlob(blob, name); return true; } },
     { label: 'Compartilhar', cls: 'primary', action: doShare },

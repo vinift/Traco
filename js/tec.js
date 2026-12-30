@@ -645,7 +645,7 @@ null);
       const note = await this.makeNote(R, 'Caderno de erros', folder); this.noteEls(note.tec, note.pages);
       note.bank = { mats: null, st: 'redo', all: pick ? {} : R.matCount, ink: {}, day: StudyTimer.dayKey(Date.now()), ...(pick ? { ass: pick.name } : {}) }; await Store.putNote(note); Store.settings.tecErrNote = note.id; Store.saveSettings(); H.ok(pick ? `${pick.name}: ${R.n} para refazer` : this.errMsg(R.n, EC));
       if (typeof Library !== 'undefined') Library.render(); App.openNote(note.id);
-    } catch (e) { logError(e, 'caderno de respostas'); if (H) H.fail('Não deu para montar: ' + e.message); else toast('Não deu para montar: ' + e.message, 6000); }
+    } catch (e) { logError(e, 'caderno de respostas'); if (H) H.fail('Não deu para montar. ' + whyMsg(e)); else toast('Não deu para montar. ' + whyMsg(e), 6000); }
   },
   /* remonta com o filtro: guarda a escrita por questão, gera o PDF novo, põe a escrita de volta e reabre a nota */
   async bankMount(note, mats, st, pick) {
@@ -668,7 +668,7 @@ null);
       note.pages = pages; note.tec = T2; note.bank = { mats: mats && mats.length ? mats : null, st, all: pick ? B.all || {} : R.matCount, ink: {}, day: StudyTimer.dayKey(Date.now()), ...(pick ? { ass: pick.name } : {}) }; this.reg(note);
       await Store.putNote(note); this.dropOld(oldBlob, note.id);
       App._busy = false; await App.openNote(note.id); H.ok(pick ? `${pick.name}: ${R.n} para refazer` : st === 'redo' ? this.errMsg(R.n, EC) : `${R.n} questões no caderno de erros`);
-    } catch (e) { logError(e, 'remontar caderno de respostas'); if (H) H.fail('Não deu para remontar: ' + e.message); else toast('Não deu para remontar: ' + e.message, 6000); }
+    } catch (e) { logError(e, 'remontar caderno de respostas'); if (H) H.fail('Não deu para remontar. ' + whyMsg(e)); else toast('Não deu para remontar. ' + whyMsg(e), 6000); }
     finally { this._mounting = false; }
   },
   /* do caderno de erros: abre a nota na questão */
@@ -771,15 +771,15 @@ null);
   },
   /* botão "Adicionar questões" (dentro da pasta-matéria / ⋯ da pasta) */
   async addToSubject(f) {
-    try { const id = await this.qbook(f); if (typeof Library !== 'undefined' && Editor && !Editor.note) Library.render(); /* v1.37.1: o caderno aparece na pasta já agora */ const note = await Store.getNote(id); if (note) await this.addFlow(note); } catch (e) { logError(e, 'adicionar questões'); toast('Não deu para abrir o caderno de questões: ' + e.message, 5000); }
+    try { const id = await this.qbook(f); if (typeof Library !== 'undefined' && Editor && !Editor.note) Library.render(); /* v1.37.1: o caderno aparece na pasta já agora */ const note = await Store.getNote(id); if (note) await this.addFlow(note); } catch (e) { logError(e, 'adicionar questões'); toast('Não deu para abrir o caderno de questões. ' + whyMsg(e), 5000); }
   },
   /* v1.33: janela antes de escolher os PDFs — mostra até onde você imprimiu da última vez e pergunta até onde vai o de agora */
   async askTopic(note) {
     const L = (note.tec && note.tec.topics) || [], last = L[L.length - 1], fd = (t) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
     const inp = el('input', { type: 'text', placeholder: 'ex.: Pronomes demonstrativos (opcional)' });
     const body = el('div', { class: 'tec-topic' },
-      last ? el('div', { class: 'tt-last' }, el('small', {}, 'Da última vez você parou em'), el('b', {}, last.txt), el('span', {}, `${fd(last.t)}${last.n != null ? ` · ${last.n} questões novas` : ''}`)) : el('p', { class: 'lbl-sm' }, 'Ainda não há tópico anotado neste caderno.'),
-      L.length > 1 ? el('div', { class: 'tt-hist' }, el('small', {}, 'Antes:'), ...L.slice(-5, -1).reverse().map((x) => el('div', {}, `${fd(x.t)} · ${x.txt}`))) : null,
+      last ? el('div', { class: 'tt-last' }, el('small', {}, 'Da última vez você parou em'), el('b', {}, last.txt), el('span', {}, `${fd(last.t)}${last.n != null ? `, ${last.n} questões novas` : ''}`)) : el('p', { class: 'lbl-sm' }, 'Ainda não há tópico anotado neste caderno.'),
+      L.length > 1 ? el('div', { class: 'tt-hist' }, el('small', {}, 'Antes:'), ...L.slice(-5, -1).reverse().map((x) => el('div', {}, `${fd(x.t)}: ${x.txt}`))) : null,
       el('div', { class: 'field' }, el('label', {}, 'Até qual tópico vai o PDF de agora?'), inp),
       el('p', { class: 'lbl-sm' }, 'Fica guardado neste caderno para você saber de onde continuar no TEC na próxima vez.'));
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') body.closest('.modal').querySelector('.btn.primary').click(); });
@@ -845,8 +845,8 @@ null);
     const srcs = note.bank ? await this.bankSources() : T.srcs || [{ name: note.title, blobId: T.blob }];
     this._mounting = true; this._H = Progress.open('Refazendo o caderno', { mini: true, unit: 'passos', phase: `${note.title}: tirando as ${gone} respondidas` });
     try { const r = await this.remount(note, srcs, { only, keep, skip: srcs.drop || (note.tecDrop && note.tecDrop.length ? new Set(note.tecDrop) : null), notes: note.bank ? this.noteMap() : null });
-      if (r.empty) this._H.close(); else this._H.ok(`${gone} ${gone === 1 ? 'respondida saiu' : 'respondidas saíram'} · ${r.R.n} para fazer`); if (!r.empty) await this.viewTop(note.id); if (typeof Library !== 'undefined' && !Editor.note) Library.render(); }
-    catch (e) { logError(e, 'refazer caderno'); this._H.fail('Não deu para refazer o caderno: ' + e.message); }
+      if (r.empty) this._H.close(); else this._H.ok(`${gone} ${gone === 1 ? 'respondida saiu' : 'respondidas saíram'}, ${r.R.n} para fazer`); if (!r.empty) await this.viewTop(note.id); if (typeof Library !== 'undefined' && !Editor.note) Library.render(); }
+    catch (e) { logError(e, 'refazer caderno'); this._H.fail('Não deu para refazer o caderno. ' + whyMsg(e)); }
     finally { this._mounting = false; this._H = null; }
   },
   /* v1.37: ordem do caderno (interruptor no ⋯): 'seq' = como o TEC imprimiu (PDFs na ordem em que entraram), 'mix' = embaralhado.
@@ -936,7 +936,7 @@ null);
     const T = note && note.tec; if (!T || this._mounting || !this.needsRebuild(T)) return;
     const hd = !note.bank && (this.handOf(T) || this.lateHand(T)), dv = (T.dv || 0) < this.DV; if (note.bank && !T.hd && this.handOf(T)) T.hd = 1; if (dv && note.bank) { T.dv = this.DV; Editor.markChanged(); if (!this.needsRebuild(T)) return; }
     if (!Object.keys(T.q).length) { T.hv = this.HV; T.sp = this.spOf(T); Editor.markChanged(); return; }
-    return this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { post: (n) => this.fixCe(n), regroup: true, tw: dv && !note.bank, hd, ...((dv && !note.bank) || hd ? { msg: 'Conferindo questões repetidas…', done: (R) => (R.twIn.length ? this.twMsg(R.twIn.length) + ` · ${R.n} no caderno` : 'Nenhuma questão repetida') } : {}) });
+    return this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { post: (n) => this.fixCe(n), regroup: true, tw: dv && !note.bank, hd, ...((dv && !note.bank) || hd ? { msg: 'Conferindo questões repetidas…', done: (R) => (R.twIn.length ? this.twMsg(R.twIn.length) + `, ${R.n} no caderno` : 'Nenhuma questão repetida') } : {}) });
   },
   /* v1.81.2: questão da aula que virou Certo/Errado — a resposta dada como "C"/"E" (antes "sem gabarito") ganha a correção e entra no relatório; letra sem sentido sai */
   fixCe(note) {
@@ -979,7 +979,7 @@ null);
       await Store.putNote(note); if (oldBlob && !srcs.some((x) => x.blobId === oldBlob)) this.dropOld(oldBlob, note.id);
       App._busy = false; await App.openNote(note.id);
       H.ok(opt.done ? opt.done(R) : keepNums ? '' : ord === 'seq' ? 'Questões em ordem' : 'Questões embaralhadas');
-    } catch (e) { logError(e, 'ordem do caderno'); if (keepNums) { T.hv = this.HV; T.ev = this.EV; T.dv = this.DV; T.hd = 1; T.sp = T.sp || 'none'; Editor.markChanged(); if (H) H.close(); } else if (H) H.fail((opt.fail || 'Não deu para mudar a ordem: ') + e.message); else toast((opt.fail || 'Não deu para mudar a ordem: ') + e.message, 6000); }
+    } catch (e) { logError(e, 'ordem do caderno'); if (keepNums) { T.hv = this.HV; T.ev = this.EV; T.dv = this.DV; T.hd = 1; T.sp = T.sp || 'none'; Editor.markChanged(); if (H) H.close(); } else if (H) H.fail((opt.fail || 'Não deu para mudar a ordem. ') + whyMsg(e)); else toast((opt.fail || 'Não deu para mudar a ordem. ') + whyMsg(e), 6000); }
     finally { this._mounting = false; }
   },
   /* v1.58: de qual PDF de origem (índice em T.srcs) veio cada questão — pelo 1º pedaço do cartão em T.vis ([si, pg, u, v, left, y]) */
@@ -1010,7 +1010,7 @@ null);
     let ok = null;
     const paint = () => { list.innerHTML = '';
       srcs.forEach((x, i) => { const cb = el('input', { type: 'checkbox', checked: sel.has(i), onchange: () => { cb.checked ? sel.add(i) : sel.delete(i); paint(); } });
-        list.append(el('label', { class: 'check rm-src' }, cb, el('span', {}, el('b', {}, x.name), el('small', {}, `${cnt[i]} questões neste caderno${ans[i] ? ` · ${ans[i]} respondidas` : ''}${x.at ? ` · adicionado em ${fd(x.at)}` : ''}${i === srcs.length - 1 ? ' · o último' : ''}`)))); });
+        list.append(el('label', { class: 'check rm-src' }, cb, el('span', {}, el('b', {}, x.name), el('small', {}, `${cnt[i]} questões${ans[i] ? `, ${ans[i]} respondidas` : ''}${i === srcs.length - 1 ? ' (o último)' : ''}`)))); });
       const n = [...sel].reduce((a, i) => a + cnt[i], 0), a = [...sel].reduce((s2, i) => s2 + ans[i], 0), all = sel.size === srcs.length;
       info.textContent = all ? 'Deixe pelo menos um PDF (para tirar tudo, exclua a nota).' : !sel.size ? 'Marque o PDF que vai sair.' : `Saem ${n} questões${a ? ` (${a} já respondidas aqui — o histórico e o caderno de erros continuam)` : ''}. As outras ficam com as respostas e o que você escreveu.`;
       topRow.style.display = lastT && sel.has(srcs.length - 1) && !lastAt ? '' : 'none';
@@ -1022,8 +1022,8 @@ null);
     const rm = new Set(sel), keepSrcs = srcs.filter((_, i) => !rm.has(i)), gone = srcs.filter((_, i) => rm.has(i)), goneAt = new Set(gone.map((x) => x.at).filter(Boolean));
     const order = Object.keys(T.q).sort((a, b) => +a - +b).filter((n) => !rm.has(si[n])), only = new Set(order.map((n) => T.q[n].id)), keep = {}; order.forEach((n, i) => { keep[T.q[n].id] = i + 1; });
     const dropTop = !lastAt && topCb.checked && rm.has(srcs.length - 1);
-    await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { srcs: keepSrcs, only, keep, msg: 'Tirando as questões do PDF…', fail: 'Não deu para remover: ',
-      after: (T2) => { T2.topics = (T.topics || []).filter((x) => !goneAt.has(x.t)); if (dropTop) T2.topics.pop(); }, done: (R) => `${gone.length > 1 ? gone.length + ' PDFs removidos' : 'PDF removido'} · ${R.n} questões no caderno` });
+    await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { srcs: keepSrcs, only, keep, msg: 'Tirando as questões do PDF…', fail: 'Não deu para remover. ',
+      after: (T2) => { T2.topics = (T.topics || []).filter((x) => !goneAt.has(x.t)); if (dropTop) T2.topics.pop(); }, done: (R) => `${gone.length > 1 ? gone.length + ' PDFs removidos' : 'PDF removido'}, ${R.n} questões no caderno` });
     if (note.tec && note.tec.srcs && note.tec.srcs.length === keepSrcs.length) for (const x of gone) { await this.dropOld(x.blobId, note.id); }
   },
   /* v1.67: ⋯ → "Remover questões por assunto…": lista matéria · assunto do caderno com a contagem; os marcados saem (ids em
@@ -1042,7 +1042,7 @@ null);
     const paint = () => { list.innerHTML = ''; let lastMat = null;
       for (const g of groups) { if (g.mat !== lastMat) { lastMat = g.mat; list.append(el('div', { class: 'rm-mat' }, g.mat)); }
         const cb = el('input', { type: 'checkbox', checked: sel.has(g), onchange: () => { cb.checked ? sel.add(g) : sel.delete(g); paint(); } });
-        list.append(el('label', { class: 'check rm-src' }, cb, el('span', {}, el('b', { class: 'rm-wrap' }, g.ass), el('small', {}, `${g.ns.length} ${g.ns.length === 1 ? 'questão' : 'questões'}${g.ans ? ` · ${g.ans} respondida${g.ans > 1 ? 's' : ''}` : ''} · nº ${g.ns.slice(0, 6).join(', ')}${g.ns.length > 6 ? '…' : ''}`)))); }
+        list.append(el('label', { class: 'check rm-src' }, cb, el('span', {}, el('b', { class: 'rm-wrap' }, g.ass), el('small', {}, `${g.ns.length} ${g.ns.length === 1 ? 'questão' : 'questões'}${g.ans ? `, ${g.ans} respondida${g.ans > 1 ? 's' : ''}` : ''}`)))); }
       const n = [...sel].reduce((a, g) => a + g.ns.length, 0), a = [...sel].reduce((s2, g) => s2 + g.ans, 0), all = n >= total;
       info.textContent = all ? 'Deixe pelo menos uma questão (para tirar tudo, exclua a nota).' : !sel.size ? 'Marque os assuntos que vão sair.' : `Saem ${n} questões; ficam ${total - n}, renumeradas, com as respostas e o que você escreveu.`;
       hRow.style.display = a && !all ? '' : 'none'; if (ok) ok.disabled = all || !sel.size; };
@@ -1053,7 +1053,7 @@ null);
     const gone = new Set(); for (const g of sel) for (const n of g.ns) gone.add(T.q[n].id);
     const order = Object.keys(T.q).sort((a, b) => +a - +b).filter((n) => !gone.has(T.q[n].id)), only = new Set(order.map((n) => T.q[n].id)), keep = {}; order.forEach((n, i) => { keep[T.q[n].id] = i + 1; });
     note.tecDrop = [...new Set([...(note.tecDrop || []), ...gone])]; const hist = hCb.checked;
-    await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { only, keep, msg: 'Tirando as questões…', fail: 'Não deu para remover: ', after: () => {}, done: (R) => `${gone.size} questões removidas · ${R.n} no caderno` });
+    await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { only, keep, msg: 'Tirando as questões…', fail: 'Não deu para remover. ', after: () => {}, done: (R) => `${gone.size} questões removidas, ${R.n} no caderno` });
     if (hist && typeof StudyTimer !== 'undefined' && StudyTimer.log) { const left = new Set(Object.values((note.tec && note.tec.q) || {}).map((x) => x.id)), out = new Set([...gone].filter((id) => !left.has(id))), L = StudyTimer.log;
       if (out.size) { if (L.qa) L.qa = L.qa.filter((x) => !(x[6] === 'tec' && out.has(x[8]))); if (L.errs) L.errs = L.errs.filter((x) => !(x.tec && out.has(x.tec.id)));
         this._seen = this._rev = null; StudyTimer.saveLog(); if (typeof QuizPad !== 'undefined') QuizPad.sync(true); } }
@@ -1066,7 +1066,7 @@ null);
     if (!(await confirmBox(`Remover a questão ${num}?`, 'Ela sai deste caderno e não volta quando você adicionar PDFs, reorganizar ou atualizar o caderno de erros. Se você já respondeu, a resposta sai das estatísticas e do caderno de erros. As outras questões são renumeradas.', 'Remover'))) return;
     const id = q.id, order = Object.keys(T.q).sort((a, b) => +a - +b).filter((n) => T.q[n].id !== id), only = new Set(order.map((n) => T.q[n].id)), keep = {}; order.forEach((n, i) => { keep[T.q[n].id] = i + 1; });
     note.tecDrop = [...new Set([...(note.tecDrop || []), id])];
-    await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { only, keep, msg: 'Tirando a questão…', fail: 'Não deu para remover: ', after: () => {}, done: (R) => `Questão removida · ${R.n} no caderno` });
+    await this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { only, keep, msg: 'Tirando a questão…', fail: 'Não deu para remover. ', after: () => {}, done: (R) => `Questão removida, ${R.n} no caderno` });
     /* depois da remontagem (o reconcile do _reorder devolveria a resposta a partir da marca): tira do histórico */
     if (!Object.values((note.tec && note.tec.q) || {}).some((x) => x.id === id) && typeof StudyTimer !== 'undefined' && StudyTimer.log) { const L = StudyTimer.log;
       if (L.qa) L.qa = L.qa.filter((x) => !(x[6] === 'tec' && x[8] === id)); if (L.errs) L.errs = L.errs.filter((x) => !(x.tec && x.tec.id === id));
@@ -1085,8 +1085,8 @@ null);
       for (const id of [...this.seen().keys(), ...(ex || []).map((x) => x.q.id)]) if (!have.has(id)) done.add(id);
       const r = await this.remount(note, [...(T.srcs || [{ name: note.title, blobId: T.blob }]), ...add], { skip: done, hold: (T.srcs || [0]).length, order: this.ordOf(T), ex }, (T2, novas) => { if (topic) T2.topics = [...T2.topics, { t: at, txt: topic, n: novas }].slice(-30); });
       if (r.empty) { this._H.close(); toast('Nenhuma questão para o caderno: as dos PDFs novos já estão nele ou já foram respondidas', 4000); return; }
-      this._H.ok(`${r.novas} questões novas · ${r.R.n} no caderno${this.ordOf(T) === 'seq' ? ', em ordem' : ', embaralhadas'}${r.done.size ? ` (as ${r.done.size} já respondidas saíram)` : ''}`);
-    } catch (e) { logError(e, 'adicionar questões'); if (this._H) this._H.fail('Não deu para adicionar: ' + e.message); else toast('Não deu para adicionar: ' + e.message, 6000); }
+      this._H.ok(`${r.novas} questões novas, ${r.R.n} no caderno${this.ordOf(T) === 'seq' ? ', em ordem' : ', embaralhadas'}${r.done.size ? ` (as ${r.done.size} já respondidas saíram)` : ''}`);
+    } catch (e) { logError(e, 'adicionar questões'); if (this._H) this._H.fail('Não deu para adicionar. ' + whyMsg(e)); else toast('Não deu para adicionar. ' + whyMsg(e), 6000); }
     finally { this._mounting = false; this._H = null; }
   },
   /* vai até a questão (abre a nota se precisar) e pisca o retângulo */
@@ -1236,7 +1236,7 @@ null);
     const q = note.tec.q[num]; if (!q) return; let L = []; try { L = (await DB.get('meta', 'errInk:' + q.id)) || []; } catch (_) {}
     if (!L.length) return toast('Nenhum rascunho guardado desta questão', 2000);
     const fd = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), urls = [];
-    const body = el('div', { class: 'tec-oink' }, ...[...L].reverse().map((x) => { const u = URL.createObjectURL(x.b); urls.push(u); return el('figure', {}, el('figcaption', {}, `${fd(x.t)}${x.n ? ' · ' + x.n : ''}`), el('img', { src: u, alt: 'rascunho' })); }));
+    const body = el('div', { class: 'tec-oink' }, ...[...L].reverse().map((x) => { const u = URL.createObjectURL(x.b); urls.push(u); return el('figure', {}, el('figcaption', {}, `${fd(x.t)}${x.n ? ', ' + x.n : ''}`), el('img', { src: u, alt: 'rascunho' })); }));
     await openModal({ title: `Questão ${num}, como você fez antes`, body, buttons: [{ label: 'Fechar', cls: 'primary' }] }); for (const u of urls) URL.revokeObjectURL(u);
   },
 };

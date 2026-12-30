@@ -45,7 +45,7 @@ Traco.registerTool({
     const { el } = Traco.ui, l = lista(api), c = cfg(api), box = el('div', { class: 'scol' });
     let sz = api.store.get('sizes'); if (!Array.isArray(sz) || !sz.length) { sz = [14, 16, 20, 24, 28]; api.store.set('sizes', sz); }
     sz.forEach((w, i) => {
-      const ch = el('button', { class: 'wchip' + (Math.abs(c.size - w) < 0.01 ? ' sel' : ''), title: Traco.fmtW(w) + ' · segure e arraste para reordenar' }); ch.dataset.i = i;
+      const ch = el('button', { class: 'wchip' + (Math.abs(c.size - w) < 0.01 ? ' sel' : ''), title: Traco.fmtW(w) + '. Segure e arraste para reordenar' }); ch.dataset.i = i;
       ch.append(el('span', { style: { fontWeight: 600, fontSize: Math.min(20, 9 + w / 4) + 'px', lineHeight: 1 } }, 'A'), el('span', { class: 'n' }, Traco.fmtW(w)));
       if (Traco.editing()) ch.append(el('span', { class: 'xbadge', onclick: (e) => { e.stopPropagation(); if (sz.length < 2) return; sz.splice(i, 1); api.store.set('sizes', sz); Traco.refreshBar(); } }, '×'));
       box.append(ch);
@@ -66,7 +66,7 @@ Traco.registerTool({
   renderBar(bar, api) {
     const { el } = Traco.ui, l = lista(api), cur = cfg(api), box = el('div', { class: 'scol' });
     l.forEach((c, i) => {
-      const b = el('button', { class: 'stamp-chip' + (c === cur ? ' sel' : ''), title: formatar(c.formato) + ' · segure e arraste para reordenar' }); b.dataset.i = i;
+      const b = el('button', { class: 'stamp-chip' + (c === cur ? ' sel' : ''), title: formatar(c.formato) + '. Segure e arraste para reordenar' }); b.dataset.i = i;
       const t = el('span', { class: 'st' }); amostra(c, t); b.append(t);
       if (Traco.editing()) b.append(el('span', { class: 'xbadge', onclick: (e) => {
         e.stopPropagation();
@@ -92,7 +92,7 @@ Traco.registerTool({
     const chips = el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '8px 0' } });
     for (const m of MODELOS) chips.append(el('button', { class: 'btn', style: { height: '32px', fontSize: '12.5px', padding: '0 10px' }, onclick: () => { c.formato = m; inp.value = m; upd(); } }, formatar(m)));
     box.append(el('div', { class: 'tp-sec' }, 'Prévia'), prev, el('div', { class: 'tp-sec' }, 'Texto do carimbo'), inp, chips,
-      el('p', { style: { fontSize: '12px', color: 'var(--chmuted)', margin: '4px 0 8px' } }, 'Códigos: {dd} dia · {mm} mês · {aaaa} ano · {aa} ano curto · {Dia}/{dia} dia da semana · {Mes}/{mes} mês por extenso · {hh}:{min} hora'),
+      el('p', { style: { fontSize: '12px', color: 'var(--chmuted)', margin: '4px 0 8px' } }, 'Códigos: {dd} dia, {mm} mês, {aaaa} ano, {aa} ano curto, {Dia}/{dia} dia da semana, {Mes}/{mes} mês por extenso, {hh}:{min} hora'),
       slider('Tamanho', c.size, 10, 60, 1, (v) => v, (v) => { c.size = v; upd(); }),
       switchRow('Negrito', null, c.bold, (v) => { c.bold = v; upd(); }),
       colorSection('Cor', c.color, (v) => { c.color = v; upd(); }));
@@ -191,7 +191,7 @@ Traco.registerTool({
     const { el } = Traco.ui, c = atual(api), box = el('div', { class: 'scol' });
     let sz = api.store.get('sizes'); if (!Array.isArray(sz) || !sz.length) { sz = [12, 16, 20, 28, 40]; api.store.set('sizes', sz); }
     sz.forEach((w, i) => {
-      const ch = el('button', { class: 'wchip' + (Math.abs(c.size - w) < 0.01 ? ' sel' : ''), title: Traco.fmtW(w) + ' · segure e arraste para reordenar' }); ch.dataset.i = i;
+      const ch = el('button', { class: 'wchip' + (Math.abs(c.size - w) < 0.01 ? ' sel' : ''), title: Traco.fmtW(w) + '. Segure e arraste para reordenar' }); ch.dataset.i = i;
       ch.append(el('span', { style: { fontWeight: 600, fontSize: Math.min(20, 9 + w / 4) + 'px', lineHeight: 1 } }, 'A'), el('span', { class: 'n' }, Traco.fmtW(w)));
       if (Traco.editing()) ch.append(el('span', { class: 'xbadge', onclick: (e) => { e.stopPropagation(); if (sz.length < 2) return; sz.splice(i, 1); api.store.set('sizes', sz); Traco.refreshBar(); } }, '×'));
       box.append(ch);
@@ -212,7 +212,7 @@ Traco.registerTool({
     const { el } = Traco.ui, l = lista(api), cur = atual(api), box = el('div', { class: 'scol' });
     l.forEach((c, i) => {
       carregar(c);
-      const b = el('button', { class: 'stamp-chip' + (c === cur ? ' sel' : ''), title: formatar(c.txt) + ' · segure e arraste para reordenar' }); b.dataset.i = i;
+      const b = el('button', { class: 'stamp-chip' + (c === cur ? ' sel' : ''), title: formatar(c.txt) + '. Segure e arraste para reordenar' }); b.dataset.i = i;
       const t = el('span', { class: 'st' }); amostra(c, t); b.append(t);
       if (Traco.editing()) b.append(el('span', { class: 'xbadge', onclick: (e) => {
         e.stopPropagation();
@@ -292,7 +292,7 @@ const StampRecover = {
       f.n++; f.notes.add(id); f.texts.set(e.text || '', (f.texts.get(e.text || '') || 0) + 1); f.last = e;
     });
     return [...found.values()].map((f) => { const txt = [...f.texts.entries()].sort((a, b) => b[1] - a[1])[0][0]; const c = this.model(f.last, txt);
-      return { c, n: f.n, notes: f.notes.size, show: c.txt, info: 'tamanho ' + c.size + (f.texts.size > 1 ? ' · o texto variava (talvez tivesse data): confira o texto' : '') }; }).sort((a, b) => b.n - a.n);
+      return { c, n: f.n, notes: f.notes.size, show: c.txt, info: 'tamanho ' + c.size + (f.texts.size > 1 ? '. O texto variava: confira' : '') }; }).sort((a, b) => b.n - a.n);
   },
   /* carimbo de data: o texto colocado não guardava o modelo (só a partir da v2.8.0, e.dstamp). Reconhece a data no texto e volta a
      pôr os códigos ({dd}/{mm}/{aaaa}, {Dia}, {mes}…); a linha logo acima (forma 'line' horizontal) vira a opção "linha". */
@@ -325,7 +325,7 @@ const StampRecover = {
       f.n++; f.notes.add(id); if (c.line) { f.lines++; if (!f.c.line) Object.assign(f.c, c); }
     });
     return [...found.values()].filter((f) => f.marked || f.n >= 2 || f.c.line).map((f) => { if (f.lines * 2 < f.n) f.c.line = false; /* linha só quando a maioria tinha */
-      return { c: f.c, n: f.n, notes: f.notes.size, show: f.sample, info: 'modelo: ' + f.c.formato + ' · tamanho ' + f.c.size + (f.c.line ? ' · com linha acima' : '') }; }).sort((a, b) => b.n - a.n);
+      return { c: f.c, n: f.n, notes: f.notes.size, show: f.sample, info: 'modelo: ' + f.c.formato + ', tamanho ' + f.c.size + (f.c.line ? ', com linha acima' : '') }; }).sort((a, b) => b.n - a.n);
   },
   async pick(title, L, have, onAdd, what) {
     const pick = new Set(L.map((x) => x.c.id)), list = el('div', { class: 'stamp-rec' });
@@ -333,7 +333,7 @@ const StampRecover = {
       const c = x.c, cb = el('input', { type: 'checkbox' }); cb.checked = true; cb.onchange = () => (cb.checked ? pick.add(c.id) : pick.delete(c.id));
       const s = el('span', { class: 'stamp-rec-t', style: { fontFamily: Fonts.css(c.font || 'sys'), color: c.color, fontWeight: c.bold ? 700 : 400, fontStyle: c.i ? 'italic' : 'normal', textDecoration: c.u ? 'underline' : 'none', borderTop: c.line ? Math.max(1, Math.min(3, c.lineW)) + 'px ' + (c.lineDash === 'dot' ? 'dotted' : c.lineDash && c.lineDash !== 'solid' ? 'dashed' : 'solid') + ' ' + c.lineColor : '' } }, x.show || '(vazio)');
       if (c.font && c.font !== 'sys') Fonts.link(c.font);
-      list.append(el('label', { class: 'stamp-rec-row' }, cb, el('div', {}, s, el('small', {}, `${x.n} ${x.n === 1 ? 'vez' : 'vezes'} em ${x.notes} ${x.notes === 1 ? 'nota' : 'notas'} · ${x.info}`))));
+      list.append(el('label', { class: 'stamp-rec-row' }, cb, el('div', {}, s, el('small', {}, `${x.n} ${x.n === 1 ? 'vez' : 'vezes'} em ${x.notes} ${x.notes === 1 ? 'nota' : 'notas'}, ${x.info}`))));
     }
     const ok = await openModal({ title, body: el('div', {}, el('p', { class: 'muted' }, `Marque os que devem voltar a ser ${what} (barra de baixo da ferramenta). Tamanho, cor e estilo vêm de como estão nas notas.`), list),
       buttons: [{ label: 'Cancelar', value: false }, { label: 'Adicionar', cls: 'primary', value: true }] });
@@ -342,13 +342,13 @@ const StampRecover = {
   },
   async open(have, onAdd) {
     const H = Progress.open('Procurando carimbos nas notas', { unit: 'notas', delay: 0 }); let L;
-    try { L = await this.scan(have, H); } catch (e) { H.fail('Não deu para procurar: ' + e.message); return; }
+    try { L = await this.scan(have, H); } catch (e) { H.fail('Não deu para procurar. ' + whyMsg(e)); return; }
     if (!L.length) { H.ok('Nenhum carimbo novo: os que estão nas notas já são modelos (ou foram colocados antes da v1.42, sem marca de carimbo).'); return; }
     H.close(); return this.pick('Carimbos achados nas notas', L, have, onAdd, 'modelos');
   },
   async openDates(have, onAdd) {
     const H = Progress.open('Procurando carimbos de data nas notas', { unit: 'notas', delay: 0 }); let L;
-    try { L = await this.scanDates(have, H); } catch (e) { H.fail('Não deu para procurar: ' + e.message); return; }
+    try { L = await this.scanDates(have, H); } catch (e) { H.fail('Não deu para procurar. ' + whyMsg(e)); return; }
     if (!L.length) { H.ok('Não achei carimbos de data novos (procuro textos com data que aparecem pelo menos 2 vezes, ou com a linha acima).'); return; }
     H.close(); return this.pick('Carimbos de data achados nas notas', L, have, onAdd, 'predefinições');
   },
@@ -442,5 +442,5 @@ const Plugins = {
       store: { get: (k) => ownerData[k], set: (k, v) => { ownerData[k] = v; Store.saveSettings(); } },
     };
   },
-  runAction(a) { try { a.run(this.api(Editor.currentPageIndex(), a.owner)); } catch (e) { toast('Erro: ' + e.message, 4000); } },
+  runAction(a) { try { a.run(this.api(Editor.currentPageIndex(), a.owner)); } catch (e) { toast('O plugin falhou. ' + whyMsg(e), 4000); } },
 };

@@ -23,7 +23,7 @@ const PdfOpen = {
     try {
       const c = await caches.open('traco-inbox'), keys = await c.keys();
       for (const r of keys) { const res = await c.match(r); await c.delete(r); if (!res) continue; const b = await res.blob(), name = decodeURIComponent(res.headers.get('x-name') || 'documento.pdf'); await this.open(new File([b], name, { type: b.type || 'application/pdf' })); }
-    } catch (e) { console.warn('caixa de entrada', e); toast('Não consegui abrir o arquivo recebido: ' + e.message, 4000); }
+    } catch (e) { console.warn('caixa de entrada', e); toast('Não deu para abrir o arquivo recebido. ' + whyMsg(e), 4000); }
   },
   /* página "Abrir PDF": escolher o caminho */
   async open(file) { /* v2.55.1: lista = várias imagens recebidas de uma vez */
@@ -54,7 +54,7 @@ const PdfOpen = {
         const fill = () => {
           list.innerHTML = ''; const nq = q.trim().toLowerCase();
           const heads = Object.values(Store.heads).filter((h) => !h.deleted && !Library.hid(h) && h.mode !== 'infinite' && (!nq || (h.title || '').toLowerCase().includes(nq))).sort((a, b) => b.updated - a.updated).slice(0, 80);
-          for (const h of heads) { const fname = h.folderId ? (Store.folders.find((f) => f.id === h.folderId) || {}).name : ''; const b = el('button', { class: 'po-row' + (target === h.id ? ' on' : '') }, iconEl('file'), el('span', {}, h.title || 'Sem título'), el('small', {}, (fname ? fname + ' · ' : '') + (h.pages || 0) + ' pág.')); b.onclick = () => { target = h.id; [...list.children].forEach((x) => x.classList.toggle('on', x === b)); }; list.append(b); }
+          for (const h of heads) { const fname = h.folderId ? (Store.folders.find((f) => f.id === h.folderId) || {}).name : ''; const b = el('button', { class: 'po-row' + (target === h.id ? ' on' : '') }, iconEl('file'), el('span', {}, h.title || 'Sem título'), el('small', {}, (fname ? fname + ', ' : '') + (h.pages || 0) + ' pág.')); b.onclick = () => { target = h.id; [...list.children].forEach((x) => x.classList.toggle('on', x === b)); }; list.append(b); }
           if (!heads.length) list.append(el('p', { class: 'lbl-sm' }, 'Nenhuma nota encontrada.'));
         };
         fill(); box.append(s, list, el('p', { class: 'lbl-sm' }, (many ? 'As imagens entram' : img ? 'A imagem entra' : 'As páginas do PDF entram') + ' no fim da nota escolhida (dá para desfazer).'));
@@ -77,6 +77,6 @@ const PdfOpen = {
         else { const n = await Store.getNote(target); if (!n) throw new Error('nota não encontrada'); first = n.pages.length; n.pages.push(...pages); n.updated = Date.now(); await Store.putNote(n); await App.openNote(target); }
         setTimeout(() => Editor.goToPage(first), 120);
       }
-    } catch (e) { console.error(e); toast('Erro ao abrir o arquivo: ' + e.message, 5000); }
+    } catch (e) { console.error(e); toast('Não deu para abrir o arquivo. ' + whyMsg(e), 5000); }
   },
 };

@@ -244,7 +244,7 @@ const Today = {
   /* o que está rodando e quanto falta dele (v2.50) */
   kindTx() {
     const T = StudyTimer, s = T.st; if (s.mode === 'pomodoro' && s.phase !== 'focus') return T.phaseName(); const p = T.prog(), k = p && p.p ? p.p.k : '';
-    return (s.running ? '' : 'Pausado · ') + (s.q === 'r' ? 'Erros' : s.q === 'v' ? (k === 'c' ? 'Cartões' : k === 'l' ? 'Releitura' : 'Revisão') : s.q ? 'Questões' : 'Estudo') + (p && !p.tm ? (!reached(p.d, p.g) ? `, ${this.dur(Math.max(60000, Math.ceil((p.g - p.d) / 60000) * 60000))} para acabar` : ', feito') : '');
+    return (s.running ? '' : 'Pausado, ') + (s.q === 'r' ? 'Erros' : s.q === 'v' ? (k === 'c' ? 'Cartões' : k === 'l' ? 'Releitura' : 'Revisão') : s.q ? 'Questões' : 'Estudo') + (p && !p.tm ? (!reached(p.d, p.g) ? `, ${this.dur(Math.max(60000, Math.ceil((p.g - p.d) / 60000) * 60000))} para acabar` : ', feito') : '');
   },
 
   /* ---------- parte de baixo: continuar, pastas, nova nota ---------- */

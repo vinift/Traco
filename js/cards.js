@@ -210,7 +210,7 @@ const Cards = {
         el('div', { class: 'fc-crow' }, el('span', {}, `Saída (estimada, ~${estCards} cartões)`), el('b', {}, '~' + tout.toLocaleString('pt-BR') + ' tokens')),
         el('div', { class: 'fc-crow big' }, el('span', {}, 'Custo agora'), el('b', {}, '~' + AI.usd(cNow))),
         el('div', { class: 'fc-crow big' }, el('span', {}, 'Custo em lote (pronto em minutos, até algumas horas)'), el('b', {}, '~' + AI.usd(cB))),
-        bal != null ? el('div', { class: 'fc-crow' }, el('span', {}, 'Saldo estimado'), el('b', { class: bal - cB < 0.05 ? 'fc-warn' : '' }, `${AI.usd(bal)} → ${AI.usd(bal - cB)} (lote) · ${AI.usd(bal - cNow)} (agora)`)) : el('p', { class: 'muted' }, 'Dica: informe o saldo da conta em Configurações → Inteligência artificial para acompanhar quanto resta.'),
+        bal != null ? el('div', { class: 'fc-crow' }, el('span', {}, 'Saldo estimado'), el('b', { class: bal - cB < 0.05 ? 'fc-warn' : '' }, `${AI.usd(bal)} → ${AI.usd(bal - cB)} em lote ou ${AI.usd(bal - cNow)} na hora`)) : el('p', { class: 'muted' }, 'Dica: informe o saldo da conta em Configurações → Inteligência artificial para acompanhar quanto resta.'),
         el('p', { class: 'muted' }, 'A saída é uma estimativa: o custo real (tokens que a API devolve) é descontado do saldo depois.'));
       const how = await openModal({ title: 'Prévia do custo', body, buttons: [{ label: 'Cancelar', value: null }, ...(this.D.batch ? [] : [{ label: 'Em lote (metade do preço)', value: 'b' }]), { label: 'Gerar agora', cls: 'primary', value: 'n' }] });
       if (how === 'n') await this.runNow(reqs); else if (how === 'b') await this.runBatch(reqs);
@@ -224,7 +224,7 @@ const Cards = {
     const q = reqs.slice(); await Promise.all([0, 1].map(async () => { while (q.length && !stop.v && !err) await one(q.shift()); }));
     this.refresh();
     if (err) H.fail(AI.why(err) + (made ? ` (${made} cartões feitos antes)` : ''));
-    else H.ok(`${made} cartões novos · custou ${AI.usd(AI.ledger().spent - spent0)}` + (stop.v ? ' (parado)' : ''));
+    else H.ok(`${made} cartões novos por ${AI.usd(AI.ledger().spent - spent0)}` + (stop.v ? ' (parado)' : ''));
   },
   async runBatch(reqs) {
     const map = {}, list = reqs.map((r, k) => { const id = 'r' + k; map[id] = { kind: r.kind, items: r.items.map((x) => ({ key: x.key, sig: x.sig, i: x.i, src: x.src, sb: x.sb, full: x.full })) }; return { custom_id: id, params: r.p }; });
@@ -292,7 +292,7 @@ const Cards = {
         if (r.result.type !== 'succeeded') { bad++; continue; } const m = r.result.message; usd += await AI.charge(m.usage, 'cards-lote', true);
         try { const t = m.content.filter((x) => x.type === 'text').map((x) => x.text).join(''); made += this.apply(req, JSON.parse(t)); } catch (_) { bad++; } }
       this.D.batch = null; await this.save(); this.refresh();
-      toast(`Flashcards prontos: ${made} cartões novos · custou ${AI.usd(usd)}` + (bad ? ` · ${bad} pedidos falharam (dá para gerar de novo)` : ''), 6000);
+      toast(`Flashcards prontos: ${made} cartões novos por ${AI.usd(usd)}` + (bad ? `. ${bad} pedidos falharam: dá para gerar de novo` : ''), 6000);
     } catch (e) { console.warn('poll', e); if (manual) toast(AI.why(e), 4000); if (e.status === 404) { this.D.batch = null; await this.save(); this.refresh(); } else this.pollSoon(180000); }
   },
   async boot() { await this.load(); if (this.D.batch) this.pollSoon(8000); },

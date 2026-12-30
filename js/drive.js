@@ -21,7 +21,7 @@ const Drive = {
       const pg = state === 'busy' && this.pg && this.pg.total ? this.pg : null, sub = pg && pg.sub != null ? pg.sub : null;
       const pct = pg ? Math.min(100, Math.round(((pg.done + (sub || 0) / 100) / pg.total) * 100)) : 0; // barra: progresso geral
       const step = pg ? `${Math.min(pg.done + 1, pg.total)}/${pg.total}` : '';
-      const txt = pg ? (pg.label ? `${step} · ${pg.label}` : `Enviando ${step}`) : labels[state];
+      const txt = pg ? (pg.label ? `${step}: ${pg.label}` : `Enviando ${step}`) : labels[state];
       p.innerHTML = icon(state === 'off' ? 'cloudOff' : state === 'ok' ? 'check' : state === 'busy' ? 'refresh' : 'cloud') + `<span class="txt">${esc(txt)}</span>` + (pg ? `<span class="pct">${sub != null ? sub : pct}%</span><i class="sbar"><i style="width:${pct}%"></i></i>` : '');
       p.classList.toggle('prog', !!pg);
       if (state === 'busy') { const ic = p.querySelector('svg'); if (ic) ic.style.animationDelay = -(performance.now() % 1200) + 'ms'; } /* v0.48.1: o ícone é recriado a cada atualização do progresso — continua o giro de onde estava (antes recomeçava e parecia voltar) */
@@ -54,7 +54,7 @@ const Drive = {
       { label: where, icon: 'external', run: () => (noteId ? this.openInDrive(noteId) : this.openFolderInDrive(fid)) },
       { label: 'Fazer backup agora', icon: 'refresh', run: () => this.sync(true) },
       '-',
-      { label: st + (this.cfg.lastSync ? ' · ' + fmtDate(this.cfg.lastSync) : ''), icon: this.state === 'ok' ? 'check' : 'cloud', run: () => openSettings('drive') },
+      { label: st + (this.cfg.lastSync ? ', ' + fmtDate(this.cfg.lastSync) : ''), icon: this.state === 'ok' ? 'check' : 'cloud', run: () => openSettings('drive') },
     ]);
   },
   openUrl(id) { const u = 'https://drive.google.com/drive/folders/' + id; const w = window.open(u, '_blank'); if (!w) location.href = u; },
@@ -75,7 +75,7 @@ const Drive = {
     if (this.native()) { /* v1.0: conta do Android (o Google bloqueia o login do site dentro de apps) */
       this.lastErr = '';
       try { this.token = await Native.driveToken(true); this.exp = Date.now() + 55 * 60000; this.persistTok(); this.cfg.enabled = true; this.cfg.nativeAuth = true; Store.saveSettings.flush(); this.refreshStatus(); toast('Google Drive conectado ✓'); setTimeout(() => this.sync(true), 500); return true; }
-      catch (e) { this.lastErr = e.message; toast(e.message, 8000); return false; } /* v1.0.1: o erro também aparece nas Configurações */
+      catch (e) { this.lastErr = e.message; toast(whyMsg(e), 8000); return false; } /* v1.0.1: o erro também aparece nas Configurações */
     }
     if (!this.cfg.clientId) { toast('Informe o Client ID nas configurações'); return openSettings('drive'); }
     if (!this.canUse()) { toast('O Drive só funciona com o app hospedado em https'); return; }
@@ -106,7 +106,7 @@ const Drive = {
       }
       this.cfg.enabled = true; Store.saveSettings.flush();
       toast('Google Drive conectado ✓'); setTimeout(() => this.sync(true), 500);
-    } catch (e) { console.error(e); toast('Falha ao conectar: ' + e.message, 5000); }
+    } catch (e) { console.error(e); toast('Não deu para conectar. ' + whyMsg(e), 5000); }
     return saved.back;
   },
   async tokenReq(params) {
@@ -500,7 +500,7 @@ const Drive = {
       if (e.deferred) { this.setStatus('pending', 'esperando você parar de escrever'); return; }
       console.error(e); logError(e, 'backup Drive');
       if (e.needAuth) this.setStatus('need'); else this.setStatus('err', e.message);
-      if (manual && !e.needAuth) toast('Erro no backup: ' + e.message, 5000);
+      if (manual && !e.needAuth) toast('O backup não terminou. ' + whyMsg(e), 5000);
     } finally {
       this.running = false; this.pg = null;
       if (this.again) { this.again = false; this.schedule(); }

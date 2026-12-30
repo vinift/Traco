@@ -107,7 +107,7 @@ const Disc = {
   async put(h, c, k) { const from = h.folderId, d = await this.need(c, k), mv = async (to) => { const n = await Store.getNote(h.id); if (!n) return; n.folderId = to; await Store.putNote(n); Drive.schedule(); Library.render(); }; await mv(d.id); Today.snack(`Guardado em ${d.name}`, () => mv(from)); },
   async add(c, k) {
     const f = await pickPdf(); if (!f) return; try { const pages = await importPdfUI(f); if (!pages) return; const d = await this.need(c, k), n = newNote({ title: f.name.replace(/\.pdf$/i, ''), folderId: d.id, mode: 'pages', template: { ...Store.settings.template, type: 'blank' } }); n.pages = pages; await Store.putNote(n); try { const t = await Pack.thumb(n); if (t) await Store.setThumb(n.id, t); } catch (_) { /* a miniatura sai ao abrir */ } Drive.schedule(); Library.render(); Today.snack(`Adicionado em ${d.name}`, () => Store.trashNote(n.id).then(() => Library.render())); }
-    catch (e) { logError(e, 'adicionar na disciplina'); toast('Não foi possível abrir o PDF: ' + e.message, 5000); }
+    catch (e) { logError(e, 'adicionar na disciplina'); toast('Não deu para abrir o PDF. ' + whyMsg(e), 5000); }
   },
   /* ---------- importar: a divisão com um toque ---------- */
   guess(name, wide) { const n = this.nm(name).replace(/[_+.-]+/g, ' '); return /\b(programa|plano de (ensino|curso)|ementa|cronograma)\b/.test(n) ? 'p' : wide || /\b(slides?|apresentacao|ppt)\b/.test(n) ? 's' : 'l'; },

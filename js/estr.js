@@ -269,11 +269,11 @@ const Estr = {
       for (const x of lessonDone) if (!have.has(x)) done.add(x); /* feita na aula: não entra (a que já está no caderno fica) */
       let resp = 0; if (!withDone) for (const x of Tec.seen().keys()) if (!have.has(x) && !done.has(x)) { done.add(x); resp++; } /* v1.81: só as que ainda não fiz — respondidas em qualquer caderno ficam de fora */
       const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, hold: (T.srcs || []).length, order: Tec.ordOf(T), ...(now ? { first: { note: add[0].note, name: add[0].name } } : {}), ex: withDone ? null : await this.doneAll(note, H.say) }, withDone ? (T2) => { T2.hd = 1; } : null);
-      const fz = (fora ? ` · ${fora} já ${fora > 1 ? 'feitas' : 'feita'} na aula ficaram de fora` : '') + (resp ? ` · ${resp} já ${resp > 1 ? 'respondidas' : 'respondida'} não ${resp > 1 ? 'vieram' : 'veio'}` : '');
+      const fz = (fora ? `. ${fora} já ${fora > 1 ? 'feitas' : 'feita'} na aula ficaram de fora` : '') + (resp ? `. ${resp} já ${resp > 1 ? 'respondidas' : 'respondida'} não ${resp > 1 ? 'vieram' : 'veio'}` : '');
       if (r.empty) { H.close(); toast('Nenhuma questão nova: as dessas aulas já estão no caderno, já foram respondidas' + (fora || resp ? ' ou você já fez' : ''), 4000); return; }
-      H.ok(`${r.novas} questões das aulas · ${r.R.n} no caderno${fz}${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`);
+      H.ok(`${r.novas} questões das aulas, ${r.R.n} no caderno${fz}${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`);
       if (now) { if (!Editor.note || Editor.note.id !== note.id) await App.openNote(note.id); if (Editor.note && Editor.note.id === note.id) TecUI.go(TecUI.nums(note.tec)[0]); } /* v2.76.0 */
-    } catch (e) { logError(e, 'questões das aulas'); H.fail('Não deu para trazer as questões: ' + e.message); }
+    } catch (e) { logError(e, 'questões das aulas'); H.fail('Não deu para trazer as questões. ' + whyMsg(e)); }
     finally { Tec._mounting = false; Tec._H = null; }
   },
   /* ⋮ de uma aula → "Questões desta aula". v2.76.0 (pedido de 30/12/2026): "Fazer agora" põe as dela na frente do caderno da matéria, na ordem da
@@ -333,7 +333,7 @@ const Estr = {
         for (const x of L) { const bid = await Store.putBlob(x.b); els.push({ id: uid(), type: 'image', x: G0.X, y, w: G0.W, h: x.h, blobId: bid, tqk: num, ...(L.length === 1 ? { frame: { color: '#f5b544', w: 1.2, r: 8, pad: 0 } } : {}) }); y += x.h; }
         Tec.rollSet(note, P, Math.ceil(y - P.pdfH + 8), P.xs || 0, els, []);
         hint('estrcm', 'Comentário do professor recortado da aula, embaixo da questão. Toque em Comentário para fechar.');
-      } catch (e) { logError(e, 'comentário'); H.fail('Não deu para mostrar o comentário: ' + e.message); }
+      } catch (e) { logError(e, 'comentário'); H.fail('Não deu para mostrar o comentário. ' + whyMsg(e)); }
       finally { this._cmBusy = false; }
       return;
     }
@@ -359,7 +359,7 @@ const Estr = {
       if (Editor.note !== note) { for (const [, e] of els) this.dropBlob(e.blobId); return; }
       this.apply(note, els, []);
       hint('estrcm', 'Comentário do professor recortado da aula. Toque nele para fechar.');
-    } catch (e) { logError(e, 'comentário'); toast('Não deu para mostrar o comentário: ' + e.message, 4000); }
+    } catch (e) { logError(e, 'comentário'); toast('Não deu para mostrar o comentário. ' + whyMsg(e), 4000); }
     finally { this._cmBusy = false; }
   },
 };

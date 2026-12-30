@@ -195,7 +195,7 @@ const AIHub = {
     if (t.pick === 'pdf') { const f = await pickPdf(); if (!f) return; const cargo = await askText('Cargo do edital', 'Agente de Polícia Federal'); if (cargo == null) return; sel = { file: f, cargo }; }
     else if (t.pick === 'sb') sel = { subjects: [...S], n: this.nIt || 20 }; else if (t.pick === 'nt') sel = { notes: [...S] }; else if (t.pick === 'fc') sel = this.fcSel(S);
     const J = (this.job = { k, msg: 'Juntando o material…' }), on = () => this.job === J, say = (m) => { if (!on()) return; J.msg = m; const n = this.E.mv.querySelector('.ia-dt [data-s="0"]'); if (n && this.view === 'ped' && this.task === k) n.textContent = m; }; this.ok = null; this.paint(); let text, sent = false, why = '';
-    try { text = k === 'fc' ? await Cards.chatText(sel, say) : await AITools.build(k, sel, say); } catch (e) { if (!on()) return; this.job = null; this.paint(); console.warn('pedido', e); return toast(e.message || String(e), 4500); }
+    try { text = k === 'fc' ? await Cards.chatText(sel, say) : await AITools.build(k, sel, say); } catch (e) { if (!on()) return; this.job = null; this.paint(); console.warn('pedido', e); return toast(whyMsg(e), 4500); }
     if (!on()) return;
     if (this.drv()) { try { await AIFiles.put(this.file(k), text, (f, v) => say(f === 'wait' ? 'Esperando o backup terminar…' : f === 'dir' || f === 'check' ? 'Abrindo a pasta no Drive…' : f === 'up' ? `Enviando ao Drive, ${Math.round(v * 100)}%` : 'Material no seu Drive.')); sent = true; } catch (e) { why = AIFiles.why(e); console.warn('pedido: Drive', e); } }
     if (!on()) return; this.job = null; this._txt = text; const P = this.M.P; P.w = { k, at: Date.now(), sent, why }; await this.saveP(); const s = sent ? this.cmd(k) : text, ok = await this.copy(s); this.paint();
@@ -209,11 +209,11 @@ const AIHub = {
   async paste() {
     let t = ''; try { if (Native.on) t = TracoNative.clipGet ? (await Native.ask('clipGet')).text || '' : ''; else if (navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText(); } catch (_) {}
     if (!t.trim()) return this.pasteBox(''); if (this._cp && t.trim() === this._cp.trim()) return this.pasteBox('O que está copiado ainda é o seu pedido. Copie a resposta do Claude e volte aqui.');
-    try { await this.take(t); } catch (e) { this.pasteBox('O texto copiado não é uma resposta do Claude: ' + (e.message || e)); }
+    try { await this.take(t); } catch (e) { this.pasteBox('O texto copiado não é uma resposta do Claude. ' + whyMsg(e)); }
   },
   pasteBox(why) {
     const ta = el('textarea', { class: 'rp-in fc-ta', rows: 9, placeholder: 'Cole aqui a resposta do Claude…' }), file = el('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', style: { display: 'none' }, onchange: async () => { const f = file.files[0]; if (f) ta.value = await f.text(); } });
-    openModal({ title: 'Colar resposta', body: el('div', { class: 'fc-edit' }, el('p', { class: 'muted' }, why || 'Serve para qualquer pedido: o app reconhece o tipo sozinho.'), ta, file, el('button', { class: 'btn ghost', onclick: () => file.click() }, 'Escolher arquivo')), buttons: [{ label: 'Cancelar' }, { label: 'Usar', cls: 'primary', action: async () => { try { await this.take(ta.value); } catch (e) { toast(e.message || String(e), 4500); return false; } } }] });
+    openModal({ title: 'Colar resposta', body: el('div', { class: 'fc-edit' }, el('p', { class: 'muted' }, why || 'Serve para qualquer pedido: o app reconhece o tipo sozinho.'), ta, file, el('button', { class: 'btn ghost', onclick: () => file.click() }, 'Escolher arquivo')), buttons: [{ label: 'Cancelar' }, { label: 'Usar', cls: 'primary', action: async () => { try { await this.take(ta.value); } catch (e) { toast(whyMsg(e), 4500); return false; } } }] });
   },
   async take(text) {
     const L = await AITools.take(text), P = this.M.P, k = L[0].k, msg = L.map((x) => x.msg).join(', '); P.done = P.done || {}; for (const x of L) P.done[x.k] = Date.now(); if (P.w && L.some((x) => x.k === P.w.k)) P.w = null; await this.saveP();

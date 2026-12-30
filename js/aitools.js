@@ -107,7 +107,7 @@ const AITools = {
     }
     if (!out.length) throw new Error('formato não reconhecido.'); return out;
   },
-  async route(text) { const L = await this.take(text); AIHub.refresh(); return L.map((x) => x.msg).join(' · '); }, /* usado pela skill tablet */
+  async route(text) { const L = await this.take(text); AIHub.refresh(); return L.map((x) => x.msg).join(', '); }, /* usado pela skill tablet */
   async withNote(id, fn) {
     const open = typeof Editor !== 'undefined' && Editor.note && Editor.note.id === id, n = open ? Editor.note : await Store.getNote(id); if (!n) throw new Error('A nota não existe mais');
     const r = await fn(n, open); n.updated = Date.now();
@@ -162,7 +162,7 @@ const AITools = {
     const paint = (shown) => {
       const it = Q.itens[i]; bar.style.width = (i / Q.itens.length) * 100 + '%'; card.innerHTML = ''; foot.innerHTML = ''; top.innerHTML = '';
       if (!it) { Q.feitos = (Q.feitos || []).concat([{ at: Date.now(), ok, n: Q.itens.length }]); DB.put('meta', Q, 'aiQuiz'); card.append(el('div', { class: 'fc-done' }, el('b', {}, `${ok} de ${Q.itens.length} (${Math.round((ok / Q.itens.length) * 100)}%)`), el('p', {}, Q.titulo || 'Simulado'))); foot.append(el('button', { class: 'btn', onclick: () => { i = 0; ok = 0; ans.length = 0; paint(); } }, 'Refazer'), el('button', { class: 'btn primary', onclick: () => wrap.remove() }, 'Fechar')); return; }
-      const sb = Coach.subjByName(it.materia); top.append(el('span', { class: 'fc-prog' }, `${i + 1} / ${Q.itens.length}`), el('span', { class: 'fc-tsub' }, sb ? el('i', { class: 'sr-dot', style: { background: sb.color } }) : null, it.materia || '', it.assunto ? ' · ' + it.assunto : ''));
+      const sb = Coach.subjByName(it.materia); top.append(el('span', { class: 'fc-prog' }, `${i + 1} / ${Q.itens.length}`), el('span', { class: 'fc-tsub' }, sb ? el('i', { class: 'sr-dot', style: { background: sb.color } }) : null, it.materia || '', it.assunto ? ', ' + it.assunto : ''));
       card.append(el('div', { class: 'aiq-t' }, it.afirmacao));
       const g = /^C/i.test(it.gabarito) ? 'C' : 'E';
       if (shown) { const right = shown === g; card.append(...[el('div', { class: 'aiq-r ' + (right ? 'ok' : 'no') }, el('b', {}, (right ? 'Acertou' : 'Errou') + `, gabarito ${g === 'C' ? 'CERTO' : 'ERRADO'}`), el('p', {}, it.explicacao || '')),

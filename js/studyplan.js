@@ -195,7 +195,7 @@ const StudyPlan = {
   },
   /* desfazer o último ✗ também tira a anotação dele */
   dropErr(t) { const L = StudyTimer.log; if (L.errs) L.errs = L.errs.filter((x) => x.t !== t); },
-  errLabel(x) { if (x.tec) return `Q${x.q}, ${x.txt}${x.why ? ' (dúvida: ' + x.why + ')' : ''}`; /* v1.21: caderno do TEC */ return x.txt ? x.txt + (x.aula || x.q ? ` · ${x.aula ? 'Aula ' + x.aula : ''}${x.q ? ' Q' + x.q : ''}` : '') : `${x.aula ? 'Aula ' + x.aula : ''}${x.aula && x.q ? ' · ' : ''}${x.q ? 'Questão ' + x.q : ''}`; },
+  errLabel(x) { if (x.tec) return `Q${x.q}, ${x.txt}${x.why ? ' (dúvida: ' + x.why + ')' : ''}`; /* v1.21: caderno do TEC */ return x.txt ? x.txt + (x.aula || x.q ? `, ${x.aula ? 'Aula ' + x.aula : ''}${x.q ? ' Q' + x.q : ''}` : '') : `${x.aula ? 'Aula ' + x.aula : ''}${x.aula && x.q ? ', ' : ''}${x.q ? 'Questão ' + x.q : ''}`; },
   /* lista do caderno de erros no período (aba Questões): por matéria, com ✓ refeita e ✕ */
   errCard(a, b, render) {
     const L = StudyTimer.log, E = (L.errs || []).filter((x) => x.t >= a && x.t < b); if (!E.length) return el('div', { class: 'rp-card' }, el('div', { class: 'rp-h' }, 'Caderno de erros'), el('p', { class: 'tm-hint' }, 'Nenhum erro anotado neste período. Ao marcar um erro, o app pergunta a aula e o número da questão.'));
@@ -206,7 +206,7 @@ const StudyPlan = {
         return el('div', { class: 'er-grp' }, el('div', { class: 'er-gh' }, el('i', { class: 'sr-dot', style: { background: sb.color } }), sb.name, el('small', {}, `${xs.filter((x) => !x.done).length} de ${xs.length}`)),
           ...xs.sort((p, q) => (+p.aula || 0) - (+q.aula || 0) || (+p.q || 0) - (+q.q || 0) || p.t - q.t).map((x) => el('div', { class: 'er-row' + (x.done ? ' done' : '') },
             el('button', { class: 'er-chk', title: x.done ? 'Marcar como não refeita' : 'Marcar como refeita', onclick: () => { x.done = !x.done; StudyTimer.saveLog(); render(); } }, x.done ? iconEl('check') : ''),
-            el('span', {}, this.errLabel(x) || 'sem número'), el('small', {}, (x.miss ? `errou de novo ${x.miss}× · ` : '') + new Date(x.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })),
+            el('span', {}, this.errLabel(x) || 'sem número'), el('small', {}, (x.miss ? `errou de novo ${x.miss}×, ` : '') + new Date(x.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })),
             el('button', { class: 'er-del', title: 'Excluir', onclick: () => { L.errs = L.errs.filter((y) => y !== x); StudyTimer.saveLog(); render(); } }, iconEl('x'))))); }));
   },
 };

@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.84.1
+
+- **Mensagens de erro:** dizem o que houve e o que fazer (sem internet, tablet sem espaço, PDF com senha ou com defeito, Drive desconectado), sem texto técnico.
+- **Frases mais curtas:** as informações emendadas com pontinhos viraram frases simples, e saíram detalhes que não ajudavam.
+- **Títulos dos painéis antigos:** sem letras maiúsculas, iguais aos do resto do app.
+
 ## Novidades da v2.84.0
 
 - **Ritmo:** no lugar de "Merece atenção", as últimas 8 semanas em barras (toque numa para abrir aquela semana) e uma rosca com estudo, questões e revisão.

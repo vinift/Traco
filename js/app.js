@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.84.0',
+  version: '2.84.1',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -107,7 +107,7 @@ const App = {
       const remote = await this.remoteV(); this._peekT = Date.now();
       if (cmpVersion(remote, this.version) <= 0) { toast(`Você já está na versão mais recente (${this.version})`, 2600); return; }
       toast(`Atualizando para a versão ${remote}…`, 4000); await this.applyUpdate();
-    } catch (e) { this._updGo = false; toast('Não consegui verificar: ' + e.message, 3000); }
+    } catch (e) { this._updGo = false; toast('Não deu para verificar. ' + whyMsg(e), 3000); }
     finally { btn && btn.classList.remove('spin'); }
   },
   /* v0.43.1: espera o service worker novo assumir ANTES de recarregar — senão a página nova abria na versão velha e recarregava de novo (piscava 2×).
@@ -138,7 +138,7 @@ const App = {
       try { localStorage.setItem('traco-last-note', id); } catch (_) {} // ao voltar para o app, reabre aqui
       if (focus) Editor.peek(); if (focus) setTimeout(() => Editor.focusElement(focus[0], focus[1]), 60);
       if (hold) { await Editor.whenShown(2500); lib.classList.add('hidden'); }
-    } catch (e) { logError(e, 'abrir nota'); toast('Erro ao abrir a nota: ' + e.message, 4000); Editor.note = null; Library.show(); this.unhold(); }
+    } catch (e) { logError(e, 'abrir nota'); toast('Não deu para abrir a nota. ' + whyMsg(e), 4000); Editor.note = null; Library.show(); this.unhold(); }
     finally { this._busy = false; $('#library').classList.remove('lib-hold'); }
   },
   unhold() { const H = this._held; this._held = null; if (!H) return; for (const x of H) document.body.append(x); try { if (typeof Cards !== 'undefined') Cards.refresh(); } catch (_) {} },

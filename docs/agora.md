@@ -5,6 +5,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
 - **v2.77.2 a v2.81.0 (30/12): publicadas**, testadas só no navegador. Se relatar algo, comece por:
   - Questões: comentário no TEC → peça `tec`; cor da matéria → `TecUI.mats`; como fiz antes → `hasOld`; desfazer com comentário → `Tec.histShift`; segurar → `HOLD0`/`HOLD`; itens do enunciado → `gNext`, `goItem`.
   - Botão que reabre ou fica preto → `TapAgain`; atualização → `AutoUpd.free`/`go`, `App.applyUpdate`; nuvem → `Drive.cloud`; pinça no Reler → `Reread.pinch`; cronômetro verde → `StudyTimer.errHere`.
+- **Mensagens de erro e frases curtas** (v2.84.1, 30/12): publicada. Se relatar algo: `whyMsg` (util.js); o detalhe técnico está no registro de erros.
 - **Relatório e cartões com desenhos** (v2.84.0, 30/12): publicada, testada só no navegador. Se relatar algo: `Report.weeks`/`ring`/`accOf`, desfazer → `mark`/`undo`, cartões por dia → `AIHub.flow`.
 - **Gestos e busca** (v2.83.0, 30/12): publicada, testada só no navegador. Se relatar algo: `js/motion.js` (`Motion.swipe`, `Seek`), `closePop`.
 - **Setores e disciplinas** (v2.82.0, 30/12): publicada, testada só no navegador. Falta ele tocar em Faculdade e escolher Direito. Se relatar algo: `js/disc.js` (`setup`, `sector`, `page`, `PdfOpen` com `dv`).
@@ -26,7 +27,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
   - Tabela: cores sugeridas → `Tables.inUse`/`hints`/`ideas`; modelos → `Tables.READY`, `spec`; errada, faltando ou borrada no Android → `NatInk.table`, `Tables.drawing`; item errado some ao apagar → `NatInk._n`; barra, painel, peças → `UI.tableChips`, `buildTablePanel`, `tablePartsPop`; cresce sem querer → `Editor.cellEnd`, `_ng`.
   - Botão de avançar: toque → `advanceWrite`, `lineDown`; colchete → `bracketOf`, `bracketChain`, cor → `brSty`/`topicUp`; tópico → `topicOf` (`gap`), `nextTopic`; linha → `nextLine`; joystick na tabela → `advCell`, `cellTo`, `cellMove` (`S.advCellX`); gesto e aparência → `AdvBtn.make` (`PULL`, `DIR`, `CELL`), `dress`, `.adv-*`; não vai ao fim da palavra → `inkAt`, `lastWordLeft`.
   - Sugestão: fora da linha ou do tamanho → `Spell.fitL`, `est`/`est1`; degradê → `Fades.ofWord`/`step`/`resume`.
-- `main` = **v2.84.0** (30/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 30/12, 16h52.
+- `main` = **v2.84.1** (30/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 30/12, 16h52.
 - **Feito em 27/12, não visto no tablet daqui.** Se relatar algo, comece por:
   - Escrita piscando com zoom alto (v2.63.1, causa provável, não provada): no relatório, `memoria.paginaNativa.escrita` traz `bloco média/pior ms` e `falta N`; `InkLayer.kt` → `ovDiv`, `CAP`, `work`.
   - Travou: `long` e `tar` em `eventos`. Backup, PDF, Exportar e miniatura rodam no worker (`js/pack.js`, `js/pack-worker.js`; se `Pack.ok()` for falso, voltou ao caminho antigo); PDF ou miniatura errados → `Draw`. Dicionário → `Spell.load`/`slice`; leitura para a busca → `OCR.livePage`/`keepLite`.

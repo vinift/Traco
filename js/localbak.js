@@ -94,8 +94,8 @@ const LocalBak = {
       }
       st.at = Date.now(); await this.save(); this.last = bad ? `${bad} ${bad === 1 ? 'arquivo' : 'arquivos'} com erro` : null;
       if (err1) { console.warn('cópia no tablet', err1); logError(err1, 'cópia no tablet'); }
-      if (H) { const m = n ? `Cópia no tablet atualizada (${n} ${n === 1 ? 'arquivo' : 'arquivos'})` : 'Cópia no tablet já estava em dia'; if (bad) H.fail(m + ` · ${bad} com erro: ${err1.message}`); else H.ok(m); }
-    } catch (e) { console.warn('cópia no tablet', e); logError(e, 'cópia no tablet'); if (H) H.fail('Erro na cópia do tablet: ' + e.message); }
+      if (H) { const m = n ? `Cópia no tablet atualizada (${n} ${n === 1 ? 'arquivo' : 'arquivos'})` : 'Cópia no tablet já estava em dia'; if (bad) H.fail(m + `, ${bad} com erro. ${whyMsg(err1)}`); else H.ok(m); }
+    } catch (e) { console.warn('cópia no tablet', e); logError(e, 'cópia no tablet'); if (H) H.fail('A cópia no tablet não terminou. ' + whyMsg(e)); }
     finally { this.running = false; if (this.again) { this.again = false; this.schedule(60000); } }
     return n;
   },
@@ -148,7 +148,7 @@ const LocalBak = {
       const m = `${r.notes} nota(s) restaurada(s) da cópia do tablet` + (r.blobs ? `, ${r.blobs} anexo(s)` : '') + (r.study ? `, ${r.study} sessão(ões) de estudo` : '') + (r.settings ? ', configurações de volta' : '');
       H.set({ fail: r.fail }); if (r.fail) H.fail(m + `; ${r.fail} com erro`); else H.ok(m);
       if (typeof Library !== 'undefined') Library.render(); return true;
-    } catch (e) { H.fail('Não deu para restaurar: ' + e.message); return false; }
+    } catch (e) { H.fail('Não deu para restaurar. ' + whyMsg(e)); return false; }
   },
   async pickFolder() { const r = await Native.ask('bakPick'); return !!(r && r.ok); },
   info() { const L = this.list(); let size = 0, notes = 0; for (const f of L.files) { size += f.s || 0; if (/^nota-/.test(f.n)) notes++; } const t = L.files.reduce((m, f) => Math.max(m, f.t || 0), 0); return { n: L.files.length, notes, size, t, src: L.src, tree: L.tree }; },

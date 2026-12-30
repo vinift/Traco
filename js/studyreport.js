@@ -49,7 +49,7 @@ const StudyReport = {
     const done = I ? I.hit >= I.days : false, frac = I ? (I.multi ? I.hit / I.days : Math.min(1, c.q / I.goal)) : 0;
     return el('div', { class: 'rp-qrow' + (done ? ' hit' : '') },
       el('span', { class: 'rp-name' }, el('i', { class: 'sr-dot', style: { background: c.color } }), c.name),
-      el('span', { class: 'rp-qtime' }, el('b', {}, T.fmtDur(c.q)), I ? el('small', {}, I.multi ? ` · meta em ${I.hit} de ${I.days} ${I.days === 1 ? 'dia' : 'dias'}` : ' de ' + T.fmtDur(I.goal)) : null,
+      el('span', { class: 'rp-qtime' }, el('b', {}, T.fmtDur(c.q)), I ? el('small', {}, I.multi ? `, meta em ${I.hit} de ${I.days} ${I.days === 1 ? 'dia' : 'dias'}` : ' de ' + T.fmtDur(I.goal)) : null,
         I ? el('span', { class: 'rp-qbar' }, el('i', { style: { width: frac * 100 + '%' } })) : null),
       el('span', { class: 'rp-qans' }, el('b', { class: 'ok' }, iconEl('check'), String(c.ok)), el('b', { class: 'no' }, iconEl('x'), String(c.no)), el('b', { class: 'pc' }, this.pct(c))),
       el('small', { class: 'rp-qpace' }, n && c.q ? T.fmtDur(c.q / n) + '/questão' : ''));
@@ -61,7 +61,7 @@ const StudyReport = {
     const each = el('input', { type: 'number', min: 0, max: 600, step: 5, value: G.each > 0 ? G.each : '', placeholder: '—', class: 'sr-goalin', onchange: () => { const v = Math.round(+each.value || 0); G.each = v > 0 ? clamp(v, 1, 600) : 0; Store.saveSettings(); render(); } });
     const subs = Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), nOwn = Object.keys(G.subj || {}).length;
     const btn = el('button', { class: 'btn ghost rp-qsub', onclick: () => {
-      const box = el('div', { class: 'rp-qpop' }, el('b', {}, 'Meta de questões por matéria'), el('small', { class: 'tm-hint' }, 'Vazio = igual à geral' + (G.each > 0 ? ` (${G.each} min)` : '') + ' · 0 = sem meta'),
+      const box = el('div', { class: 'rp-qpop' }, el('b', {}, 'Meta de questões por matéria'), el('small', { class: 'tm-hint' }, 'Vazio = igual à geral' + (G.each > 0 ? ` (${G.each} min)` : '') + '. Zero = sem meta'),
         ...subs.map((f) => { const cur = G.subj && G.subj[f.id] != null ? G.subj[f.id] : ''; const i = el('input', { type: 'number', min: 0, max: 600, step: 5, value: cur, placeholder: 'igual', class: 'sr-goalin', onchange: () => { G.subj = G.subj || {}; const t = i.value.trim(); if (t === '') delete G.subj[f.id]; else G.subj[f.id] = clamp(Math.round(+t || 0), 0, 600); Store.saveSettings(); } });
           return el('label', {}, el('i', { class: 'sr-dot', style: { background: f.color || FOLDER_COLORS[0] } }), el('span', {}, f.name), i, 'min'); }),
         subs.length ? null : el('p', { class: 'tm-hint' }, 'Marque pastas como matéria para definir aqui.'));
@@ -88,8 +88,8 @@ const StudyReport = {
     const by = new Map(); for (const x of StudyTimer.log.qa || []) { if (x[0] < a || x[0] >= b || !x[4]) continue; const sb = StudyTimer.ansSubj(x), k = sb.key + '|' + x[4], o = by.get(k) || { sb, ass: x[4], ok: 0, n: 0, d: 0 }; o.n++; if (x[1]) o.ok++; if (x[5]) o.d++; by.set(k, o); }
     if (!by.size) return null;
     const sm = (o) => (o.ok + 3) / (o.n + 4), L = [...by.values()].sort((p, q) => sm(p) - sm(q) || q.n - p.n).slice(0, 40); /* v1.89.4: poucas questões não vão para o topo */
-    return el('div', { class: 'rp-card' }, el('div', { class: 'rp-h' }, 'Por assunto', el('span', { class: 'rp-hs' }, 'cadernos do TEC · piores primeiro')),
-      el('div', { class: 'tec-ass' }, ...L.map((o) => { const p = o.ok / o.n; return el('div', { class: 'tec-arow' }, el('i', { class: 'sr-dot', style: { background: o.sb.color } }), el('span', {}, o.ass, el('small', {}, ` ${o.sb.name}${o.d ? ` · ${o.d} com dúvida` : ''}`)), el('b', { class: o.n < 5 ? '' : p < 0.6 ? 'bad' : p >= 0.8 ? 'good' : '' }, o.n < 5 ? `${o.ok}/${o.n}` : `${o.ok}/${o.n} · ${Math.round(p * 100)}%`)); })));
+    return el('div', { class: 'rp-card' }, el('div', { class: 'rp-h' }, 'Por assunto', el('span', { class: 'rp-hs' }, 'piores primeiro')),
+      el('div', { class: 'tec-ass' }, ...L.map((o) => { const p = o.ok / o.n; return el('div', { class: 'tec-arow' }, el('i', { class: 'sr-dot', style: { background: o.sb.color } }), el('span', {}, o.ass, el('small', {}, ` ${o.sb.name}${o.d ? `, ${o.d} com dúvida` : ''}`)), el('b', { class: o.n < 5 ? '' : p < 0.6 ? 'bad' : p >= 0.8 ? 'good' : '' }, o.n < 5 ? `${o.ok}/${o.n}` : `${Math.round(p * 100)}%`)); })));
   },
   /* v1.13.2: tom mais escuro da matéria para o tempo de questões */
   qColor(c) { if (c === RV_SUBJ.color) return c; /* v2.3.12: caderno de erros fica laranja (não marrom) */ return `color-mix(in srgb, ${c} 58%, #000)`; },
@@ -219,7 +219,7 @@ const StudyReport = {
     const satIn = dayIn('studyGoalWE'), sunIn = dayIn('studyGoalSun');
     const fromSeg = UI.seg([['today', 'Hoje'], ['tomorrow', 'Amanhã']], S.goalFrom === 'today' ? 'today' : 'tomorrow', (v) => { S.goalFrom = v; Store.saveSettings(); });
     openModal({ title: 'Metas de estudo', wide: true, buttons: [{ label: 'Pronto', cls: 'primary', value: true }], body: el('div', { class: 'rp-goalrow' }, el('label', {}, 'Meta seg–sex', goalIn, 'min'), el('label', {}, 'Sábado', satIn, 'min'), el('label', {}, 'Domingo', sunIn, 'min'), el('label', { class: 'rp-from' }, 'Mudança vale a partir de', fromSeg),
-      el('small', {}, 'vazio = igual a seg–sex · 0 = descanso (não quebra a sequência) · os dias que já passaram nunca mudam'), this.qGoalEl(render)) });
+      el('small', {}, 'Vazio = igual a seg–sex. Zero = descanso, sem quebrar a sequência.'), this.qGoalEl(render)) });
   },
   isPause(t) { return (Store.settings.pauseDays || []).includes(StudyTimer.dayKey(typeof t === 'string' ? new Date(t + 'T12:00').getTime() : t)); },
   togglePause(t) { const S = Store.settings, k = StudyTimer.dayKey(typeof t === 'string' ? new Date(t + 'T12:00').getTime() : t), had = (S.pauseDays || []).includes(k); S.pauseDays = (S.pauseDays || []).filter((x) => x !== k); if (!had) S.pauseDays = [...S.pauseDays, k].sort().slice(-120); Store.saveSettings(); return !had; },
@@ -289,14 +289,14 @@ const StudyReport = {
       el('span', { class: 'rs-main' }, el('b', {}, el('span', { class: 'rs-ic', html: this.kindIc(x) }), s.name), el('small', {}, sub)),
       el('b', { class: 'rs-dur' }, dur), chev ? el('span', { class: 'rs-chev' }, chev) : null); };
     const row = (x, subRow) => line({ x, dur: T.fmtDur(x.e - x.s), cls: (subRow ? ' sub' : '') + (sm && sm.has(x.id) ? ' sel' : '') + (x.live ? ' live' : ''), click: () => (sm ? tog([x]) : x.live ? null : this.editSess(x, render, r)),
-      sub: [x.lg ? 'sem horário' : `${hm(x.s)}–${x.live ? 'agora' : hm(x.e)}`, this.kindName(x), this.countable(x) ? null : 'não conta (sem matéria)', x.n ? this.noteTitle(x.n) : x.m ? 'adicionada à mão' : null].filter(Boolean).join(' · ') });
+      sub: [x.lg ? 'sem horário' : `${hm(x.s)}–${x.live ? 'agora' : hm(x.e)}`, this.kindName(x), this.countable(x) ? null : 'não conta (sem matéria)', x.n ? this.noteTitle(x.n) : x.m ? 'adicionada à mão' : null].filter(Boolean).join(', ') });
     for (const [k, bs] of groups) {
       const d = new Date(k + 'T12:00'), tot = bs.reduce((a, b) => a + b.parts.filter((x) => this.countable(x)).reduce((c, x) => c + (x.e - x.s), 0), 0);
       /* linha do tempo do dia: do 1º ao último horário (mín. 4 h), blocos na cor da matéria; tocar abre o bloco ou a sessão */
       const P = bs.flatMap((b) => b.parts.filter((x) => !x.lg).map((x) => [x, b])), tl = (() => { if (!P.length) return null;
         let h0 = Math.floor(Math.min(...P.map(([x]) => new Date(x.s).getHours()))), h1 = Math.ceil(Math.max(...P.map(([x]) => { const e = new Date(x.live ? Date.now() : x.e); return e.getHours() + e.getMinutes() / 60; })));
         if (h1 - h0 < 4) h1 = Math.min(24, h0 + 4); const day0 = new Date(k + 'T00:00').getTime(), A = day0 + h0 * 3600000, W = (h1 - h0) * 3600000, pc = (t) => clamp(((t - A) / W) * 100, 0, 100);
-        const bar = el('div', { class: 'rs-tl' }, ...P.map(([x, b]) => { const s = this.subj(x), e = x.live ? Date.now() : x.e; return el('button', { class: 'rs-seg' + (this.countable(x) ? '' : ' off'), title: `${hm(x.s)}–${hm(e)} · ${s.name}`, style: { left: pc(x.s) + '%', width: `max(3px, ${pc(e) - pc(x.s)}%)`, background: dotC(x, s) }, onclick: () => { if (sm) return tog(b.parts); if (b.parts.length > 1) { this.openBlock = b.parts[0].id; render(); } else if (!x.live) this.editSess(x, render, r); } }); }));
+        const bar = el('div', { class: 'rs-tl' }, ...P.map(([x, b]) => { const s = this.subj(x), e = x.live ? Date.now() : x.e; return el('button', { class: 'rs-seg' + (this.countable(x) ? '' : ' off'), title: `${hm(x.s)}–${hm(e)}, ${s.name}`, style: { left: pc(x.s) + '%', width: `max(3px, ${pc(e) - pc(x.s)}%)`, background: dotC(x, s) }, onclick: () => { if (sm) return tog(b.parts); if (b.parts.length > 1) { this.openBlock = b.parts[0].id; render(); } else if (!x.live) this.editSess(x, render, r); } }); }));
         const ticks = el('div', { class: 'rs-tk' }); for (let h = h0; h <= h1; h += h1 - h0 > 8 ? 2 : 1) ticks.append(el('span', { style: { left: ((h - h0) / (h1 - h0)) * 100 + '%' } }, h + 'h'));
         return el('div', { class: 'rs-tlw' }, bar, ticks); })();
       const items = [];
@@ -307,7 +307,7 @@ const StudyReport = {
         const note = notes.size > 1 ? `${notes.size} notas` : notes.size ? this.noteTitle([...notes][0]) : main.m ? 'adicionada à mão' : null;
         const bsel = sm && b.parts.some((x) => sm.has(x.id)) ? (b.parts.every((x) => x.live || sm.has(x.id)) ? ' sel' : ' half') : '';
         items.push(line({ x: main, dur: T.fmtDur(b.study), chev: iconEl('chevDown'), cls: ' blk' + bsel + (open ? ' open' : '') + (b.live ? ' live' : ''), click: () => { if (sm) return tog(b.parts); this.openBlock = open ? null : id; render(); },
-          sub: [`${hm(b.s)}–${b.live ? 'agora' : hm(b.e)}`, this.kindName(main), note, `${b.parts.length} partes`, b.pause >= 60000 ? `pausas ${T.fmtDur(b.pause)}` : null, others.size ? 'com ' + [...others].join(', ') : null].filter(Boolean).join(' · ') }));
+          sub: [`${hm(b.s)}–${b.live ? 'agora' : hm(b.e)}`, this.kindName(main), note, `${b.parts.length} partes`, b.pause >= 60000 ? `pausas ${T.fmtDur(b.pause)}` : null, others.size ? 'com ' + [...others].join(', ') : null].filter(Boolean).join(', ') }));
         if (open) { const box = el('div', { class: 'rs-parts' }); b.parts.forEach((x, i) => { const g = i && this.gapRow(b.parts[i - 1].e, x.s, hm); if (g) box.append(g); box.append(row(x, true)); }); items.push(box); }
       }
       const dayParts = bs.flatMap((b) => b.parts), dayAll = sm && dayParts.every((x) => x.live || sm.has(x.id));
@@ -318,7 +318,7 @@ const StudyReport = {
       const del = () => {
         if (!xs.length) return; this.sessSel = null; this.dropSess(xs, render);
       };
-      out.append(el('div', { class: 'rp-selbar' }, el('span', {}, xs.length ? `${xs.length} ${xs.length === 1 ? 'trecho' : 'trechos'} · ${T.fmtDur(ms)}` : 'Nada selecionado'), el('button', { class: 'btn', onclick: () => { this.sessSel = null; render(); } }, 'Cancelar'), el('button', { class: 'btn danger', disabled: !xs.length, onclick: del }, 'Excluir')));
+      out.append(el('div', { class: 'rp-selbar' }, el('span', {}, xs.length ? `${xs.length} ${xs.length === 1 ? 'trecho' : 'trechos'}, ${T.fmtDur(ms)}` : 'Nada selecionado'), el('button', { class: 'btn', onclick: () => { this.sessSel = null; render(); } }, 'Cancelar'), el('button', { class: 'btn danger', disabled: !xs.length, onclick: del }, 'Excluir')));
     }
     return out;
   },
@@ -326,7 +326,7 @@ const StudyReport = {
   gapRow(a, b, hm) {
     if (b - a < 30000) return null; const E = (StudyTimer.log.evts || []).filter(([t]) => t >= a - 2000 && t <= b + 2000).map(([, c]) => c);
     const why = E.includes('p') || E.includes('s') ? 'cronômetro pausado' : E.includes('h') || E.includes('v') ? 'app fora da tela (não contou)' : 'sem registro';
-    return el('div', { class: 'rp-gaprow' + (why === 'sem registro' ? ' unk' : '') }, `${hm(a)}–${hm(b)} · ${StudyTimer.fmtDur(b - a)} · ${why}`);
+    return el('div', { class: 'rp-gaprow' + (why === 'sem registro' ? ' unk' : '') }, `${hm(a)}–${hm(b)}, ${StudyTimer.fmtDur(b - a)}, ${why}`);
   },
   /* v2.72.0: excluir sessões sem perguntar. O Desfazer é a faixa no alto da lista (2 min, viewSess); sem ela à vista, o aviso de 5 s */
   dropSess(xs, render) {

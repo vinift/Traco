@@ -89,7 +89,7 @@ const Tidy = {
   async open() {
     if (!this.loose().length) return toast('Nenhuma nota repetida fora das pastas', 2500);
     const H = Progress.open('Comparando as notas', { phase: 'Procurando o que só existe nas cópias', unit: 'notas', delay: 0 }); let items;
-    try { items = await this.scan((i, n, name) => H.set({ done: i, total: n, info: name ? { Nota: name } : {} })); H.close(); } catch (e) { logError(e, 'Sem pasta'); return H.fail('Não deu para comparar: ' + e.message); }
+    try { items = await this.scan((i, n, name) => H.set({ done: i, total: n, info: name ? { Nota: name } : {} })); H.close(); } catch (e) { logError(e, 'Sem pasta'); return H.fail('Não deu para comparar. ' + whyMsg(e)); }
     this.page(items);
   },
   page(items) {
@@ -134,7 +134,7 @@ const Tidy = {
     try {
       for (const x of M) { old.set(x.h.id, x.h.folderId || null); await to(x.h, x.dest); H.set({ done: ++i, total: T.length + M.length }); }
       for (const x of T) { await Store.trashNote(x.h.id, group); H.set({ done: ++i, total: T.length + M.length }); }
-    } catch (e) { logError(e, 'Sem pasta'); H.fail('Parou no meio: ' + e.message); Library.render(); return; }
+    } catch (e) { logError(e, 'Sem pasta'); H.fail('Parou no meio. ' + whyMsg(e)); Library.render(); return; }
     Store.markLib(); Drive.schedule(); H.close(); P.close(); Library.render();
     Today.snack([T.length && `${T.length} na Lixeira`, M.length && `${M.length} nas pastas`].filter(Boolean).join(', '), async () => { await Store.restoreTrash(group); for (const x of M) if (Store.heads[x.h.id]) await to(x.h, old.get(x.h.id)); Library.render(); });
   },
@@ -267,7 +267,7 @@ const DriveTidy = {
   async open() {
     if (!Drive.configured() || !Drive.hasAuth()) return toast('Conecte o Drive primeiro', 3000);
     const H = Progress.open('Olhando o Drive', { phase: 'Lendo as pastas do backup', delay: 0 }); let pl;
-    try { pl = await this.plan(); H.close(); } catch (e) { if (!e.needAuth) logError(e, 'arrumar o Drive'); return H.fail(e.needAuth ? 'Conecte o Drive primeiro' : 'Não deu para analisar: ' + e.message); }
+    try { pl = await this.plan(); H.close(); } catch (e) { if (!e.needAuth) logError(e, 'arrumar o Drive'); return H.fail(e.needAuth ? 'Conecte o Drive primeiro' : 'Não deu para analisar. ' + whyMsg(e)); }
     this.page(pl);
   },
   page(pl) {
@@ -293,7 +293,7 @@ const DriveTidy = {
   async go(pl, extra, P) {
     P.close(); const H = Progress.open('Arrumando o Drive', { unit: 'mudanças', phase: 'Juntando pastas e movendo itens', delay: 0 });
     try { const n = await this.run(pl, extra, (i, t) => H.set({ done: i, total: t })), so = pl.stay.filter((x) => this.old(x)).length; H.ok(`Drive arrumado: ${n} ${n === 1 ? 'mudança' : 'mudanças'}` + (so ? `. ${so === 1 ? '1 pasta antiga só você pode apagar' : so + ' pastas antigas só você pode apagar'}` : '')); if (pl.skip && so) { const Q = tyPage('Arrumar o Drive'); Q.lead('Pronto. Falta só uma parte com você.'); this.stayed(Q, pl); } if (pl.up.length || pl.lost.length) Drive.schedule(); }
-    catch (e) { logError(e, 'arrumar o Drive'); H.fail('Parou no meio: ' + e.message + '. Toque em "Arrumar o Drive" de novo para continuar'); }
+    catch (e) { logError(e, 'arrumar o Drive'); H.fail('Parou no meio. ' + whyMsg(e) + ' Toque em "Arrumar o Drive" de novo para continuar'); }
   },
 };
 
@@ -329,7 +329,7 @@ const Leftover = {
       for (const id of R.here) { const b = await Store.getBlob(id); if (b) items.push({ id, size: b.size || 0, pdf: b.type === 'application/pdf', t: this.when(id), on: true }); }
       if (R.gone.length && Drive.configured() && Drive.hasAuth() && navigator.onLine) { H.set({ phase: 'Olhando o Drive' }); try { const ids = new Map(R.gone.map((id) => [Drive.entry('b:' + id).id, id])); cloud = (await Drive.query("appProperties has { key='traco' and value='blob' }")).filter((f) => ids.has(f.id)).map((f) => ({ id: ids.get(f.id), size: +f.size || 0 })); } catch (e) { console.warn('anexos no Drive', e); } }
       H.close();
-    } catch (e) { logError(e, 'anexos sem uso'); return H.fail('Não deu para conferir: ' + e.message); }
+    } catch (e) { logError(e, 'anexos sem uso'); return H.fail('Não deu para conferir. ' + whyMsg(e)); }
     this.page(items.sort((a, b) => b.size - a.size), cloud);
   },
   page(items, cloud) {
@@ -374,6 +374,6 @@ const Leftover = {
       for (const x of items) { if (!ok.has(x.id)) { kept++; continue; } await Store.dropBlob(x.id); size += x.size; H.set({ done: ++k, total: items.length, phase: 'Apagando' }); }
       let c = 0; for (const x of cloud) if (ok.has(x.id)) { Store.dirty.deleted[x.id] = Date.now(); c++; } await Store.saveDirty(); if (dr) Drive.schedule(); if (typeof LocalBak !== 'undefined') LocalBak.schedule(3000);
       P.close(); H.ok([k && `${fmtBytes(size)} liberados no tablet`, c && `${c} ${c === 1 ? 'arquivo vai' : 'arquivos vão'} para a lixeira do Drive`, kept && `${kept} ficaram porque voltaram a ser usados`].filter(Boolean).join('. '));
-    } catch (e) { logError(e, 'anexos sem uso'); H.fail('Parou: ' + e.message); }
+    } catch (e) { logError(e, 'anexos sem uso'); H.fail('Parou. ' + whyMsg(e)); }
   },
 };

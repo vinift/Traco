@@ -107,7 +107,7 @@ const Sheet = {
   },
   async runBulk(ids, W, H, eq) {
     const old = [], H0 = Progress.open('Mudando as folhas', { unit: 'notas', delay: 400 }); let i = 0, big = 0;
-    try { for (const id of ids) { const L = await this.noteTo(id, (n) => this.diff(n, W, H, { eq })); if (L) { old.push([id, L.a]); big += L.b.filter((o) => o.w > this.px(W) * 1.02 + 30 || o.h > this.px(H) * 1.02 + 30).length; } H0.set({ done: ++i, total: ids.length }); } } catch (e) { logError(e, 'tamanho da folha'); H0.fail('Parou no meio: ' + e.message); }
+    try { for (const id of ids) { const L = await this.noteTo(id, (n) => this.diff(n, W, H, { eq })); if (L) { old.push([id, L.a]); big += L.b.filter((o) => o.w > this.px(W) * 1.02 + 30 || o.h > this.px(H) * 1.02 + 30).length; } H0.set({ done: ++i, total: ids.length }); } } catch (e) { logError(e, 'tamanho da folha'); H0.fail('Parou no meio. ' + whyMsg(e)); }
     if (H0.st !== 'bad') H0.close(); Library.render(); if (!old.length) return;
     Today.snack(`${old.length} ${old.length === 1 ? 'nota mudou' : 'notas mudaram'} de folha` + (big ? `; ${big} ${big === 1 ? 'folha ficou maior' : 'folhas ficaram maiores'} para não cortar a escrita` : ''), async () => { for (const [id, a] of old) await this.noteTo(id, () => [null, a]); Library.render(); });
   },

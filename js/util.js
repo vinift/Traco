@@ -205,6 +205,7 @@ function hydrateIcons(root = document) { $$('[data-icon]', root).forEach((s) => 
 /* ===== Registro de erros (Configurações → Diagnóstico): ajuda a achar travamentos ===== */
 const ERRLOG_KEY = 'traco-errlog';
 function logError(e, where = '') {
+  try { if (e && typeof e === 'object') e._lg = 1; } catch (_) {}
   try {
     const msg = (e && (e.message || e.reason && e.reason.message)) || String(e), stack = ((e && e.stack) || '').split('\n').slice(0, 4).join(' | ');
     const arr = JSON.parse(localStorage.getItem(ERRLOG_KEY) || '[]');
@@ -214,6 +215,20 @@ function logError(e, where = '') {
     localStorage.setItem(ERRLOG_KEY, JSON.stringify(arr.slice(-40)));
   } catch (_) {}
   console.error(where, e);
+}
+/* v2.84.1: a falha em português, com o que fazer, para depois de "Não deu para…". Mensagem escrita por nós passa como está; a do navegador
+   nunca aparece: vira uma frase, e o detalhe vai para o registro de erros. */
+function whyMsg(e) {
+  const m = String((e && e.message) || e || '').trim(), n = (e && e.name) || '', has = (r) => r.test(m) || r.test(n);
+  if (has(/failed to fetch|networkerror|network ?error|load failed|timed? ?out|tempo esgotado/i)) return navigator.onLine === false ? 'Você está sem internet.' : 'A internet falhou. Tente de novo.';
+  if (has(/quota|no space|enospc/i)) return 'O tablet está sem espaço. Libere espaço e tente de novo.';
+  if ((e && e.needAuth) || has(/invalid_grant|drive não conectado|precisa conectar|^drive 401/i)) return 'Conecte o Google Drive de novo em Configurações.';
+  if (has(/^drive \d|^falha no envio|^upload sem/i)) return 'O Google Drive não respondeu. Tente daqui a pouco.';
+  if (has(/passwordexception|no password|incorrect password/i)) return 'O PDF tem senha. Tire a senha e tente de novo.';
+  if (has(/invalidpdf|missingpdf|invalid pdf/i)) return 'O PDF está com defeito ou incompleto.';
+  if (n === 'SyntaxError') return 'O conteúdo não está no formato certo.';
+  if (n === 'Error' && /[ãõáéíóúâêôç]|\b(não|sem|para|nada|nota|arquivo)\b/i.test(m) && !/\b(undefined|null|cannot|is not|failed|function)\b/i.test(m)) return m[0].toUpperCase() + m.slice(1) + (/[.!?…]$/.test(m) ? '' : '.');
+  if (!(e && e._lg)) logError(e, 'aviso'); return 'Tente de novo.'; /* nunca "feche o app": a nota pode estar por salvar */
 }
 /* v2.23.0: erros do app → Sentry (projeto "traco"), sem o pacote do Sentry (ele embrulha fetch/timers/eventos — risco para a caneta).
    Vai só o erro (mensagem, onde, pilha), versão, app web/nativo e aparelho: nada das notas. Fila em localStorage quando sem internet.
@@ -437,7 +452,7 @@ const Progress = {
       const title = h.st === 'ok' ? h.title + ' ✓' : h.st === 'bad' ? h.title + ' — erro' : h.stopped ? h.title + ' — parando…' : h.title;
       E.classList.toggle('min', h.min); E.classList.toggle('done', h.st === 'ok'); E.classList.toggle('bad', h.st === 'bad'); E.innerHTML = '';
       const pctTxt = f == null ? '' : Math.floor(f * 100) + '%';
-      if (h.min) { E.append(el('button', { class: 'rst-pill', onclick: () => { h.min = false; h.paint(); } }, el('i', { style: { width: ((f ?? 0) * 100).toFixed(1) + '%' } }), el('span', {}, run ? `${h.title}${pctTxt ? ' ' + pctTxt : '…'}` + (d.total ? ` · ${d.done}/${d.total}` : '') : title))); return; }
+      if (h.min) { E.append(el('button', { class: 'rst-pill', onclick: () => { h.min = false; h.paint(); } }, el('i', { style: { width: ((f ?? 0) * 100).toFixed(1) + '%' } }), el('span', {}, run ? `${h.title}${pctTxt ? ' ' + pctTxt : '…'}` + (d.total ? `, ${d.done} de ${d.total}` : '') : title))); return; }
       const kv = (k, v, cls = '') => el('div', { class: 'rst-kv ' + cls }, el('small', {}, k), el('b', {}, v));
       const unit = h.o.unit || 'itens', info = Object.entries(d.info || {}).map(([k, v]) => kv(k, String(v)));
       const grid = [d.total ? kv(unit[0].toUpperCase() + unit.slice(1), `${Math.min(d.done, d.total)} de ${d.total}`) : null, kv('Tempo', P.dur(now - h.t0)), kv('Falta', run ? (isNaN(eta) ? (f == null ? '—' : 'calculando…') : '~' + P.dur(eta)) : '—'),
@@ -460,7 +475,7 @@ const Progress = {
     return h;
   },
   /* atalho: roda fn(h) dentro de uma janela; erro → h.fail; o resumo do ok vem do retorno de fn se for texto */
-  async run(title, opts, fn) { const h = this.open(title, opts); try { const r = await fn(h); if (h.st === 'run') h.ok(typeof r === 'string' ? r : opts.okMsg || ''); return r; } catch (e) { if (h.st === 'run') h.fail(e && e.message ? e.message : String(e)); throw e; } },
+  async run(title, opts, fn) { const h = this.open(title, opts); try { const r = await fn(h); if (h.st === 'run') h.ok(typeof r === 'string' ? r : opts.okMsg || ''); return r; } catch (e) { if (h.st === 'run') h.fail(whyMsg(e)); throw e; } },
 };
 
 /* ===== v2.25.0: FSRS-6 (Free Spaced Repetition Scheduler, o do Anki; conta do ts-fsrs 5.4, open-spaced-repetition, pesos padrão).

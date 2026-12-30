@@ -35,3 +35,4 @@ Regras do visual (dez/2026): pouca caixa e pouca cor de fundo, ícone com nome n
 - **Pouco texto, mais desenho** (v2.84.0, pedido de 30/12/2026: "tenho dificuldade em muita coisa escrita na tela, acaba que eu não presto atenção"): tela nova de número começa por gráfico, com no máximo uma frase. Não voltar com "Merece atenção", "Assuntos", "Estão travando" nem "dependem do texto". Ele gosta da linha das 8 semanas, da barra de certas e erradas e da lista de matérias dos cartões.
 - **Sumário** (v2.84.0): fora da seleção, dos pedidos e da folha de páginas. T1 e T2 ficam, por escolha dele.
 - **Mexer no tempo de uma sessão** sempre tem Desfazer (v2.84.0).
+- **Texto da tela** (v2.84.1, 30/12/2026): erro = o que houve + o que fazer, sempre com `whyMsg(e)`, nunca `e.message`; sem emendar informação com " · "; sem título em maiúsculas.

@@ -124,9 +124,9 @@ const BugRec = {
     if (ok === false || (!ok && !rep.desc)) { await q; await this.drop(rep.id); return; }
     draft(); await q; /* guarda já, sem esperar o print (até 4 s) */
     const sh = await shotP; if (sh && sh.jpg) rep.print = sh.jpg;
-    try { await this.store(rep); } catch (e) { logError(e, 'relatório'); toast('Não deu para salvar o relatório: ' + ((e && e.message) || e), 6000); return; }
-    if (this.driveOn()) { toast('Relatório salvo · enviando ao Drive…', 2600); this.toDrive(rep); }
-    else toast('Relatório salvo · Configurações → Avançado → Relatórios de problema', 2600);
+    try { await this.store(rep); } catch (e) { logError(e, 'relatório'); toast('Não deu para salvar o relatório. ' + whyMsg(e), 6000); return; }
+    if (this.driveOn()) { toast('Relatório salvo. Enviando ao Drive…', 2600); this.toDrive(rep); }
+    else toast('Relatório salvo. Fica em Configurações, Avançado', 2600);
   },
   async store(r) { const list = ((await DB.get('meta', 'bugReports')) || []).filter((x) => x.id !== r.id); list.unshift(r); await DB.put('meta', list.slice(0, 20), 'bugReports'); },
   async drop(id) { const list = (await DB.get('meta', 'bugReports')) || []; if (list.some((x) => x.id === id)) await DB.put('meta', list.filter((x) => x.id !== id), 'bugReports'); },
@@ -151,7 +151,7 @@ const BugRec = {
     if (this._out.has(r.id)) return false; this._out.add(r.id);
     const { print, drive, draft, ...data } = r;
     try { await Drive.uploadReport(data, print); await this.mark(r.id, 'ok'); if (!quiet) toast('Relatório enviado ao Drive', 1800); return true; }
-    catch (e) { logError(e, 'relatório ao Drive'); await this.mark(r.id, 'erro'); if (!quiet) toast('O relatório está salvo, mas não subiu ao Drive: ' + (e.message || e) + '. O app tenta de novo sozinho', 5000); return false; }
+    catch (e) { logError(e, 'relatório ao Drive'); await this.mark(r.id, 'erro'); if (!quiet) toast('O relatório está salvo, mas não subiu ao Drive. O app tenta de novo sozinho', 5000); return false; }
     finally { this._out.delete(r.id); }
   },
   async mark(id, st) { const list = (await DB.get('meta', 'bugReports')) || []; const x = list.find((y) => y.id === id); if (x) { x.drive = st; await DB.put('meta', list, 'bugReports'); } },
@@ -172,7 +172,7 @@ const BugRec = {
       for (const r of list) {
         const ev = r.eventos || [], slow = ev.filter((x) => x.k === 'fr').reduce((a, x) => a + x.slow, 0);
         box.append(el('div', { class: 'br-row' },
-          el('div', { class: 'br-info' }, el('b', {}, new Date(r.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + ' · v' + (r.estado && r.estado.versao)), el('span', {}, r.desc || '(sem descrição)'), el('small', {}, `${ev.length} registros · ${slow} quadros lentos · ${r.estado && r.estado.memoria ? r.estado.memoria.tot + ' MB de telas' : ''}`)),
+          el('div', { class: 'br-info' }, el('b', {}, new Date(r.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })), el('span', {}, r.desc || '(sem descrição)'), el('small', {}, `${slow} quadros lentos`)),
           el('div', { class: 'br-btns' },
             el('button', { class: 'btn', onclick: () => this.share(r) }, 'Compartilhar'),
             el('button', { class: 'btn', onclick: () => this.copy(r) }, 'Copiar'),

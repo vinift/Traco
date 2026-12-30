@@ -130,7 +130,7 @@ const Library = {
     for (const [id, x] of Object.entries(T.folders)) G(x).folders.push({ id, ...x }); for (const [id, x] of Object.entries(T.notes)) G(x).notes.push({ id, ...x });
     for (const [g, it] of Object.entries(groups).sort((a, b) => b[1].at - a[1].at)) {
       const inF = new Set(it.folders.map((f) => f.id)), nN = it.notes.length, nS = it.folders.length - 1;
-      for (const f of it.folders) if (!inF.has(f.folder.parentId) && !this.hidF(f.folder)) out.push({ g, at: f.at, folder: f.folder, name: f.folder.name, sub: [nN ? `${nN} nota(s)` : 'pasta vazia', nS > 0 ? `${nS} subpasta(s)` : null].filter(Boolean).join(' · ') });
+      for (const f of it.folders) if (!inF.has(f.folder.parentId) && !this.hidF(f.folder)) out.push({ g, at: f.at, folder: f.folder, name: f.folder.name, sub: [nN ? `${nN} nota(s)` : 'pasta vazia', nS > 0 ? `${nS} subpasta(s)` : null].filter(Boolean).join(', ') });
       for (const n of it.notes) if (!inF.has(n.head.folderId) && !this.hid(n.head)) out.push({ g, at: n.at, head: n.head, name: n.head.title, sub: n.head.pages === 1 ? '1 página' : `${n.head.pages} páginas` });
     }
     return out;
@@ -225,7 +225,7 @@ const Library = {
       const note = newNote({ title: f.name.replace(/\.pdf$/i, ''), folderId: at, mode: 'pages', template: { ...Store.settings.template, type: 'blank' } });
       note.pages = pages; await Store.putNote(note);
       App.openNote(note.id);
-    } catch (e) { console.error(e); toast('Não foi possível abrir o PDF: ' + e.message, 5000); }
+    } catch (e) { console.error(e); toast('Não deu para abrir o PDF. ' + whyMsg(e), 5000); }
   },
 };
 
@@ -265,7 +265,7 @@ async function importAll() {
     let n = 0;
     for (const note of data.notes || []) { const h = Store.heads[note.id]; if (!h || note.updated > h.updated) { await Store.putNote(note); if (data.thumbs && data.thumbs[note.id]) await Store.setThumb(note.id, data.thumbs[note.id]); n++; } }
     toast(`${n} nota(s) importadas`); Library.render();
-  } catch (e) { toast('Erro ao importar: ' + e.message, 5000); }
+  } catch (e) { toast('Não deu para importar. ' + whyMsg(e), 5000); }
 }
 
 /* ===== Botões da caneta: mapear como em jogos ("pressione o botão") ===== */
@@ -303,7 +303,7 @@ const HomeTop = {
     const T = StudyTimer, cur = () => `${T.st.subj || ''}|${T.st.q}`, was = cur(); if (o.k === 'r' || o.k === 'v') T.review(o.k, o.f); else { T.setSubj(o.f || T.st.subj); T.setQ(o.k === 'q'); }
     if (!T.idle() && cur() !== was) T.restartView(); /* v1.84: etapa nova → o mostrador recomeça (o tempo de antes continua gravado) */
     if (!T.st.running) T.start();
-    toast(`Cronômetro: ${o.k === 'r' ? 'caderno de erros' : !o.f ? 'revisão geral' : subjectOfNote('f:' + o.f).name + (o.k === 'q' ? ' · questões' : o.k === 'v' ? ' · revisão' : ' · estudo')}`, 1600);
+    toast(`Cronômetro: ${o.k === 'r' ? 'caderno de erros' : !o.f ? 'revisão geral' : subjectOfNote('f:' + o.f).name + (o.k === 'q' ? ', questões' : o.k === 'v' ? ', revisão' : ', estudo')}`, 1600);
     if (o.k === 'v') { this.refreshPlan(); if (timerOnly || typeof RevPlan === 'undefined') return; return RevPlan.recent(); } /* v1.85: revisão da matéria → plano de revisão (temas, páginas para reler, questões) */
     this.openFor(o, btn); this.refreshPlan();
   },
@@ -389,14 +389,14 @@ const RestorePanel = {
     const pct = r.phase === 'Concluída' ? 100 : r.totalBytes > 0 ? Math.min(100, (r.bytes / r.totalBytes) * 100) : cnt > 0 ? (cdone / cnt) * 100 : 0;
     const title = run ? 'Restaurando do Drive' : r.phase === 'Concluída' ? 'Restauração concluída ✓' : r.phase === 'Parada' ? 'Restauração parada' : r.phase === 'Erro' ? 'Restauração com erro' : 'Restauração';
     E.classList.toggle('min', this.min); E.classList.toggle('done', !run);
-    if (this.min) { E.innerHTML = ''; E.append(el('button', { class: 'rst-pill', onclick: () => { this.min = false; this.paint(); } }, el('i', { style: { width: pct.toFixed(1) + '%' } }), el('span', {}, run ? `Restaurando ${Math.floor(pct)}%` + (sp > 0 ? ` · ${fmtBytes(sp)}/s` : '') + (r.waiting ? ' · sem internet' : '') : title))); return; }
+    if (this.min) { E.innerHTML = ''; E.append(el('button', { class: 'rst-pill', onclick: () => { this.min = false; this.paint(); } }, el('i', { style: { width: pct.toFixed(1) + '%' } }), el('span', {}, run ? `Restaurando ${Math.floor(pct)}%` + (sp > 0 ? `, ${fmtBytes(sp)}/s` : '') + (r.waiting ? ', sem internet' : '') : title))); return; }
     const kv = (k, v, cls = '') => el('div', { class: 'rst-kv ' + cls }, el('small', {}, k), el('b', {}, v));
     const cur = [...(r.cur ? r.cur.values() : [])].slice(0, 4);
     const status = r.waiting ? el('p', { class: 'rst-warn' }, 'Sem internet: esperando a conexão voltar. Nada se perde.') : r.retry ? el('p', { class: 'rst-warn' }, `Conexão instável: tentando de novo (${r.retry}/3)…`) : null;
     E.innerHTML = ''; const nApp = Object.keys(Store.heads).length;
     E.append(...[
       el('div', { class: 'rst-h' }, el('b', {}, title), el('span', { class: 'sp' }), el('button', { class: 'rst-x', title: 'Minimizar', onclick: () => { this.min = true; this.paint(); } }, '–'), !run ? el('button', { class: 'rst-x', title: 'Fechar', onclick: () => this.close() }, '×') : null),
-      el('div', { class: 'rst-ph' }, r.phase === 'Miniaturas' && r.th ? `Miniaturas das notas · ${r.th[0]} de ${r.th[1]}` : r.phase),
+      el('div', { class: 'rst-ph' }, r.phase === 'Miniaturas' && r.th ? `Miniaturas das notas, ${r.th[0]} de ${r.th[1]}` : r.phase),
       el('div', { class: 'rst-bar' }, el('i', { style: { width: pct.toFixed(1) + '%' } })),
       el('div', { class: 'rst-pct' }, el('b', {}, Math.floor(pct) + '%'), el('span', {}, r.totalBytes ? `${fmtBytes(Math.min(r.bytes, r.totalBytes))} de ${fmtBytes(r.totalBytes)}` : '')),
       el('div', { class: 'rst-grid' },

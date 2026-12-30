@@ -592,9 +592,9 @@ Object.assign(Editor, {
       cv.width = W * dpr; cv.height = 50 * dpr; cv.style.width = W + 'px'; cv.style.height = '50px'; const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 50);
       ctx.translate(10, 25 - h * sc / 2); ctx.scale(sc, sc); ctx.translate(-x1, -y1); for (const e of smp) { try { drawElement(ctx, e); } catch (er) { /* prévia */ } }
       const v = p.v || {}, info = (kind === 'roman' ? [rn[p.sty], pc(p.size) && 'tamanho ' + pc(p.size), p.drop != null && 'altura ' + sg(p.drop), p.gap != null && 'espaço ' + p.gap + '%', sfn[p.suf] + (p.suf ? ' ' + p.sufK + '%' : '')]
-        : [v.size != null && ({ hyphen: 'comprimento ', arrow: 'comprimento ' }[kind] || 'tamanho ') + v.size + '%', v.drop != null && 'altura ' + sg(v.drop), v.head != null && 'ponta ' + v.head + '%', v.suf != null && sfn[v.suf] + (v.suf && v.sufK != null ? ' ' + v.sufK + '%' : '')]).concat(['espessura ' + String(p.lw).replace('.', ',')]).filter(Boolean).join(' · ');
+        : [v.size != null && ({ hyphen: 'comprimento ', arrow: 'comprimento ' }[kind] || 'tamanho ') + v.size + '%', v.drop != null && 'altura ' + sg(v.drop), v.head != null && 'ponta ' + v.head + '%', v.suf != null && sfn[v.suf] + (v.suf && v.sufK != null ? ' ' + v.sufK + '%' : '')]).concat(['espessura ' + String(p.lw).replace('.', ',')]).filter(Boolean).join(', ');
       const rb = el('input', { type: 'radio', name: 'rlpick' }); rb.checked = i === 0; rb.onchange = () => { if (rb.checked) cur = p; };
-      list.append(el('label', { class: 'stamp-rec-row' }, rb, el('div', {}, cv, el('small', {}, `${p.n} nesta nota · ${info}`))));
+      list.append(el('label', { class: 'stamp-rec-row' }, rb, el('div', {}, cv, el('small', {}, `${p.n} nesta nota, ${info}`))));
     });
     const shared = kind === 'num' || kind === 'alpha' ? ' Tamanho, altura e distância do sinal são os mesmos do número, da letra e do romano.' : '';
     const ok = await openModal({ title: `Copiar desta nota: ${nm}`, body: el('div', {}, el('p', { class: 'muted' }, `Como ele já aparece nesta nota (o mais usado primeiro). O escolhido vira o ajuste do atalho, com cor e espessura.${shared}`), list),
@@ -864,7 +864,7 @@ Object.assign(Editor, {
     let bar = document.getElementById('mselBar'); const n = this.msel.size;
     if (!bar) { bar = el('div', { id: 'mselBar', class: 'msel-bar' }); document.getElementById('editor').append(bar); }
     const key = n + ':' + bx.length; if (bar._k === key) return; bar._k = key; bar.innerHTML = '';
-    bar.append(el('span', {}, `${n} item(ns) em ${bx.length} páginas · arraste para mover`),
+    bar.append(el('span', {}, `${n} itens em ${bx.length} páginas. Arraste para mover`),
       el('button', { class: 'cbtn', onclick: () => { const P = this.mselParts(); for (const q of P) for (const e of q.els) if (!e.lock) this.recRemove(q.page, e); this.opCommit(); this.mselClear(); } }, 'Excluir'),
       el('button', { class: 'cbtn', title: 'Desfazer a seleção', onclick: () => this.mselClear() }, '✕'));
   },

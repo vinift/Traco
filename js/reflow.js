@@ -124,7 +124,7 @@ const Reflow = {
   },
   async many(ids, W, H, o) {
     const done = [], P = Progress.open(o.undo ? 'Voltando as folhas' : 'Juntando o conteúdo', { unit: 'notas', delay: 400 }); let i = 0, a = 0, b = 0; const size = [];
-    try { for (const id of ids) { const r = await this.note(id, W, H, o); if (r) { done.push(id); a += r[0]; b += r[1]; } else if (!o.undo) { const L = await Sheet.noteTo(id, (n) => { n.rfx = W + 'x' + H; return Sheet.diff(n, W, H, { eq: o.eq }); }); /* rfx: nada a juntar neste tamanho */ if (L) size.push([id, L.a]); } P.set({ done: ++i, total: ids.length }); await sleep(0); } } catch (e) { logError(e, 'juntar folhas'); P.fail('Parou no meio: ' + e.message); }
+    try { for (const id of ids) { const r = await this.note(id, W, H, o); if (r) { done.push(id); a += r[0]; b += r[1]; } else if (!o.undo) { const L = await Sheet.noteTo(id, (n) => { n.rfx = W + 'x' + H; return Sheet.diff(n, W, H, { eq: o.eq }); }); /* rfx: nada a juntar neste tamanho */ if (L) size.push([id, L.a]); } P.set({ done: ++i, total: ids.length }); await sleep(0); } } catch (e) { logError(e, 'juntar folhas'); P.fail('Parou no meio. ' + whyMsg(e)); }
     if (P.st !== 'bad') P.close(); if (!Editor.note) Library.render(); const t = done.length + size.length; if (!t) return;
     if (o.undo) return Today.snack(`${t} ${t === 1 ? 'nota voltou' : 'notas voltaram'} às folhas de antes`, () => this.many(ids, W, H, { eq: o.eq }));
     Today.snack(`${t} ${t === 1 ? 'nota' : 'notas'}: ${a} folhas viraram ${b}`, async () => { await this.many(done, W, H, { undo: true, quiet: 1 }); for (const [id, x] of size) await Sheet.noteTo(id, () => [null, x]); if (!Editor.note) Library.render(); });

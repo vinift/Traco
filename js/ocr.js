@@ -228,7 +228,7 @@ async function recognizeSelection() {
   if (!navigator.onLine) return toast('O reconhecimento precisa de internet');
   const H = Progress.open('Reconhecendo escrita', { phase: strokes.length + ' traço(s) da seleção' }); /* v2.7.0 */
   let text;
-  try { text = await OCR.recognize(strokes); } catch (e) { return H.fail('Não foi possível reconhecer: ' + e.message); }
+  try { text = await OCR.recognize(strokes); } catch (e) { return H.fail('Não deu para reconhecer. ' + whyMsg(e)); }
   H.close();
   const ta = el('textarea', { style: { width: '100%', height: '160px', fontSize: '16px', fontFamily: 'inherit' } }); ta.value = text;
   const del = el('input', { type: 'checkbox' }); del.checked = true;

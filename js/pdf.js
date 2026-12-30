@@ -77,7 +77,7 @@ const PdfCache = {
 async function importPdfUI(file, title = 'Importando PDF') {
   const H = Progress.open(title, { unit: 'páginas', phase: file.name || '' });
   try { const pages = await importPdfFile(file, (i, t) => H.set({ done: i, total: t })); H.ok(`${pages.length} página(s) de ${file.name || 'PDF'}`); return pages; }
-  catch (e) { H.fail('Erro ao abrir o PDF: ' + e.message); return null; }
+  catch (e) { H.fail('Não deu para abrir o PDF. ' + whyMsg(e)); return null; }
 }
 async function importPdfFile(file, onProg) { /* v2.7.0: onProg(i, total) */
   const lib = await PdfCache.loadLib();

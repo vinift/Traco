@@ -155,7 +155,7 @@ const Native = {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const b = await res.blob(); TracoNative.inboxDone(f.id);
         const F = new File([b], f.name || 'documento.pdf', { type: f.mime || b.type || 'application/pdf' }); if (ImgPage.isImg(F)) imgs.push(F); else await PdfOpen.open(F);
-      } catch (e) { console.warn('recebido', e); toast('Não consegui abrir o arquivo recebido: ' + e.message, 4000); try { TracoNative.inboxDone(f.id); } catch (_) {} }
+      } catch (e) { console.warn('recebido', e); toast('Não deu para abrir o arquivo recebido. ' + whyMsg(e), 4000); try { TracoNative.inboxDone(f.id); } catch (_) {} }
     }
     if (imgs.length) await PdfOpen.open(imgs.length > 1 ? imgs : imgs[0]);
   },

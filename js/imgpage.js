@@ -54,7 +54,7 @@ const ImgPage = {
   /* páginas prontas para uma nota (ou null, com o erro na janela) */
   async pages(files, title = 'Importando imagem') {
     const H = Progress.open(title, { unit: files.length > 1 ? 'imagens' : '', phase: files.length > 1 ? '' : files[0].name || '', mini: true });
-    try { const P = await importPdfFile(await this.toPdf(files, (i, t) => H.set({ done: i, total: t }))); for (const p of P) p.pdf.img = 1; files.length > 1 ? H.ok(`${files.length} imagens`) : H.close(); return P; } catch (e) { console.error(e); H.fail('Não deu para importar: ' + e.message); return null; }
+    try { const P = await importPdfFile(await this.toPdf(files, (i, t) => H.set({ done: i, total: t }))); for (const p of P) p.pdf.img = 1; files.length > 1 ? H.ok(`${files.length} imagens`) : H.close(); return P; } catch (e) { console.error(e); H.fail('Não deu para importar. ' + whyMsg(e)); return null; }
   },
   async note(files, folderId, title) { const P = await this.pages(files); if (!P) return null; const n = newNote({ title: title || this.title(files[0]), folderId, mode: 'pages', template: { ...Store.settings.template, type: 'blank' } }); n.pages = P; await Store.putNote(n); try { await Store.setThumb(n.id, await pageThumb(n, n.pages[0])); } catch (e) { console.warn('miniatura', e); } return n; },
   /* Novo › Importar imagem. Várias: uma nota só, com uma página para cada, ou uma nota para cada */

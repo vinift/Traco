@@ -61,7 +61,7 @@ const ExportPanel = {
       let file = null; RecentPdfs.file(f).then((x) => (file = x));
       rec.append(el('div', { class: 'np-ri' }, el('div', {}, el('b', {}, f.name), el('small', {}, fmtWhen(f.at) + ', ' + fmtSize(f.size))),
         Pane.btn('download', 'Salvar de novo', () => { if (file) { downloadBlob(file, f.name); toast('Salvo em Downloads', 1500); } }),
-        Pane.btn('external', 'Compartilhar de novo', () => { if (!file) return toast('Carregando…', 800); const fl = { files: [file], title: f.name }; if (navigator.canShare && navigator.canShare(fl)) navigator.share(fl).catch((e) => e && e.name !== 'AbortError' && toast('Não deu para compartilhar: ' + e.message, 3000)); else downloadBlob(file, f.name); })));
+        Pane.btn('external', 'Compartilhar de novo', () => { if (!file) return toast('Carregando…', 800); const fl = { files: [file], title: f.name }; if (navigator.canShare && navigator.canShare(fl)) navigator.share(fl).catch((e) => e && e.name !== 'AbortError' && toast('Não deu para compartilhar. ' + whyMsg(e), 3000)); else downloadBlob(file, f.name); })));
     }
   },
   async make(note, sel, fmt, Q, act, toDrive) {
@@ -71,8 +71,8 @@ const ExportPanel = {
     try {
       if (fmt === 'pdf') {
         const say = (i, t) => H.set({ done: i, total: t }), pk = typeof Pack !== 'undefined' ? await Pack.pdf(note.id, { idx: idx.length === n ? null : idx, opts: Q.opts }, say) : null, blob = (pk && pk.blob) || await exportNotePdf(sub, say, Q.opts); /* v2.65.0: no worker, a tela segue livre */
-        const name = base + '.pdf'; await RecentPdfs.add(blob, name, note.id); H.ok(`${name} · ${fmtSize(blob.size)}`);
-        if (toDrive) { const HD = Progress.open('Enviando o PDF para o Drive', { phase: name }); HD.set({ info: { Tamanho: fmtSize(blob.size) } }); Drive.uploadExportPdf(note, blob).then(() => HD.ok('PDF no Drive atualizado')).catch((e) => HD.fail('Drive: ' + (e.needAuth ? 'conecte o Drive' : e.message))); }
+        const name = base + '.pdf'; await RecentPdfs.add(blob, name, note.id); H.ok(`${name}, ${fmtSize(blob.size)}`);
+        if (toDrive) { const HD = Progress.open('Enviando o PDF para o Drive', { phase: name }); HD.set({ info: { Tamanho: fmtSize(blob.size) } }); Drive.uploadExportPdf(note, blob).then(() => HD.ok('PDF no Drive atualizado')).catch((e) => HD.fail('Não deu para enviar ao Drive. ' + whyMsg(e))); }
         if (act === 'share') return sharePdfReady(blob, name, note.title);
         downloadBlob(blob, name); toast('PDF salvo em Downloads (também fica em "Gerados recentemente")', 2600);
       } else {
@@ -81,7 +81,7 @@ const ExportPanel = {
         H.ok(files.length + ' imagem(ns) prontas'); if (act === 'share') return shareFilesReady(files, note.title);
         for (const f of files) downloadBlob(f, f.name); toast(files.length + ' imagem(ns) salvas em Downloads', 2200);
       }
-    } catch (e) { console.error(e); H.fail('Erro ao exportar: ' + e.message); }
+    } catch (e) { console.error(e); H.fail('Não deu para exportar. ' + whyMsg(e)); }
   },
 };
 /* várias imagens: a janela "pronto" garante o toque recente que o Android exige para compartilhar */
@@ -90,7 +90,7 @@ function shareFilesReady(files, title) {
   if (!can) { for (const f of files) downloadBlob(f, f.name); return toast('Este aparelho não deixou compartilhar direto: salvei em Downloads', 3500); }
   return openModal({ title: 'Imagens prontas', body: el('p', {}, files.length + (files.length === 1 ? ' imagem' : ' imagens')), buttons: [
     { label: 'Salvar', action: () => { for (const f of files) downloadBlob(f, f.name); return true; } },
-    { label: 'Compartilhar', cls: 'primary', action: () => { navigator.share({ files, title }).catch((e) => e && e.name !== 'AbortError' && toast('Não deu para compartilhar: ' + e.message, 3000)); return true; } },
+    { label: 'Compartilhar', cls: 'primary', action: () => { navigator.share({ files, title }).catch((e) => e && e.name !== 'AbortError' && toast('Não deu para compartilhar. ' + whyMsg(e), 3000)); return true; } },
   ] });
 }
 
@@ -111,7 +111,7 @@ const GoPage = {
     const box = el('div', { class: 'gp-pop' }), disp = el('div', { class: 'gp-disp' }), hint = el('small', { class: 'gp-hint' });
     const close = () => { removeEventListener('keydown', onKey, true); closePop(); };
     const go = (k) => { k = clamp(k, 1, N); close(); Editor.goToPage(k - 1); if (after) after(); };
-    const show = () => { disp.textContent = typed || String(cur); disp.classList.toggle('ph', !typed); const k = +typed; hint.textContent = typed ? (k >= 1 && k <= N ? (k * 10 <= N ? 'toque em Ir ou continue digitando' : '') : 'não existe (1–' + N + ')') : 'digite o número · ' + N + (N === 1 ? ' página' : ' páginas'); };
+    const show = () => { disp.textContent = typed || String(cur); disp.classList.toggle('ph', !typed); const k = +typed; hint.textContent = typed ? (k >= 1 && k <= N ? (k * 10 <= N ? 'toque em Ir ou continue digitando' : '') : 'não existe (1–' + N + ')') : 'digite o número, de 1 a ' + N; };
     const digit = (d) => { if (typed.length >= String(N).length && typed) return; typed = (typed + d).replace(/^0+/, ''); show(); const k = +typed; if (k >= 1 && k <= N && k * 10 > N) setTimeout(() => go(k), 120); };
     const back = () => { typed = typed.slice(0, -1); show(); };
     const ok = () => { const k = +typed; if (k >= 1 && k <= N) go(k); else if (!typed) close(); };

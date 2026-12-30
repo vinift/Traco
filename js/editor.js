@@ -98,7 +98,7 @@ const Editor = {
     if (Native.on) { Native.inkClear('all'); this._natPend = null; }
     try { this.commitText(); } catch (e) { logError(e, 'fechar: texto'); }
     this.ocrDebounced.cancel(); this.viewDebounced.cancel(); this.thumbDebounced.cancel && this.thumbDebounced.cancel();
-    try { await this.saveView(); await this.saveNow(); } catch (e) { logError(e, 'fechar: salvar'); toast('Não consegui salvar a nota: ' + e.message, 4000); }
+    try { await this.saveView(); await this.saveNow(); } catch (e) { logError(e, 'fechar: salvar'); toast('Não deu para salvar a nota. ' + whyMsg(e), 4000); }
     const note = this.note;
     if (note) this.thumbAfter(note); /* v2.65.0: a miniatura é feita fora da linha da tela; fechar não espera por ela */
     try { Instruments.hideAll(); } catch (e) { logError(e, 'fechar: instrumentos'); }
@@ -1140,7 +1140,7 @@ const Editor = {
     this.requestRender();
   },
   deleteSel() { const page = this.pageById(this.sel.pageId); for (const e of this.selWithAtt()) if (!e.lock) this.recRemove(page, e); this.sel = null; this.opCommit(); }, /* v1.7: a escrita do post-it vai junto */
-  copySel(record = true) { const els = this.selWithAtt(true); if (!els.length) return; this.clip = clone(els); if (record) { Clips.add(els); toast(`${els.length} item(ns) copiado(s) · salvo na biblioteca`, 1400); } UI.renderOptions(); },
+  copySel(record = true) { const els = this.selWithAtt(true); if (!els.length) return; this.clip = clone(els); if (record) { Clips.add(els); toast(els.length === 1 ? 'Copiado e salvo na biblioteca' : `${els.length} itens copiados e salvos na biblioteca`, 1400); } UI.renderOptions(); },
   cutSel() { this.copySel(); this.deleteSel(); },
   duplicateSel() { const keep = this.clip; this.copySel(false);
     /* v1.55.0: tabela duplicada vai para baixo (ou ao lado) da original, sem se sobrepor — em cima, a escrita das duas se misturava. v2.77.1: e só onde a folha está livre (freeSpot) */
@@ -1421,7 +1421,7 @@ const Editor = {
     const a = this.action, t = a.plugin; if (!t[fn]) return;
     const w = this.toWorld(p.x, p.y), l = this.local(a.pi, w.x, w.y);
     try { t[fn]({ x: l.x, y: l.y, pressure: e.pressure || 0.5, pointerType: e.pointerType, screenX: p.x, screenY: p.y }, Plugins.api(a.pi, t.owner)); }
-    catch (err) { console.error(err); toast('Erro no plugin ' + t.name + ': ' + err.message, 4000); }
+    catch (err) { console.error(err); toast('O plugin ' + t.name + ' falhou. ' + whyMsg(err), 4000); }
   },
 
   /* ---------- Páginas ---------- */
