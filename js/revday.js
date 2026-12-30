@@ -103,7 +103,7 @@ const RevDay = {
     clearTimeout(this._nt); if (this._n) this._n.remove(); const off = () => { clearTimeout(this._nt); const x = this._n; this._n = null; if (x) { x.classList.remove('on'); setTimeout(() => x.remove(), 260); } };
     const sub = !nx ? 'Revisão de hoje completa' : `${nx.k !== 'l' && nx.of - nx.n !== 1 ? 'Faltam' : 'Falta'} ${this.what(nx)}`;
     this._n = el('div', { id: 'rvNote', role: 'status' }, el('i', { html: tdSvg('check') }), el('span', {}, el('b', {}, this.txt(k, f, n, min)), el('small', {}, sub)), nx ? el('button', { class: 'td-p go', onclick: () => { off(); this.go(nx.k, nx.f, null, false, true); } }, 'Ir para ' + { c: 'cartões', e: 'erros', l: 'reler' }[nx.k]) : null, el('button', { class: 'td-p', onclick: off }, nx ? 'Depois' : 'Fechar'));
-    document.body.append(this._n); void this._n.offsetWidth; this._n.classList.add('on'); this._nt = setTimeout(off, 15000);
+    document.body.append(this._n); { const n = this._n; Motion.swipe(n, { ax: 'y', to: -1, dist: 24, close: () => { n.style.transition = n.style.transform = ''; off(); } }); } void this._n.offsetWidth; this._n.classList.add('on'); this._nt = setTimeout(off, 15000);
   },
   what(p) { const m = Math.max(1, Math.round((p.g - p.d) / 60000)) + ' min', q = Math.max(0, p.of - p.n); return p.k === 'l' ? `reler${this.sbj(p.f)}, ${m}` : p.k === 'c' ? `${q} ${q === 1 ? 'cartão' : 'cartões'}${this.sbj(p.f)}, ${m}` : `${q} ${q === 1 ? 'erro' : 'erros'}, ${m}`; },
   /* vai para a parte, com o cronômetro no tipo certo */

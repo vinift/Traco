@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.82.0',
+  version: '2.83.0',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -124,7 +124,7 @@ const App = {
   applyTheme() { const t = Store.settings.theme; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; try { localStorage.setItem('traco-theme', t || 'auto'); } catch (_) {} if (typeof Native !== 'undefined' && Native.on && Native.bootBg) Native.bootBg(); },
   async openNote(id, focus) {
     if (typeof Tec !== 'undefined' && Tec._bg && Tec._bg.id === id) await Tec._bg.p; /* v2.28.0: o caderno está sendo refeito: espera */
-    if (this._busy) return; this._busy = true;
+    if (this._busy) return; this._busy = true; if (Seek.on() && !Library.query.trim()) Seek.box().classList.remove('open'); /* v2.83.0: aberta pela tela da busca: na volta, a tela de antes */
     try {
       if (Editor.note && Editor.note.id !== id) await Editor.close(); // trocar de nota direto: fecha a anterior direito
       { const sp = $$('body > .settings-page'); if (sp.length) { this._held = (this._held || []).concat(sp); for (const x of sp) x.remove(); } } /* v2.5.2: telas abertas (aba IA, flashcards, revisão, relatório…) ficam guardadas e voltam ao fechar a nota */

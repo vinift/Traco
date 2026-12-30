@@ -1,6 +1,6 @@
 ---
 paths:
-  - "js/{today,shelf,disc,mesa,groups,library,report,studyreport,aihub,timer,pane,conf,quick,planui,revui,revday,notemenu,ui}.js"
+  - "js/{today,motion,shelf,disc,mesa,groups,library,report,studyreport,aihub,timer,pane,conf,quick,planui,revui,revday,notemenu,ui}.js"
   - "css/**"
 ---
 # Telas: decisões dele (não desfazer sem perguntar)
@@ -30,3 +30,5 @@ Regras do visual (dez/2026): pouca caixa e pouca cor de fundo, ícone com nome n
 - **Atualização automática** (v2.81.0, pedido de 30/12/2026: "sempre carregar direto, o mais rápido possível… publicou, carregou"): também dentro da nota, sem perguntar. Esperar a pausa de 3 s e a janela fechar foi escolha minha, para não cortar a escrita.
 - **Botão que abre também fecha** (v2.81.0): segundo toque no mesmo botão fecha (`TapAgain`); nada de estilo `:hover` sem `:where(html.mouse)`, porque gruda no toque.
 - **Reler com pinça** (v2.81.0, pedido de 30/12/2026: a letra fica pequena): `Reread.pinch`.
+- **Arrastar para fechar** (v2.83.0, pedido de 30/12/2026: "eu gostei muito disso"): o que abre por cima fecha voltando para onde veio, com `Motion.swipe`; tela nova por cima usa o mesmo. Nas páginas inteiras não há, para não brigar com a rolagem e com o voltar do Android.
+- **Busca da tela inicial** (v2.83.0): abre com movimento e já com conteúdo (buscas recentes e últimas notas), nunca uma tela vazia.

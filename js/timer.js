@@ -383,7 +383,7 @@ const StudyTimer = {
     if (!this.st) return; if (this.pop) return this.close(); closePop(); if (typeof Pane !== 'undefined') Pane.close();
     this._subjOpen = this._pomoOpen = false; const a = anchor && anchor.isConnected ? anchor.closest('.ch-title') || anchor : null;
     const box = el('section', { class: 'tmc', 'aria-label': 'Cronômetro' }), inn = el('div', { class: 'tmc-in' }), root = el('div', { class: 'tmc-root' }, el('div', { class: 'np-veil', onpointerdown: (e) => { e.preventDefault(); this.close(); } }), box);
-    box.append(inn); document.body.append(root); Object.assign(this, { pop: box, _in: inn, _root: root, _from: a }); this.renderPanel();
+    box.append(inn); document.body.append(root); { const free = () => box.scrollHeight <= box.clientHeight + 2; box.style.touchAction = 'pan-y'; requestAnimationFrame(() => { if (free()) box.style.touchAction = 'none'; }); Motion.swipe(box, { ax: 'y', to: -1, dist: 70, ok: (e) => !this._drag && (free() || e.clientY - box.getBoundingClientRect().top < 64), close: (d) => { this._dy = d; box.style.transform = ''; this.close(); } }); } /* v2.83.0: empurrar para cima devolve à pílula */ Object.assign(this, { pop: box, _in: inn, _root: root, _from: a }); this.renderPanel();
     const r = a && a.getBoundingClientRect(), f = this.place(r); if (r && r.width && !Today.calm() && box.animate) {
       a.style.visibility = 'hidden'; const t = this.shrunk(r, f); box.animate([{ transform: t, opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.3,1.1,.4,1)' }); }
   },
@@ -397,7 +397,7 @@ const StudyTimer = {
   close(now) {
     const box = this.pop, root = this._root, a = this._from; if (!box) return false; this.pop = this._in = this._root = this._from = null;
     const end = () => { if (a) a.style.visibility = ''; root.remove(); }, r = a && a.isConnected && a.getBoundingClientRect(); if (now || !r || !r.width || Today.calm() || !box.animate) { end(); return true; }
-    root.classList.add('out'); const b = box.getBoundingClientRect(), k = clamp(r.width / b.width, 0.2, 1); box.style.transformOrigin = '50% 0'; box.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.5 }, { transform: `translate(${r.left + r.width / 2 - b.left - b.width / 2}px,${r.top - b.top}px) scale(${k})`, opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }); setTimeout(end, 195); return true;
+    root.classList.add('out'); const b = box.getBoundingClientRect(), k = clamp(r.width / b.width, 0.2, 1); box.style.transformOrigin = '50% 0'; const dy = this._dy || 0; this._dy = 0; box.animate([{ transform: `translateY(${dy}px)`, opacity: 1 }, { opacity: 1, offset: 0.5 }, { transform: `translate(${r.left + r.width / 2 - b.left - b.width / 2}px,${r.top - b.top}px) scale(${k})`, opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }); setTimeout(end, 195); return true;
   },
   renderPanel() {
     const box = this._in; if (!box || this._drag) return; const s = this.st, P = s.pomo, idle = this.idle(), brk = s.mode === 'pomodoro' && s.phase !== 'focus', cs = this.curSubj(), dot = (c) => el('i', { class: 'tmc-dot', style: { background: c } }), go = (fn) => () => { this.close(true); fn(); };

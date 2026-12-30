@@ -19,7 +19,7 @@ const Shelf = {
   up() { const L = Library; if (!L.folder && !L.atRoot) return false; const f = Store.folders.find((x) => x.id === L.folder); L.folder = (f && f.parentId) || null; const p = L.folder && Disc.get(L.folder), k = p && !p.parentId && Disc.sec(p); if (k && k !== 'o' && L._ft !== p.id && Disc.tops(k).length === 1) { L.folder = null; L.S.shfSec = k; Store.saveSettings(); } /* v2.82.0: a pasta principal do setor é o próprio setor */ L.atRoot = false; L.render(); return true; },
   leave() { this._key = null; this.save(); },
   save() { const s = $('.lib-scroll'); if (s && this._key) this._sc[this._key] = s.scrollTop; },
-  back() { const L = Library; if (L.query) { L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); } else if (L.view !== 'home') L.view = 'home'; else return this.up(); L.render(); },
+  back() { const L = Library; if (Seek.on()) return Seek.close(); if (L.query) { L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); } else if (L.view !== 'home') L.view = 'home'; else return this.up(); L.render(); },
 
   render(q) {
     this.wire(); const L = Library, home = L.view === 'home' && !q; if (home) this.place();
@@ -43,7 +43,7 @@ const Shelf = {
     $('#shfBack').onclick = () => this.back(); $('#shfBack').innerHTML = tdSvg('back'); let t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (this._key && this._key[0] === '/') Library.render(); }, 180); }); /* girou ou dividiu a tela: refaz a mesa */
   },
   head(home, table, chain, c) {
-    const L = Library, up = chain[chain.length - 2]; $('#shfBack').classList.toggle('hidden', table); $('#shfH').textContent = c ? c.name : table ? 'Pastas' : home ? 'Sem pasta' : L.query.trim() ? 'Resultados da busca' : L.view === 'trash' ? 'Lixeira' : 'Com marcadores';
+    const L = Library, up = chain[chain.length - 2]; $('#shfBack').classList.toggle('hidden', table); $('#shfH').textContent = c ? c.name : table ? 'Pastas' : home ? 'Sem pasta' : L.query.trim() ? 'Resultados da busca' : Seek.on() ? 'Buscar' : L.view === 'trash' ? 'Lixeira' : 'Com marcadores';
     const i = $('#shfIc'); i.classList.toggle('hidden', !c); i.innerHTML = ''; if (c && c.disc) i.append(Disc.th(c.color)); else if (c) i.innerHTML = folderSvg(c.color || FOLDER_COLORS[0]); $('#shfIn').textContent = up ? 'em ' + up.name + (c.disc && !c.kept && !up.parentId && Disc.per(up) !== 'Disciplinas' ? ', ' + Disc.per(up) : '') : ''; Disc.bar(table);
   },
   cur(b, on) { b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }, /* também usado nos nomes do Relatório e da IA */
@@ -91,6 +91,7 @@ const Shelf = {
     if (!fs.length && !ns.length) B.append(el('p', { class: 'shf-none' }, 'Nada aqui ainda. Toque em Novo para criar a primeira nota.'));
   },
   found(B, q) {
+    if (q === Seek.ALL) return Seek.start(B);
     const L = Library, nq = norm(q), hits = {}, fs = L.sortItems(Store.folders.filter((f) => norm(f.name).includes(nq) && !Store.folderChain(f.id).some(L.hidF)), (x) => x.name, (x) => L.folderStats(x).latest);
     const ns = L.sortItems(Object.values(Store.heads).filter((h) => { if (L.hid(h)) return false; if (norm(h.title).includes(nq)) return true; const t = (h.texts || []).find((x) => norm(x[2]).includes(nq)); if (t) hits[h.id] = t; return !!t; }), (x) => x.title, (x) => x.updated);
     if (fs.length) B.append(this.grid(fs.map((f) => this.folder(f)))); if (ns.length) B.append(this.grid(ns.map((h) => this.note(h, { where: 1, hit: hits[h.id], q }))));
@@ -114,7 +115,7 @@ const Shelf = {
     const info = Q ? (Q.bank ? `${Q.n} para refazer` : Q.n ? `${Q.n} questões` : 'vazio') : o.bm ? `${h.bm} marcador${h.bm > 1 ? 'es' : ''}` : pg;
     const b = this.tile(this.nth(h), Q && !Q.bank && inS && /^Questões — /.test(h.title) ? 'Questões' : h.title, [o.where ? Store.folderChain(h.folderId).map((f) => f.name).join(' › ') || 'Sem pasta' : null, info]);
     if (o.hit) b.append(el('span', { class: 'shf-hit' }, el('b', {}, 'Pág. ' + (o.hit[0] + 1) + ': '), snippet(o.hit[2], o.q)));
-    this.hold(b, (o.rec ? 'r:' : 'n:') + h.id, () => App.openNote(h.id, o.hit ? [o.hit[0], o.hit[1]] : null)); return b;
+    this.hold(b, (o.rec ? 'r:' : 'n:') + h.id, () => { if (o.q) Seek.keep(o.q); return App.openNote(h.id, o.hit ? [o.hit[0], o.hit[1]] : null); }); return b;
   },
 
   /* ---------- seleção: segurar 0,45 s começa; depois cada toque soma ou tira ---------- */

@@ -17,10 +17,11 @@ const QuickSwitch = {
   open(anchor, mode = 'open') {
     closePop();
     const root = $('#popRoot'), back = el('div', { class: 'pop-back' }), panel = el('div', { class: 'qs-panel' });
-    back.addEventListener('pointerdown', () => closePop()); root.append(back, panel);
+    const out = () => { if (!panel.isConnected) return; closePop(); document.body.append(panel); Motion.away(panel, 'translateX(-70px)', () => panel.remove()); }; /* v2.83.0: sai deslizando; arrastar para a esquerda também fecha */
+    back.addEventListener('pointerdown', out); root.append(back, panel); Motion.swipe(panel, { ax: 'x', to: -1, dist: 90, close: out }); if (!Motion.calm()) panel.animate([{ opacity: 0, transform: 'translateX(-60px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: Motion.EASE });
     const render = () => {
       panel.innerHTML = '';
-      const close = el('button', { class: 'cbtn qs-x', title: 'Fechar', onclick: () => closePop() }); close.innerHTML = icon('x');
+      const close = el('button', { class: 'cbtn qs-x', title: 'Fechar', onclick: out }); close.innerHTML = icon('x');
       panel.append(el('div', { class: 'qs-head' }, el('h3', {}, mode === 'split' ? 'Abrir ao lado' : 'Alternar rapidamente'), close));
       const cur = Editor.note && Editor.note.id;
       const row = (id, pinned) => {

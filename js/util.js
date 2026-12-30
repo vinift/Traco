@@ -309,6 +309,7 @@ function openModal({ title, body, buttons = [], wide = false, onClose, focus = f
     back.append(m);
     back.addEventListener('pointerdown', (e) => { if (e.target === back) close(undefined); });
     $('#modalRoot').append(back);
+    if (typeof Motion !== 'undefined') { const h = m.firstElementChild; Motion.swipe(m, { ax: 'y', to: 1, ok: (e) => h.contains(e.target) || e.target === m, close: () => { m.classList.add('swp'); close(undefined); } }); } /* v2.83.0: puxar pelo título para baixo = tocar fora */
     if (focus) { const f = m.querySelector('input,select,textarea'); if (f) setTimeout(() => f.focus(), 50); }
   });
 }
@@ -338,7 +339,7 @@ function openPop(anchor, content, { onClose } = {}) {
   openPop._close = onClose;
   return pop;
 }
-function closePop() { const root = $('#popRoot'); if (root.firstChild) { const m = root.querySelector('.pop>.menu'); if (m) bye(m.parentNode, 'pop pop-out'); root.innerHTML = ''; const c = openPop._close; openPop._close = null; c && c(); } }
+function closePop() { const root = $('#popRoot'); if (root.firstChild) { const m = root.querySelector('.pop'); if (m && !m.querySelector('canvas,input:focus')) bye(m, 'pop pop-out'); root.innerHTML = ''; const c = openPop._close; openPop._close = null; c && c(); } }
 function menu(anchor, items) {
   const m = el('div', { class: 'menu' });
   for (const it of items) {

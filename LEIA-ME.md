@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.83.0
+
+- **Arrastar para fechar em mais lugares:** Alternar rapidamente (para a esquerda), o cartão do cronômetro (para cima, volta à pílula), as janelas de pergunta (puxar o título para baixo, igual a cancelar) e os avisos (para baixo; o da revisão, para cima). Soltou antes, volta ao lugar.
+- **Busca da tela inicial:** a lupa desliza e vira o campo, e a tela já mostra suas buscas recentes e as notas abertas por último. O x limpa e depois fecha.
+- **Janelinhas:** todas saem com movimento curto, não só os menus, e o Alternar rapidamente entra e sai deslizando.
+
 ## Novidades da v2.82.0
 
 - **Pastas em setores:** em cima há Concurso, Faculdade e Outros, e aparece um de cada vez. "Abertas por último" mostra só as do setor.

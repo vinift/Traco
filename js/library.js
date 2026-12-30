@@ -35,7 +35,7 @@ const Library = {
   },
   render() {
     try { localStorage.setItem('traco-lib-place', JSON.stringify({ folder: this.folder, view: this.view, today: this.today, t: Date.now() })); } catch (_) {} /* v0.29: lembra a pasta/visão sempre (o app volta para ela ao reabrir) */
-    const q = this.query.trim(), on = this.today && this.view === 'home' && !this.folder && !q;
+    const q = this.query.trim() || (Seek.on() ? Seek.ALL : ''), on = this.today && this.view === 'home' && !this.folder && !q;
     const uv = $('#updVer'); if (uv && !$('#btnUpdate.has-upd')) uv.textContent = 'v' + App.version; ApkPill.paint(); App.peekUpdate(); /* v1.89 */
     const rel = this.view === 'rel' && !q, ia = this.view === 'ia' && !q; if (on || rel || ia) Shelf.leave(); Today.render(on, rel, ia); if (rel) Report.render(); else if (ia) AIHub.render(); else if (!on) Shelf.render(q); /* v2.31: aba Relatório (js/report.js) */ /* v2.29: aba Hoje (js/today.js); v2.30: aba Pastas (js/shelf.js) */
   },

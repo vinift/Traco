@@ -145,7 +145,7 @@ const Nav = {
     }
     const L = Library;
     if (L.selecting) { Shelf.done(); return true; }
-    if (L.query || $('.lib-top .search.open')) { L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); $('#libSearch').blur(); L.render(); return true; }
+    if (Seek.on()) { Seek.close(); return true; } if (L.query) { L.query = ''; $('#libSearch').value = ''; $('.lib-top .search').classList.remove('open'); $('#libSearch').blur(); L.render(); return true; }
     if (L.view === 'rel' || L.view === 'ia') { if ((L.view === 'ia' ? AIHub : Report).back()) return true; L.view = 'home'; L.folder = null; L.today = true; L.render(); return true; } /* v2.31: Relatório → fecha o que está escolhido, depois Hoje */
     if (L.view !== 'home') { L.view = 'home'; L.render(); return true; }
     if (!L.today && !(L.folder && L.folder === L._ft) && Shelf.up()) return true; /* v2.38: pasta → a de cima → a mesa; aberta pelo Hoje → Hoje */
