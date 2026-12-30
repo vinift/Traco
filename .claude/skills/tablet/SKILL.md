@@ -5,7 +5,7 @@ description: Flashcards, orientação de revisão e ferramentas de IA do Traço 
 
 # IA pelo tablet (sessão do notebook)
 
-Esta skill só funciona numa sessão que roda NO notebook do usuário (Remote Control, pasta `~/traco-ponte/Traco`), porque precisa do `adb`. Numa sessão da nuvem, diga isso ao usuário e use os jeitos antigos (`/flashcards`, `/ia`, `/revisao`).
+Precisa do `adb`, que está no notebook do usuário. Dois jeitos: sessão que roda NO notebook (pasta `~/traco-ponte/Traco`) ou, da nuvem, ligar o notebook com `list_computer_folders` + `request_computer_folder` e rodar tudo lá com `_host` (usado em 30/12/2026). Lista vazia = o app do Claude no notebook está fechado: peça para abrir e liste de novo. `adb` "unauthorized" = falta tocar em Permitir na tela do tablet. Sem notebook, use os jeitos antigos (`/flashcards`, `/ia`, `/revisao`).
 
 O que muda em relação aos jeitos antigos: o material sai do app pelo depurador (não do Drive), você gera o JSON, grava pelo próprio app (`AITools.route`, o mesmo do "Colar") e confere no tablet. Gasta o plano do Claude, não crédito da API.
 
@@ -37,7 +37,9 @@ return Cards.chatParts(reqs);                                                   
    - O filtro `RevPlan.real(subjectOfNote(id))` = só notas dentro de pastas-matéria (o mesmo do painel "Gerar cartões" do app). Sem ele entram as notas da faculdade e cópias antigas soltas na raiz (títulos repetidos de 15/11). Para incluir outra nota, pergunte.
    - Faça o material SEM marcar como enviado primeiro (troque a linha do `D.sent` por nada e devolva também `reqs.flatMap(r => r.items.map(x => [x.key, x.nt || x.mat, x.i, x.part, x.text.length]))` para ver o que veio). Marque como enviado no MESMO script que grava os cartões (passo 3).
    - Se `reqs` vier vazio: nada novo (tudo já virou cartão) ou a escrita ainda não foi lida pelo OCR — diga isso.
-   - Nota com páginas que o usuário quer fora (ex.: "geralzão" no início): os itens `p:<nota>:<página>` dizem a página; pule as que ele excluir.
+   - Nota com páginas que o usuário quer fora (ex.: "geralzão" no início): os itens `p:<nota>:<página>` dizem a página; pule as que ele excluir. **Português:** sempre fora as páginas até a marca "Fim da aula 00 - Nivelamento" (regra na skill `flashcards`).
+   - Leitura falhada (OCR): olhe o desenho da página antes de escrever o cartão, `(await renderPageCanvas(n, n.pages[i], 1, { maxW: 1700 })).toDataURL('image/jpeg', 0.8)`; tabelas e recortes de imagem não saem no texto.
+   - Compare com TODOS os cartões da matéria (`Cards.D.list`), não só os `<ja_existem>` da página: o mesmo ponto pode ter vindo de uma questão.
    - **Questões do Estratégia** (`q:e:…`): o recorte do PDF pode trazer pedaços de outras questões. Use a questão do cabeçalho (banca/ano logo abaixo do número da aula); na dúvida sobre qual é o item, pule. Até a v2.25.0 o gabarito de múltipla escolha "C"/"E" aparecia como CERTO/ERRADO (corrigido na v2.25.1: "letra C").
    - **Texto cortado:** até a v2.25.0 o enunciado ia só com o começo (3.500 letras) e as questões de texto longo perdiam o item. Para ver o fim: `const qi = RevPlan.qi(id); const L = await PdfFind.readPage(qi.ref); return L.filter((l) => l[1] + l[2] / 2 >= qi.r[0] && l[1] + l[2] / 2 <= qi.r[1]).map((l) => l[0]).join('\n').slice(-1500);`
    - Itens SEM cartão não ficam marcados: voltam no próximo material. Avise isso ao relatar os ignorados.
