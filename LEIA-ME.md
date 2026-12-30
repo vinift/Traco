@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.73.1
+
+- **Sugestão do tamanho certo depois de maiúscula:** em palavras como "Spy…", a continuação sugerida saía da altura do S. Agora sai do tamanho das letras minúsculas.
+
 ## Novidades da v2.73.0
 
 - **Alinhar à esquerda, no centro ou à direita nas tabelas:** um toque em **Alinhar** usa o último lado escolhido, e o ícone mostra qual é. Para trocar, segure o botão, arraste até o lado e solte.

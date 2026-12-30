@@ -468,7 +468,7 @@ const Spell = {
      letra mais alta saía da conta (em "Prgra" o "P" ficava acima do "g" e passava por acento: sobrava só o "g", e a linha descia meia letra). Aqui cada traço é
      encaixado na letra a que pertence, da esquerda para a direita (um traço pode ser várias letras, uma letra pode ter vários traços, e um dos dois pode sobrar);
      ganha a linha e o tamanho em que tudo fica mais perto da proporção de cada letra (prof). P = proporções das letras lidas; ref = corpo das vizinhas */
-  fitL(w, P, ref) {
+  fitL(w, P, ref, at) { /* at = {xh, base} já medidos: só diz o custo deles */
     const mx = Math.max(...w.items.map((o) => o.b.h)), O = w.items.filter((o) => o.b.h >= 0.25 * mx).map((o) => ({ x1: o.b.x, x2: o.b.x + o.b.w, y1: o.b.y, y2: o.b.y + o.b.h, c: o.b.x + o.b.w / 2 })).sort((p, q) => p.c - q.c), n = O.length, m = P.length; if (!n || n > 40 || m > 24) return null;
     const md = (L) => L.sort((a, b) => a - b)[(L.length - 1) >> 1], u = ref || md(O.map((o) => o.y2 - o.y1)), G = [], Q = []; /* u = unidade das multas */
     for (let i = 0; i < n; i++) { G[i] = []; let g = null; for (let k = 1; k <= 4 && i + k <= n; k++) { const o = O[i + k - 1]; const sep = g ? Math.max(0, o.x1 - g.x2) : 0; g = g ? { x1: Math.min(g.x1, o.x1), x2: Math.max(g.x2, o.x2), y1: Math.min(g.y1, o.y1), y2: Math.max(g.y2, o.y2), f: g.f + 0.1 * u + 2 * sep } : { ...o, f: 0 }; G[i][k] = g; } }
@@ -478,6 +478,7 @@ const Spell = {
       for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const c = C[i][j]; if (c === Infinity) continue; if (i < n) put(i + 1, j, c + 0.9 * u, [i, j]); if (j < m) put(i, j + 1, c + 0.7 * u, [i, j]);
         if (i < n && j < m) { for (let k = 1; k <= 4 && i + k <= n; k++) put(i + k, j + 1, c + dif(G[i][k], Q[j][1]), [i, j, G[i][k], Q[j][1]]); for (let k = 2; j + k <= m; k++) put(i + 1, j + k, c + dif(G[i][1], Q[j][k]), [i, j, G[i][1], Q[j][k]]); } }
       const S = []; let i = n, j = m; while (i || j) { const b = B[i][j]; if (b[2]) S.push([b[2], b[3]]); i = b[0]; j = b[1]; } return { c: C[n][m], S }; };
+    if (at) return { ...at, c: go(at.xh, at.base).c / u / m };
     const y1 = Math.min(...O.map((o) => o.y1)), y2 = Math.max(...O.map((o) => o.y2)), a = Math.max(...P.map((p) => p.a)), d = Math.max(...P.map((p) => p.d)), h0 = (y2 - y1) / (a + d), T = [[h0, y2 - d * h0], [u, md(O.map((o) => o.y2))], [md(O.map((o) => o.y2 - o.y1)), md(O.map((o) => o.y2))]]; let best = null;
     for (let [xh, base] of T) for (let r = 0; r < 4; r++) { if (!(xh > 0)) break; const s = go(xh, base); if (!best || s.c < best.c) best = { c: s.c, xh, base }; if (!s.S.length) break; xh = md(s.S.map(([g, q]) => (g.y2 - g.y1) / (q.a + q.d))); base = md(s.S.map(([g, q]) => g.y2 - q.d * xh)); }
     return best && { xh: Math.max(2, best.xh), base: best.base, c: best.c / u / m };
@@ -487,11 +488,11 @@ const Spell = {
      chega mais perto do corpo das palavras vizinhas (ref) */
   est(w, t, ref) {
     const A = this.est1(w, t, ref), lo = String(t || '').normalize('NFC').replace(/./gu, (c) => (/^[OCSUVWXZ]/.test(c.normalize('NFD')) ? c.toLowerCase() : c)); if (lo === t || [...lo].length < 2) return A;
-    const B = this.est1(w, lo, ref), k = (e) => (e.c || 0) + (ref ? 0.25 * Math.abs(Math.log2(e.xh / ref)) : 0); return k(B) < k(A) ? B : A;
+    const B = this.est1(w, lo, ref), cc = A.c != null && B.c != null, k = (e) => (cc ? e.c : 0) + (ref ? 0.25 * Math.abs(Math.log2(e.xh / ref)) : 0); return k(B) < k(A) ? B : A;
   },
   est1(w, t, ref) {
     if (this.allCap(t)) { const mx = Math.max(...w.items.map((o) => o.b.h)), A = w.items.filter((o) => o.b.h >= 0.6 * mx), md = (L) => L.sort((a, b) => a - b)[L.length >> 1], rad = penRadius((w.items[0].e && w.items[0].e.width) || 1, 1), cap = Math.max(2, md(A.map((o) => o.b.h)) - 2 * rad); return { xh: cap / this.CAP, base: md(A.map((o) => o.b.y + o.b.h)) - rad, cap }; }
-    const s = t && this.seg(w, t); if (s) return { xh: s.xh, base: s.base };
+    const s = t && this.seg(w, t); if (s) return this.fitL(w, s.ch.map((c) => this.prof(c)), ref, { xh: s.xh, base: s.base }) || { xh: s.xh, base: s.base }; /* v2.73.1: com o custo. Sem ele, "spy" (o S medido como s) ganhava sempre de "Spy" no est */
     let ch = [...String(t || '')].filter((c) => /[\p{L}\d]/u.test(c)); const md = (L) => L.sort((a, b) => a - b)[(L.length - 1) >> 1], raw = this.xhOf({ items: this.markless(w) }), big = this.markless(w).filter((o) => o.b.h >= raw * 0.5);
     if (ch.length === 1 && ref && /^[ocsuvwxz]$/i.test(ch[0].normalize('NFD')[0])) ch = [Math.max(...big.map((o) => o.b.h)) > ref * Math.sqrt(this.CAP) ? ch[0].toUpperCase() : ch[0].toLowerCase()]; /* o ou O? a forma é a mesma: quem diz é o tamanho das vizinhas */
     const P = ch.map((c) => this.prof(c));
