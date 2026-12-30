@@ -58,4 +58,13 @@ A ponte (2c) foi montada numa conta; outra conta precisa da própria ligação. 
    - Para criar um script novo: escrever aqui no scratchpad, testar contra o app local (Chromium com `--remote-debugging-port`, opção `--noadb --port`), e mandar à auxiliar como TEXTO PURO ou diff com conferência por `sha256sum` (base64 longo corrompe ao copiar — aconteceu).
 6. Os números de referência das últimas medições estão no `HISTORICO.md` (v1.46.2 a v1.46.5).
 
+**Mexer no tablet pela ponte: o que deu certo em 30/12/2026** (v2.76.0 a v2.76.2)
+- Com a pasta do notebook anexada à sessão da nuvem, os comandos rodam direto nela (sem sessão auxiliar): criar uma pasta temporária em `~/traco-ponte`, escrever o `.js` lá e rodar com o `cdp.py` da skill `tablet`. No fim: apagar a pasta e `adb forward --remove tcp:9222`.
+- Antes de qualquer mudança, só leitura: `Editor.note`, `StudyTimer.st.running`, `Tec._bg`/`_mounting`, `Palm.ct`; se ele estiver usando, parar.
+- Atualizar o app: esperar o Pages terminar, `App.checkUpdate(null)`, uns 15 s, conferir `App.version`.
+- Tarefa longa (montar caderno): começar sem esperar, guardar o resultado em `window.__x` e consultar de tempos em tempos.
+- O `cdp.py` corta o que imprime em 20 mil letras: cópia de segurança grande vai inteira para arquivo com o 2º argumento (`cdp.py x.js saida.json`), não com `>`; confira se o fim chegou antes de mexer.
+- Ler notas com `Store.getNote` (em `DB.get('notes')` as páginas podem vir sem `elements`). Depois de abrir notas por código, devolver `S.recent` e a meta `views`; `HomeTop.openFor` abre sem ligar o cronômetro (`HomeTop.go` liga).
+- Caneta e voltar de verdade: `adb shell input stylus swipe x1 y1 x2 y2 ms` e `input keyevent 4`, só numa nota da pasta de testes.
+
 **Estudar uma aula pelas questões** (v2.76.2): `.claude/skills/tablet/separar-aula.js` tira do caderno da matéria as questões que faltam de uma aula, põe num caderno só delas e grava `S.estNote`; o Estudar da matéria abre nele até acabar e depois o esconde. Para trazer de volta à vista: `n.folderId` = pasta da matéria + `Store.putNote(n)`.
