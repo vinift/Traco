@@ -64,6 +64,7 @@
 
 ### Cadernos de questões e de erros (`js/tec.js` + `js/tecui.js`, v2.35)
 - Folha contínua sem caixas: assunto e prova no alto, Certo/Errado (ou A–E), à direita Termos (só ícone), Dúvida e Rascunho. Depois de responder, embaixo: resultado, Comentário, "Como fiz antes" (caderno de erros; antes de responder, ícone ao lado das estrelas e ⋮) e Refazer (só ícone, pedido dele).
+- Grupo (mesmo enunciado): itens num trilho com "Faltam 2 de 3 itens" ao lado; depois de responder, "Próximo item" à direita do resultado (`TecUI.goItem`).
 - Botão já respondido não troca a resposta: é pelo Refazer (com "Desfazer"). Segurar 0,75 s = responder com dúvida (`TecUI.HOLD`); o amarelo só começa em 0,32 s (`HOLD0`) e soltar antes do fim responde normal, sem dúvida.
 - Rascunho abre com 320 un. e cresce 260 quando a escrita chega a 90 do fim. No grupo, "Dividir" põe a linha; a alça arrasta.
 - Enunciado preso: só com rascunho aberto e enunciado fora da tela. Caneta em botão do caderno não entra em tela cheia (`TecUI.onUi`, `Focus.writing`).

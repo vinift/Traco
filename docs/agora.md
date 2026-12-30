@@ -3,6 +3,7 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **Comentário no TEC** (v2.77.2, 30/12): pronta no branch, falta ele autorizar a publicação. Se relatar algo: `TecUI.card` (peça `tec`), `openTec` no Android.
+- **Itens do mesmo enunciado à vista** (v2.80.0, 30/12): no branch com as de baixo (v2.77.2 a v2.79.1), falta ele autorizar. Se relatar algo: `TecUI.gNext`, `goItem`, peça `nxi`.
 - **Segurar para responder com dúvida** (v2.79.1, 30/12): no branch com as de baixo, falta ele autorizar. Tempos em `TecUI.HOLD0`/`HOLD`.
 - **Como fiz antes sem responder; desfazer com o comentário aberto** (v2.79.0, 30/12): no branch com a v2.77.2 e a v2.78.0, falta ele autorizar. Se relatar algo: `TecUI.hasOld`, `Tec.histShift`.
 - **Cor da matéria no caderno de erros** (v2.78.0, 30/12): pronta no branch junto com a v2.77.2, falta ele autorizar. Se relatar algo: `TecUI.mats`, peça `mb` no `card`.

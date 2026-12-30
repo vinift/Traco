@@ -14,7 +14,7 @@ const TecUI = {
   I: {
     check: 'M20 6 9 17l-5-5', x: 'M18 6 6 18M6 6l12 12', ask: 'M7 8a5 4.700 0 1 1 7.700 4c-1.800 1.100-2.700 1.900-2.700 3.700M12 20.300h.01', word: 'M3.5 17 8 6l4.500 11M5 13.500h6M20 10v7M20 13.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM3.500 21h17',
     draft: 'M5 4h14v16H5zM8 10c1.300-2 2.600-2 3.300 0s2 2 3.300 0M8 15h7', talk: 'M4 5h16v11H11l-5 4v-4H4z', loop: 'M5 8a8 8 0 1 1-1 6M4.500 3.500V8H9', hist: 'M10.500 20H6V4h8l4 4v3.500M14 4v4h4M20.500 17H13M16 14l-3 3 3 3',
-    split: 'M4 12h2.500M10.800 12h2.500M17.500 12H20M12 8V3M9.500 5.500 12 3l2.500 2.500M12 16v5M9.500 18.500 12 21l2.500-2.500', pin: 'M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8', books: 'M5 4v16M9.500 4v16M14 5l5 14.500', ext: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
+    split: 'M4 12h2.500M10.800 12h2.500M17.500 12H20M12 8V3M9.500 5.500 12 3l2.500 2.500M12 16v5M9.500 18.500 12 21l2.500-2.500', pin: 'M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8', books: 'M5 4v16M9.500 4v16M14 5l5 14.500', next: 'M9 6l6 6-6 6', ext: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
   },
   _p: new Map(), path(k) { let p = this._p.get(k); if (!p) this._p.set(k, (p = new Path2D(this.I[k]))); return p; },
   _w: new Map(), mw(t, s, b = 600) { const k = b + '|' + s + '|' + t; let v = this._w.get(k); if (v == null) { const c = this._cx || (this._cx = document.createElement('canvas').getContext('2d')); c.font = `${b} ${s}px ${this.F}`; v = c.measureText(t).width; if (this._w.size > 900) this._w.clear(); this._w.set(k, v); } return v; },
@@ -99,7 +99,11 @@ const TecUI = {
     /* v2.79.0: como fiz antes, à mão antes de responder (depois, fica na linha do resultado). Assunto comprido demais: só no ⋮ */
     if (!A && this.hasOld(note, q)) { const x = Math.min(...P.filter((o) => o.a === 'pf' || o.a === 'more').map((o) => o.x)) - 36, tx = q.nr ? q.nr[1] + q.nr[3] + 13.3 : X.l; if (tx + this.mw(q.ass || q.mat || '', 12.7, 700) + 8 < x) add({ a: 'old', i: 'hist', x, y: hy - H / 2, w: 34, h: H, c: 'teal' }); }
     /* abas dos itens (enunciado igual) */
-    if (g) { const per = g.per || 12, M = Tec.seen(), y0 = g.ty != null ? g.ty : g.box[2] + 2; g.items.forEach((n, i) => { const a = T.ans[n], me = n === num, sn = !a && M.get(T.q[n].id), was = sn && sn.n !== note.id, ic = a ? (a.ok === false ? 'x' : a.ok ? (a.d ? 'ask' : 'check') : null) : T.d[n] ? 'ask' : was ? 'hist' : null, col = a ? (a.ok === false ? 'no' : a.ok ? (a.d ? 'warn' : 'ok') : 'sub') : T.d[n] ? 'warn' : me ? 'teal' : 'sub'; add({ a: 'tab', v: n, x: X.l + (i % per) * 47, y: y0 + Math.floor(i / per) * 48 + 3, w: 43, h: H, in: 5.5, r: 12, t: n, z: 11.5, wt: me ? 700 : 500, c: col, b: me ? 'pale' : null, i: ic, ir: 1, iz: 9.5, lw: 2.6 }); /* v2.40.4: item menor e mais leve que o número da questão (o grupo manda) */ }); }
+    if (g) { const per = g.per || 12, M = Tec.seen(), y0 = g.ty != null ? g.ty : g.box[2] + 2, N = g.items.length, left = g.items.filter((n) => !T.ans[n]).length;
+      /* v2.80.0: os itens ficam num trilho só (parecem abas, não números soltos) e o texto ao lado diz quantos são e quantos faltam */
+      for (let k = 0; k * per < N; k++) add({ x: X.l, y: y0 + k * 48 + 5, w: Math.min(per, N - k * per) * 47 + 2, h: 31, r: 15.5, b: 'btn' });
+      { const x = X.l + Math.min(per, N) * 47 + 14, t = (!left ? [`${N} itens feitos`] : left === N ? [`${N} itens neste enunciado`, `${N} itens`] : [`${left === 1 ? 'Falta' : 'Faltam'} ${left} de ${N} itens`, `${left === 1 ? 'Falta' : 'Faltam'} ${left}`]).find((v) => x + this.mw(v, 11.5, 600) < X.r); if (t) add({ s: 't', l: 1, t, z: 11.5, wt: 600, c: left ? 'teal' : 'ok', x, y: y0 + 3, w: 10, h: H }); }
+      g.items.forEach((n, i) => { const a = T.ans[n], me = n === num, sn = !a && M.get(T.q[n].id), was = sn && sn.n !== note.id, ic = a ? (a.ok === false ? 'x' : a.ok ? (a.d ? 'ask' : 'check') : null) : T.d[n] ? 'ask' : was ? 'hist' : null, col = a ? (a.ok === false ? 'no' : a.ok ? (a.d ? 'warn' : 'ok') : 'sub') : T.d[n] ? 'warn' : me ? 'teal' : 'sub'; add({ a: 'tab', v: n, x: X.l + 3 + (i % per) * 47, y: y0 + Math.floor(i / per) * 48 + 3, w: 43, h: H, in: 5, r: 12.5, t: n, z: 11.5, wt: me ? 700 : 600, c: col, b: me ? '#ffffff' : null, i: ic, ir: 1, iz: 9.5, lw: 2.6 }); /* v2.40.4: item menor e mais leve que o número da questão (o grupo manda) */ }); }
     /* linha dos botões */
     const by = q.rw != null ? q.rw + this.BH / 2 : B.length ? (Math.min(...B.map((b) => b[1][2])) + Math.max(...B.map((b) => b[1][2] + b[1][4]))) / 2 : page.pdfH - 22, inked = !page.xs && Tec.rollInk(page).length > 0; let xr = X.r;
     const btn = (a, i, t, on, col = 'teal', bg = 'pale') => { const w = t ? 20 + 15 + 6 + this.mw(t, 11.5, 600) : H; xr -= w; add({ a, i, t, x: xr, y: by - H / 2, w, h: H, c: on ? col : 'sub', b: on ? bg : null }); xr -= 4; };
@@ -112,11 +116,20 @@ const TecUI = {
     let y = page.pdfH - 8;
     if (A) { const [t, col, sub] = this.volta(note, q, { ...A, n: num }); let x = X.l; add({ s: 't', l: 1, t, z: 12, wt: 700, c: col, x, y, w: 10, h: H }); x += this.mw(t, 12, 700) + 10; if (sub) { add({ s: 't', l: 1, t: sub, z: 11.5, wt: 500, x, y, w: 10, h: H }); x += this.mw(sub, 11.5, 500) + 10; }
       const lk = (a, i, t2, on) => { const w = t2 ? 20 + 15 + 6 + this.mw(t2, 11.5, 600) : H; add({ a, i, t: t2, x, y, w, h: H, c: a === 'redo' ? 'sub' : 'teal', b: on ? 'pale' : null }); x += w + 2; };
-      if (q.cm) lk('cm', 'talk', 'Comentário', page.elements.some((e) => String(e.tqk) === String(num))); else if (!q.est && /^\d+$/.test(q.id)) { /* v2.77.2: o PDF do TEC não traz comentário; o botão abre a questão lá */ lk('tec', 'ext', 'Comentário no TEC'); } if (this.hasOld(note, q)) lk('old', 'hist', 'Como fiz antes'); lk('redo', 'loop', ''); y += 38; }
+      if (q.cm) lk('cm', 'talk', 'Comentário', page.elements.some((e) => String(e.tqk) === String(num))); else if (!q.est && /^\d+$/.test(q.id)) { /* v2.77.2: o PDF do TEC não traz comentário; o botão abre a questão lá */ lk('tec', 'ext', 'Comentário no TEC'); } if (this.hasOld(note, q)) lk('old', 'hist', 'Como fiz antes'); lk('redo', 'loop', '');
+      if (g) { const v = this.gNext(T, g, num), left = g.items.filter((n) => !T.ans[n]).length; if (v) { const t = ['Próximo item' + (left > 1 ? `, faltam ${left}` : ', falta 1'), 'Próximo item', v].find((q2) => X.r - this.mw(q2, 11.5, 600) - 45 > x + 6) || v, w = this.mw(t, 11.5, 600) + 45; add({ a: 'nxi', v, i: 'next', ir: 1, iz: 13, lw: 2.4, t, x: X.r - w, y, w, h: H, r: H / 2, c: '#ffffff', b: 'teal' }); } } /* v2.80.0: não pular os outros itens do enunciado */
+      y += 38; }
     if (d) for (const p of this.chips(note, page, num).P) add({ ...p, y: p.y + y + 1 });
     /* rascunho do grupo: dividir */
     if (g && page.xs) { const r0 = page.pdfH + (page.xc || 0), sh = +((T.gsh || {})[q.gid]) || 0, t = sh ? 'Tirar a divisão' : 'Dividir', w = 26 + 15 + 6 + this.mw(t, 11.5, 600); add({ a: 'div', i: 'split', t, x: X.w - w - 10, y: r0 + 8, w, h: H, r: H / 2, b: 'btn', c: 'sub' }); if (sh) { add({ s: 'dv', x: 0, y: r0 + sh - 1, w: X.w, h: 2 }); add({ a: 'divh', s: 'dh', x: X.w / 2 - 28, y: r0 + sh - 17, w: 56, h: 34 }); } }
     return this.wrap(P, page, num);
+  },
+  /* o próximo item sem resposta do mesmo enunciado (depois deste; no fim, volta ao começo) */
+  gNext(T, g, num) { const k = g.items.indexOf(num); return [...g.items.slice(k + 1), ...g.items.slice(0, Math.max(0, k))].find((n) => !T.ans[n]) || null; },
+  /* troca de item sem perder o lugar: se as abas ficaram fora da tela (comentário fechado, enunciado comprido), elas voltam para o alto */
+  async goItem(note, page, gid, v) {
+    await Tec.gSwitch(note, gid, v); if (Editor.note !== note) return; const g = note.tec.gbx[gid], o = Editor.layout[note.pages.indexOf(page)], c = Editor.cam; if (!g || !o) return;
+    const ty = o.y + (g.ty != null ? g.ty : g.box[2]), top = this.topBar() + 10, sy = (ty - c.y) * c.z; if (sy >= top - 6 && sy < Editor.H * 0.55) return; Editor.stopInertia && Editor.stopInertia(); c.y = ty - top / c.z; Editor.clampCam(); Editor.requestRender(); this.view(true); Editor.viewDebounced && Editor.viewDebounced();
   },
   wrap(tw, page, num) { for (const p of tw) for (const k of ['x', 'y', 'w', 'h']) p[k] = Math.round(p[k] * 10) / 10; return { id: uid(), type: 'text', text: '', size: 1, auto: true, w: 1, x: 0, y: 0, color: '#000', pbox: [0, 0, page.pdfW || page.w, page.h], tqs: num, act: 'card', tw }; },
   /* alto do caderno de erros */
@@ -134,7 +147,7 @@ const TecUI = {
   tap(note, page, x, y) {
     const h = this.hit(page, x, y); if (!h) return false; const { p, num } = h, T = note.tec, q = T.q[num]; if (p.a === 'mats') { this.open('m'); return true; } if (!q) return true;
     const a = p.a; try { navigator.vibrate && navigator.vibrate(6); } catch (_) {}
-    if (a === 'pf') PFoco.explain(q); else if (a === 'more') this.more(note, page, num, p); else if (a === 'tab') { if (p.v !== num) Tec.gSwitch(note, String(q.gid), p.v); }
+    if (a === 'pf') PFoco.explain(q); else if (a === 'more') this.more(note, page, num, p); else if (a === 'tab') { if (p.v !== num) Tec.gSwitch(note, String(q.gid), p.v); } else if (a === 'nxi') this.goItem(note, page, String(q.gid), p.v);
     else if (a === 'sp') Tec.spToggle(note, page); else if (a === 'dbt') Tec.doubt(note, page, num); else if (a === 'find') { if (Tec.termsOn(page)) Editor.flashRects(null); else Tec.findTerms(note, page, num); }
     else if (a === 'cm') Estr.toggleCm(note, num); else if (a === 'tec') window.open(Tec.url(q.id), '_blank'); else if (a === 'old') Tec.oldInk(note, num); else if (a === 'redo') this.redo(note, page, num);
     else if (a === 'pin') this.setPin(Store.settings.tecPin === false);

@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.80.0
+
+- **Questões com vários itens ficaram à vista:** os números dos itens agora ficam juntos numa barrinha, com o aviso ao lado ("3 itens neste enunciado", "Faltam 2 de 3 itens", "3 itens feitos").
+- **Próximo item:** depois de responder, se ainda faltar item do mesmo enunciado, aparece o botão "Próximo item, faltam 2" na linha do resultado. Ele leva direto ao item que falta.
+
 ## Novidades da v2.79.1
 
 - **Responder com um toque, sem o amarelo:** o toque comum em Certo, Errado ou na letra não mostra mais o amarelo. Ele só começa se você segurar de propósito, e responder com dúvida agora pede 0,75 s. Soltou antes de encher? Responde normal, sem dúvida. Antes, um toque de dedo um pouco mais demorado podia não responder nada.

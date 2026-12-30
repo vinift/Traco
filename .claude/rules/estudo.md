@@ -22,3 +22,4 @@ paths:
 - **Comentário** (v2.77.2, 30/12/2026): ele olha mesmo quando acerta; toda questão respondida precisa de um caminho à vista para o comentário (aula = recorte; TEC = abre no TEC).
 - **Como fiz antes** (v2.79.0, pedido de 30/12/2026): também antes de responder, pelo ícone ao lado das estrelas e pelo ⋮. A escrita antiga continua sem aparecer sozinha na questão (v1.31.2: sem spoiler); só abre quando ele toca.
 - **Segurar = com dúvida** (v2.79.1, relato de 30/12/2026): o toque comum nunca pode mostrar o amarelo nem ficar sem resposta; se ele achar demorado ou rápido, mexer só em `TecUI.HOLD0`/`HOLD`.
+- **Itens do mesmo enunciado** (v2.80.0, relato de 30/12/2026: pulava sem perceber): sempre dizer quantos são e quantos faltam, e oferecer "Próximo item" depois de responder; o botão foi ideia minha e não passa sozinho.
