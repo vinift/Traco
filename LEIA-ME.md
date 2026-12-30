@@ -158,6 +158,7 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 - **Fazer só as questões de uma aula:** abra a aula, toque em ⋮ › **Questões desta aula** › **Fazer agora**. Elas entram no caderno da matéria na frente das outras, na ordem da aula, e o caderno já abre na primeira. Pode sair e voltar: seguem na frente até acabar, e aí o app avisa. As outras questões continuam depois, sem mudar. "Só misturar" faz como antes.
 - Para tirar a aula da frente: ⋮ › Questões do caderno › Montar › desligue "Aula na frente".
+- **Trazer uma aula (ou PDF do TEC) não ressuscita mais questões antigas:** só entra o que é daquela aula. Antes voltavam também as que você tinha tirado do caderno.
 - **Questões das aulas mais completas:** tabelas, figuras e tirinhas que ficavam de fora agora aparecem; a frase a julgar não vai mais parar na questão seguinte; gabaritos e comentários que faltavam foram achados. Os cadernos que já têm questões de aula se atualizam sozinhos uma vez ao abrir, com suas respostas e escrita.
 
 ## Novidades da v2.75.0

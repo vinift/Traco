@@ -391,10 +391,10 @@ null);
      última resposta errada/com dúvida) e gera um PDF: cada questão recortada do original (embedPage, continua vetor) com uma
      faixa de cabeçalho própria (número · assunto · banca) e o número novo por cima do antigo. Devolve {bytes, tec} — tec já
      com os retângulos no PDF novo (não precisa reconhecer de novo). */
-  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, cap = null, order = 'mix', sp = 'none', notes = null, group = true, regroup = false, focus = false, bank = false, ex = null, pref = null, fresh = null, cur = null, hand = null, first = null } = {}, onStep = () => {}) {
+  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, cap = null, order = 'mix', sp = 'none', notes = null, group = true, regroup = false, focus = false, bank = false, ex = null, pref = null, fresh = null, cur = null, hand = null, first = null, hold = 0 } = {}, onStep = () => {}) {
     const lib = await PdfCache.loadLib(), PL = await loadPdfLib(), out = await PL.PDFDocument.create(), seen = this.seen();
     const font = await out.embedFont(PL.StandardFonts.Helvetica), bold = await out.embedFont(PL.StandardFonts.HelveticaBold);
-    const items = [], byId = new Set();
+    const items = [], byId = new Set(), FA = []; /* FA = ids da aula posta na frente, na ordem dela */
     for (let si = 0; si < srcs.length; si++) {
       const S0 = srcs[si], blob = await Store.getBlob(S0.blobId); if (!blob) throw new Error(`o PDF "${S0.name}" não está mais no aparelho`);
       const buf = await blob.arrayBuffer(), est = S0.kind === 'estr' && typeof Estr !== 'undefined'; let R;
@@ -403,7 +403,11 @@ null);
         for (let i = 0; i < doc.numPages; i++) { onStep(`Lendo ${S0.name}: página ${i + 1} de ${doc.numPages}`, (0.5 * (si + (i + 1) / doc.numPages)) / srcs.length); /* v2.18.2: fração da tarefa inteira (ler = 0–50%) */ pages.push({ pg: i, lines: await PdfFind.pageLines(await doc.getPage(i + 1)) }); }
         R = this.parse(pages, true); doc.destroy && doc.destroy(); if (!Object.keys(R.q).length) throw new Error(`"${S0.name}" não parece um caderno impresso do TEC (precisa do cabeçalho "Com matéria e assunto")`); }
       const pdl = await PL.PDFDocument.load(buf, { ignoreEncryption: true });
-      for (const [num, q] of Object.entries(R.q)) { if (byId.has(q.id)) continue; byId.add(q.id); items.push({ q, num, g: R.gab[num] || null, R, pdl, si, sname: S0.name }); }
+      for (const [num, q] of Object.entries(R.q)) {
+        if (first && est && S0.note === first.note) FA.push(q.id);
+        /* v2.76.0: hold = nº de PDFs que já estavam; o que é deles e não está no caderno (tirado pelo foco, pelo filtro…) não volta ao trazer outra aula ou PDF */
+        if (si < hold && cur && !cur.has(q.id) && !seen.has(q.id) && !(skip && skip.has(q.id)) && !(ex && ex.some((x) => x.q.id === q.id))) continue;
+        if (byId.has(q.id)) continue; byId.add(q.id); items.push({ q, num, g: R.gab[num] || null, R, pdl, si, sname: S0.name }); }
     }
     /* v2.40.0: a mesma questão entra uma vez só (Estr.twins; antes só com o fim do enunciado idêntico). Fora do caderno de erros: se uma
        das gêmeas já foi respondida, só ela conta; se foi tirada (skip) ou feita à mão na aula (ex), saem todas; senão fica a que já está
@@ -430,8 +434,7 @@ null);
     const twIn = [...twDrop].filter((id) => (only ? only.has(id) : keep && keep[id])); if (keep && twIn.length) keep = Object.fromEntries(list.map((it, i) => [it.q.id, i + 1])); /* saíram repetidas: números em sequência */
     if (!keep && order !== 'seq' && order !== 'prio') this.spreadHi(list); /* v1.49: PF/PRF espalhadas pelo caderno */
     /* v2.76.0: "Fazer agora" — as questões de uma aula vêm antes das outras, na ordem da aula (first = {note, name, ids}). A gêmea do TEC conta como da aula. */
-    let fst = null; if (first && !bank) { const F = new Set(first.ids || []); for (const it of items) if (it.q.est && srcs[it.si].note === first.note) { F.add(it.q.id); for (const id of TW.get(it.q.id) || []) F.add(id); }
-      const pos = new Map(); items.forEach((it, i) => { if (it.q.est && srcs[it.si].note === first.note) for (const id of [it.q.id, ...(TW.get(it.q.id) || [])]) if (!pos.has(id)) pos.set(id, i); });
+    let fst = null; if (first && !bank) { const pos = new Map(); FA.forEach((a, i) => { for (const id of [a, ...(TW.get(a) || [])]) if (!pos.has(id)) pos.set(id, i); }); const F = new Set([...(first.ids || []), ...pos.keys()]);
       const A = list.filter((it) => F.has(it.q.id)); fst = A.length ? { note: first.note, name: first.name, ids: A.map((it) => it.q.id) } : null; if (!keep && fst) list = [...A.sort((a, b) => (pos.get(a.q.id) ?? 1e9) - (pos.get(b.q.id) ?? 1e9)), ...list.filter((it) => !F.has(it.q.id))]; }
     /* v1.68: questões com o MESMO enunciado (só muda o item final) ficam em sequência; as seguintes mostram só o item */
     const SG = group ? this.stemGroups(list) : new Map(); if (SG.size && !keep) list = this.groupOrder(list, SG);
@@ -1064,7 +1067,7 @@ null);
       const done = new Set([...Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean), ...(note.tecDrop || [])]), have = new Set(Object.values(T.q || {}).map((q) => q.id)), ex = typeof Estr !== 'undefined' ? await Estr.doneAll(note, (m) => this._H.set({ phase: m, total: 0 })) : null;
       /* v2.40.0: as respondidas saem do caderno ao fechar (v2.28), então T.ans não basta — sem isto, cada PDF novo trazia de volta tudo que já tinha sido respondido (e as feitas à mão na aula) */
       for (const id of [...this.seen().keys(), ...(ex || []).map((x) => x.q.id)]) if (!have.has(id)) done.add(id);
-      const r = await this.remount(note, [...(T.srcs || [{ name: note.title, blobId: T.blob }]), ...add], { skip: done, order: this.ordOf(T), ex }, (T2, novas) => { if (topic) T2.topics = [...T2.topics, { t: at, txt: topic, n: novas }].slice(-30); });
+      const r = await this.remount(note, [...(T.srcs || [{ name: note.title, blobId: T.blob }]), ...add], { skip: done, hold: (T.srcs || [0]).length, order: this.ordOf(T), ex }, (T2, novas) => { if (topic) T2.topics = [...T2.topics, { t: at, txt: topic, n: novas }].slice(-30); });
       if (r.empty) { this._H.close(); toast('Nenhuma questão para o caderno: as dos PDFs novos já estão nele ou já foram respondidas', 4000); return; }
       this._H.ok(`${r.novas} questões novas · ${r.R.n} no caderno${this.ordOf(T) === 'seq' ? ', em ordem' : ', embaralhadas'}${r.done.size ? ` (as ${r.done.size} já respondidas saíram)` : ''}`);
     } catch (e) { logError(e, 'adicionar questões'); if (this._H) this._H.fail('Não deu para adicionar: ' + e.message); else toast('Não deu para adicionar: ' + e.message, 6000); }
