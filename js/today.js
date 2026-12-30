@@ -127,7 +127,7 @@ const Today = {
     const T = StudyTimer, run = T.st.running, LB = { e: ['book', 'Estudar'], q: ['pen', 'Questões'], v: ['hist', 'Revisar'], r: ['redo', 'Erros'] }, out = [];
     for (const o of r.its) {
       if (o.k === 'v' && !o.end && !o.def && !o.dfr && M.rec && M.rec.s[o.f || '*']) { /* v2.50: revisão = cartões + releitura, cada um com o tempo dele */
-        const f = o.f || '*', C = RevDay.part(M.rec, 'c', f), R = RevDay.part(M.rec, 'l', f), here = o.on ? (T.cardsOn() ? 'c' : 'l') : '', h1 = o === hot ? (!C.hit && C.g > 0 ? 'c' : 'l') : '';
+        const f = o.f || '*', C = RevDay.part(M.rec, 'c', f), R = RevDay.part(M.rec, 'l', f), here = o.on ? RevDay.curK(M.rec, f) : '', h1 = o === hot ? (!C.hit && C.g > 0 ? 'c' : 'l') : '';
         for (const p of [C, R]) { if (!(p.g > 30000) && !(p.d > 30000) && !(p.hit && p.n)) continue; const s1 = p.hit ? 'done' : here === p.k ? 'on' : h1 === p.k ? 'hot' : '', n = Math.max(0, p.of - p.n);
           out.push({ key: o.key + ':' + p.k, st: s1, now: run && p.hit && here === p.k, dim: run && s1 !== 'on' && s1 !== 'done', ic: s1 === 'done' ? 'check' : RevDay.IC[p.k], lb: RevDay.NAME[p.k], sub: p.k === 'c' && !p.hit && n ? String(n) : '', val: p.hit ? this.dur(p.d) : this.dur(Math.max(60000, p.g - p.d)), cool: p.k === 'c', fill: p.hit ? 0 : Math.min(1, Math.max(p.d / Math.max(1, p.g), p.of ? p.n / p.of : 0)), aria: `${RevDay.NAME[p.k]}, ${o.sb.name}, ${this.dur(p.d)} de ${this.dur(p.g)}`, run: (b) => RevDay.go(p.k, f, b) }); }
         continue; }

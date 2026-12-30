@@ -225,7 +225,7 @@ const StudyTimer = {
   /* v1.84: bateu a meta de hoje do que está sendo contado (item do plano: matéria + estudo/questões/revisão, ou caderno de erros;
      sem plano: a meta do dia) → o cronômetro fica verde. Conta refeita a cada 15 s. */
   goalHit() {
-    const s = this.st, now = Date.now(); if (this._gh && now - this._gh.t < 15000 && this._gh.k === `${s.subj}|${s.q}|${s.running}`) return this._gh.v; let v = false;
+    const s = this.st, now = Date.now(), k0 = [s.subj, s.q, s.segQ, s.running, this.cardsOn()].join('|') /* v2.74.1: abrir os cartões refaz a conta na hora (ficava 15 s com a resposta da releitura) */; if (this._gh && now - this._gh.t < 15000 && this._gh.k === k0) return this._gh.v; let v = false;
     try {
       const P = typeof StudyPlan !== 'undefined' ? StudyPlan : null, it = P && P.dayItems(now), kind = s.q === 'r' ? 'r' : s.q === 'v' ? 'v' : s.q ? 'q' : 'e';
       if (it && kind === 'v') { /* v2.3.12: revisão — meta da revisão da matéria escolhida; sem ela (ou sem matéria), a da revisão geral */
@@ -236,7 +236,7 @@ const StudyTimer = {
       else if (typeof StudyReport !== 'undefined') { const g = StudyReport.goalMs(now), d = new Date(); d.setHours(0, 0, 0, 0); const tot = [...StudyReport.within(d.getTime(), now + 1)].reduce((a, [x, ms]) => a + (StudyReport.countable(x) ? ms : 0), 0); v = g > 0 && reached(tot, g); }
     } catch (_) { v = false; }
     { const rec = (s.q === 'v' || s.q === 'r') && typeof RevDay !== 'undefined' && RevDay.today(), p = rec && RevDay.cur(rec); if (p) v = p.hit; } /* v2.50: na revisão, verde = a parte de agora (cartões, erros ou releitura) foi batida */
-    this._gh = { t: now, k: `${s.subj}|${s.q}|${s.running}`, v }; return v;
+    this._gh = { t: now, k: k0, v }; return v;
   },
   resetPhase() {
     const s = this.st, P = s.pomo; s.acc = 0;
