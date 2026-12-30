@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.84.2
+
+- **Adicionar questões ao caderno:** o aviso conta só as da aula ou do PDF que você acabou de adicionar. Antes ele somava todas as questões que você já respondeu na vida, e o número só crescia. Exemplo: "23 questões novas. 6 repetidas ficaram de fora. O caderno tem 30."
+
 ## Novidades da v2.84.1
 
 - **Mensagens de erro:** dizem o que houve e o que fazer (sem internet, tablet sem espaço, PDF com senha ou com defeito, Drive desconectado), sem texto técnico.
