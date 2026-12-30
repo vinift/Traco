@@ -799,6 +799,7 @@ null);
     const { byId: ink, loose } = this.inkPack(note), out = { ...(note.tecOut || {}) };
     for (const id of done) if (ink[id]) { out[id] = ink[id]; delete ink[id]; } /* v1.31.1: a escrita das que saem vai junto com elas */
     if (bopts.ex === undefined && !note.bank && (T.dv || 0) < this.DV && typeof Estr !== 'undefined') bopts = { ...bopts, ex: await Estr.doneAll(note, (m) => this._H && this._H.set({ phase: m, total: 0 })) };
+    if (!note.bank && bopts.ex && bopts.hand === undefined && this.lateHand(T)) bopts = { ...bopts, hand: done };
     const P = this.prog(this._H), R = await this.build(srcs, { sp: this.spOf(T), group: this.grpOf(T), bank: !!note.bank, pref: new Set(Object.keys(ink)), cur: oldIds, first: T.fst, ...bopts }, (m, f) => (this._H ? P.step(m, f) : toast(m, 60000))); /* v2.7.0: janela de quem chamou; v2.18.2: barra da tarefa inteira */
     if (!R || R.empty) return { empty: true };
     const novas = Object.values(R.tec.q).filter((q) => !oldIds.has(q.id)).length; this.twKeep(note, R, ink, out);
@@ -915,10 +916,12 @@ null);
   DV: 1, /* v2.40.0: conferência de repetidas (uma vez por caderno; ver Estr.twins) */
   /* v2.40.2: as da própria aula feitas à mão no PDF dela saem do caderno, uma vez por caderno (T.hd; trazidas de propósito com "Trazer também as que já fiz" ficam: Estr.add marca T.hd); T.bh = caderno de erros */
   handOf(T) { return !!T && !T.hd && !T.bh && Object.keys(T.q || {}).length > 1 && (T.srcs || []).some((x) => x.kind === 'estr'); },
+  /* v2.76.0: até a v2.75 a lista sem casar com a comentada escondia a escrita feita lá (4 de RL 05 dele ficaram no caderno já feitas): confere de novo, uma vez */
+  lateHand(T) { return !!T && !T.bh && (T.ev || 1) < 11 && Object.values(T.q || {}).some((q) => q.est); },
   needsRebuild(T) { return !!(T && T.built && (this.handOf(T) || ((T.dv || 0) < this.DV && Object.keys(T.q || {}).length > 1) || (T.hv || 1) < this.HV || ((T.ev || 1) < this.EV && (T.srcs || []).some((x) => x.kind === 'estr') && Object.values(T.q || {}).some((q) => (T.ev || 1) < 8 || q.est)) || (T.grp && (!T.gbx || T.gv !== 2) && Object.keys(T.q || {}).length))); },
   async rebuild(note) {
     const T = note && note.tec; if (!T || this._mounting || !this.needsRebuild(T)) return;
-    const hd = !note.bank && this.handOf(T), dv = (T.dv || 0) < this.DV; if (note.bank && !T.hd && this.handOf(T)) T.hd = 1; if (dv && note.bank) { T.dv = this.DV; Editor.markChanged(); if (!this.needsRebuild(T)) return; }
+    const hd = !note.bank && (this.handOf(T) || this.lateHand(T)), dv = (T.dv || 0) < this.DV; if (note.bank && !T.hd && this.handOf(T)) T.hd = 1; if (dv && note.bank) { T.dv = this.DV; Editor.markChanged(); if (!this.needsRebuild(T)) return; }
     if (!Object.keys(T.q).length) { T.hv = this.HV; T.sp = this.spOf(T); Editor.markChanged(); return; }
     return this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { post: (n) => this.fixCe(n), regroup: true, tw: dv && !note.bank, hd, ...((dv && !note.bank) || hd ? { msg: 'Conferindo questões repetidas…', done: (R) => (R.twIn.length ? this.twMsg(R.twIn.length) + ` · ${R.n} no caderno` : 'Nenhuma questão repetida') } : {}) });
   },
