@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.77.2
+
+- **Comentário das questões do TEC:** depois de responder, acertando ou errando, as questões que vieram do TEC mostram o botão "Comentário no TEC", que abre a questão no TEC. O PDF impresso do TEC não traz o comentário. As questões das aulas continuam com o comentário do professor embaixo da questão. Vale no caderno de erros e nos cadernos das matérias.
+
 ## Novidades da v2.77.1
 
 - **Duplicar tabela não cai mais em cima do que está escrito:** a cópia vai para um lugar livre da folha (logo abaixo, ao lado ou o primeiro espaço vazio) e a tela anda até ela, se precisar.

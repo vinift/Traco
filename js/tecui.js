@@ -14,7 +14,7 @@ const TecUI = {
   I: {
     check: 'M20 6 9 17l-5-5', x: 'M18 6 6 18M6 6l12 12', ask: 'M7 8a5 4.700 0 1 1 7.700 4c-1.800 1.100-2.700 1.900-2.700 3.700M12 20.300h.01', word: 'M3.5 17 8 6l4.500 11M5 13.500h6M20 10v7M20 13.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM3.500 21h17',
     draft: 'M5 4h14v16H5zM8 10c1.300-2 2.600-2 3.300 0s2 2 3.300 0M8 15h7', talk: 'M4 5h16v11H11l-5 4v-4H4z', loop: 'M5 8a8 8 0 1 1-1 6M4.500 3.500V8H9', hist: 'M10.500 20H6V4h8l4 4v3.500M14 4v4h4M20.500 17H13M16 14l-3 3 3 3',
-    split: 'M4 12h2.500M10.800 12h2.500M17.500 12H20M12 8V3M9.500 5.500 12 3l2.500 2.500M12 16v5M9.500 18.500 12 21l2.500-2.500', pin: 'M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8', books: 'M5 4v16M9.500 4v16M14 5l5 14.500',
+    split: 'M4 12h2.500M10.800 12h2.500M17.500 12H20M12 8V3M9.500 5.500 12 3l2.500 2.500M12 16v5M9.500 18.500 12 21l2.500-2.500', pin: 'M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8', books: 'M5 4v16M9.500 4v16M14 5l5 14.500', ext: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
   },
   _p: new Map(), path(k) { let p = this._p.get(k); if (!p) this._p.set(k, (p = new Path2D(this.I[k]))); return p; },
   _w: new Map(), mw(t, s, b = 600) { const k = b + '|' + s + '|' + t; let v = this._w.get(k); if (v == null) { const c = this._cx || (this._cx = document.createElement('canvas').getContext('2d')); c.font = `${b} ${s}px ${this.F}`; v = c.measureText(t).width; if (this._w.size > 900) this._w.clear(); this._w.set(k, v); } return v; },
@@ -97,7 +97,7 @@ const TecUI = {
     let y = page.pdfH - 8;
     if (A) { const [t, col, sub] = this.volta(note, q, { ...A, n: num }); let x = X.l; add({ s: 't', l: 1, t, z: 12, wt: 700, c: col, x, y, w: 10, h: H }); x += this.mw(t, 12, 700) + 10; if (sub) { add({ s: 't', l: 1, t: sub, z: 11.5, wt: 500, x, y, w: 10, h: H }); x += this.mw(sub, 11.5, 500) + 10; }
       const lk = (a, i, t2, on) => { const w = t2 ? 20 + 15 + 6 + this.mw(t2, 11.5, 600) : H; add({ a, i, t: t2, x, y, w, h: H, c: a === 'redo' ? 'sub' : 'teal', b: on ? 'pale' : null }); x += w + 2; };
-      if (q.cm) lk('cm', 'talk', 'Comentário', page.elements.some((e) => String(e.tqk) === String(num))); if (note.bank && Tec._oink && Tec._oink.has(q.id)) lk('old', 'hist', 'Como fiz antes'); lk('redo', 'loop', ''); y += 38; }
+      if (q.cm) lk('cm', 'talk', 'Comentário', page.elements.some((e) => String(e.tqk) === String(num))); else if (!q.est && /^\d+$/.test(q.id)) { /* v2.77.2: o PDF do TEC não traz comentário; o botão abre a questão lá */ lk('tec', 'ext', 'Comentário no TEC'); } if (note.bank && Tec._oink && Tec._oink.has(q.id)) lk('old', 'hist', 'Como fiz antes'); lk('redo', 'loop', ''); y += 38; }
     if (d) for (const p of this.chips(note, page, num).P) add({ ...p, y: p.y + y + 1 });
     /* rascunho do grupo: dividir */
     if (g && page.xs) { const r0 = page.pdfH + (page.xc || 0), sh = +((T.gsh || {})[q.gid]) || 0, t = sh ? 'Tirar a divisão' : 'Dividir', w = 26 + 15 + 6 + this.mw(t, 11.5, 600); add({ a: 'div', i: 'split', t, x: X.w - w - 10, y: r0 + 8, w, h: H, r: H / 2, b: 'btn', c: 'sub' }); if (sh) { add({ s: 'dv', x: 0, y: r0 + sh - 1, w: X.w, h: 2 }); add({ a: 'divh', s: 'dh', x: X.w / 2 - 28, y: r0 + sh - 17, w: 56, h: 34 }); } }
@@ -121,7 +121,7 @@ const TecUI = {
     const a = p.a; try { navigator.vibrate && navigator.vibrate(6); } catch (_) {}
     if (a === 'pf') PFoco.explain(q); else if (a === 'more') this.more(note, page, num, p); else if (a === 'tab') { if (p.v !== num) Tec.gSwitch(note, String(q.gid), p.v); }
     else if (a === 'sp') Tec.spToggle(note, page); else if (a === 'dbt') Tec.doubt(note, page, num); else if (a === 'find') { if (Tec.termsOn(page)) Editor.flashRects(null); else Tec.findTerms(note, page, num); }
-    else if (a === 'cm') Estr.toggleCm(note, num); else if (a === 'old') Tec.oldInk(note, num); else if (a === 'redo') this.redo(note, page, num);
+    else if (a === 'cm') Estr.toggleCm(note, num); else if (a === 'tec') window.open(Tec.url(q.id), '_blank'); else if (a === 'old') Tec.oldInk(note, num); else if (a === 'redo') this.redo(note, page, num);
     else if (a === 'pin') this.setPin(Store.settings.tecPin === false);
     else if (a === 'why') { Tec.setWhy(note, num, this.why(note, page, num) === p.v ? null : p.v); Tec.cardSync(note, page); }
     else if (a === 'whyo') askText('Por que a dúvida?', '', 'Só para esta questão').then((t) => { if (!t || Editor.note !== note) return; Tec.setWhy(note, num, t); Tec.cardSync(note, page); });

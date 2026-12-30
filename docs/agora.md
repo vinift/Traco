@@ -2,6 +2,8 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
+- **Comentário no TEC** (v2.77.2, 30/12): pronta no branch, falta ele autorizar a publicação. Se relatar algo: `TecUI.card` (peça `tec`), `openTec` no Android.
+- **Relatório de 30/12, 14h20 ("Travada do nada", v2.77.1, português, zoom 7,5):** ainda não analisado; no Drive, `traco-bug-2026-12-30-142020-thlv`.
 - **Duplicar tabela sobre o tópico** (v2.77.1, 30/12): publicada, testada só no navegador. Se relatar algo: `Editor.freeSpot`, `showSel`, `Tables.keepOut`.
 - **Linha só de um lado da tabela** (v2.77.0, 30/12): publicada, testada só no navegador. Se relatar algo: `Tables.flank`, `insertSide`, `deleteSide`.
 - **20 detalhes do reel:** feitos na v2.72.0 os que ele escolheu; o resto e o porquê em `docs/reels.md`. Do carrossel das 10 skills, faltam os prints dele.
