@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **Duplicar tabela sobre o tópico** (v2.77.1, 30/12): pronta no branch `claude/stoic-planck-hboqwu`; FALTA ele autorizar a publicação. Se relatar algo: `Editor.freeSpot`, `showSel`, `Tables.keepOut`.
+- **Duplicar tabela sobre o tópico** (v2.77.1, 30/12): publicada, testada só no navegador. Se relatar algo: `Editor.freeSpot`, `showSel`, `Tables.keepOut`.
 - **Linha só de um lado da tabela** (v2.77.0, 30/12): publicada, testada só no navegador. Se relatar algo: `Tables.flank`, `insertSide`, `deleteSide`.
 - **20 detalhes do reel:** feitos na v2.72.0 os que ele escolheu; o resto e o porquê em `docs/reels.md`. Do carrossel das 10 skills, faltam os prints dele.
 - **Ponto depois de rabiscar para apagar** (v2.76.3, 30/12): publicada. Não vista no tablet. Se voltar: `Native.inkDrop`, `InkView.clearUi` (no próximo APK, fazer o `clearUi` limpar também a camada guardada quando mata `cur`/`ending`).
@@ -17,7 +17,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
   - Tabela: cores sugeridas → `Tables.inUse`/`hints`/`ideas`; modelos → `Tables.READY`, `spec`; errada, faltando ou borrada no Android → `NatInk.table`, `Tables.drawing`; item errado some ao apagar → `NatInk._n`; barra, painel, peças → `UI.tableChips`, `buildTablePanel`, `tablePartsPop`; cresce sem querer → `Editor.cellEnd`, `_ng`.
   - Botão de avançar: toque → `advanceWrite`, `lineDown`; colchete → `bracketOf`, `bracketChain`, cor → `brSty`/`topicUp`; tópico → `topicOf` (`gap`), `nextTopic`; linha → `nextLine`; joystick na tabela → `advCell`, `cellTo`, `cellMove` (`S.advCellX`); gesto e aparência → `AdvBtn.make` (`PULL`, `DIR`, `CELL`), `dress`, `.adv-*`; não vai ao fim da palavra → `inkAt`, `lastWordLeft`.
   - Sugestão: fora da linha ou do tamanho → `Spell.fitL`, `est`/`est1`; degradê → `Fades.ofWord`/`step`/`resume`.
-- `main` = **v2.77.0** (30/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 30/12, 10h38.
+- `main` = **v2.77.1** (30/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 30/12, 10h38.
 - **Feito em 27/12, não visto no tablet daqui.** Se relatar algo, comece por:
   - Escrita piscando com zoom alto (v2.63.1, causa provável, não provada): no relatório, `memoria.paginaNativa.escrita` traz `bloco média/pior ms` e `falta N`; `InkLayer.kt` → `ovDiv`, `CAP`, `work`.
   - Travou: `long` e `tar` em `eventos`. Backup, PDF, Exportar e miniatura rodam no worker (`js/pack.js`, `js/pack-worker.js`; se `Pack.ok()` for falso, voltou ao caminho antigo); PDF ou miniatura errados → `Draw`. Dicionário → `Spell.load`/`slice`; leitura para a busca → `OCR.livePage`/`keepLite`.
