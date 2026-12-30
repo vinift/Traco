@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.76.3
+
+- **Ponto que ficava depois de rabiscar para apagar:** quando você rabiscava logo depois de escrever, o comecinho do rabisco podia continuar na tela, sem existir na nota (por isso rabiscar de novo não tirava). Não fica mais. O mesmo valia para o traço que vira forma ao segurar a caneta.
+
 ## Novidades da v2.76.2
 
 - **Aula 08 de Raciocínio Lógico pelas questões:** até acabarem, o Estudar da matéria abre um caderno só com as questões dela, contando como estudo. Questões continua abrindo o caderno normal. No fim, o caderno da 08 sai da vista sozinho e o Estudar volta para a sua nota. Não há botão nem opção: foi feito para este caso.

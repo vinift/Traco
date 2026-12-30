@@ -90,6 +90,15 @@ const Native = {
     }
     return { comparacao: cmp, pagina: this.inkLog, nativo: nat };
   },
+  /* v2.76.3 (relato "ponto ficando depois de apagar"): traço que não vai ser gravado (rabisco que apagou, toque aceito). Se o traço anterior sai da tela
+     com este já começado, o Android copia o começo deste para a camada guardada (InkView.multi), e tirar um traço ainda "terminando" só limpa a camada
+     da frente: sobrava o ponto. Dizer onde ele termina põe o traço na camada guardada, e o inkClear de sempre a refaz sem ele */
+  inkDrop(ed, a) {
+    try {
+      const P = a.pts, n = P.length, o = ed.layout[a.pi]; if (!a.nat || n < 3 || !o || !TracoNative.inkEnd) return;
+      const z = ed.cam.z, r = ed.stage.getBoundingClientRect(); TracoNative.inkEnd(a.nat, r.left + (o.x + P[n - 3] - ed.cam.x) * z, r.top + (o.y + P[n - 2] - ed.cam.y) * z);
+    } catch (e) { console.warn('tinta nativa', e); }
+  },
   inkClear(ids) { if (!this.on) return; try { TracoNative.inkClear(Array.isArray(ids) ? ids.join(',') : String(ids)); } catch (_) {} },
 
   /* ---- arquivos para fora (compartilhar / salvar em Downloads) ---- */

@@ -31,7 +31,7 @@
   - `Editor.startDraw` chama `Native.inkGo(ed, a)` só para caneta + `a.inc` (esferográfica/natural, sólida, sem alfa), sem degradê, régua ou reta. Ela manda cor, `w = a.width·z` (px CSS), pen, sens, stab, dpr e clip (página na tela) e devolve o id em `a.nat`. Com `a.nat`, o `drawLiveStroke` não desenha.
   - `endDraw` → `_natPend`. Em `draw()`, quando os blocos já mostram o traço (mesma regra do `_inkHide`), chama `Native.inkClear(ids)`.
   - `tryRecognize` (virou forma), `cancelAction`, `startGesture` e `close` ('all') limpam na hora.
-  - Do lado nativo: front buffer durante o traço; no UP vai para `commit()` (camada "multi", redesenhada a partir da lista `done`); `inkClear` tira da lista e chama `renderMultiBufferedLayer`.
+  - Do lado nativo: front buffer durante o traço; no UP vai para `commit()` (camada "multi", redesenhada a partir da lista `done`); `inkClear` tira da lista e chama `renderMultiBufferedLayer`. Traço que não vai ser gravado (rabisco que apagou): `Native.inkDrop` antes, senão o começo dele pode ficar na camada guardada (v2.76.3).
   - **`StrokeFilter` é a MESMA conta do `addDrawPoint` + `mapPressure` + `penRadius`.** Se mudar a estabilização na web, mude lá também.
   - Configuração `S.nativeInk` (padrão ligada); no app nativo o `lowLatency` (cInk) é ignorado.
 - **Drive:**

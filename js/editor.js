@@ -793,7 +793,7 @@ const Editor = {
   },
   cancelAction() {
     const a = this.action; this.action = null; if (!a) return;
-    clearTimeout(a.holdT); clearTimeout(a.holdBk); this.clearLive(); if (this.inkOn) this.inkHide(); if (a.nat) Native.inkClear(a.nat);
+    clearTimeout(a.holdT); clearTimeout(a.holdBk); this.clearLive(); if (this.inkOn) this.inkHide(); if (a.nat) Native.inkClear('all'); /* v2.76.3: 'all' limpa também a camada guardada (Native.inkDrop) */
     if (a.kind === 'tx') this.txUndo(a); if (a.rub) a.rub.remove();
     if (a.kind === 'crop' && this.crop) this.crop.c = a.fresh ? a.prev : a.c0;
     if (a.kind === 'erase' || a.kind === 'plugin') this.opCommit();
@@ -872,7 +872,7 @@ const Editor = {
     this.connectHeld();
     if (navigator.vibrate) navigator.vibrate(12);
     if (this.inkOn) this.inkHide(); // virou forma: a tinta rápida sai, a forma aparece na camada de prévia
-    if (a.nat) { Native.inkClear(a.nat); a.nat = 0; }
+    if (a.nat) { Native.inkClear('all'); a.nat = 0; } /* v2.76.3: 'all' limpa também a camada guardada (Native.inkDrop) */
     this.drawLiveStroke();
   },
   /* v0.31: conectar a forma do "segurar" às formas da página (connectShape em geom.js; desliga em S.shapeConnect) */
@@ -959,12 +959,12 @@ const Editor = {
     if (a.nat && !a.shape && typeof Native !== 'undefined' && Native.inkAdopt) Native.inkAdopt(this, a); /* v1.43.2: grava os pontos que o Android desenhou */
     if (a.raw && !a.snap) { const n = a.pts.length; if (Math.hypot(a.pts[n - 3] - a.raw.x, a.pts[n - 2] - a.raw.y) > 0.5) a.pts.push(a.raw.x, a.raw.y, a.pts[n - 1]); }
     if (!a.pts.length) return;
-    if (this.penTap(a, page)) return; // toque da caneta: caixinha ☐ ou toque duplo num texto
+    if (this.penTap(a, page)) { if (a.nat) Native.inkDrop(this, a); return; } // toque da caneta: caixinha ☐ ou toque duplo num texto
     const sp = a.rawPts && a.rawPts.length >= 24 /* 8 pontos */ ? a.rawPts : a.pts; // a estabilização arredonda o vai-e-vem rápido: o rabisco é lido nos pontos crus
     const scr = a.tool === 'pen' && !a.snap && Store.settings.scribbleErase ? isScribble(sp, this.cam.z) : 0;
     if (a.tool === 'pen' && !a.snap && Store.settings.scribbleErase) {
       const E0 = page.elements.filter((e) => !uiTag(e)), targets = [...new Set([...(scr ? scribbleTargets(E0, sp, this.cam.z, scr) : []), ...scribbleCross(E0, sp, this.cam.z)])];
-      if (targets.length) { for (const e of targets) this.recRemove(page, e); this.sel = null; this.opCommit(); return; }
+      if (targets.length) { for (const e of targets) this.recRemove(page, e); this.sel = null; this.opCommit(); if (a.nat) Native.inkDrop(this, a); return; }
     }
     if (a.tool === 'highlighter' && !a.snap && ((page.pdf && Store.settings.hlSnapPdf !== false) || Store.settings.hlSnapInk !== false)) { // marca-texto no PDF: vira faixa reta exatamente sobre as linhas do texto
       const segs = (page.pdf && Store.settings.hlSnapPdf !== false ? PdfText.snap(page, a.pts) : null) || (Store.settings.hlSnapInk !== false ? PdfText.snapInk(page, a.pts) : null);
