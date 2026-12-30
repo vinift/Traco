@@ -125,15 +125,16 @@ const StudyPlan = {
   /* v1.69: "Acabaram" pergunta o que fazer com o resto da meta de questões: refazer erros, compensar com estudo ou só considerar cumprida */
   /* v2.14: também no item adiado (D = lista de adiamentos) e com a opção "Revisão geral" (com os flashcards, pelo RevPlan.recent) */
   endPop(anchor, t, f, fin, D) {
-    const kind = D ? D[0].k : 'q', q = kind === 'q', rest = Math.round(D ? D.reduce((s, d) => s + Math.max(0, this.defRest(d) - this.dfrDone(d)), 0) : this.compRest(t, f)), pend = this.pending().length, eb = !!(typeof Tec !== 'undefined' ? Tec.errBookId() : Store.settings.tecErrNote && Store.heads[Store.settings.tecErrNote]), name = subjectOfNote('f:' + f).name, today = this.dk(t) === this.dk(Date.now());
+    const kind = D ? D[0].k : 'q', q = kind === 'q', rs = D ? D.reduce((s, d) => s + Math.max(0, this.defRest(d) - this.dfrDone(d)), 0) : this.compRest(t, f), rest = Math.round(rs), pend = this.pending().length, eb = !!(typeof Tec !== 'undefined' ? Tec.errBookId() : Store.settings.tecErrNote && Store.heads[Store.settings.tecErrNote]), name = subjectOfNote('f:' + f).name, today = this.dk(t) === this.dk(Date.now());
     const pick = (c, go) => { closePop(); if (D) this.setDfrEnd(D, true, c); else { this.setQEnd(t, f, true, 'q'); this.setComp(t, f, c); } fin(); if (go && today && typeof HomeTop !== 'undefined') HomeTop.go({ ...go, min: rest }, anchor.isConnected ? anchor : $('#today .td-list')); };
     const opt = (ic, b, s, fn, dis) => el('button', { class: 'pu-op td-p', disabled: dis ? true : null, onclick: fn }, el('span', { class: 'pu-i', html: tdSvg(ic) }), el('span', {}, el('b', {}, b), el('small', {}, s)));
     let fc = 0; try { if (typeof Cards !== 'undefined' && Cards.D) fc = Cards.dueCount(); } catch (_) {}
+    const fcs = typeof RevDay !== 'undefined' && RevDay.isQ({ k: 'v', cmp: f, min: rs });
     const what = q ? 'questões' : kind === 'v' ? 'revisão' : 'estudo';
     openPop(anchor, el('div', { class: 'pu' }, el('h3', {}, q ? `Acabaram as questões de ${name}` : `Encerrar ${kind === 'v' ? 'a revisão' : 'o estudo'} de ${name}`), el('p', { class: 'np-p' }, `Faltavam ${rest} min ${D ? 'do adiado' : 'da meta'} de ${what}. O que fazer com eles?`),
       q ? opt('redo', 'Refazer erros', pend || eb ? (pend ? `${pend} para refazer` : 'no caderno de erros') : 'nenhum erro para refazer agora', () => pick('r', { k: 'r', f: null }), !pend && !eb) : null,
       kind !== 'e' ? opt('book', `Estudar ${name}`, `os ${rest} min viram estudo`, () => pick('e', { k: 'e', f })) : null,
-      opt('hist', 'Revisão geral', fc ? `${fc} flashcards para hoje` : 'flashcards e temas para reler', () => pick('v', { k: 'v', f: null })),
+      fcs ? opt('cards', 'Só flashcards', `${rest} min de revisão geral, sem erros nem releitura`, () => { pick('v'); if (today) RevDay.go('c'); }) /* v2.74.0: sobra curta não dá para reler nem refazer erros */ : opt('hist', 'Revisão geral', fc ? `${fc} flashcards para hoje` : 'flashcards e temas para reler', () => pick('v', { k: 'v', f: null })),
       opt('check', 'Só dar por cumprida', 'a meta fica no tempo que você fez', () => pick(null))));
   },
   /* v2.37.0: a tela (Semana, Ciclo) é o PlanUI, js/planui.js */

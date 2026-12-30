@@ -3,6 +3,7 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **20 detalhes do reel:** feitos na v2.72.0 os que ele escolheu; o resto e o porquê em `docs/reels.md`. Do carrossel das 10 skills, faltam os prints dele.
+- **v2.74.0 pronta no branch `claude/nifty-fermat-ay7wbc`, NÃO publicada (30/12, só web; falta ele autorizar):** sobra curta de questões vira só flashcards (`RevDay.isQ`, `quick`, `endPop`).
 - **v2.73.1 publicada em 30/12** (só web), não vista no tablet daqui: tamanho da sugestão depois de maiúscula ("Spy" + "ware"), `Spell.est`/`est1`/`fitL`. Relatório de 29/12, 21h05 atendido.
 - **v2.73.0 publicada em 30/12** (só web), não vista no tablet daqui: Alinhar da tabela com três lados e escrita que acompanha a coluna. Se relatar algo: gesto → `UI.tableAlignCtl`, `holdBtn` (`pick`); lado → `Editor.tableAlignInk`; escrita ao mudar a largura → `Tables.follow`; coluna que "trava" → `Editor.inkStop`.
 - **v2.72.0 publicada em 29/12** (com a v2.71.1; só web), não vista no tablet daqui. Se relatar algo: folha que fecha sem querer ou não fecha → limites no `up` do `Pane.swipe` (90 px ou 0,35 px/ms); aos saltos no dedo → também `Pane.swipe` (o cartão de estudo teve de virar rolagem nativa por isso); piscada ao redimensionar a tabela e ao recortar imagem → `Editor.holdPage`, `commitTablePreview` (se for DURANTE o arrasto, `skipPages`).

@@ -13,22 +13,34 @@ const RevDay = {
   W: 0.8, LMAX: 0.35, MIN: 0.375, SHORT: 15,
   NAME: { c: 'Cartões', e: 'Erros', l: 'Reler' }, IC: { c: 'cards', e: 'redo', l: 'read' },
   recs() { const L = StudyTimer.log; return L ? L.rv || (L.rv = {}) : {}; },
+  /* v2.74.0 (pedido de 30/12/2026): sobra curta (< SHORT min) de questões ou estudo que virou revisão geral = só cartões; não entra na divisão com erros e releitura */
+  isQ(x) { return !!(x && x.k === 'v' && x.cmp && x.min > 0 && x.min < this.SHORT && !this.fix(x) && (typeof Cards === 'undefined' || !Cards.D || Cards.D.list.length)); },
   /* o que entra na divisão: revisão e erros do dia, menos o que foi adiado, encerrado ou veio de ontem */
-  pool(it) { const v = new Map(); let r = 0, t = 0; for (const x of it || []) { if (this.fix(x) || !(x.min > 0)) continue; if (x.k === 'v') v.set(x.f || '*', (v.get(x.f || '*') || 0) + x.min); else r += x.min; t += x.min; } return { v, r, t }; },
+  pool(it) { const v = new Map(); let r = 0, t = 0, q = 0; for (const x of it || []) { if (this.fix(x) || !(x.min > 0)) continue; if (this.isQ(x)) q += x.min; if (x.k === 'v') v.set(x.f || '*', (v.get(x.f || '*') || 0) + x.min); else r += x.min; t += x.min; } return { v, r, t, q }; },
   fix(x) { return !(x.k === 'v' || x.k === 'r') || !!(x.def || x.end || x.dfr); },
   /* registro do dia de t (hoje: cria ou refaz se preciso) */
   of(t, it) {
     const P = StudyPlan, k = P.dk(t), R = this.recs(), rec = R[k]; if (k !== P.dk(Date.now())) return rec || null; const p = this.pool(it === undefined ? P.dayItems0(t) : it);
     if (p.t < 1) { if (rec) delete R[k]; return null; } const ready = typeof Cards !== 'undefined' && !!Cards.D;
-    if (rec && Math.abs(rec.t - p.t) < 0.6 && !(rec.p && ready) && [...p.v.keys()].every((f) => rec.s[f])) return rec;
-    const nw = this.make(p, ready); if (rec) this.keepRead(rec, nw); R[k] = nw; this._d = null; const ks = Object.keys(R).sort(); while (ks.length > 200) delete R[ks.shift()]; this.settle(nw, true); StudyTimer.saveLog(); return nw;
+    const q0 = (rec && rec.q) || 0, bv = new Map(p.v); if (p.q > 0) { const m = (bv.get('*') || 0) - p.q; if (m > 0.05) bv.set('*', m); else bv.delete('*'); } const b = { v: bv, r: p.r, t: p.t - p.q }; /* b = o dia sem a sobra curta */
+    const same = !!rec && Math.abs(rec.t - q0 - b.t) < 0.6 && !(rec.p && ready) && [...bv.keys()].every((f) => rec.s[f]); if (same && Math.abs(q0 - p.q) < 0.3) return rec;
+    const nw = same ? rec : b.t >= 1 ? this.make(b, ready, p.q) : this.bare(q0); if (rec && !same) this.keepRead(rec, nw); if (p.q > 0 || nw.q) this.quick(nw, p.q, p.t); R[k] = nw; this._d = null; const ks = Object.keys(R).sort(); while (ks.length > 200) delete R[ks.shift()]; this.settle(nw, true); StudyTimer.saveLog(); return nw;
   },
   today() { try { return typeof StudyPlan !== 'undefined' && StudyTimer.log ? this.of(Date.now()) : null; } catch (e) { logError(e, 'divisão da revisão'); return null; } },
-  make(p, ready) {
+  /* v2.74.0: dia sem revisão no plano: só a sobra curta (o que já foi feito de cartões antes dela não conta para ela) */
+  bare(q0) { const rec = { t: 0, r: 0, e: 0, ne: 0, he: 1, s: { '*': { v: 0, c: 0, l: 0, nc: 0, hl: 1 } } }, D = this.sums(rec), s = rec.s['*']; s.c = r2(Math.max(0, (D.c['*'] || 0) / 60000 - q0)); s.nc = Math.max(0, (D.nc['*'] || 0) - Math.round((q0 * 60) / Cards.pace())); return rec; },
+  /* v2.74.0: soma (ou tira, ao desfazer) a sobra curta nos cartões da revisão geral, sem refazer o que já estava dividido ou feito */
+  quick(rec, q, t) {
+    const s = rec.s['*'] || (rec.s['*'] = { v: 0, c: 0, l: 0, nc: 0, hl: 1 }), dq = q - (rec.q || 0), k = Math.round((Math.abs(dq) * 60) / Cards.pace()); this._d = null; const D = this.sums(rec), d = (D.c['*'] || 0) / 60000, n = D.nc['*'] || 0;
+    if (dq > 0) { if (s.hc) { s.l = r2(Math.max(0, s.l - Math.max(0, d - s.c))); s.c = r2(Math.max(d, s.c) + dq); s.nc = n + k; } else { s.c = r2(s.c + dq); s.nc += k; } s.nc = Math.max(1, s.nc); }
+    else { s.c = r2(Math.max(Math.min(d, s.c), s.c + dq)); s.nc = Math.max(s.c > 0.3 ? 1 : 0, s.nc - k); }
+    delete s.hc; rec.t = t; if (q > 0) rec.q = r2(q); else delete rec.q;
+  },
+  make(p, ready, q = 0) {
     const T = p.t, L = StudyTimer.log; if (!L.rvFrom) L.rvFrom = Date.now(); /* revisão de antes disso conta como cartões */ const sc = p.v.size ? [...p.v] : [['*', 0]], V = sc.reduce((n, x) => n + x[1], 0) || 1, only = p.v.size ? 0 : 1;
-    const pc = Cards.pace() / 60, pe = Tec.errPace() / 60000, own = sc.map((x) => x[0]).filter((f) => f !== '*'), done = this.sums({ s: Object.fromEntries(sc.map(([f]) => [f, 1])) });
+    const pc = Cards.pace() / 60, pe = Tec.errPace() / 60000, own = sc.map((x) => x[0]).filter((f) => f !== '*'), done = this.sums({ s: Object.fromEntries(sc.map(([f]) => [f, 1])) }), kq = Math.round(q / pc); if (q > 0) { done.c['*'] = Math.max(0, (done.c['*'] || 0) - q * 60000); done.nc['*'] = Math.max(0, (done.nc['*'] || 0) - kq); } /* v2.74.0: a sobra curta entra por cima (quick) */
     const have = (f) => { if (!ready) return Infinity; const n = (sb) => { const o = Cards.todo(sb, true); return o.rev.length + o.nw.length; }; return (f === '*' ? n(null) - own.reduce((a, g) => a + n(g), 0) : n(f)) + (done.nc[f] || 0); };
-    const nc = sc.map(([f]) => Math.max(0, have(f))), needC = nc.reduce((a, n) => a + n, 0) * pc, ne = StudyPlan.pending().length + done.ne, needE = ne * pe;
+    const nc = sc.map(([f]) => Math.max(0, have(f) - (f === '*' ? kq : 0))), needC = nc.reduce((a, n) => a + n, 0) * pc, ne = StudyPlan.pending().length + done.ne, needE = ne * pe;
     const f = !isFinite(needC) ? 0.5 : needC + needE > 0 ? clamp(needC / (needC + needE), this.MIN, 1 - this.MIN) : 0.5, w = T < this.SHORT ? 1 : this.W;
     let c = Math.min(T * w * f, needC), e = Math.min(T * w * (1 - f), needE), left = T * w - c - e; { const a = Math.min(left, needC - c); c += a; left -= a; e += Math.min(left, needE - e); }
     c = Math.round(Math.max(c, Object.values(done.c).reduce((a, b) => a + b, 0) / 60000)); e = Math.min(T, Math.round(Math.max(e, done.e / 60000))); const sc1 = Object.values(done.c).reduce((a, b) => a + b, 0) / 60000; e = Math.max(Math.min(e, T - sc1), Math.min(T, done.e / 60000)); c = Math.min(c, T - e);
@@ -64,9 +76,9 @@ const RevDay = {
   parts(rec) { const out = []; for (const f in rec.s) out.push(this.part(rec, 'c', f)); out.push(this.part(rec, 'e')); for (const f in rec.s) out.push(this.part(rec, 'l', f)); return out.filter((p) => p.g > 0 || p.hit === true && p.d > 0); },
   /* marca o que foi batido (pela quantidade ou pelo tempo). Acabou antes do tempo: o resto vai para a releitura (até LMAX); o que não couber nela, a meta fecha no feito */
   settle(rec, quiet) {
-    const news = [], S = rec.s, near = (d, g) => reached(d, g), lo = (f) => (S[f] && !S[f].hl ? f : Object.keys(S).find((k) => !S[k].hl)), give = (f, min) => { const g = min > 0 && rec.t >= this.SHORT ? lo(f) : null; if (g) S[g].l = r2(S[g].l + Math.min(min, Math.max(0, this.LMAX * rec.t - Object.values(S).reduce((n, s) => n + s.l, 0)))); }; /* releitura cresce até 35% do total; o que sobra fecha a meta mais cedo */
+    const news = [], S = rec.s, T0 = rec.t - (rec.q || 0), near = (d, g) => reached(d, g), lo = (f) => (S[f] && !S[f].hl ? f : Object.keys(S).find((k) => !S[k].hl)), give = (f, min) => { const g = min > 0 && T0 >= this.SHORT ? lo(f) : null; if (g) S[g].l = r2(S[g].l + Math.min(min, Math.max(0, this.LMAX * T0 - Object.values(S).reduce((n, s) => n + s.l, 0)))); }; /* releitura cresce até 35% do total; o que sobra fecha a meta mais cedo */
     this._d = null; let pend = -1; const D = this.done(rec);
-    for (const f in S) { const s = S[f], d = (D.c[f] || 0) / 60000, n = D.nc[f] || 0; if (s.hc || (rec.p && !quiet)) continue; if (!(s.c > 0.3)) { s.hc = 1; continue; } if ((s.nc && n >= s.nc) || near(d * 60000, s.c * 60000)) { s.hc = Date.now(); news.push(['c', f, n, d]); if (d < s.c) { const x = s.c - d; s.c = r2(d); give(f, x); } } }
+    for (const f in S) { const s = S[f], d = (D.c[f] || 0) / 60000, n = D.nc[f] || 0; if (s.hc || (rec.p && !quiet)) continue; if (!(s.c > 0.3)) { s.hc = 1; continue; } if ((s.nc && n >= s.nc) || near(d * 60000, s.c * 60000)) { s.hc = Date.now(); news.push(['c', f, n, d]); if (d < s.c) { const x = s.c - d; s.c = r2(d); give(f, x - (f === '*' ? rec.q || 0 : 0)); } } }
     if (!rec.he) { const d = D.e / 60000; if (!(rec.e > 0.3)) rec.he = 1; else { pend = StudyPlan.pending().length; if (D.ne >= rec.ne || !pend || near(D.e, rec.e * 60000)) { rec.he = Date.now(); news.push(['e', '*', D.ne, d]); if (d < rec.e) { const x = rec.e - d; rec.e = r2(d); give('*', x); } } } }
     this._d = null; for (const f in S) { const s = S[f]; if (s.hl) continue; const p = this.part(rec, 'l', f); if (p.g < 30000) { if (s.hc) s.hl = 1; } else if (near(p.d, p.g)) { s.hl = Date.now(); news.push(['l', f, 0, p.d / 60000]); } }
     return news;

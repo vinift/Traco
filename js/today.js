@@ -111,16 +111,17 @@ const Today = {
      Vira um bloco com seta ao lado do botão de origem (acts) e, na linha Revisar, a marca "+22 min" na cor da matéria (rowUpd). O que veio de fora é a ÚLTIMA parte do destino: falta dela = o que falta lá, até o tamanho dela */
   convs(M, L) {
     const cv = ((M.its && StudyPlan.dayItems0(Date.now())) || []).filter((x) => x.cmp && x.min >= 0.5), left = new Map(), sum = (A) => A.reduce((n, o) => n + (o.hit || o.end || o.def ? 0 : Math.max(0, o.goal - o.done)), 0);
-    const rest = (x) => (x.k === 'e' ? sum(L.filter((o) => o.k === 'e' && o.f === x.f && !o.dfr)) : M.rec ? RevDay.parts(M.rec).reduce((n, p) => n + (p.f === '*' && !p.hit ? Math.max(0, p.g - p.d) : 0), 0) : sum(L.filter((o) => o.gv || o.k === 'r')));
-    for (const x of [...cv].reverse()) { const k = x.k === 'e' ? x.f : '*', T = left.has(k) ? left.get(k) : rest(x); x.rest = Math.min(x.min * 60000, T); left.set(k, T - x.rest); } /* duas matérias no mesmo destino: cada uma com a sua parte do que falta */
+    let qk = 0; if (M.rec) { const p = RevDay.part(M.rec, 'c', '*'); let T = p.hit ? 0 : Math.max(0, p.g - p.d); for (const x of [...cv].reverse()) if (RevDay.isQ(x)) { x.q = 1; x.rest = Math.min(x.min * 60000, T); T -= x.rest; qk += x.rest; } } /* v2.74.0: sobra curta = só cartões */
+    const rest = (x) => (x.k === 'e' ? sum(L.filter((o) => o.k === 'e' && o.f === x.f && !o.dfr)) : M.rec ? RevDay.parts(M.rec).reduce((n, p) => n + (p.f === '*' && !p.hit ? Math.max(0, p.g - p.d) : 0), 0) - qk : sum(L.filter((o) => o.gv || o.k === 'r')));
+    for (const x of [...cv].reverse()) { if (x.q) continue; const k = x.k === 'e' ? x.f : '*', T = left.has(k) ? left.get(k) : rest(x); x.rest = Math.min(x.min * 60000, T); left.set(k, T - x.rest); } /* duas matérias no mesmo destino: cada uma com a sua parte do que falta */
     return cv;
   },
   /* o bloco "→ revisão, 22 min ✓": tocar leva ao destino; concluído, abre as opções da linha (desfazer) */
   convAct(r, x, M) {
-    const ok = x.rest < 30000, to = { e: 'estudo', v: 'revisão geral', r: 'revisão e erros' }[x.k], run = StudyTimer.st.running;
-    return { key: 'cv:' + x.id, cv: ok ? 'check' : '', st: ok ? 'done' : '', dim: run && !ok && !(x.k === 'e' ? !StudyTimer.st.q && StudyTimer.st.subj === r.f : StudyTimer.st.q === 'v' || StudyTimer.st.q === 'r'), ic: { e: 'book', v: 'hist', r: 'redo' }[x.k], color: x.k === 'e' ? r.color : x.k === 'r' ? RV_SUBJ.color : RW_SUBJ.color, lb: '', val: this.dur(ok ? x.min * 60000 : x.rest), fill: ok ? 0 : 1 - x.rest / (x.min * 60000),
+    const ok = x.rest < 30000, to = x.q ? 'flashcards' : { e: 'estudo', v: 'revisão geral', r: 'revisão e erros' }[x.k], run = StudyTimer.st.running;
+    return { key: 'cv:' + x.id, cv: ok ? 'check' : '', st: ok ? 'done' : '', dim: run && !ok && !(x.k === 'e' ? !StudyTimer.st.q && StudyTimer.st.subj === r.f : StudyTimer.st.q === 'v' || StudyTimer.st.q === 'r'), ic: x.q ? 'cards' : { e: 'book', v: 'hist', r: 'redo' }[x.k], color: x.k === 'e' ? r.color : x.k === 'r' ? RV_SUBJ.color : RW_SUBJ.color, lb: '', val: this.dur(ok ? x.min * 60000 : x.rest), fill: ok ? 0 : 1 - x.rest / (x.min * 60000),
       aria: `${this.dur(x.min * 60000)} de ${{ e: 'estudo', q: 'questões', v: 'revisão' }[x.ck]} de ${r.name} viraram ${to}, ${ok ? 'feito' : 'faltam ' + this.dur(x.rest)}`,
-      run: (b) => { if (ok) return menu(b, this.menuFor(r, this.M, b)); const n = x.k !== 'e' && M.rec && RevDay.parts(M.rec).filter((p) => p.f === '*' && !p.hit).sort((a, c) => (c.k === 'e') * (x.k === 'r') - (a.k === 'e') * (x.k === 'r'))[0]; n ? RevDay.go(n.k, '*', b) : HomeTop.go({ k: x.k, f: x.k === 'e' ? r.f : null }, b); } };
+      run: (b) => { if (ok) return menu(b, this.menuFor(r, this.M, b)); if (x.q) return RevDay.go('c', '*', b); const n = x.k !== 'e' && M.rec && RevDay.parts(M.rec).filter((p) => p.f === '*' && !p.hit).sort((a, c) => (c.k === 'e') * (x.k === 'r') - (a.k === 'e') * (x.k === 'r'))[0]; n ? RevDay.go(n.k, '*', b) : HomeTop.go({ k: x.k, f: x.k === 'e' ? r.f : null }, b); } };
   },
   acts(r, M, hot) {
     const T = StudyTimer, run = T.st.running, LB = { e: ['book', 'Estudar'], q: ['pen', 'Questões'], v: ['hist', 'Revisar'], r: ['redo', 'Erros'] }, out = [];

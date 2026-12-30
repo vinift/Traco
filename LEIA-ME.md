@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.74.0
+
+- **Sobra curta vira só flashcards:** quando as questões acabam e faltam menos de 15 minutos, a opção de revisão geral passa a ser **Só flashcards**. Os minutos vão todos para os cartões, sem dividir com erros e releitura, e o app já abre a escolha da matéria. Com 15 minutos ou mais, continua como antes.
+
 ## Novidades da v2.73.1
 
 - **Sugestão do tamanho certo depois de maiúscula:** em palavras como "Spy…", a continuação sugerida saía da altura do S. Agora sai do tamanho das letras minúsculas.
