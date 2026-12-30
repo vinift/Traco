@@ -5,6 +5,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
 - **v2.77.2 a v2.81.0 (30/12): publicadas**, testadas só no navegador. Se relatar algo, comece por:
   - Questões: comentário no TEC → peça `tec`; cor da matéria → `TecUI.mats`; como fiz antes → `hasOld`; desfazer com comentário → `Tec.histShift`; segurar → `HOLD0`/`HOLD`; itens do enunciado → `gNext`, `goItem`.
   - Botão que reabre ou fica preto → `TapAgain`; atualização → `AutoUpd.free`/`go`, `App.applyUpdate`; nuvem → `Drive.cloud`; pinça no Reler → `Reread.pinch`; cronômetro verde → `StudyTimer.errHere`.
+- **EM ANDAMENTO, v2.84.0** (30/12, no branch, sem publicar): Ritmo, Acertos, Dias e Cartões com desenhos no lugar dos textos e Desfazer nas sessões (`Report.weeks`/`ring`/`w8`/`accOf`/`mark`/`undo`, `AIHub.flow`/`memo`). Falta ele escolher o que entra no lugar da Orientação (anéis, mapa ou nada) e se saem também T1/T2 e a aba Sumário; depois versão, registros e publicar.
 - **Gestos e busca** (v2.83.0, 30/12): publicada, testada só no navegador. Se relatar algo: `js/motion.js` (`Motion.swipe`, `Seek`), `closePop`.
 - **Setores e disciplinas** (v2.82.0, 30/12): publicada, testada só no navegador. Falta ele tocar em Faculdade e escolher Direito. Se relatar algo: `js/disc.js` (`setup`, `sector`, `page`, `PdfOpen` com `dv`).
 - **PdfCraft:** a pasta do notebook já traz qualquer PDF importado, de qualquer pasta (17 de Direito conferidos em 30/12); nada a fazer no app.

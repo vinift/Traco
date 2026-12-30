@@ -815,7 +815,6 @@ const UI = {
     { const one = Editor.selElements(); if (one.length === 1 && one[0].type === 'shape') { const vb = B('nodes', 'Editar pontos: vértices, arestas e curvas (a espessura não muda)', () => Editor.toggleVEdit()); if (Editor.vEdit) vb.classList.add('vedit-on'); } }
     if (Editor.selElements().some((e) => !e.lock && mirrorable(e)) || Editor.selElements().filter((e) => e.type === 'shape').length > 1) { const mb = B('mirror', 'Espelhar', () => this.mirrorPop(mb)); } /* v2.56 */
     if (Editor.selElements().some((e) => (e.type === 'text' && !e.sticky) || e.type === 'image')) { const fb = B('frame', 'Moldura (borda e cantos arredondados)', () => this.framePop(fb)); }
-    if (Editor.note && Editor.note.mode !== 'infinite') { const tb = B('listPlus', 'Adicionar ao sumário (título, subtítulo, item)', () => Outline.addPop(tb)); } /* v1.84 */
     B('copy', 'Copiar', () => Editor.copySel());
     B('cut', 'Recortar', () => Editor.cutSel());
     B('dup', 'Duplicar', () => Editor.duplicateSel());
@@ -1011,7 +1010,6 @@ const UI = {
     const mb = N('more', 'Mais', 'Mais opções', () => menu(mb, [
       { label: 'Borda, fundo e guia…', icon: 'tableSet', run: () => this.openTableEdit(e.id) }, { label: 'Salvar como modelo…', icon: 'save', run: async () => { const n = await askText('Nome do modelo', 'Minha tabela'); if (!n) return; Tables.saveModel(e, n); toast('Modelo salvo: está na barra da ferramenta Tabela'); } }, '-',
       { label: 'Recortar', icon: 'cut', run: () => Editor.cutSel() },
-      ...(Editor.note && Editor.note.mode !== 'infinite' ? [{ label: 'Adicionar ao sumário', icon: 'listPlus', run: () => Outline.addPop(mb) }] : []),
       { label: 'Trazer para frente', icon: 'front', run: () => Editor.orderSel(true) }, { label: 'Enviar para trás', icon: 'toBack', run: () => Editor.orderSel(false) }, { label: 'Bloquear', icon: 'lock', run: () => Editor.lockSel(true) },
       { label: S.tableEqual ? 'Alças: manter as proporções' : 'Alças: deixar células iguais', icon: 'distribute', run: () => { S.tableEqual = !S.tableEqual; Store.saveSettings(); Editor.requestRender(); toast(S.tableEqual ? 'Alças de baixo e da direita: deixam todas as células iguais' : 'Alças de baixo e da direita: mantêm as proporções', 2000); } }]));
     N('trash', 'Excluir', 'Excluir', () => Editor.deleteSel()).style.color = 'var(--danger)';

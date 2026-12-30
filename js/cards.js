@@ -300,9 +300,6 @@ const Cards = {
   /* ---------- tela ---------- */
   refresh() { try { if (typeof AIHub !== 'undefined') AIHub.refresh(); } catch (_) {} try { if (typeof HomeTop !== 'undefined' && HomeTop.refreshPlan) HomeTop.refreshPlan(); } catch (_) {} },
   open() { AIHub.open('car'); }, /* v2.33.0: a lista e as matérias são a parte "Cartões" da aba IA */
-  /* v2.3.9: cartão que parece depender do texto da prova ("no texto", "o trecho", "linha 5"…) — para achar e suspender os antigos */
-  CTX_RE: /\b(n[oa]|d[oa]|a[o]?|pel[oa]|nest[ea]|dest[ea]|ness[ea]|dess[ea]|segundo o|conforme o|de acordo com o)\s+(texto|trecho|excerto|fragmento|par[aá]grafo|per[ií]odo|primeiro per[ií]odo|verso|estrofe|poema|charge|tirinha|quadrinho|enunciado)\b|\blinhas?\s*\d|\bl\.\s*\d|\b\d+[ºo°]?\s*(par[aá]grafo|per[ií]odo)|\bo autor\b|\ba autora\b|\bno contexto\b|\b(refere-se|retoma|faz refer[eê]ncia)\b/i,
-  ctxDep(c) { return this.CTX_RE.test(c.f || ''); },
   /* v2.6.5: recomeçar do zero (pedido: muitos cartões sem sentido ou que pediam escrita) — apaga a lista e o que já foi enviado (as
      notas voltam a ser enviadas inteiras); guarda uma cópia em meta 'cardsBak' para restaurar. */
   async resetAll() {
