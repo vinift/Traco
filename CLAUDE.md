@@ -15,7 +15,7 @@ Estado do trabalho agora (carregado junto): @docs/agora.md
 
 1. `git fetch origin main && git log --oneline -3 origin/main`; trabalhe a partir da `main` mais recente, no branch `claude/...` da sessão.
 2. Publicar = `.claude/scripts/publicar.sh` (envia, espera o site e responde numa linha; tempo limite de 300 s; `--ver` só confere). Não use subagente para isso: ele começa do zero e gasta mais. Se a `main` andou: fetch + merge antes; nunca force-push; não crie pull requests. Push recusado: a conta precisa do GitHub conectado com acesso a `vinift/Traco` (claude.ai → Configurações → Conectores).
-3. **Só registro** (CLAUDE.md, `docs/`, HISTORICO, regras e skills) vai direto para a `main`, sem perguntar. **Mudança no app: PERGUNTE antes** (cada publicação gasta crédito e ele pode querer juntar mais).
+3. **Só registro** (CLAUDE.md, `docs/`, HISTORICO, regras e skills) vai direto para a `main`, sem perguntar. **Mudança no app: publique você, sem perguntar, UMA vez no fim da rodada**, já testada (decisão dele, 30/12/2026: "você decide"). O que gasta é a mensagem a mais, não o envio. Pergunte antes só se mexer em dados ou backup dele, em `android/` (APK), desfizer uma decisão dele ou for tela nova sem protótipo aprovado; se ele disser para esperar, espere.
 
 ## 3. Como trabalhar com o Vinicius
 
@@ -39,7 +39,7 @@ Estado do trabalho agora (carregado junto): @docs/agora.md
 1. `.claude/scripts/versao.sh X.Y.Z` (troca em `js/app.js`, `sw.js` e nos `?v=` do `index.html` e roda `node --check`). JS novo → `index.html` (na ordem, ver `docs/arquitetura.md`) **e** `FILES` do `sw.js`.
 2. Teste no navegador com o kit (skill `testar`).
 3. `## Novidades da vX.Y.Z` no topo das novidades do `LEIA-ME.md`; linha no FIM do `HISTORICO.md` (3–6 linhas: funções, como foi testado); `docs/agora.md`.
-4. Commit com a versão no título, push no branch da sessão; `main` só depois de ele autorizar. O `publicar.sh` já confere o site; se não disparar, um commit novo na `main` resolve.
+4. Commit com a versão no título, push no branch da sessão; no fim da rodada, `publicar.sh` (regra em 2.3). O `publicar.sh` já confere o site; se não disparar, um commit novo na `main` resolve.
 5. O tablet atualiza sozinho (v2.81.0; antes dela, "Verificar atualização"). Só a parte web; `android/` precisa do APK novo do CI.
 
 ## 5. Índice: abra SÓ o da parte em que vai mexer

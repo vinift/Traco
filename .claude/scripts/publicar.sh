@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publica o que está commitado (HEAD → main) e espera o site sair, num comando só. Só depois de ele autorizar.
+# Publica o que está commitado (HEAD → main) e espera o site sair, num comando só. No fim da rodada, sem perguntar (CLAUDE.md, 2.3).
 # Uso: .claude/scripts/publicar.sh          publica
 #      .claude/scripts/publicar.sh --ver    só diz o que iria (não envia nada)
 set -euo pipefail
@@ -20,4 +20,5 @@ for _ in $(seq 1 24); do
   case "$st" in "completed success") echo "publicada: v$v no ar$apk"; exit 0;; "completed "*) echo "ATENÇÃO: enviado, mas o site falhou ($st)"; exit 1;; esac
   sleep 10
 done
+case "$st" in queued*|"in_progress"*) echo "enviado; na fila do GitHub há mais de 4 min (sai sozinho, não reenvie)$apk"; exit 0;; esac
 echo "enviado; o site ainda não confirmou em 4 min (${st:-sem execução}). Se não disparou, um commit novo na main resolve$apk"; exit 1
