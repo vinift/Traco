@@ -39,6 +39,7 @@ const TecUI = {
     if (p.s === 'dv') { ctx.strokeStyle = '#6fa3b0'; ctx.lineWidth = 1.2; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(p.x, cy); ctx.lineTo(p.x + p.w, cy); ctx.stroke(); ctx.setLineDash([]); this.txt(ctx, 'Em cima: todos os itens', 12, cy - 9, 9.5, '#4a7682', 500); this.txt(ctx, 'Embaixo: só este item', 12, cy + 10, 9.5, '#4a7682', 500); return; }
     if (p.s === 'dh') { this.rrect(ctx, p.x + 6, cy - 8, p.w - 12, 16, 8, '#cfe3e8'); ctx.strokeStyle = C.teal; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x + p.w / 2 - 7, cy - 2); ctx.lineTo(p.x + p.w / 2 + 7, cy - 2); ctx.moveTo(p.x + p.w / 2 - 7, cy + 2); ctx.lineTo(p.x + p.w / 2 + 7, cy + 2); ctx.stroke(); return; }
     if (p.s === 'pb') { this.rrect(ctx, p.x, p.y, p.w, p.h, p.h / 2, C.hair); if (p.f > 0) this.rrect(ctx, p.x, p.y, Math.max(p.h, p.w * p.f), p.h, p.h / 2, C.teal); return; }
+    if (p.s === 'mb') return this.rrect(ctx, p.x, p.y, p.w, p.h, p.w / 2, p.c); /* faixa da matéria */
     if (p.wh) this.rrect(ctx, p.x - 1.5, p.y - 1.5, p.w + 3, p.h + 3, 0, '#fff');
     if (p.b) { const n = p.in || 0; this.rrect(ctx, p.x, p.y + n, p.w, p.h - 2 * n, p.r != null ? p.r : 12, C[p.b] || p.b); } /* in = o fundo é menor que a área de toque */
     const s = p.z || 11.5, wt = p.wt || 600, tw = p.t ? this.mw(p.t, s, wt) : 0, iz = p.i ? p.iz || 15 : 0, g = p.i && p.t ? 6 : 0; let x = p.l ? p.x : p.x + (p.w - tw - iz - g) / 2;
@@ -75,6 +76,17 @@ const TecUI = {
     if (note.bank) return !A.ok ? ['Volta em 3 dias', 'no'] : A.d ? ['Acertou', 'ok', 'volta em 7 dias'] : ['Saiu do caderno de erros', 'ok'];
     return !A.ok ? [`Gabarito: ${q.md === 'ae' ? 'letra ' + g : g === 'C' ? 'Certo' : 'Errado'}`, 'no', 'volta em 3 dias'] : A.d ? ['Acertou', 'ok', 'com dúvida, volta em 7 dias'] : ['Acertou', 'ok'];
   },
+  /* v2.78.0: cor da matéria no caderno de erros — a da capa da pasta-matéria; se duas matérias do caderno têm cores parecidas, a segunda recebe
+     outra, para nunca se confundirem. Devolve {name, bar, tx} (tx = a mesma cor, escura o bastante para ler). */
+  mats(note) {
+    const T = note.tec, B = note.bank, sig = Store.folders.map((f) => (f.subject ? f.id + f.name + f.color : '')).join() + JSON.stringify(Store.settings.revSubj || 0); if (this._mt && this._mt.T === T && this._mt.sig === sig) return this._mt;
+    const V = RevPlan.votes(), M = new Map(), S = new Map(), R = Tec.rev(), of = (mat) => { const b = RevPlan.matSubj(mat, V); return b ? { k: b.key, name: b.name, c: b.color } : { k: 'm:' + RevPlan.nm(mat), name: mat, c: '#4b5563' }; };
+    const add = (o) => { if (!S.has(o.k)) S.set(o.k, o); return o.k; }, Q = new Map(); for (const m of Object.keys(B.all || {})) if (m && m !== '—') M.set(m, add(of(m)));
+    for (const [n, q] of Object.entries(T.q)) { const x = R.get(q.id), b = x && x.subj; if (RevPlan.real(b)) Q.set(n, add({ k: b.key, name: b.name, c: b.color })); else if (q.mat) { if (!M.has(q.mat)) M.set(q.mat, add(of(q.mat))); Q.set(n, M.get(q.mat)); } }
+    const used = [], ix = new Map(Store.folders.map((f, i) => [f.id, i])), at = (k) => ix.get(k) ?? 1e6, far = (c) => used.every((u) => Groups.dif(u, c) >= 0.1);
+    for (const o of [...S.values()].sort((a, b) => at(a.k) - at(b.k) || (a.k < b.k ? -1 : 1))) { let c = /^#[0-9a-f]{6}/i.test(o.c || '') ? o.c.slice(0, 7) : FOLDER_COLORS[0]; if (!far(c)) c = [...FOLDER_COLORS, ...Groups.C.map((x) => x[1])].find(far) || c; used.push(c); o.bar = c; o.tx = Groups.fit(c); }
+    return (this._mt = { T, sig, of: (n) => S.get(Q.get(String(n))) || null });
+  },
   card(note, page) {
     const T = note.tec, num = this.numAt(note, page), q = num && T.q[num], P = [], X = this.X(note, page), add = (o) => { P.push(o); return o; };
     if (T.bh && page.pdf.index === 0 && note.bank) this.head(note, X, add);
@@ -83,6 +95,7 @@ const TecUI = {
     /* alto: estrelas e ⋮ */
     const hy = q.hy != null ? q.hy : q.nr ? q.nr[2] + q.nr[4] / 2 : 40; add({ a: 'more', s: 'mo', x: X.r - 24, y: hy - H / 2, w: 34, h: H });
     if (typeof PFoco !== 'undefined' && PFoco.on()) { const f = PFoco.of(q); if (f.off) { const w = this.mw('Fora do foco', 10, 500); add({ a: 'pf', x: X.r - 32 - w - 8, y: hy - H / 2, w: w + 8, h: H, t: 'Fora do foco', z: 10, wt: 500, c: 'dim' }); } else add({ a: 'pf', s: 'st', n: f.st, x: X.r - 82, y: hy - H / 2, w: 50, h: H }); }
+    if (note.bank) { const m = this.mats(note).of(num), x = q.nr ? q.nr[1] + q.nr[3] + 13.3 : X.l; if (m) { add({ s: 'mb', x: X.l - 17, y: hy - 14, w: 5, h: page.h - hy + 4, c: m.bar }); add({ s: 't', l: 1, t: this.fit(m.name, 11, 700, X.r - x - 40), z: 11, wt: 700, c: m.tx, x, y: hy - 30, w: 10, h: 14 }); } }
     /* abas dos itens (enunciado igual) */
     if (g) { const per = g.per || 12, M = Tec.seen(), y0 = g.ty != null ? g.ty : g.box[2] + 2; g.items.forEach((n, i) => { const a = T.ans[n], me = n === num, sn = !a && M.get(T.q[n].id), was = sn && sn.n !== note.id, ic = a ? (a.ok === false ? 'x' : a.ok ? (a.d ? 'ask' : 'check') : null) : T.d[n] ? 'ask' : was ? 'hist' : null, col = a ? (a.ok === false ? 'no' : a.ok ? (a.d ? 'warn' : 'ok') : 'sub') : T.d[n] ? 'warn' : me ? 'teal' : 'sub'; add({ a: 'tab', v: n, x: X.l + (i % per) * 47, y: y0 + Math.floor(i / per) * 48 + 3, w: 43, h: H, in: 5.5, r: 12, t: n, z: 11.5, wt: me ? 700 : 500, c: col, b: me ? 'pale' : null, i: ic, ir: 1, iz: 9.5, lw: 2.6 }); /* v2.40.4: item menor e mais leve que o número da questão (o grupo manda) */ }); }
     /* linha dos botões */
