@@ -30,7 +30,7 @@ const PdfOpen = {
     const files = Array.isArray(file) ? file : [file], many = files.length > 1; file = files[0]; let each = false;
     const img = ImgPage.isImg(file); /* v2.55: imagem recebida segue o mesmo caminho */ if (!img && !/pdf/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast('O Traço abre PDF e imagem', 2600);
     const title0 = img ? ImgPage.title(file) : file.name.replace(/\.pdf$/i, '');
-    let mode = 'new', folder = Library.folder || null, target = null, q = '';
+    let mode = 'new', folder = Disc.base(), target = null, q = '', div = null, wide = false; /* div = divisão da disciplina; null = a sugerida */ const dc = () => (mode === 'new' && !img ? Disc.chain(folder) : null), dv = () => div || Disc.div(Store.folders.find((f) => f.id === folder)) || Disc.guess(file.name, wide);
     const box = el('div', { class: 'po' });
     const render = () => {
       box.innerHTML = '';
@@ -39,13 +39,14 @@ const PdfOpen = {
       if (mode === 'new') {
         const name = el('input', { class: 'po-name', value: box._name ?? title0, oninput: () => { box._name = name.value; } });
         const tree = el('div', { class: 'po-list' });
-        const row = (id, label, depth) => el('button', { class: 'po-row' + (folder === id ? ' on' : ''), style: { paddingLeft: 10 + depth * 18 + 'px' }, onclick: () => { folder = id; render(); } }, iconEl(id ? 'folder' : 'home'), el('span', {}, label));
+        const row = (id, label, depth) => el('button', { class: 'po-row' + (folder === id ? ' on' : ''), style: { paddingLeft: 10 + depth * 18 + 'px' }, onclick: () => { folder = id; div = null; render(); } }, iconEl(id ? 'folder' : 'home'), el('span', {}, label));
         tree.append(row(null, 'Início (sem pasta)', 0));
         const walk = (pid, d) => { for (const f of Store.folders.filter((x) => (x.parentId || null) === pid && !x.deleted && !Library.hidF(x)).sort((a, b) => a.name.localeCompare(b.name))) { tree.append(row(f.id, f.name, d)); walk(f.id, d + 1); } };
         walk(null, 1);
         const addF = el('button', { class: 'btn ghost', onclick: async () => { const n = await askText('Nova pasta' + (folder ? ' dentro de "' + ((Store.folders.find((f) => f.id === folder) || {}).name || '') + '"' : ''), ''); if (!n) return; const f = { id: uid(), name: n, parentId: folder, color: FOLDER_COLORS[Store.folders.length % FOLDER_COLORS.length], created: Date.now() }; Store.folders.push(f); await Store.saveFolders(); Drive.schedule(); folder = f.id; render(); } }, '+ Nova pasta aqui');
         if (many) box.append(UI.seg([[false, 'Uma nota só'], [true, 'Uma nota para cada']], each, (v) => { each = v; render(); }));
         if (!each) box.append(el('label', { class: 'lbl-sm' }, 'Nome da nota'), name); /* uma para cada: o nome é o da imagem */
+        const d = dc(); if (d) box.append(el('label', { class: 'lbl-sm' }, `Guardar em ${d.name}`), UI.seg([...Object.entries(Disc.DIV).map(([k, x]) => [k, x[1]]), ['-', 'Solto']], dv(), (v) => { div = v; })); /* v2.82.0 */
         box.append( el('label', { class: 'lbl-sm' }, 'Pasta'), tree, addF);
       } else {
         const s = el('input', { class: 'po-name', placeholder: 'Buscar nota…', value: q, oninput: () => { q = s.value; fill(); } });
@@ -59,13 +60,14 @@ const PdfOpen = {
         fill(); box.append(s, list, el('p', { class: 'lbl-sm' }, (many ? 'As imagens entram' : img ? 'A imagem entra' : 'As páginas do PDF entram') + ' no fim da nota escolhida (dá para desfazer).'));
       }
     };
-    render();
+    render(); if (!img && Store.folders.some((f) => f.disc)) Disc.wide(file).then((w) => { if (w && !div) { wide = true; if (box.isConnected && dc()) render(); } });
     const ok = await openModal({ title: many ? 'Abrir imagens no Traço' : img ? 'Abrir imagem no Traço' : 'Abrir PDF no Traço', body: box, wide: true, buttons: [{ label: 'Cancelar', value: false }, { label: 'Abrir', cls: 'primary', action: () => { if (mode === 'add' && !target) { toast('Escolha a nota', 1500); return false; } return true; } }] });
-    if (!ok) return;
+    if (!ok) return; const D = dc(), dk = D ? dv() : null;
     try {
       if (mode === 'new' && each) { for (const f of files) if (!(await ImgPage.note([f], folder))) break; Library.folder = folder; Library.atRoot = !folder; Library.view = 'home'; Library.today = false; if (Editor.note) toast(`${files.length} notas criadas em ${folder ? (Store.folders.find((x) => x.id === folder) || {}).name : 'Sem pasta'}`, 3000); else Library.render(); return; }
       const pages = img ? await ImgPage.pages(files) : await importPdfUI(file); if (!pages) return; /* v2.7.0 */
       if (mode === 'new') {
+        if (D) folder = dk === '-' ? D.id : (await Disc.need(D, dk)).id;
         const note = newNote({ title: (box._name ?? title0).trim() || title0, folderId: folder, mode: 'pages', template: { ...Store.settings.template, type: 'blank' } });
         note.pages = pages; await Store.putNote(note);
         Library.folder = folder; Library.atRoot = !folder; Library.view = 'home'; await App.openNote(note.id);

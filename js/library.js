@@ -169,6 +169,7 @@ const Library = {
       { label: 'Colocar em primeiro', icon: 'front', run: async () => { f.ord = Math.min(0, ...this.children(f.parentId).map((x) => x.ord || 0)) - 1; await Store.saveFolders(); Drive.schedule(); this.render(); } },
       ...(f.subject && typeof Tec !== 'undefined' ? [{ label: 'Adicionar questões (PDF)', icon: 'plus', run: () => Tec.addToSubject(f) }] : []),
       ...(f.subject && typeof Estr !== 'undefined' ? [{ label: 'Trazer questões das aulas…', icon: 'pages', run: () => this.questAula(f) }] : []),
+      ...Disc.menuOf(f),
       { label: 'Nova pasta dentro', icon: 'folder', run: () => this.newFolder(f.id) },
       { label: 'Nova matéria dentro', icon: 'timer', run: () => this.newFolder(f.id, true) },
       f.subject ? { label: 'Deixar de ser matéria', icon: 'timer', run: () => { this.setSubject([f], false);  } } : { label: 'Marcar como matéria', icon: 'timer', run: () => { this.setSubject([f], true); hint('subject', `"${f.name}" agora é uma matéria: o tempo de estudo das notas dela conta separado`, 2600); } },
@@ -186,14 +187,14 @@ const Library = {
     ].map((x) => ({ ...x, run: () => { Shelf.done(); x.run(); } })));
   },
   async newFolder(parentId = this.folder, subject = false) {
-    const n = await askText(subject ? 'Nova matéria' : 'Nova pasta', '', subject ? 'Nome da matéria (ex.: Direito Penal I) — o tempo de estudo das notas dela soma separado' : 'Nome da pasta (ex.: Direito Penal I)'); if (!n) return;
+    const disc = subject === 'disc'; if (disc) subject = false; const n = await askText(disc ? 'Nova disciplina' : subject ? 'Nova matéria' : 'Nova pasta', '', disc ? 'Nome da disciplina (ex.: Direito Penal I). Já vem com Leituras, Slides e Programa' : subject ? 'Nome da matéria (ex.: Direito Penal I) — o tempo de estudo das notas dela soma separado' : 'Nome da pasta (ex.: Direito Penal I)'); if (!n) return;
     const color = FOLDER_COLORS[Store.folders.length % FOLDER_COLORS.length];
-    const f = { id: uid(), name: n, parentId: parentId || null, color, created: Date.now(), ...(subject ? { subject: true } : {}) }; Store.folders.push(f); await Store.saveFolders(); Drive.schedule();
+    const f = { id: uid(), name: n, parentId: parentId || null, color, created: Date.now(), ...(subject ? { subject: true } : {}), ...(disc ? { disc: 1 } : {}) }; Store.folders.push(f); await Store.saveFolders(); Drive.schedule();
     if (subject && typeof Tec !== 'undefined') await Tec.qbook(f); /* v1.32: a matéria já nasce com o caderno de questões */
-    if (!parentId) { this.folder = null; this.atRoot = false; this.view = 'home'; } this.render(); /* v2.38: pasta principal nova aparece na mesa */
+    if (!parentId) { this.folder = null; this.atRoot = false; this.view = 'home'; this.S.shfSec = Disc.sec(f); Store.saveSettings(); } this.render(); /* v2.38: pasta principal nova aparece na mesa */
   },
   /* v0.35: pasta-matéria (f.subject) — o tempo de estudo das notas dela e das subpastas soma para ela */
-  async setSubject(list, on) { for (const f of list) { if (on) f.subject = true; else delete f.subject; } await Store.saveFolders(); Drive.schedule();
+  async setSubject(list, on) { for (const f of list) { if (on) { f.subject = true; delete f.disc; } else delete f.subject; } await Store.saveFolders(); Drive.schedule();
     if (on && typeof Tec !== 'undefined') for (const f of list) await Tec.qbook(f); /* v1.32: caderno "Questões — <matéria>" (não recria se já existe) */
     this.render(); },
   /* v1.32/v1.81: questões da matéria aberta */
@@ -203,25 +204,25 @@ const Library = {
   },
   async questAula(f) { try { const id = await Tec.qbook(f); this.render(); const n = await Store.getNote(id); if (n) await Estr.pick(n, f); } catch (e) { logError(e, 'questões das aulas'); } },
   fabMenu(anchor) {
-    const f = Store.folders.find((x) => x.id === this.folder), em = f ? ` em ${f.name}` : '';
+    const at = Disc.base(), f = Store.folders.find((x) => x.id === at), em = f ? ` em ${f.name}` : '', fac = f && Disc.sec(Store.folderChain(at)[0]) === 'f', dc = f && f.disc; /* v2.82.0 */
     menu(anchor, [
-      { label: 'Nova nota', icon: 'pen', run: async () => { const n = await newNoteDialog(this.folder); if (n) App.openNote(n.id); } },
-      { label: 'Nova pasta' + em, icon: 'folder', run: () => this.newFolder() },
-      { label: 'Nova matéria' + em, icon: 'timer', run: () => this.newFolder(this.folder, true) },
+      { label: 'Nova nota', icon: 'pen', run: async () => { const n = await newNoteDialog(at); if (n) App.openNote(n.id); } },
+      { label: 'Nova pasta' + em, icon: 'folder', run: () => this.newFolder(at) },
+      dc ? null : fac ? { label: 'Nova disciplina' + em, icon: 'cap', run: () => this.newFolder(at, 'disc') } : { label: 'Nova matéria' + em, icon: 'timer', run: () => this.newFolder(at, true) },
       ...(f ? [{ label: 'Nova pasta principal', icon: 'folder', run: () => this.newFolder(null) }] : []),
       '-',
       { label: 'Importar PDF', icon: 'file', run: () => this.importPdf() },
-      { label: 'Importar imagem', icon: 'imgPage', run: () => ImgPage.pick(this.folder) }, /* v2.55 */
+      { label: 'Importar imagem', icon: 'imgPage', run: () => ImgPage.pick(at) }, /* v2.55 */
       { label: 'Caderno de erros (questões do TEC)', icon: 'layers', run: () => Tec.bankCreate() }, /* v1.26; v1.27: caderno de erros */
       { label: 'Restaurar cópia do Traço (.json)', icon: 'download', run: () => importAll() },
-    ]);
+    ].filter(Boolean));
   },
 
   async importPdf() {
-    const f = await pickPdf(); if (!f) return;
+    const f = await pickPdf(); if (!f) return; const at = Disc.base(); if (Disc.chain(at)) return PdfOpen.open(f); /* v2.82.0: na disciplina, escolhe a divisão */
     try {
       const pages = await importPdfUI(f); if (!pages) return; /* v2.7.0 */
-      const note = newNote({ title: f.name.replace(/\.pdf$/i, ''), folderId: this.folder, mode: 'pages', template: { ...Store.settings.template, type: 'blank' } });
+      const note = newNote({ title: f.name.replace(/\.pdf$/i, ''), folderId: at, mode: 'pages', template: { ...Store.settings.template, type: 'blank' } });
       note.pages = pages; await Store.putNote(note);
       App.openNote(note.id);
     } catch (e) { console.error(e); toast('Não foi possível abrir o PDF: ' + e.message, 5000); }
@@ -291,6 +292,7 @@ function subjectOfNote(id) {
   const h = Store.heads[id]; if (!h) return { key: '?', name: 'Notas apagadas', color: 'var(--line)' };
   const ch = h.folderId ? Store.folderChain(h.folderId) : [];
   for (let i = ch.length - 1; i >= 0; i--) if (ch[i].subject) return { key: ch[i].id, name: ch[i].name, color: ch[i].color || FOLDER_COLORS[0] };
+  const dc = typeof Disc !== 'undefined' && Disc.chain(h.folderId); if (dc) return { key: '~', name: dc.name, color: dc.color || FOLDER_COLORS[0], disc: dc.id }; /* v2.82.0: disciplina tem nome, mas segue fora da meta */
   return { key: '~', name: 'Sem matéria', color: 'var(--muted)' };
 }
 

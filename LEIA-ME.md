@@ -154,6 +154,15 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.82.0
+
+- **Pastas em setores:** em cima há Concurso, Faculdade e Outros, e aparece um de cada vez. "Abertas por último" mostra só as do setor.
+- **Disciplina, um tipo novo de pasta:** com o capelo, fora do plano, da meta, da revisão e dos flashcards. Na primeira vez, toque em Faculdade e escolha a pasta (Direito): as de dentro viram disciplinas e o 2º Período fica guardado no fim. Dá para desfazer.
+- **Por dentro da disciplina:** o caderno de um lado e, do outro, Leituras, Slides do professor e Programa, cada um com "Adicionar". PDF que estava solto tem "Guardar em…".
+- **Ao receber ou importar um PDF:** escolha Leitura, Slides, Programa ou Solto com um toque. O app já sugere um.
+- **Fim do período:** ⋮ › "Guardar o 3º período…" leva todas as ativas juntas. Uma disciplina sozinha também pode ser guardada (segurar, Mais).
+- **Relatório:** o tempo com o cronômetro nas disciplinas aparece em "Faculdade", à parte da meta.
+
 ## Novidades da v2.81.1
 
 - **"Dia cumprido" de verdade:** atividade com ✓ não deixa mais segundos sobrando. Antes, várias sobras pequenas somadas viravam "1 min para hoje".

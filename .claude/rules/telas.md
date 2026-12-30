@@ -1,6 +1,6 @@
 ---
 paths:
-  - "js/{today,shelf,mesa,groups,library,report,studyreport,aihub,timer,pane,conf,quick,planui,revui,revday,notemenu,ui}.js"
+  - "js/{today,shelf,disc,mesa,groups,library,report,studyreport,aihub,timer,pane,conf,quick,planui,revui,revday,notemenu,ui}.js"
   - "css/**"
 ---
 # Telas: decisões dele (não desfazer sem perguntar)
@@ -13,6 +13,8 @@ Regras do visual (dez/2026): pouca caixa e pouca cor de fundo, ícone com nome n
 - **Ícones do estudo** (cobrado de novo em 25/12/2026: nunca o mesmo desenho, nem parecido, para coisas distintas; confira `TD_IC` antes de usar): `book` estudo, `pen` questões, `redo` erros, `hist` revisão, `cards` cartões, `read` (óculos) reler, `to` (seta curva) virou outra coisa, `later` adiar; nos cadernos, folha com seta = Como fiz antes.
 - **Progresso da atividade** (v2.50.0, 25/12/2026): linha fina na pílula do cronômetro e barra com quanto falta no painel. No Hoje, revisão = botões Cartões, Erros e Reler (nas matérias com revisão própria, Cartões e Reler ficam na linha dela).
 - **Pastas** (v2.38, `shelf.js`, "pastas abertas na mesa"): pastas principais abertas lado a lado, com pastas e notas dentro; tocar na aba entra, a seta volta; "Abertas por último" embaixo. A linha com PF, Direito e Outros em cima foi recusada no uso, e a lista que abre em si também (não voltar). Segurar seleciona; sem barra lateral. Capas dos cadernos: lápis = questões (cor da matéria), volta = erros (laranja).
+- **Setores em cima das Pastas** (v2.82.0, escolha por imagem em 30/12/2026, no lugar da mesa única): Concurso, Faculdade e Outros, um por vez. Vale mais que a recusa da linha com PF, Direito e Outros da v2.38.
+- **Disciplinas** (v2.82.0, 30/12/2026, `js/disc.js`): nunca entram no plano, na meta, na revisão nem nos cartões; divisões Leituras, Slides do professor e Programa; ativas em cima e período antigo guardado numa linha; tempo no Relatório discreto, à parte e sem meta ("deixar mais como secundário").
 - **Mesa à mão** (v2.54.0, pedido de 26/12/2026, `js/mesa.js`): ele arruma arrastando (lugar, coluna, 1 a 3 colunas, qual é a larga), além de nome e data; trocar a ordenação nunca apaga a arrumação.
 - **Barras do Hoje** (v2.54.0): tempo dentro da barra, "10/40 min"; sem espaço, "10/40". Sempre o tempo feito DE VERDADE, a mais ou a menos, sem completar segundos (v2.81.1, pedido de 30/12/2026: "não deveria compensar, deveria falar o quanto que eu fiz, de fato"); quem diz que acabou é o ✓, e o que tem ✓ não conta no "para hoje".
 - **Relatório** (v2.31, `report.js`): três partes, Ritmo, Acertos e Dias, com os nomes em cima; o resto no ⋮. No Ritmo (v2.51, pedido de 25/12/2026), tocar na barra abre o dia embaixo do gráfico, matéria por matéria nas cores delas (cheio = feito, claro = falta), também nos dias e semanas que ainda vêm, com animação; no gráfico em si só entra o que já foi feito (ele recusou o que falta em tom claro). Um gesto = um significado: arrastar a tela troca o período, arrastar no gráfico lê o dia, puxar as pontas da sessão muda o horário; aviso sai com "Depois". Sem botão de flashcards. Revisão de matéria além da meta dela vai para a Revisão geral e conta UMA vez (`c.vx`). Sessões (v2.28.1): blocos de `sessBlocks` (pedaços < 2 min no vizinho, mesmo tipo seguido junta), linha do tempo do dia, chips/−5/+5/"Juntar com a anterior", mais recente em cima.

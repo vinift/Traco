@@ -213,6 +213,7 @@ const Report = {
       const er = r.key === '_r' && typeof Tec !== 'undefined' ? StudyPlan.pending().length : 0, lab = r.key === '_r' ? (er ? `${er} para refazer` : 'Abrir') : r.key === '_v' ? 'O que revisar' : q && q.n ? `${q.p}% de acerto` : ''; set(_.p, r.key[0] === '_' ? (er ? lab : '') : lab); _.p.classList.toggle('hidden', on); _.see.classList.toggle('hidden', !on || !lab);
       if (on && lab) { _.see.innerHTML = ''; _.see.append(lab); _.see.insertAdjacentHTML('beforeend', rlSvg('right')); _.see.onclick = this.tap(() => (r.key === '_r' ? this.errBook() : r.key === '_v' ? RevPlan.recent() : this.go('acertos', r.key))); }
     });
+    if (E.fac) E.fac.remove(); E.fac = Disc.report(); if (E.fac) E.subs.after(E.fac); /* v2.82.0 */
     if (!A.rows.length) E.subs.append(this.none(Store.folders.some((f) => f.subject) ? 'Nada estudado neste período.' : 'Marque pastas como matéria (segure o nome da pasta, Mais, "Marcar como matéria") para ver o tempo de cada uma.')); else E.subs.querySelectorAll('.rl-none').forEach((n) => n.remove());
   },
   none(t) { return el('p', { class: 'rl-none' }, t); },
