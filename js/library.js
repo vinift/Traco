@@ -314,12 +314,13 @@ const HomeTop = {
     for (const h of out) h._same = !!fn && nm(h.title) === fn; /* v1.59.1: a nota de estudo tem o mesmo nome da pasta */
     return out.sort((a, b) => (b._same - a._same) || (b.updated || 0) - (a.updated || 0));
   },
-  openFor(o, btn) {
+  async openFor(o, btn) {
     const S = Store.settings, open = (id) => { this._fromPlan = !o.stay; /* v2.31: aberto pelo Relatório, volta para ele */ return App.openNote(id); }; /* v1.84: ao fechar, a biblioteca volta na pasta da matéria (App.closeNote) */
     if (o.k === 'r') { const eid = typeof Tec !== 'undefined' ? Tec.errBookId() : S.tecErrNote && Store.heads[S.tecErrNote] ? S.tecErrNote : null; if (eid) open(eid); else StudyPlan.redoPop(); return; } /* v1.92: acha o caderno mesmo sem a configuração */
     if (!o.f) return; /* revisão geral: qualquer nota */
     const F = Store.folders.find((x) => x.id === o.f);
     if (o.k === 'q') { const id = typeof Tec !== 'undefined' ? Tec.qbookOf(F) : null; if (id) return open(id); }
+    if (o.k === 'e' && typeof Tec !== 'undefined') { const id = await Tec.estOf(o.f); if (id) return open(id); } /* v2.76.2 */
     const list = this.notesOf(o.f);
     if (list.length && list[0]._same) return open(list[0].id); /* v1.59.1: nota com o nome da matéria (não a última aberta: o PDF da aula também é aberto só para consultar) */
     if (list.length === 1) return open(list[0].id);

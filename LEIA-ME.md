@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.76.2
+
+- **Aula 08 de Raciocínio Lógico pelas questões:** até acabarem, o Estudar da matéria abre um caderno só com as questões dela, contando como estudo. Questões continua abrindo o caderno normal. No fim, o caderno da 08 sai da vista sozinho e o Estudar volta para a sua nota. Não há botão nem opção: foi feito para este caso.
+
 ## Novidades da v2.76.1
 
 - **Voltar sem querer enquanto escreve:** com a caneta na tela ou logo depois de levantar (1,5 s), o voltar do Android é ignorado. Se você escreveu nos últimos 20 s, o primeiro voltar só avisa e o segundo fecha a nota. Só lendo, funciona como antes. A seta ← da nota fecha sempre.

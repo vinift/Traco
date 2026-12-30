@@ -18,3 +18,6 @@ Cadernos de questões (v2.35): `tecPin` (enunciado preso no alto enquanto escrev
 Atalhos rápidos (v2.36): `quickSide` ('l' = telinha à esquerda; padrão à direita). `quickTab` agora é `size`/`look`/`br` (o antigo `sign` abre em Estilo).
 
 Cores e títulos (v2.54): em `presetGroups[]`, `ttl` (estilos T1/T2 do grupo), `was` (estilos antigos, ainda no sumário), `fd` (id do degradê do grupo), `cv: false` (a capa não acompanha o T1); `groupGone` ({id excluído: grupo que ficou no lugar}); a pasta aponta para o grupo em `folder.groupId`. Mesa das Pastas (v2.54): `mesa` ({n: colunas, w: coluna larga ou −1, c: [[ids]]}, '~' = Sem pasta) com `libSort.by = 'man'`; a ordem das de dentro é `folder.ord` (negativo = "Colocar em primeiro", vale também por nome).
+
+
+Estudar pelas questões (v2.76.2, sem tela): `estNote` = {pasta-matéria: {n: caderno, to: subpasta escondida}}; some sozinho quando o caderno acaba (`Tec.estOf`/`estEnd`).

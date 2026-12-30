@@ -57,3 +57,5 @@ A ponte (2c) foi montada numa conta; outra conta precisa da própria ligação. 
    - `idle.py`/`idle2.py` — quem redesenha com o app parado.
    - Para criar um script novo: escrever aqui no scratchpad, testar contra o app local (Chromium com `--remote-debugging-port`, opção `--noadb --port`), e mandar à auxiliar como TEXTO PURO ou diff com conferência por `sha256sum` (base64 longo corrompe ao copiar — aconteceu).
 6. Os números de referência das últimas medições estão no `HISTORICO.md` (v1.46.2 a v1.46.5).
+
+**Estudar uma aula pelas questões** (v2.76.2): `.claude/skills/tablet/separar-aula.js` tira do caderno da matéria as questões que faltam de uma aula, põe num caderno só delas e grava `S.estNote`; o Estudar da matéria abre nele até acabar e depois o esconde. Para trazer de volta à vista: `n.folderId` = pasta da matéria + `Store.putNote(n)`.

@@ -819,9 +819,22 @@ null);
      do TEC (T.built) com questões respondidas, ele é remontado em segundo plano só com as não respondidas, na mesma ordem e com a
      escrita delas (a das respondidas vai para tecOut, como no Reorganizar). Tudo respondido: fica como está. Abrir a mesma nota
      enquanto refaz espera terminar (App.openNote olha Tec._bg). */
+  /* v2.76.2 (pedido de 30/12/2026, caso único, sem tela): S.estNote = {pasta-matéria: {n: caderno, to: pasta escondida}} — o "Estudar" da matéria abre esse
+     caderno enquanto houver questão por fazer; acabou, ele vai para a pasta escondida (f.hid, dentro da matéria: respostas e erros continuam dela) e o
+     Estudar volta à nota. Gravado por código: receita em docs/ponte.md. */
+  async estOf(f) {
+    const x = (Store.settings.estNote || {})[f]; if (!x) return null; const n = !Store.heads[x.n] ? null : Editor.note && Editor.note.id === x.n ? Editor.note : await DB.get('notes', x.n);
+    if (n && n.tec && Object.keys(n.tec.q).some((k) => !n.tec.ans[k])) return x.n; await this.estEnd(x.n); return null;
+  },
+  async estEnd(id) {
+    const S = Store.settings, f = Object.keys(S.estNote || {}).find((k) => S.estNote[k].n === id); if (!f) return; const { to } = S.estNote[f];
+    const n = Store.heads[id] && Store.folders.some((x) => x.id === to) && !(Editor.note && Editor.note.id === id) ? await Store.getNote(id) : null; if (n) { n.folderId = to; await Store.putNote(n); }
+    delete S.estNote[f]; if (!Object.keys(S.estNote).length) delete S.estNote; Store.saveSettings(); if (!n) return;
+    if (typeof Library !== 'undefined' && !Editor.note) Library.render(); toast(`Acabou "${n.title}". O Estudar volta a abrir a nota da matéria.`, 5000);
+  },
   leave(note) {
     const T = note && note.tec; if (!T || !T.built || this._mounting || this._bg) return; const ns = Object.keys(T.q);
-    const left = ns.filter((n) => !T.ans[n]).sort((a, b) => +a - +b); if (left.length === ns.length || !left.length) return;
+    const left = ns.filter((n) => !T.ans[n]).sort((a, b) => +a - +b); if (ns.length && !left.length) this.estEnd(note.id).catch((e) => logError(e, 'fim do caderno de estudo')); if (left.length === ns.length || !left.length) return;
     let fin; this._bg = { id: note.id, p: new Promise((r) => (fin = r)) };
     setTimeout(async () => { try { await this.autoTrim(note, left); } catch (e) { logError(e, 'refazer caderno ao sair'); } finally { this._bg = null; fin(); } }, 250);
   },
