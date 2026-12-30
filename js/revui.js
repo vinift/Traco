@@ -40,7 +40,7 @@ const RevUI = {
   soon() { if (this._s) return; this._s = 1; requestAnimationFrame(() => { this._s = 0; if (this.live()) this.paint(); }); },
   n(k, one, many) { return `${k} ${k === 1 ? one : many}`; },
   more(b) {
-    menu(b, [{ label: 'Abrir o caderno de erros', icon: 'library', run: () => Report.errBook.call({ E: { per: b } }) }, typeof AIHub !== 'undefined' ? { label: 'Orientação da IA', icon: 'sparkle', run: () => { this.close(); AIHub.open('ori'); } } : null].filter(Boolean));
+    menu(b, [{ label: 'Abrir o caderno de erros', icon: 'library', run: () => Report.errBook.call({ E: { per: b } }) }]);
   },
   /* matérias em cima: [{sb, act}] */
   subjects(R) {

@@ -1,7 +1,7 @@
 'use strict';
 /* ===== v2.34.0 — folhas da nota (protótipo U) =====
    Pane = folha que entra pela esquerda ou pela direita por cima da nota (a nota continua à vista; tocar fora fecha).
-   • NavPane  : Páginas, Sumário e Busca na folha da esquerda. Segurar uma página seleciona (Duplicar, Mover, Exportar, Apagar).
+   • NavPane  : Páginas e Busca na folha da esquerda. Segurar uma página seleciona (Duplicar, Mover, Exportar, Apagar).
                 O gerenciador em tela cheia (PageManager: arrastar para mudar a ordem, inserir PDF) fica no ⋮.
    • NoteMenu : menu da nota na folha da direita, com o zoom em controle deslizante.
    • ExportPanel.view: Exportar na mesma folha (também aberto pelas Pastas). O que gera o arquivo está em notemenu.js. */
@@ -55,13 +55,13 @@ const Pane = {
   },
 };
 
-/* ===================== Páginas, Sumário, Busca ===================== */
+/* ===================== Páginas, Busca ===================== */
 const NavPane = {
-  TABS: [['p', 'Páginas'], ['s', 'Sumário'], ['b', 'Busca']], tab: 'p', q: '', qn: null,
+  TABS: [['p', 'Páginas'], ['b', 'Busca']], tab: 'p', q: '', qn: null,
   open(tab = 'p') {
     const n = Editor.note; if (!n) return; if (n.mode === 'infinite') tab = 'b'; Editor.commitText();
     if (this.qn !== n.id) { this.qn = n.id; this.q = ''; } this.n = n; this.sel = null; this.mv = false; this.hit = null;
-    this.box = Pane.open('l', 'Páginas, sumário e busca', { onClose: () => this.done() }); Pane.cur.back = () => { if (!this.sel) return false; this.pick(null); return true; };
+    this.box = Pane.open('l', 'Páginas e busca', { onClose: () => this.done() }); Pane.cur.back = () => { if (!this.sel) return false; this.pick(null); return true; };
     this.tab = tab; this._hot = performance.now() + 320; this.render();
   },
   done() { this.stop(); this.box = null; this._tok = null; if (Editor.paneL) { Editor.paneL = 0; if (Editor.note) { Editor.clampCam(); Editor.requestRender(); } } },
@@ -70,13 +70,13 @@ const NavPane = {
   render() {
     if (!this.live()) return; this.stop(); this.box.innerHTML = '';
     this.top = el('div', { class: 'np-top' }); this.box.append(this.top); this.head();
-    if (this.tab === 'p') this.pages(); else if (this.tab === 's') this.toc(); else this.search();
+    if (this.tab === 'p') this.pages(); else this.search();
   },
   /* topo: as três abas; escolhendo páginas, quantas são, "Todas" e o x que sai da escolha */
   head() {
     const n = this.n, inf = n.mode === 'infinite', s = this.sel; this.top.innerHTML = ''; this.top.classList.toggle('pk', !!s);
     if (s) { const k = s.size, all = k === n.pages.length; this.top.append(el('b', { class: 'np-cnt', 'aria-live': 'polite' }, !k ? 'Toque nas páginas' : k === 1 ? '1 página' : k + ' páginas'), el('span', { class: 'td-sp' }), el('button', { class: 'np-goto td-p', onclick: () => this.pick(all ? new Set() : new Set(n.pages.map((p) => p.id))) }, all ? 'Nenhuma' : 'Todas'), Pane.btn('x', 'Sair da seleção', () => this.pick(null))); return; }
-    const tabs = (inf ? this.TABS.slice(2) : this.TABS).map(([k, t]) => el('button', { class: 'np-tab', 'data-k': k, 'aria-current': this.tab === k ? 'page' : 'false', onclick: () => { if (this.tab === k) return; this.sel = null; this.mv = false; this.tab = k; this.render(); } }, t));
+    const tabs = (inf ? this.TABS.slice(1) : this.TABS).map(([k, t]) => el('button', { class: 'np-tab', 'data-k': k, 'aria-current': this.tab === k ? 'page' : 'false', onclick: () => { if (this.tab === k) return; this.sel = null; this.mv = false; this.tab = k; this.render(); } }, t));
     this.top.append(...[...tabs, el('span', { class: 'td-sp' }), this.tab === 'b' ? null : Pane.btn('more', 'Mais opções', (e) => this.more(e.currentTarget)), Pane.btn('x', 'Fechar', () => Pane.close())].filter(Boolean));
   },
   /* vai até um trecho; se ele cairia embaixo da folha, a página chega para o lado até a folha fechar */
@@ -91,15 +91,9 @@ const NavPane = {
   now() {
     if (!this.live()) return; const c = Editor.currentPageIndex();
     if (this.tab === 'p') this.box.querySelectorAll('.np-pg').forEach((x) => x.classList.toggle('cur', +x.dataset.i === c));
-    else if (this.tab === 's') { let last = null; const L = [...this.box.querySelectorAll('.np-row[data-main]')]; for (const x of L) { x.classList.remove('cur'); if (+x.dataset.pi <= c) last = x; } if (last) last.classList.add('cur'); }
   },
   more(a) {
     const n = this.n, close = () => Pane.close(true);
-    if (this.tab === 's') return menu(a, [
-      { label: 'Gerenciar sumário', icon: 'listEdit', run: () => { close(); Outline.manage(n); } },
-      { label: 'Ligar um atalho rápido a um nível', icon: 'tune', run: () => Outline.qkPop(a, n, () => this.render()) },
-      n.tocMan ? { label: 'Voltar à ordem das páginas', icon: 'refresh', run: () => { delete n.tocMan; Editor.markChanged(); this.render(); } } : null,
-    ].filter(Boolean));
     menu(a, [
       { label: 'Ver em tela cheia e mudar a ordem', icon: 'pages', run: () => { close(); PageManager.open(); } },
       { label: 'Inserir PDF no fim', icon: 'file', run: async () => { await PageManager.insertPdf(); Editor.afterPagesChanged(); this.render(); } },
@@ -115,9 +109,10 @@ const NavPane = {
     const pump = async () => { if (busy) return; busy = true; const w = this._hot - performance.now(); if (w > 0) await new Promise((r) => setTimeout(r, w)); /* desenhar miniaturas só depois de a folha entrar */ while (queue.length && this._tok === tok) { const [p, im] = queue.shift(); try { const u = await pageThumb(n, p); if (this._tok === tok) im.src = u; } catch (_) { /* fica em branco */ } await new Promise((r) => setTimeout(r, 0)); } busy = false; };
     const io = new IntersectionObserver((es) => { for (const en of es) if (en.isIntersecting) { io.unobserve(en.target); queue.unshift(en.target._q); } pump(); }, { root: grid, rootMargin: '300px 0px' });
     const row = el('div', { class: 'np-r2' }, el('button', { class: 'np-goto td-p', onclick: () => this.pick(new Set()) }, 'Selecionar')); this.box.append(row);
+    if (n.pages.some((p) => p.bookmark)) { const bm = el('button', { class: 'np-goto td-p', 'aria-pressed': false, onclick: () => { const on = grid.classList.toggle('bm'); bm.setAttribute('aria-pressed', on); bm.classList.toggle('on', on); } }, 'Marcadas'); row.append(bm); } /* v2.84.0: a aba Sumário saiu (ele não usa); as páginas marcadas ficaram aqui */
     if (n.pages.length > 12) { const g = el('button', { class: 'np-goto td-p', onclick: () => GoPage.open(g, () => { this.now(); const c = grid.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'center' }); }) }, `Ir para a página… (1 a ${n.pages.length})`); row.prepend(g); }
     n.pages.forEach((p, i) => {
-      const img = el('img', { alt: '', draggable: 'false' }), b = el('button', { class: 'np-pg' + (i === cur ? ' cur' : ''), 'data-i': i, 'data-id': p.id, 'aria-label': `Página ${i + 1}` }, el('span', { class: 'np-th', style: { aspectRatio: String(clamp(p.w / p.h, 0.6, 1.4)) } }, img, p.bookmark ? el('i', { class: 'np-bm' }) : null, el('i', { class: 'np-ck' }, iconEl('check'))), el('small', {}, String(i + 1)));
+      const img = el('img', { alt: '', draggable: 'false' }), b = el('button', { class: 'np-pg' + (i === cur ? ' cur' : '') + (p.bookmark ? ' bkm' : ''), 'data-i': i, 'data-id': p.id, 'aria-label': `Página ${i + 1}` }, el('span', { class: 'np-th', style: { aspectRatio: String(clamp(p.w / p.h, 0.6, 1.4)) } }, img, p.bookmark ? el('i', { class: 'np-bm' }) : null, el('i', { class: 'np-ck' }, iconEl('check'))), el('small', {}, String(i + 1)));
       let t = 0, held = false; const off = () => { clearTimeout(t); t = 0; }, hold = () => { off(); held = true; if (navigator.vibrate) navigator.vibrate(12); const s = new Set(this.sel || []); s.add(p.id); this.pick(s); };
       b.addEventListener('pointerdown', () => { off(); held = false; if (!this.mv) t = setTimeout(hold, 380); });
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, off); b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (t) hold(); }); /* v2.37.2: o toque longo do Android (~400 ms) chega como contextmenu: vale como segurar (antes cancelava a espera de 420 ms) */
@@ -146,40 +141,6 @@ const NavPane = {
     if (this.mv) { if (this.sel.has(p.id)) return; return this.moveTo(p, (msg) => { this.sel = null; Editor.afterPagesChanged(); this.render(); Today.snack(msg, () => { Editor.undo(); this.render(); }); }); }
     if (!this.sel) { Editor.paneL = 0; Editor.goToPage(i); return this.now(); }
     const s = new Set(this.sel); s.has(p.id) ? s.delete(p.id) : s.add(p.id); this.pick(s);
-  },
-
-  /* ---------- Sumário: o seu, as páginas marcadas, o índice do PDF e os títulos achados sozinhos ---------- */
-  row(t, pi, lv, go, o = {}) {
-    const b = el('div', { class: 'np-row' + (lv ? '' : ' l0') + (pi < 0 ? ' off' : ''), role: 'button', tabindex: '0', style: { paddingLeft: 14 + Math.min(lv, 5) * 22 + 'px' }, onclick: () => pi >= 0 && go() }, o.pre || null, el('span', { class: 'np-t' }, t), o.post || null, el('span', { class: 'np-n' }, pi >= 0 ? String(pi + 1) : ''));
-    b.dataset.pi = pi < 0 ? 1e9 : pi; if (o.main) b.dataset.main = 1; return b;
-  },
-  crop(pi, rect) { const im = el('img', { class: 'ol-crop', alt: '' }); AutoToc.crop(this.n, { pi, rect }).then((u) => u && (im.src = u)); return im; },
-  hold(b, fn) { let t = 0; b.addEventListener('pointerdown', () => { clearTimeout(t); t = setTimeout(() => { b._held = true; fn(); }, 450); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => clearTimeout(t)); b.addEventListener('click', (e) => { if (b._held) { b._held = false; e.stopImmediatePropagation(); } }, true); },
-  toc() {
-    const n = this.n, box = el('div', { class: 'np-list np-sc' }), sec = (t) => el('h2', {}, t); this.box.append(box);
-    Outline.syncQk(n); try { Outline.syncTitles(n); } catch (e) { console.warn('títulos', e); }
-    const L = Outline.items(n), fold = new Set(n.tocFold || []); let hide = 99, some = false;
-    L.forEach((x, i) => {
-      if (x.lv > hide) return; hide = 99; some = true; const kids = L[i + 1] && L[i + 1].lv > x.lv, shut = kids && fold.has(x.id), rc = { x: x.r[0], y: x.r[1], w: x.r[2], h: x.r[3] }; if (shut) hide = x.lv;
-      const tw = kids ? el('button', { class: 'np-fold' + (shut ? '' : ' open'), title: shut ? 'Abrir' : 'Recolher', onclick: (e) => { e.stopPropagation(); shut ? fold.delete(x.id) : fold.add(x.id); n.tocFold = [...fold]; Editor.markChanged(); const y = box.scrollTop; this.render(); const b2 = this.box.querySelector('.np-list'); if (b2) b2.scrollTop = y; } }, iconEl('chevRight')) : null;
-      const b = this.row(x.t || this.crop(x.pi, rc), x.pi, x.lv - 1, () => this.goRect(x.pi, [{ x: rc.x - 4, y: rc.y - 4, w: rc.w + 8, h: rc.h + 8 }]), { post: tw, main: 1 }); this.hold(b, () => Outline.editPop(n, x.id, b, () => this.render())); box.append(b);
-    });
-    const mk = n.pages.map((p, i) => [p, i]).filter(([p]) => p.bookmark);
-    if (mk.length) { box.append(sec('Marcadas')); for (const [p, i] of mk) { const b = this.row(p.bmName || `Página ${i + 1}`, i, 0, () => { Editor.paneL = 0; Editor.goToPage(i); this.now(); }, { pre: iconEl('bookmark') }); b.classList.add('mk'); this.hold(b, () => this.mark(p, i, b)); box.append(b); } }
-    const pdfBox = el('div', {}), autoBox = el('div', {}); box.append(pdfBox, autoBox);
-    const none = () => { if (!box.querySelector('.np-row')) box.append(el('p', { class: 'np-p' }, 'Ainda sem sumário. Selecione um título com o laço e toque em "Sumário", ou escreva com T1 e T2 da barra de baixo.')); };
-    setTimeout(async () => { /* a folha abre na hora; estes entram logo depois */
-      let au = { items: [] }; try { if (typeof AutoToc !== 'undefined') au = AutoToc.compute(n); } catch (e) { logError(e, 'tópicos'); }
-      if (!box.isConnected) return; if (au.items.length) { autoBox.append(sec('Títulos encontrados')); for (const it of au.items.slice(0, 300)) autoBox.append(this.row(it.text || this.crop(it.pi, it.rect), it.pi, it.level, () => this.goRect(it.pi, [it.rect]), { main: !some })); }
-      this.now(); if (n.pages.some((p) => p.pdf)) { const w = el('p', { class: 'np-p' }, 'Lendo o índice do PDF…'); pdfBox.append(w); let R = []; try { R = await Outline.pdfRows(n); } catch (e) { logError(e, 'sumário'); } w.remove(); if (!box.isConnected) return;
-        if (R.length) { pdfBox.append(sec('Índice do PDF')); for (const [t, lv, pi] of R) pdfBox.append(this.row(t, pi, lv, () => { Editor.paneL = 0; Editor.goToPage(pi); this.now(); }, { main: !some })); } }
-      this.now(); none(); const c = box.querySelector('.np-row.cur'); if (c && c.offsetTop > box.clientHeight) c.scrollIntoView({ block: 'center' });
-    }, 30);
-    this.now();
-  },
-  mark(p, i, a) {
-    menu(a, [{ label: 'Dar um nome', icon: 'pen', run: async () => { const t = await askText('Nome do marcador', p.bmName || '', `Página ${i + 1}`); if (t !== undefined && t !== false) { p.bmName = t; Editor.markChanged(); this.render(); } } },
-      { label: 'Tirar o marcador', icon: 'x', run: () => { const nm = p.bmName; p.bookmark = false; delete p.bmName; Editor.markChanged(); Editor.updateHud(); this.render(); Today.snack('Marcador tirado', () => { p.bookmark = true; if (nm) p.bmName = nm; Editor.markChanged(); Editor.updateHud(); this.render(); }); } }]);
   },
 
   /* ---------- Busca: escrita à mão, textos e PDF ---------- */

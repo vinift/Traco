@@ -52,7 +52,7 @@ return { msg, novos, por: Cards.D.list.slice(antes).reduce((m, c) => { const s =
 ```
    Gere o `TEXTO_JSON` com Python (`json.dumps` do texto do arquivo de cartões) para não quebrar aspas. Relate quantos entraram por matéria e quantos itens ficaram sem cartão (e por quê).
 
-## 3. Orientação de revisão
+## 3. Orientação de revisão (sem uso desde a v2.84.0: a tela saiu do app)
 `return await Coach.build(() => {})` dá o texto do estudo (o mesmo do traco-revisao.txt; ~150 mil letras, grave em arquivo). Responda seguindo `.claude/skills/revisao/SKILL.md` (JSON `traco_rev`; o script de conferência de lá vale: nenhum `k` fora do material, nem os das questões que você leu no passo 2 mas que não estão neste material) e grave com `AITools.route(json)`; confira com `const c = await DB.get('meta', 'coach'); return [c.at, c.d.prioridades.length]` (a resposta fica em `c.d`).
 
 ## 3b. Conferir na tela

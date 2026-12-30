@@ -1,10 +1,10 @@
 'use strict';
 /* ===== v2.33.0: aba "IA e flashcards" (protótipo P, escolhido pelo usuário em 22/12/2026) =====
-   Três partes com os nomes grandes em cima: Orientação (o que revisar, com passos de marcar), Cartões (como está a memória, os que
-   travam, as matérias e a lista de cada uma) e Pedidos (o que dá para pedir ao Claude). Estudar cartões continua só pelo Hoje.
+   Duas partes com os nomes grandes em cima (a Orientação saiu na v2.84.0): Cartões (como está a memória, os próximos dias, as
+   matérias e a lista de cada uma) e Pedidos (o que dá para pedir ao Claude). Estudar cartões continua só pelo Hoje.
    Um pedido tem um botão só, que muda: "Enviar e abrir o Claude" → "Colar resposta" → abrir o resultado. O material sai por
    AIFiles.put (arquivo fixo no Drive) e volta por AITools.take (reconhece o tipo). Meta 'aiReq' = {w: pedido em espera {k, at, sent, why},
-   done: {k: quando a resposta chegou}}; passos feitos ficam em 'coach'.done {'prioridade-ação': ms | 0}.
+   done: {k: quando a resposta chegou}}.
    #iaRoot é um só: mora em #ai (aba) ou numa página por cima (open com uma nota ou outra tela aberta). */
 const IA_IC = {
   undo: '<path d="M9 6L4 11l5 5M4.500 11H14a5.500 5.500 0 0 1 0 11h-2"/>', pause: '<path d="M9 6v12M15 6v12"/>', skip: '<path d="M5 5l9 7-9 7zM19 5v14"/>', next: '<path d="M4 6h16M4 12h10M4 18h10M17 15l3 3-3 3"/>',
@@ -14,13 +14,12 @@ const IA_IC = {
 };
 const iaSvg = (n) => (IA_IC[n] ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IA_IC[n]}</svg>` : rlSvg(n));
 const AIHub = {
-  view: 'ori', sub: null, filt: 0, card: null, q: '', day: 0, task: 'rev', job: null, ok: null, open1: null,
+  view: 'car', sub: null, filt: 0, card: null, q: '', day: 0, task: 'fc', job: null, ok: null,
   pk: {}, /* escolhas de cada pedido: {k: Set} (matérias ou notas) */
-  M: { C: null, R: {}, Q: null, P: {} }, _pg: new Map(),
+  M: { R: {}, Q: null, P: {} },
   CLAUDE: 'https://claude.ai/new', FIRM: 21, STUCK: 4,
   /* g = grupo (0 revisar, 2 planejar); "Corrigir a leitura" e "Sumário" saíram na v2.84.0 (ele não usa); pick: 'fc' matérias + erros, 'sb' matérias, 'nt' notas por matéria, 'pdf' */
   TASKS: [
-    { g: 0, k: 'rev', ic: 'way', n: 'Orientação de revisão', d: 'O Claude lê seus erros, acertos, tempo e notas, e diz o que revisar primeiro.' },
     { g: 0, k: 'fc', ic: 'cards', n: 'Flashcards', d: 'Cartões novos, feitos das suas notas e do que você errou. O que já virou cartão não vai de novo.', pick: 'fc', pt: 'De onde tirar os cartões' },
     { g: 0, k: 'simulado', ic: 'target', n: 'Simulado', d: 'Itens de Certo ou Errado feitos das suas notas, nos assuntos em que você mais erra.', pick: 'sb', pt: 'Matérias, as piores já marcadas' },
     { g: 0, k: 'resumo', ic: 'note', n: 'Resumo das notas', d: 'Entra como página nova no fim de cada nota.', pick: 'nt', pt: 'Notas de quais matérias' },
@@ -32,13 +31,13 @@ const AIHub = {
   ago(t) { const d = Math.round((StudyReport.dayStart(Date.now()) - StudyReport.dayStart(t)) / 864e5); return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`; },
   pl(n, a, b) { return `${n} ${n === 1 ? a : b}`; },
   drv() { return typeof Drive !== 'undefined' && Drive.configured() && Drive.hasAuth(); },
-  file(k) { return k === 'rev' ? Coach.FILE : k === 'fc' ? 'traco-flashcards.txt' : AITools.FILE; },
+  file(k) { return k === 'fc' ? 'traco-flashcards.txt' : AITools.FILE; },
   cmd(k) { return `Leia no meu Google Drive o arquivo "${this.file(k)}" (pasta Traço Notas › IA) inteiro e siga as instruções que estão no começo dele. Responda só com o bloco JSON pedido lá.`; },
 
   /* ---------- montagem ---------- */
   root() {
     if (this.el) return this.el; const E = (this.E = {});
-    E.tabs = el('nav', { class: 'shf-tabs', 'aria-label': 'Partes' }); for (const [k, n] of [['ori', 'Orientação'], ['car', 'Cartões'], ['ped', 'Pedidos']]) E.tabs.append(el('button', { class: 'shf-tab', 'data-v': k, onclick: () => this.go(k) }, n));
+    E.tabs = el('nav', { class: 'shf-tabs', 'aria-label': 'Partes' }); for (const [k, n] of [['car', 'Cartões'], ['ped', 'Pedidos']]) E.tabs.append(el('button', { class: 'shf-tab', 'data-v': k, onclick: () => this.go(k) }, n));
     E.back = el('button', { class: 'td-more td-p', title: 'Voltar aos cartões', 'aria-label': 'Voltar aos cartões', html: rlSvg('left'), onclick: () => this.back() }); E.dot = el('i', { class: 'td-dot' }); E.h1 = el('h1', {}); E.tit = el('div', { class: 'shf-title hidden' }, E.back, E.dot, E.h1);
     E.find = el('input', { type: 'search', class: 'ia-find hidden', placeholder: 'Buscar nos cartões', oninput: debounce(() => { this.q = E.find.value; this.card = null; this.paint(); }, 200) }); E.main = el('button', { class: 'rl-btn td-p ia-main' });
     E.mv = el('div', { class: 'rl-mv' }); E.sc = el('div', { class: 'rl-sc' }, el('div', { class: 'rl-cl' }, E.mv)); E.bar = el('div', { class: 'shf-sel', role: 'toolbar', 'aria-label': 'Cartão' });
@@ -59,19 +58,19 @@ const AIHub = {
   },
   async refresh() {
     if (!this.el || !this.el.isConnected) return; const g = async (k, d) => { try { return (await DB.get('meta', k)) || d; } catch (_) { return d; } };
-    try { await Cards.load(); await AI.init(); const [C, R, Q, P] = await Promise.all([g('coach', null), g('aiRes', {}), g('aiQuiz', null), g('aiReq', {})]); if (P.w && !this.T(P.w.k)) P.w = null; this.M = { C, R, Q, P }; this._ld = 1; this.paint(); if (C && C.d) this.pages(C.d); } catch (e) { logError(e, 'aba IA'); }
+    try { await Cards.load(); await AI.init(); const [R, Q, P] = await Promise.all([g('aiRes', {}), g('aiQuiz', null), g('aiReq', {})]); if (P.w && !this.T(P.w.k)) P.w = null; this.M = { R, Q, P }; this._ld = 1; this.paint(); } catch (e) { logError(e, 'aba IA'); }
     if (typeof RevPlan !== 'undefined' && !RevPlan.qiReady()) RevPlan.loadQ().then((ch) => { if (ch && this.shown()) this.paint(); }).catch(() => {});
   },
   async saveP() { await DB.put('meta', this.M.P, 'aiReq'); },
-  go(v, o = {}) { const K = ['ori', 'car', 'ped'], d = K.indexOf(v) - K.indexOf(this.view); if (!d && !this.sub && !Object.keys(o).length) return; Object.assign(this, { view: v, sub: null, card: null, q: '' }, o); this.paint(d || -1, 0); },
+  go(v, o = {}) { const K = ['car', 'ped'], d = K.indexOf(v) - K.indexOf(this.view); if (!d && !this.sub && !Object.keys(o).length) return; Object.assign(this, { view: v, sub: null, card: null, q: '' }, o); this.paint(d || -1, 0); },
   back() { if (this.card) { this.card = null; this.paint(); return true; } if (this.sub != null) { this.sub = null; this.q = ''; this.paint(-1, this._y || 0); this.E.sc.scrollTop = this._y || 0; Slide.fix(); return true; } return false; },
   paint(dir, top) {
     const E = this.E, V = this.view, sub = V === 'car' && this.sub != null; if (!this._ld) return; const sl = dir && Slide.begin(E.mv, top);
     try {
       for (const b of E.tabs.children) Shelf.cur(b, b.dataset.v === V); E.tabs.classList.toggle('hidden', sub); E.tit.classList.toggle('hidden', !sub); E.find.classList.toggle('hidden', !sub); if (E.find.value !== this.q && document.activeElement !== E.find) E.find.value = this.q;
-      const [ic, t, fn] = V === 'car' ? ['spark', 'Gerar cartões', () => this.ask('fc')] : V === 'ped' ? ['paste', 'Colar resposta', () => this.paste()] : ['redo', this.M.C ? 'Pedir outra' : 'Pedir orientação', () => this.ask('rev')]; E.main.innerHTML = iaSvg(ic); E.main.append(el('span', {}, t)); E.main.onclick = fn; E.main.classList.toggle('hidden', sub);
+      const [ic, t, fn] = V === 'car' ? ['spark', 'Gerar cartões', () => this.ask('fc')] : ['paste', 'Colar resposta', () => this.paste()]; E.main.innerHTML = iaSvg(ic); E.main.append(el('span', {}, t)); E.main.onclick = fn; E.main.classList.toggle('hidden', sub);
       const w = V !== 'ped' && !sub && this.M.P.w, B = el('div', {}); if (w) B.append(el('div', { class: 'ia-wait' }, el('i', {}), el('span', {}, el('b', {}, this.T(w.k).n), ' espera a resposta do Claude'), this.btn('paste', 'Colar resposta', () => this.paste(), 'soft')));
-      B.append(sub ? this.vSub() : V === 'car' ? this.vCar() : V === 'ped' ? this.vPed() : this.vOri()); E.mv.replaceChildren(B); this.paintBar();
+      B.append(sub ? this.vSub() : V === 'car' ? this.vCar() : this.vPed()); E.mv.replaceChildren(B); this.paintBar();
     } catch (e) { logError(e, 'aba IA'); } if (sl) Slide.run(dir);
   },
   btn(ic, t, fn, cls = '') { const b = el('button', { class: 'rl-btn td-p ' + cls, onclick: (e) => fn(e.currentTarget) }); b.innerHTML = ic ? iaSvg(ic) : ''; if (!ic) b.classList.add('txt'); b.append(el('span', {}, t)); return b; },
@@ -87,47 +86,9 @@ const AIHub = {
   },
   files() {
     const row = (k, n) => { const f = typeof Drive !== 'undefined' && Drive.entry('aif:' + this.file(k)); return el('div', { class: 'stg-row' }, el('span', {}, n, el('small', {}, this.file(k))), el('b', {}, f && f.at ? `${this.ago(f.at)}, ${AIFiles.kb(f.bytes || f.size || 0)}` : 'nunca enviado')); };
-    openModal({ title: 'Arquivos no Drive', body: el('div', {}, el('p', { class: 'muted' }, this.drv() ? 'Ficam em Traço Notas › IA. São sempre os mesmos três, reescritos a cada pedido.' : 'O Drive não está conectado. Sem ele, o app copia o pedido inteiro para você colar no Claude.'), el('div', { class: 'stg' }, row('rev', 'Orientação'), row('fc', 'Flashcards'), row('ocr', 'Os outros pedidos'))), buttons: [{ label: 'Fechar', cls: 'primary' }] });
+    openModal({ title: 'Arquivos no Drive', body: el('div', {}, el('p', { class: 'muted' }, this.drv() ? 'Ficam em Traço Notas › IA. São sempre os mesmos dois, reescritos a cada pedido.' : 'O Drive não está conectado. Sem ele, o app copia o pedido inteiro para você colar no Claude.'), el('div', { class: 'stg' }, row('fc', 'Flashcards'), row('ocr', 'Os outros pedidos'))), buttons: [{ label: 'Fechar', cls: 'primary' }] });
   },
   settings() { const sec = Cards.settingsSection(), h = sec.querySelector('h3'); if (h) h.remove(); openModal({ title: 'Ajustes da IA e dos cartões', wide: true, body: sec, buttons: [{ label: 'Fechar', cls: 'primary', action: () => { this.refresh(); } }] }); },
-
-  /* ---------- Orientação ---------- */
-  /* número da página de cada passo "reler" (lê as notas uma vez, depois da tela pronta) */
-  async pages(d) {
-    const N = new Set(); for (const p of d.prioridades || []) for (const a of p.acoes || []) if (a.tipo === 'pagina') { const [, n, g] = String(a.k || '').split(':'); if (Store.heads[n] && !this._pg.has(n + ':' + g)) N.add(n); }
-    if (!N.size) return; for (const id of N) { try { const n = await Store.getNote(id); if (n) n.pages.forEach((p, i) => this._pg.set(id + ':' + p.id, i + 1)); } catch (_) {} } if (this.shown() && this.view === 'ori') this.paint();
-  },
-  steps() {
-    const C = this.M.C, d = C.d, rev = typeof Tec !== 'undefined' ? Tec.rev() : new Map(), QA = (StudyTimer.log && StudyTimer.log.qa) || [], since = new Set(QA.filter((x) => x[0] >= C.at && x[8]).map((x) => x[8]));
-    return (d.prioridades || []).map((p, i) => { const sb = Coach.subjByName(p.materia);
-      return { p, sb, acts: (p.acoes || []).map((a, j) => { const id = i + '-' + j, o = { id, t: a.txt || '', n: '', ic: 'book', go: null, auto: false };
-        if (a.tipo === 'questoes') { const L = (Array.isArray(a.k) ? a.k : [a.k]).map((k) => { const q = String(k || '').replace(/^q:/, ''), r = rev.get(q), qi = typeof RevPlan !== 'undefined' ? RevPlan.qi(q) : null, note = (r && r.note) || (qi && qi.note); return note ? { q, note, num: (r && r.num) || (qi && qi.num) || '', ass: (r && r.ass) || (qi && qi.ass) || '', ok: since.has(q) } : null; }).filter(Boolean), f = L.filter((x) => x.ok).length;
-          o.ic = 'redo'; o.t = o.t || 'Refazer estas questões'; if (L.length) { o.qs = L; o.auto = f === L.length; o.n = f ? `${f} de ${L.length} feitas` : this.pl(L.length, 'questão', 'questões'); o.go = () => { if (L.length === 1) return Tec.openQ(L[0].note, L[0].q); this.open1 = this.open1 === id ? null : id; this.paint(); }; } }
-        else if (a.tipo === 'pagina') { const [, n, g] = String(a.k || '').split(':'), h = Store.heads[n], pg = this._pg.get(n + ':' + g); o.ic = 'note'; o.t = o.t || (h ? h.title : 'Reler a página'); if (h) { o.n = (h.title || 'Nota') + (pg ? ', página ' + pg : ''); o.go = () => this.toPage(n, g); } }
-        else if (a.tipo === 'flashcards') { const n = sb ? Cards.D.list.filter((c) => c.sb === sb.key && !c.sus).length : 0; o.ic = 'cards'; o.t = o.t || 'Rever os cartões'; if (n) { o.n = this.pl(n, 'cartão', 'cartões'); o.go = () => this.openSub(sb.key); } }
-        else if (sb && typeof RevPlan !== 'undefined') { o.go = () => RevPlan.open(sb.key); }
-        const dn = (C.done || {})[id]; o.on = dn != null ? !!dn : o.auto; return o; }) }; });
-  },
-  async toPage(nid, pid) { await App.openNote(nid); Editor.peek(); const i = Editor.note ? Editor.note.pages.findIndex((p) => p.id === pid) : -1; if (i >= 0) Editor.goToPage(i); },
-  tag(sb) { if (!sb) return ''; try { const q = Report.acc().map.get(sb.key), w = typeof PFoco !== 'undefined' ? PFoco.folderW(sb.name) : null; return [q && q.n >= 5 ? q.p + '% de acerto' : '', w != null && RL_CAI[w] ? RL_CAI[w] : ''].filter(Boolean).join(', '); } catch (_) { return ''; } },
-  /* dia do plano da resposta → data (contada do dia em que ela chegou) */
-  dayOf(lab, at) {
-    const s = String(lab || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), d0 = StudyReport.dayStart(at), R = StudyReport; if (/^hoje/.test(s)) return d0; if (/^depois de amanha/.test(s)) return R.addDays(d0, 2); if (/^amanha/.test(s)) return R.addDays(d0, 1);
-    const m = /^dia (\d)\b/.exec(s); if (m) return R.addDays(d0, m[1] - 1); const w = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'].findIndex((x) => s.startsWith(x)); return w < 0 ? null : R.addDays(d0, (w - new Date(d0).getDay() + 7) % 7);
-  },
-  vOri() {
-    const C = this.M.C; if (!C || !C.d) return el('div', { class: 'rl-v ia-0' }, el('p', { class: 'rl-say' }, 'O que revisar primeiro?'), el('p', { class: 'rl-sub' }, 'O Claude olha seus erros, acertos, tempo de estudo, cartões e notas, e devolve as prioridades com os passos de cada uma.'), this.btn('way', 'Pedir orientação', () => this.ask('rev'), 'go'));
-    const d = C.d, S = this.steps(), all = S.flatMap((x) => x.acts), big = el('b', {}), of = el('span', {}), cnt = () => { const n = all.filter((a) => a.on).length; big.textContent = n; of.textContent = `de ${this.pl(all.length, 'passo feito', 'passos feitos')}`; }; cnt();
-    const step = (a) => { const n = el('div', { class: 'ia-st' }), upd = () => { n.classList.toggle('on', a.on); tk.setAttribute('aria-pressed', a.on); tk.setAttribute('aria-label', (a.on ? 'Desmarcar: ' : 'Marcar como feito: ') + a.t); }, tk = el('button', { class: 'ia-tk', onclick: () => { a.on = !a.on; (C.done = C.done || {})[a.id] = a.on ? Date.now() : 0; DB.put('meta', C, 'coach').then(() => { if (typeof Drive !== 'undefined' && Drive.configured() && Drive.later) Drive.later(20000); }).catch((e) => logError(e, 'orientação')); upd(); cnt(); if (!Today.calm() && big.animate) big.animate([{ transform: 'none' }, { transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); } }, el('i', { html: tdSvg('check') }));
-      const g = el(a.go ? 'button' : 'div', { class: 'ia-sb' + (a.go ? ' td-p' : ''), onclick: a.go }); g.innerHTML = iaSvg(a.ic); g.append(el('span', {}, a.t), a.n ? el('small', {}, a.n) : ''); n.append(tk, g); upd();
-      return a.qs && this.open1 === a.id ? [n, el('div', { class: 'ia-qs' }, ...a.qs.map((x) => el('button', { class: 'td-p' + (x.ok ? ' ok' : ''), onclick: () => Tec.openQ(x.note, x.q) }, el('b', {}, 'Questão ' + x.num), el('span', {}, x.ass), x.ok ? el('small', {}, 'feita') : null)))] : [n]; };
-    const now = Date.now(), t0 = StudyReport.dayStart(now), q = ((StudyTimer.log && StudyTimer.log.qa) || []).filter((x) => x[0] >= C.at).length, ms = StudyReport.within(C.at, now).reduce((s, x) => s + x[1], 0);
-    const PL = (d.plano || []).map((x) => ({ x, t: this.dayOf(x.dia, C.at) })), old = PL.length && PL.every((x) => x.t != null && x.t < t0);
-    const days = PL.map(({ x, t }) => { const k = t == null ? null : Math.round((t - t0) / 864e5); return el('div', { class: 'ia-dy' + (k === 0 ? ' now' : k != null && k < 0 ? ' old' : '') }, el('b', {}, k == null ? x.dia || '' : k === 0 ? 'Hoje' : k === 1 ? 'Amanhã' : RL_WL[(new Date(t).getDay() + 6) % 7]), el('div', {}, ...(x.itens || []).map((s) => el('p', {}, s)))); });
-    return el('div', { class: 'rl-2 ia-o' }, el('section', {}, el('p', { class: 'rl-big' }, big, of), el('p', { class: 'rl-say' }, d.resumo || ''),
-      ...S.map(({ p, sb, acts }) => el('div', { class: 'ia-pr' }, el('h2', {}, el('i', { class: 'td-dot', style: { background: sb ? sb.color : 'var(--muted)' } }), p.materia || 'Geral', el('small', {}, this.tag(sb))), p.por_que ? el('p', {}, p.por_que) : null, ...acts.flatMap(step)))),
-    el('section', {}, PL.length ? el('h2', {}, 'Próximos dias') : null, old ? el('p', { class: 'rl-sub' }, 'Os dias sugeridos já passaram. Vale pedir outra.') : el('div', {}, ...days), el('h2', { class: 'ia-h' }, 'Desde esta resposta'), el('p', { class: 'rl-sub' }, `Recebida ${this.ago(C.at)}. ` + (q || ms >= 6e4 ? `Desde então você ${q ? `fez ${this.pl(q, 'questão', 'questões')}` : ''}${q && ms >= 6e4 ? ' e ' : ''}${ms >= 6e4 ? 'estudou ' + Report.fm(ms) : ''}.` : 'Ainda sem estudo registrado depois dela.'))));
-  },
 
   /* ---------- Cartões ---------- */
   stage(c) { return c.r + c.l === 0 ? 2 : (c.fs || c.iv || 0) >= this.FIRM && c.due > Date.now() - 864e5 * 30 ? 0 : 1; },
@@ -196,7 +157,7 @@ const AIHub = {
 
   /* ---------- Pedidos ---------- */
   ask(k, sel) { if (sel) this.pk[k] = new Set(sel); if (this.ok && this.ok.k === k) this.ok = null; if (this.shown()) { this.task = k; if (this.view === 'ped') this.paint(); else this.go('ped', { task: k }); } else this.open('ped', { task: k }); },
-  when(k) { const { C, R, P } = this.M, t = Math.max((P.done && P.done[k]) || 0, k === 'rev' ? (C && C.at) || 0 : k === 'fc' ? 0 : (R[k] && R[k].at) || 0); return t ? this.ago(t) : ''; },
+  when(k) { const { R, P } = this.M, t = Math.max((P.done && P.done[k]) || 0, k === 'fc' ? 0 : (R[k] && R[k].at) || 0); return t ? this.ago(t) : ''; },
   mats() { return Store.folders.filter((f) => f.subject).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')); },
   /* escolha de cada pedido: 'fc' = chaves de matéria + 'q'; 'sb' = matérias; 'nt' = ids de notas */
   sel(t) {
@@ -224,7 +185,7 @@ const AIHub = {
   /* onde ver o resultado: [texto, ícone, ação] */
   see(k) {
     const { R, Q } = this.M, n0 = () => { const j = R[k] && R[k].d, id = AITools.nid(j && (Array.isArray(j.notas) ? j.notas[0] || {} : j).k_nota); return Store.heads[id] ? id : null; };
-    if (k === 'rev') return this.M.C ? ['Ver a orientação', 'way', () => this.go('ori')] : null; if (k === 'fc') return ['Ver os cartões', 'cards', () => this.go('car')];
+    if (k === 'fc') return ['Ver os cartões', 'cards', () => this.go('car')];
     if (k === 'simulado') return Q && Q.itens && Q.itens.length ? ['Fazer o simulado', 'pen', () => AITools.quiz()] : null; if (k === 'plano') return ['Ver a sugestão', 'plan', () => AITools.view(k)]; if (k === 'semana') return ['Ler o resumo', 'chart', () => AITools.view(k)];
     if (k === 'resumo' || k === 'sumario') { const id = n0(); return id ? [`Abrir "${(Store.heads[id].title || 'a nota').slice(0, 22)}"`, 'note', () => App.openNote(id)] : null; } return null;
   },
@@ -234,7 +195,7 @@ const AIHub = {
     if (t.pick === 'pdf') { const f = await pickPdf(); if (!f) return; const cargo = await askText('Cargo do edital', 'Agente de Polícia Federal'); if (cargo == null) return; sel = { file: f, cargo }; }
     else if (t.pick === 'sb') sel = { subjects: [...S], n: this.nIt || 20 }; else if (t.pick === 'nt') sel = { notes: [...S] }; else if (t.pick === 'fc') sel = this.fcSel(S);
     const J = (this.job = { k, msg: 'Juntando o material…' }), on = () => this.job === J, say = (m) => { if (!on()) return; J.msg = m; const n = this.E.mv.querySelector('.ia-dt [data-s="0"]'); if (n && this.view === 'ped' && this.task === k) n.textContent = m; }; this.ok = null; this.paint(); let text, sent = false, why = '';
-    try { text = k === 'rev' ? await Coach.build(say) : k === 'fc' ? await Cards.chatText(sel, say) : await AITools.build(k, sel, say); } catch (e) { if (!on()) return; this.job = null; this.paint(); console.warn('pedido', e); return toast(e.message || String(e), 4500); }
+    try { text = k === 'fc' ? await Cards.chatText(sel, say) : await AITools.build(k, sel, say); } catch (e) { if (!on()) return; this.job = null; this.paint(); console.warn('pedido', e); return toast(e.message || String(e), 4500); }
     if (!on()) return;
     if (this.drv()) { try { await AIFiles.put(this.file(k), text, (f, v) => say(f === 'wait' ? 'Esperando o backup terminar…' : f === 'dir' || f === 'check' ? 'Abrindo a pasta no Drive…' : f === 'up' ? `Enviando ao Drive, ${Math.round(v * 100)}%` : 'Material no seu Drive.')); sent = true; } catch (e) { why = AIFiles.why(e); console.warn('pedido: Drive', e); } }
     if (!on()) return; this.job = null; this._txt = text; const P = this.M.P; P.w = { k, at: Date.now(), sent, why }; await this.saveP(); const s = sent ? this.cmd(k) : text, ok = await this.copy(s); this.paint();
@@ -256,6 +217,6 @@ const AIHub = {
   },
   async take(text) {
     const L = await AITools.take(text), P = this.M.P, k = L[0].k, msg = L.map((x) => x.msg).join(', '); P.done = P.done || {}; for (const x of L) P.done[x.k] = Date.now(); if (P.w && L.some((x) => x.k === P.w.k)) P.w = null; await this.saveP();
-    this.ok = { k, msg }; this.root(); await this.refresh(); if (k === 'rev' || k === 'fc') { this.ok = null; this.go(k === 'rev' ? 'ori' : 'car', { open1: null }); toast(msg, 3500); } else if (this.shown()) this.go('ped', { task: k });
+    this.ok = { k, msg }; this.root(); await this.refresh(); if (k === 'fc') { this.ok = null; this.go('car'); toast(msg, 3500); } else if (this.shown()) this.go('ped', { task: k });
   },
 };

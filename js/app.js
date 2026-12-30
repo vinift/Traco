@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.83.0',
+  version: '2.84.0',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -165,7 +165,6 @@ const App = {
     on(['btnExport'], () => ExportPanel.open(Editor.note));
     on(['btnSearch'], () => NavPane.open('b'));
         on(['btnBookmark'], () => Editor.toggleBookmark());
-    on(['btnOutline'], () => NavPane.open('s'));
     on(['btnQuick'], (e) => QuickSwitch.open(e.currentTarget));
     on(['btnSplit'], (e) => (SplitView.note ? SplitView.close() : QuickSwitch.open(e.currentTarget, 'split')));
     on(['btnRead'], () => Editor.setReadOnly(!Editor.readOnly));

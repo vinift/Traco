@@ -8,7 +8,7 @@
      sumario  — itens no sumário da nota (note.toc, com t)
      plano    — sugestão de minutos por matéria na semana (meta 'aiRes'.plano, só sugestão: o plano não muda sozinho)
      semana   — resumo da semana (meta 'aiRes'.semana)
-   `route(texto)` também reconhece as respostas da orientação (traco_rev) e dos flashcards (traco_cards). */
+   `route(texto)` também reconhece a resposta dos flashcards (traco_cards). */
 const AITools = {
   FILE: 'traco-pedido.txt',
   /* ---------- números do estudo ---------- */
@@ -98,12 +98,11 @@ const AITools = {
     if (!out.length) { const a = t.indexOf('{'), b = t.lastIndexOf('}'); const j = a >= 0 && b > a ? tryJ(t.slice(a, b + 1)) : null; if (j) out.push(j); }
     return out;
   },
-  /* aplica a resposta e diz o que entrou: [{k: pedido ('rev', 'fc' ou o tipo do traco_ia), msg}] */
+  /* aplica a resposta e diz o que entrou: [{k: pedido ('fc' ou o tipo do traco_ia), msg}] */
   async take(text) {
     const J = this.parse(text || ''); if (!J.length) throw new Error('não achei o bloco de código. Copie a resposta inteira.'); const out = [];
     for (const j of J) {
       if (j.traco_cards || Array.isArray(j.cards)) { const r = await Cards.importText(JSON.stringify(j)); out.push({ k: 'fc', msg: `${r.n} ${r.n === 1 ? 'cartão novo entrou' : 'cartões novos entraram'}` + (r.skip ? ` (${r.skip} repetidos ou sem origem ficaram de fora)` : '') }); }
-      else if (j.traco_rev || j.prioridades) { await DB.put('meta', { at: Date.now(), d: j }, 'coach'); out.push({ k: 'rev', msg: 'Orientação atualizada' }); }
       else if (j.traco_ia) out.push({ k: j.traco_ia, msg: await this.apply(j) });
     }
     if (!out.length) throw new Error('formato não reconhecido.'); return out;

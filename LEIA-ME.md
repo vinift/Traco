@@ -154,6 +154,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.84.0
+
+- **Ritmo:** no lugar de "Merece atenção", as últimas 8 semanas em barras (toque numa para abrir aquela semana) e uma rosca com estudo, questões e revisão.
+- **Acertos:** no lugar de "Assuntos", uma barra por matéria e as questões por semana. Toque numa matéria para ver a tela toda só dela.
+- **Dias:** mexeu numa sessão, aparece "Desfazer" na barra dela, e ele continua lá se você só notar depois.
+- **Cartões:** cada dia mostra só o que cabe no seu tempo de revisão, e o atraso das férias é dividido pelos dias seguintes. Entrou um quadro com quantos cartões você já viu. Saíram "Estão travando" e "dependem do texto".
+- **Saíram:** Orientação, a aba Sumário da folha de páginas, o botão de sumário da seleção, e os pedidos de orientação, sumário e leitura da letra. As páginas marcadas agora ficam em Páginas › Marcadas.
+
 ## Novidades da v2.83.0
 
 - **Arrastar para fechar em mais lugares:** Alternar rapidamente (para a esquerda), o cartão do cronômetro (para cima, volta à pílula), as janelas de pergunta (puxar o título para baixo, igual a cancelar) e os avisos (para baixo; o da revisão, para cima). Soltou antes, volta ao lugar.

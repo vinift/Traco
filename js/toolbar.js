@@ -315,12 +315,12 @@ const UI = {
     if (wasW) this.glide(hb, '.wchip.sel', wasW);
   },
   /* v1.92: botões T1 (título) e T2 (subtítulo) — cor + espessura guardadas em S.titleStyles. Tocar: a caneta passa a escrever com o
-     estilo (tocar de novo volta ao de antes); segurar: escolher o estilo. O que for escrito assim entra no Meu sumário (Outline.syncTitles). */
+     estilo (tocar de novo volta ao de antes); segurar: escolher o estilo. O que for escrito assim vira título para o plano de revisão (Outline.syncTitles). */
   titleBtns(hb) {
     const S = Store.settings, pen = S.tools.pen || {}, TL = typeof Outline !== 'undefined' ? Outline.tList(Editor.note) : [];
     for (const lv of [1, 2]) {
       const ts = TL.find((x) => x && x.lv === lv), on = !!ts && (pen.color || '').toLowerCase() === ts.c.toLowerCase() && Math.abs((pen.width || 0) - ts.w) < 0.01;
-      const b = el('button', { class: 'cbtn ttl-btn' + (on ? ' soft-on' : '') + (ts ? '' : ' unset'), title: (lv === 1 ? 'Título' : 'Subtítulo') + (ts ? ' — escreve no estilo e entra no sumário (segure para mudar)' : ' — toque para escolher a cor e a espessura') },
+      const b = el('button', { class: 'cbtn ttl-btn' + (on ? ' soft-on' : '') + (ts ? '' : ' unset'), title: (lv === 1 ? 'Título' : 'Subtítulo') + (ts ? ' — escreve no estilo (segure para mudar)' : ' — toque para escolher a cor e a espessura') },
         el('b', { style: ts ? { color: ts.c } : {} }, lv === 1 ? 'T1' : 'T2'), el('i', { style: { height: ts ? Math.max(1.5, Math.min(5, ts.w)) + 'px' : '1.5px', background: ts ? ts.c : 'currentColor' } }));
       let held = false, tm = 0;
       b.addEventListener('pointerdown', () => { held = false; clearTimeout(tm); tm = setTimeout(() => { held = true; this.titlePop(b, lv); }, 450); });
@@ -343,7 +343,7 @@ const UI = {
       if (c && !ws.some((x) => Math.abs(x - c.w) < 0.01)) ws.push(c.w); ws.sort((a, b) => a - b);
       box.innerHTML = '';
       box.append(el('b', {}, (lv === 1 ? 'T1 · ' : 'T2 · ') + nm),
-        el('small', { class: 'tm-hint' }, own() || !G.ttl ? `Só nesta nota: o que você escrever nesta cor e espessura entra no Meu sumário como ${lv === 1 ? 'título (nível 1)' : 'subtítulo (nível 2)'}. Entrou algo errado? Toque no item do sumário → Remover.` : `Vem do grupo ${G.name}. Mudar aqui vale só para esta nota.`),
+        el('small', { class: 'tm-hint' }, own() || !G.ttl ? `Só nesta nota.` : `Vem do grupo ${G.name}. Mudar aqui vale só para esta nota.`),
         el('div', { class: 'qk-srow' }, el('small', {}, 'cor'), ...cols.map((cc) => el('button', { class: 'qk-dot' + (c && c.c.toLowerCase() === cc.toLowerCase() ? ' on' : ''), title: cc, style: { background: cc }, onclick: () => set({ c: cc }) }))),
         el('div', { class: 'qk-srow' }, el('small', {}, 'espessura'), ...ws.map((w) => { const bt = el('button', { class: 'qk-chip qk-w' + (c && Math.abs(c.w - w) < 0.01 ? ' on' : ''), title: String(w).replace('.', ',') + ' px', onclick: () => set({ w }) }); bt.append(el('i', { style: { height: Math.max(1, Math.min(8, w)) + 'px' } }), el('small', {}, String(Math.round(w * 10) / 10).replace('.', ','))); return bt; })),
         el('div', { class: 'pl-btns' }, el('button', { class: 'btn ghost', onclick: () => { const p = S.tools.pen || {}; set({ c: p.color || '#111827', w: p.width || 2 }); } }, 'Usar a caneta atual'),

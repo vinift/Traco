@@ -5,6 +5,8 @@ description: Orientação de revisão do Traço. Lê no Google Drive o retrato d
 
 # Orientação de revisão para o Traço
 
+> **Sem uso desde a v2.84.0:** a tela Orientação saiu do app e ele não recebe mais esta resposta. Se pedirem, responda na conversa.
+
 O app Traço (v2.1+) monta um retrato do estudo e grava SEMPRE no mesmo arquivo: Google Drive → pasta "Traço Notas" → "IA" → `traco-revisao.txt` (reescrito a cada pedido). Responda em português (pt-BR).
 
 1. **Achar o material:** com o conector do Google Drive, procure `title = 'traco-revisao.txt'` (o mais recente por `modifiedTime`). Baixe o arquivo INTEIRO com `download_file_content` (o `read_file_content` pode cortar). Só LEIA: não altere, mova nem apague nada no Drive. Sem conector e sem texto colado: peça ao usuário para tocar em "Copiar o material inteiro" no app e colar aqui.

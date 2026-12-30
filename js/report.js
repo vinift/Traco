@@ -8,7 +8,7 @@
 const RL_IC = { volta: '<path d="M9 6L4 11l5 5M4.500 11H14a5.500 5.500 0 0 1 0 11h-2"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', minus: '<path d="M5 12h14"/>', note: '<path d="M7 3h7l5 5v13H7zM14 3v5h5"/>', eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM15 12a3 3 0 1 1-6 0a3 3 0 0 1 6 0"/>' };
 const rlSvg = (n) => (TD_IC[n] ? tdSvg(n) : `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${RL_IC[n]}</svg>`);
 const RL_WD = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'], RL_WL = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
-const RL_MO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'], RL_CAI = ['não cai na prova', 'cai pouco', 'cai às vezes', 'cai muito'];
+const RL_MO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const RL_KIND = { e: ['Estudo', 'book'], q: ['Questões', 'pen'], r: ['Erros', 'redo'], v: ['Revisão', 'hist'] };
 const Report = {
   view: 'ritmo', unit: 'week', anchor: 0, month: 0, sel: null, day: 0, hl: null, ses: null, wi: null, mt: null, offs: false,
@@ -171,7 +171,7 @@ const Report = {
   menu(b) {
     const R = StudyReport, dias = this.view === 'dias', t = (dias ? this.day : this.today()) + 432e5, on = R.isPause(t), hoje = t - 432e5 === this.today(), nm = hoje ? 'hoje' : 'o dia ' + new Date(t).getDate(), at = dias ? { unit: 'month', anchor: this.month } : { unit: this.unit, anchor: this.anchor }, pl = StudyPlan.active() || this.planOn();
     menu(b, [{ label: pl ? 'Editar o plano' : 'Montar um plano de estudos', icon: 'checklist', run: () => StudyPlan.open(() => this.refresh()) }, ...(pl ? [] : [{ label: 'Metas de estudo', icon: 'timer', run: () => R.goalsDialog(() => this.refresh()) }]),
-      ...(typeof Coach !== 'undefined' ? [{ label: 'Orientação da IA', icon: 'sparkle', run: () => AIHub.open('ori') }] : []), { label: 'Temas para reler', icon: 'redo', run: () => RevUI.open() }, '-',
+      { label: 'Temas para reler', icon: 'redo', run: () => RevUI.open() }, '-',
       { label: 'Notas mais estudadas', icon: 'file', run: () => R.open({ tab: 'notes', ...at }) }, { label: 'Questões por período', icon: 'pen', run: () => R.open({ tab: 'quest', ...at }) }, { label: 'Horários da semana', icon: 'clock', run: () => R.open({ tab: 'hours', ...at }) }, '-',
       { label: 'Lista de sessões', icon: 'list', run: () => R.open({ tab: 'sess', ...at }) }, { label: 'Selecionar sessões', icon: 'checkSq', run: () => R.open({ tab: 'sess', select: true, ...at }) },
       { label: on ? `Tirar a pausa: ${nm} volta a contar` : `Marcar ${nm} como dia de pausa`, icon: 'calDate', run: () => { R.togglePause(t); this.refresh(); Today.snack(on ? 'Pausa removida' : 'Dia de pausa: não quebra a sequência', () => { R.togglePause(t); this.refresh(); }); } }]);
