@@ -3,6 +3,7 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **20 detalhes do reel:** feitos na v2.72.0 os que ele escolheu; o resto e o porquê em `docs/reels.md`. Do carrossel das 10 skills, faltam os prints dele.
+- **v2.73.0 pronta no branch, falta ele autorizar a `main`** (só web): Alinhar da tabela com três lados e escrita que acompanha a coluna. Se relatar algo: gesto → `UI.tableAlignCtl`, `holdBtn` (`pick`); lado → `Editor.tableAlignInk`; escrita ao mudar a largura → `Tables.follow`; coluna que "trava" → `Editor.inkStop`.
 - **v2.72.0 publicada em 29/12** (com a v2.71.1; só web), não vista no tablet daqui. Se relatar algo: folha que fecha sem querer ou não fecha → limites no `up` do `Pane.swipe` (90 px ou 0,35 px/ms); aos saltos no dedo → também `Pane.swipe` (o cartão de estudo teve de virar rolagem nativa por isso); piscada ao redimensionar a tabela e ao recortar imagem → `Editor.holdPage`, `commitTablePreview` (se for DURANTE o arrasto, `skipPages`).
 - **Publicadas em 27 e 28/12, não vistas no tablet daqui** (sem reclamação = resolvido). Se relatar algo, comece por:
   - Tabela: cores sugeridas → `Tables.inUse`/`hints`/`ideas`; modelos → `Tables.READY`, `spec`; errada, faltando ou borrada no Android → `NatInk.table`, `Tables.drawing`; item errado some ao apagar → `NatInk._n`; barra, painel, peças → `UI.tableChips`, `buildTablePanel`, `tablePartsPop`; cresce sem querer → `Editor.cellEnd`, `_ng`.

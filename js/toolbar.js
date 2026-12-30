@@ -122,12 +122,13 @@ const UI = {
   },
   /* v2.45: botão com toque e segurar. A janelinha do segurar só abre quando o dedo SOLTA, e o toque inteiro fica preso no botão: antes ela abria com o
      dedo ainda na tela, e a soltura caía no que estivesse embaixo (relato de 25/12: "toques que vão para além do botão quando segura") */
-  holdBtn(b, tap, hold) {
+  /* v2.73: pick = {open, move(x, y), drop(x, y)}: segurar abre na hora, o dedo arrasta até a opção e solta nela (a soltura continua presa no botão) */
+  holdBtn(b, tap, hold, pick) {
     let id = null, t = 0, held = false, x = 0, y = 0; const off = () => { clearTimeout(t); id = null; b.classList.remove('held'); };
-    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (id != null) return; id = e.pointerId; held = false; x = e.clientX; y = e.clientY; try { b.setPointerCapture(id); } catch (_) {} t = setTimeout(() => { held = true; b.classList.add('held'); if (navigator.vibrate) navigator.vibrate(12); }, 420); });
-    b.addEventListener('pointermove', (e) => { if (e.pointerId === id && Math.hypot(e.clientX - x, e.clientY - y) > 18) off(); });
-    b.addEventListener('pointerup', (e) => { e.stopPropagation(); if (e.pointerId !== id) return; e.preventDefault(); const h = held; off(); b._up = Date.now(); if (h) setTimeout(hold, 30); else tap(); });
-    b.addEventListener('pointercancel', (e) => { if (e.pointerId === id) off(); }); b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (id != null) return; id = e.pointerId; held = false; x = e.clientX; y = e.clientY; try { b.setPointerCapture(id); } catch (_) {} t = setTimeout(() => { held = true; b.classList.add('held'); if (navigator.vibrate) navigator.vibrate(12); if (pick) pick.open(); }, pick ? 300 : 420); });
+    b.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; if (held && pick) return pick.move(e.clientX, e.clientY); if (Math.hypot(e.clientX - x, e.clientY - y) > 18) off(); });
+    b.addEventListener('pointerup', (e) => { e.stopPropagation(); if (e.pointerId !== id) return; e.preventDefault(); const h = held; off(); b._up = Date.now(); if (h && pick) pick.drop(e.clientX, e.clientY); else if (h) setTimeout(hold, 30); else tap(); });
+    b.addEventListener('pointercancel', (e) => { if (e.pointerId !== id) return; if (held && pick) closePop(); off(); }); b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (e.detail === 0 && Date.now() - (b._up || 0) > 700) tap(); }); /* detail 0 = teclado */
   },
   buildToolbar() {
@@ -949,7 +950,7 @@ const UI = {
     const fb = N('fillCell', 'Cor', 'Cor das células', () => colorPop(fb, (I.cells[O[0]] || {}).f || '#ede4fd', (c) => setCells((v) => ({ ...v, f: c })), cols));
     { const tb = N('cellTitle', 'Título', allT ? 'Tirar o título destas células' : 'Célula de título (fundo e borda de baixo mais forte)', () => setCells((v) => { if (allT) delete v.t; else v.t = 1; return v; })); if (allT) tb.classList.add('tcell-on'); }
     const lb = N('cellLines', 'Escritas', 'Quantas linhas de escrita cabem em cada célula', () => this.cellLinesPop(lb));
-    N('align', 'Alinhar', 'Alinhar a escrita destas células (meio e linha guia)', () => Editor.tableAlignBtn({ r1: t.r1, r2: t.r2, c1: t.c1, c2: t.c2 })); /* v2.66: sempre direto na barra, a um toque (pedido dele) */
+    this.tableAlignCtl(N, 'Alinhar a escrita destas células', { r1: t.r1, r2: t.r2, c1: t.c1, c2: t.c2 }); /* v2.66: sempre direto na barra, a um toque (pedido dele) */
     if (nCells > 1) N('merge', 'Juntar', 'Juntar as células escolhidas numa só', () => Editor.tableOp((e) => { const M = (e.merges || []).filter((m) => !(m.r >= t.r1 && m.r + m.rs - 1 <= t.r2 && m.c >= t.c1 && m.c + m.cs - 1 <= t.c2)); M.push({ r: t.r1, c: t.c1, rs: t.r2 - t.r1 + 1, cs: t.c2 - t.c1 + 1 }); return { n: { ...e, merges: M } }; }));
     if ((e.merges || []).some((m) => m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) N('split', 'Separar', 'Separar a célula juntada', () => Editor.tableOp((e) => ({ n: { ...e, merges: (e.merges || []).filter((m) => !(m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) } })));
     N.sep();
@@ -983,12 +984,25 @@ const UI = {
     bar.classList.add('named'); const N = (ic, name, title, fn) => { const b = el('button', { class: 'icon-btn', title, 'aria-label': title, onclick: fn }, iconEl(ic), el('small', {}, name)); bar.append(b); return b; };
     N.sep = () => bar.append(el('span', { class: 'sb-sep' })); return N;
   },
+  /* v2.73.0 (escolha de 29/12/2026): tocar = o último lado usado (o ícone mostra qual); segurar, arrastar até o lado e soltar = usa aquele */
+  tableAlignCtl(N, title, rng) {
+    const now = Store.settings.tableAl || 'c', L = [['l', 'alignL', 'Esquerda'], ['c', 'alignC', 'Centro'], ['r', 'alignR', 'Direita']], b = N('align', 'Alinhar', `${title} ${Editor.SIDES[now]} (segure para escolher o lado)`, null);
+    b.firstChild.replaceWith(el('span', { class: 'al-ic', html: tbIcon(L.find((q) => q[0] === now)[1]) })); b.classList.add('al-btn');
+    let box = null, B = [], moved = false, r0 = null; const go = (k) => { closePop(); Editor.tableAlignBtn(rng, k); };
+    /* de lado escolhe pelo x; vale também com o dedo ainda na altura do botão */
+    const at = (x, y) => { if (!moved && r0) moved = x < r0.left - 4 || x > r0.right + 4 || y < r0.top - 4 || y > r0.bottom + 4; if (!moved || !box) return -1; const q = box.getBoundingClientRect(); if (y < Math.min(q.top, r0.top) - 40 || y > Math.max(q.bottom, r0.bottom) + 40 || x < q.left - 40 || x > q.right + 40) return -1; return clamp(Math.floor((x - q.left) / (q.width / 3)), 0, 2); };
+    this.holdBtn(b, () => { Editor.tableAlignBtn(rng); hint('talign', 'Segure o Alinhar e arraste para escolher esquerda, centro ou direita', 3200); }, null, {
+      open: () => { moved = false; r0 = b.getBoundingClientRect(); B = L.map(([k, ic, n]) => el('button', { class: 'al-o' + (k === now ? ' now' : ''), 'aria-label': n, onclick: () => go(k) }, el('span', { html: tbIcon(ic) }), el('small', {}, n))); box = el('div', { class: 'al-pop' }, ...B); openPop(b, box); },
+      move: (x, y) => { const i = at(x, y); B.forEach((o, j) => o.classList.toggle('on', i === j)); if (moved) box.classList.add('mv'); },
+      drop: (x, y) => { const i = at(x, y); if (i >= 0) setTimeout(() => go(L[i][0]), 30); else if (moved) closePop(); }, /* soltou sem arrastar: fica aberta para tocar */
+    });
+  },
   /* tabela inteira selecionada */
   buildTableBar(bar, e) {
     const N = this.namedBar(bar), S = Store.settings;
     const cb = N('palette', 'Cor', 'Cor da tabela (linhas e título)', () => colorPop(cb, e.bc || '#000000', (c, a) => Editor.recolorSel(c, a), Tables.ideas(), { sug: Tables.SUG, alpha: true, fade: Fades.selOpts() }));
     if (!e.rot) { const pb = N('tParts', 'Peças', 'Linhas, colunas, título, cabeçalhos e rodapé', () => this.tablePartsPop(pb)); const lb = N('cellLines', 'Escritas', 'Quantas linhas de escrita em cada célula da tabela', () => this.cellLinesPop(lb)); }
-    N('align', 'Alinhar', 'Alinhar a escrita: meio da célula e na linha guia (tabela toda)', () => Editor.tableAlignBtn(null));
+    this.tableAlignCtl(N, 'Alinhar a escrita da tabela toda', null);
     N.sep(); N('copy', 'Copiar', 'Copiar', () => Editor.copySel()); N('dup', 'Duplicar', 'Duplicar', () => Editor.duplicateSel()); N.sep();
     const mb = N('more', 'Mais', 'Mais opções', () => menu(mb, [
       { label: 'Borda, fundo e guia…', icon: 'tableSet', run: () => this.openTableEdit(e.id) }, { label: 'Salvar como modelo…', icon: 'save', run: async () => { const n = await askText('Nome do modelo', 'Minha tabela'); if (!n) return; Tables.saveModel(e, n); toast('Modelo salvo: está na barra da ferramenta Tabela'); } }, '-',

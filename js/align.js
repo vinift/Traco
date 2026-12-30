@@ -40,7 +40,7 @@ const Align = {
     if (typeof Tables !== 'undefined' && this.opt('snapTable') && !els.some((e) => e.type === 'table')) {
       for (const t of page.elements) { if (t.type !== 'table' || t.rot) continue; const tb = elBBox(t); if (!tb || !rectsHit(tb, view)) continue;
         const u = Tables.up(t), I = Tables.info(u), g = tableGrid(u);
-        for (const bl of I.blocks.values()) { if (I.gone.has(bl.k)) continue; const x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], y0 = g.ys[bl.r], y1 = g.ys[bl.r2 + 1]; Tables.gys(I, g, bl).forEach((gy, i, Y) => cells.push({ x0, x1, y0: i ? Y[i - 1] + 0.3 * (gy - Y[i - 1]) : y0, y1: i < Y.length - 1 ? gy + 0.3 * (Y[i + 1] - gy) : y1, cx: (x0 + x1) / 2, gy })); /* v2.58: uma faixa por linha de escrita */ } } }
+        for (const bl of I.blocks.values()) { if (I.gone.has(bl.k)) continue; const x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], y0 = g.ys[bl.r], y1 = g.ys[bl.r2 + 1], al = (I.cells[bl.k] || {}).al, gp = Tables.guidePad(x1 - x0), cx = al === 'l' ? x0 + gp : al === 'r' ? x1 - gp : (x0 + x1) / 2; /* v2.73: gruda no lado que a célula guarda */ Tables.gys(I, g, bl).forEach((gy, i, Y) => cells.push({ x0, x1, y0: i ? Y[i - 1] + 0.3 * (gy - Y[i - 1]) : y0, y1: i < Y.length - 1 ? gy + 0.3 * (Y[i + 1] - gy) : y1, cx, al, gy })); /* v2.58: uma faixa por linha de escrita */ } } }
     const b0 = a.b0 || bboxUnion(els);
     /* v2.16: caixa da seleção para alinhar = contorno das LETRAS nas caixas de texto (não a caixa com o espaço da linha) */
     let tb = null; if (b0 && els.some((e) => e.type === 'text')) { let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity; for (const e of els) { const q = this.box(e); if (!q) continue; x1 = Math.min(x1, q.x); y1 = Math.min(y1, q.y); x2 = Math.max(x2, q.x + q.w); y2 = Math.max(y2, q.y + q.h); } if (isFinite(x1)) tb = { ox: x1 - b0.x, oy: y1 - b0.y, w: x2 - x1, h: y2 - y1 }; }
@@ -154,7 +154,7 @@ const Align = {
       if (!strict || (went && (o.slow || String(A.eng[ax]).startsWith('cell')))) { /* descer reto para dentro da célula também centraliza (devagar) */
         /* v2.6.2: célula da tabela sob o centro da seleção — x: meio da célula; y: base da escrita na linha guia */
         const cx = B.x + B.w / 2, cy = B.y + B.h / 2, c = A.cells.find((q) => cx >= q.x0 && cx <= q.x1 && cy >= q.y0 && cy <= q.y1);
-        if (c) { const at = ax ? c.gy : c.cx, d = at - (ax ? B.y + A.bOff : cx); if (Math.abs(d) <= lim) L.push({ d, at, kind: 'cell', key: 'cell@' + at.toFixed(2), pen: -1 / z, m: this.CELL, c }); } }
+        if (c) { const at = ax ? c.gy : c.cx, d = at - (ax ? B.y + A.bOff : c.al === 'l' ? B.x : c.al === 'r' ? B.x + B.w : cx); if (Math.abs(d) <= lim) L.push({ d, at, kind: 'cell', key: 'cell@' + at.toFixed(2), pen: -1 / z, m: this.CELL, c }); } }
       /* t0 = distância do alvo ao lugar de onde a peça saiu (no eixo travado é onde ela está) */
       const t0 = (c) => (c.d + r) * z;
       const m = (c) => near && Math.abs(t0(c)) < 0.5 ? this.START : A.lite ? this.INK : !strict ? this.FULL

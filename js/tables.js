@@ -100,10 +100,10 @@ const Tables = {
   /* linha/coluna nova copia "título" (e a cor dele) quando fica entre títulos ou depois do último — ex.: coluna nova numa linha de cabeçalho */
   inherit(e, n, axis, at, count) {
     const I = this.info(this.up(e)), cl = I.cells, N = axis === 'r' ? e.cols : e.rows, L = axis === 'r' ? e.rows : e.cols; if (at < 0 || (!at && L < 2)) return; /* v2.66: na borda de cima/esquerda vale a dupla vizinha (coluna nova à esquerda entra no cabeçalho) */
-    const get = (i, j) => { const k = axis === 'r' ? I.own[i][j] : I.own[j][i]; return !I.gone.has(k) && cl[k] && (cl[k].t || cl[k].ln) ? cl[k] : null; };
+    const get = (i, j) => { const k = axis === 'r' ? I.own[i][j] : I.own[j][i]; return !I.gone.has(k) && cl[k] && (cl[k].t || cl[k].ln || cl[k].al) ? cl[k] : null; };
     const inM = new Set(); for (const m of n.merges || []) for (let r = m.r; r < m.r + m.rs; r++) for (let c = m.c; c < m.c + m.cs; c++) if (r !== m.r || c !== m.c) inM.add(r + ',' + c);
     for (let j = 0; j < N; j++) { const a = get(at ? at - 1 : 0, j), b = at < L ? get(at || 1, j) : a; if (!a || !b) continue;
-      for (let q = 0; q < count; q++) { const k = axis === 'r' ? at + q + ',' + j : j + ',' + (at + q); if (!inM.has(k)) { const o = {}; if (a.t && b.t) { o.t = 1; if (a.f) o.f = a.f; } if (a.ln && b.ln) o.ln = a.ln.slice(); /* v2.58 */ if (o.t || o.ln) n.cells[k] = o; } } }
+      for (let q = 0; q < count; q++) { const k = axis === 'r' ? at + q + ',' + j : j + ',' + (at + q); if (!inM.has(k)) { const o = {}; if (a.t && b.t) { o.t = 1; if (a.f) o.f = a.f; } if (a.ln && b.ln) o.ln = a.ln.slice(); /* v2.58 */ if (a.al && a.al === b.al) o.al = a.al; /* v2.73 */ if (o.t || o.ln || o.al) n.cells[k] = o; } } }
   },
   dims(e) {
     const cw0 = e.colW && e.colW.length === e.cols ? e.colW : Array(e.cols).fill(1), rh0 = e.rowH && e.rowH.length === e.rows ? e.rowH : Array(e.rows).fill(1);
@@ -140,20 +140,53 @@ const Tables = {
     }
     return out;
   },
-  /* Reposiciona a escrita: cada item segue a sua célula (rowMap/colMap: índice antigo → novo, -1 = apagado) */
-  relayout(page, oldE, newE, rowMap, colMap, attached) {
-    const go = tableGrid(oldE), gn = tableGrid(newE), map = new Map(), removed = [], Io = this.info(this.up(oldE)), In = this.info(this.up(newE));
+  /* v2.73.0: lado da escrita na célula: cells[k].al = 'l' | 'c' | 'r' (sem al = nunca alinhada pelo botão; ao arrastar, vale o centro) */
+  inkBox(els) { let x1 = Infinity, x2 = -Infinity; for (const e of els) { const b = Align.box(e); if (!b) continue; x1 = Math.min(x1, b.x); x2 = Math.max(x2, b.x + b.w); } return { x: x1, w: x2 - x1 }; }, /* na horizontal, de tinta a tinta */
+  /* a escrita de cada célula (uma por linha de escrita): [{bl, els, x, w}]. O que atravessa a célula (linha comprida, chave) fica de fora */
+  groups(e, els) {
+    const u = this.up(e), I = this.info(u), g = tableGrid(u), by = new Map(); if (u.rot) return [];
+    for (const x of els) { const b = elBBox(x), c = b && this.cellAt(u, b.x + b.w / 2, b.y + b.h / 2); if (!c) continue; const bl = I.blocks.get(I.own[c.r][c.c]); if (Math.max(g.xs[bl.c] - b.x, b.x + b.w - g.xs[bl.c2 + 1]) > Math.max(6, b.w * 0.3)) continue;
+      const o = I.cells[bl.k], k = bl.k + (o && o.ln ? '|' + this.lineOf(this.gys(I, g, bl), b.y + b.h / 2) : ''); if (!by.has(k)) by.set(k, { bl, els: [] }); by.get(k).els.push(x); }
+    return [...by.values()].map((G) => Object.assign(G, this.inkBox(G.els))).filter((G) => isFinite(G.x));
+  },
+  INK_PAD: 4,
+  /* v2.73.0 (pedido de 29/12/2026: "quero diminuir muito a coluna… a escrita não se move junto"): quanto a escrita anda quando a célula muda de largura.
+     Esquerda, centro e direita seguem o lado dela; estreitando, ninguém fica para fora se couber. Sem lado guardado, a que está no meio (com folga dos
+     dois lados) conta como centro e passa a guardar. Volta {dx: Map id → deslocamento, cells: lados descobertos} ou null */
+  follow(oldE, newE, Io, In, go, gn, rowMap, colMap, els, still) {
+    const dx = new Map(), got = new Map(); if (oldE.rot || (!colMap && go.xs.length === gn.xs.length && go.xs.every((x, i) => Math.abs(x - go.xs[0] - gn.xs[i] + gn.xs[0]) < 0.01))) return null;
+    for (const G of this.groups(oldE, els)) {
+      const bo = G.bl; if (bo.k === still) continue; const to = (m, a, b) => { if (!m) return a; for (let i = a; i <= b; i++) if (m[i] >= 0) return m[i]; return -1; };
+      const bn = In.blocks.get((In.own[to(rowMap, bo.r, bo.r2)] || [])[to(colMap, bo.c, bo.c2)]); if (!bn || (!colMap && (bn.c !== bo.c || bn.c2 !== bo.c2))) continue; /* a célula que ficou no lugar desta; juntar ou separar não mexe na escrita */
+      const a0 = go.xs[bo.c], a1 = go.xs[bo.c2 + 1], b0 = gn.xs[bn.c], b1 = gn.xs[bn.c2 + 1], W0 = a1 - a0, W1 = b1 - b0; if (Math.abs(W1 - W0) < 0.01) continue;
+      const m0 = G.x - a0, m1 = a1 - G.x - G.w; let al = (Io.cells[bo.k] || {}).al; if (!al) { const c = Math.min(m0, m1) > W0 * 0.12 && Math.abs(m0 - m1) <= Math.max(3, W0 * 0.05); if (c) al = 'c'; got.set(bn.k, c && got.get(bn.k) !== false); }
+      let x = al === 'c' ? (b0 + b1) / 2 - (a0 + a1) / 2 + G.x : al === 'r' ? b1 - m1 - G.w : b0 + m0;
+      if (W1 < W0) { const p = this.INK_PAD; if (G.w <= W1 - 2 * p) x = clamp(x, b0 + p, b1 - p - G.w); else x = al === 'r' ? b1 - Math.min(p, Math.max(0, m1)) - G.w : al === 'c' ? (b0 + b1 - G.w) / 2 : b0 + Math.min(p, Math.max(0, m0)); }
+      for (const e of G.els) dx.set(e.id, x - G.x);
+    }
+    return { dx, cells: [...got].filter((q) => q[1]).map((q) => q[0]) };
+  },
+  /* menor largura de cada célula para caber a escrita dela: [{c, c2, w}] */
+  needs(e, els) {
+    const u = this.up(e), cl = this.info(u).cells, g = tableGrid(u), P = this.INK_PAD;
+    return this.groups(e, els).map((G) => { const al = (cl[G.bl.k] || {}).al, m = al === 'l' ? G.x - g.xs[G.bl.c] : al === 'r' ? g.xs[G.bl.c2 + 1] - G.x - G.w : P; return { c: G.bl.c, c2: G.bl.c2, w: G.w + P + clamp(m, P, 8) }; }); /* do lado guardado, a margem continua inteira: a coluna de números não desalinha */
+  },
+  /* Reposiciona a escrita: cada item segue a sua célula (rowMap/colMap: índice antigo → novo, -1 = apagado). still = célula em que ele está escrevendo (a tabela cresceu sozinha): a escrita dela não anda */
+  relayout(page, oldE, newE, rowMap, colMap, attached, still) {
+    const go = tableGrid(oldE), gn = tableGrid(newE), map = new Map(), removed = [], Io = this.info(this.up(oldE)), In = this.info(this.up(newE)); attached = attached || this.attached(page, oldE);
+    const F = this.follow(oldE, newE, Io, In, go, gn, rowMap, colMap, attached, still);
     /* v2.58: célula com mais de uma linha de escrita: mudou de altura, cada linha vai com a guia dela */
     const lnDy = (cell, r, c, cy) => { const bo = Io.blocks.get(Io.own[cell.r][cell.c]), bn = In.blocks.get((In.own[r] || [])[c]); if (!bo || !bn) return 0; const a = Io.cells[bo.k], b = In.cells[bn.k]; if (!a || !b || !a.ln || !b.ln || a.ln.length !== b.ln.length) return 0; const p = this.gys(Io, go, bo), q = this.gys(In, gn, bn), i = this.lineOf(p, cy); return q[i] - gn.ys[bn.r] - (p[i] - go.ys[bo.r]); };
-    for (const x of attached || this.attached(page, oldE)) {
+    for (const x of attached) {
       const b = elBBox(x); let cell = this.cellAt(oldE, b.x + b.w / 2, b.y + b.h / 2), mr = null, mc = null; if (!cell) continue;
       { const m = (oldE.merges || []).find((q) => cell.r >= q.r && cell.r < q.r + q.rs && cell.c >= q.c && cell.c < q.c + q.cs); /* v1.44.1: célula mesclada (ex.: título) — toda a escrita dela anda junto, presa ao canto da mesclagem (antes cada letra seguia a coluna de baixo e a frase se partia) */
         if (m) { const left = (map, a, n) => { for (let i = a; i < a + n; i++) if (!map || map[i] >= 0) return map ? map[i] : i; return -1; }, R = left(rowMap, m.r, m.rs), C = left(colMap, m.c, m.cs); if (R >= 0 && C >= 0) { cell = { r: m.r, c: m.c }; mr = R; mc = C; } } } /* v2.66: apagou a 1ª coluna da mesclagem → a escrita vai para o canto novo dela (antes sumia) */
       const nr = mr != null ? mr : rowMap ? rowMap[cell.r] : cell.r, nc = mc != null ? mc : colMap ? colMap[cell.c] : cell.c;
       if (nr < 0 || nc < 0 || nr == null || nc == null) { removed.push(x); continue; }
-      const dx = gn.xs[nc] - go.xs[cell.c], dy = gn.ys[nr] - go.ys[cell.r] + lnDy(cell, nr, nc, b.y + b.h / 2);
+      const fx = F && F.dx.get(x.id), dx = fx != null ? fx : gn.xs[nc] - go.xs[cell.c], dy = gn.ys[nr] - go.ys[cell.r] + lnDy(cell, nr, nc, b.y + b.h / 2);
       if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) map.set(x.id, transformEl(x, { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy }));
     }
+    if (F && F.cells.length) { newE = { ...newE, cells: { ...(newE.cells || {}) } }; for (const k of F.cells) newE.cells[k] = { ...(newE.cells[k] || {}), al: 'c' }; }
     map.set(newE.id, newE);
     return { map, removed };
   },
@@ -553,7 +586,7 @@ Object.assign(Editor, {
     const I = Tables.info(u), bl = I.blocks.get(I.own[cell.r][cell.c]); if (!bl || I.gone.has(bl.k)) return null;
     if (this._tg && this._tg.id === t.id && this._tg.k === bl.k) this._tg.i = Tables.lineOf(Tables.gys(I, tableGrid(u), bl), b.y + b.h / 2);
     if (Store.settings.tableGrow === false) return null; const key = t.id + '|' + bl.k + '|', out = [], now = () => { t = L.find((e) => e.id === t.id); u = Tables.up(t); };
-    const apply = (n) => { for (const [id, x] of Tables.relayout(page, u, n, null, null, Tables.attached(page, u, new Set([el.id]))).map) { const o = L.find((y) => y.id === id); if (o) this.recReplace(page, o, x); } now(); };
+    const apply = (n) => { for (const [id, x] of Tables.relayout(page, u, n, null, null, Tables.attached(page, u, new Set([el.id])), bl.k).map) { const o = L.find((y) => y.id === id); if (o) this.recReplace(page, o, x); } now(); };
     if (!this._ng.has(key + 'r')) {
       { const was = this._ln, x = this.cellNewLine(page, u, bl, el, b); if (x) { this.recReplace(page, t, x); now(); if (this._ln !== was) out.push(key + 'r'); } }
       const g = tableGrid(u), { rh } = Tables.dims(u), over = b.y + b.h - g.ys[bl.r2 + 1]; if (over > Math.max(2, rh[bl.r2] * 0.06)) { apply(Tables.growRow(u, bl.r2, rh[bl.r2] + over + Math.max(4, rh[bl.r2] * 0.15))); out.push(key + 'r'); }
@@ -586,7 +619,7 @@ Object.assign(Editor, {
       const C = this.wordCell(page, at), E = page.elements.filter((e) => set.has(e.id)); if (!C || !E.length) return; const { u, bl } = C, b = bboxUnion(E), { cw, rh } = Tables.dims(u); let n = null;
       if (ax === 'c') { const pad = Math.min(10, rh[bl.r] * 0.2), over = Math.min(b.x + b.w + pad - C.x2, page.w - 2 - u.x - u.w); if (b.x + b.w > C.x2 - 1 && over > 0.5) n = Tables.resizeCol(u, bl.c2, cw[bl.c2] + over); }
       else { const over = b.y + b.h - C.y2; if (over > Math.max(2, rh[bl.r2] * 0.06)) n = Tables.growRow(u, bl.r2, rh[bl.r2] + over + Math.max(4, rh[bl.r2] * 0.15)); }
-      if (n) for (const [id, x] of Tables.relayout(page, u, n, null, null, Tables.attached(page, u, set)).map) { const o = page.elements.find((y) => y.id === id); if (o) this.recReplace(page, o, x); }
+      if (n) for (const [id, x] of Tables.relayout(page, u, n, null, null, Tables.attached(page, u, set), bl.k).map) { const o = page.elements.find((y) => y.id === id); if (o) this.recReplace(page, o, x); }
     }
   },
   /* escrita (caneta) com o centro dentro da célula */
@@ -656,25 +689,34 @@ Object.assign(Editor, {
     const a = this.toScreen(x0 + pad + o.x + mx, y + o.y + my), b = this.toScreen(x1 - pad + o.x + mx, y + o.y + my), d = this.dpr;
     ctx.save(); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.strokeStyle = u.bc || '#1c6b80'; ctx.globalAlpha = Math.min(0.9, Math.max(0.45, G.op * 2.4)); ctx.lineWidth = Math.max(1.4, Math.min(2.4, this.cam.z)); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
   },
-  /* v2.6.3: botão "Alinhar a escrita" — em cada célula (ou só nas selecionadas, rng = tsel), a escrita vai para o meio na horizontal
-     e a base das letras (Align.baseline) para a linha guia. Escrita mais alta que ~85% da célula (várias linhas) só centraliza no meio
+  /* v2.6.3: botão "Alinhar a escrita" — em cada célula (ou só nas selecionadas, rng = tsel), a escrita vai para o lado escolhido (v2.73: al = 'l' | 'c' | 'r',
+     que a célula guarda, com ou sem escrita) e a base das letras (Align.baseline) para a linha guia. Escrita mais alta que ~85% da célula (várias linhas) só centraliza no meio
      da célula. Nunca sai da célula. Um passo no desfazer. Devolve quantas células mudaram. */
-  tableAlignInk(rng) {
-    const e0 = this.selTable(); if (!e0) return 0; const page = this.pageById(this.sel.pageId), u = Tables.up(e0), I = Tables.info(u), g = tableGrid(u), by = new Map();
+  tableAlignInk(rng, al = 'c') {
+    const e0 = this.selTable(); if (!e0) return null; const page = this.pageById(this.sel.pageId), u = Tables.up(e0), I = Tables.info(u), g = tableGrid(u), by = new Map();
     for (const x of Tables.attached(page, u)) { if (uiTag(x) || x.lock) continue; const b = elBBox(x); if (!b) continue; const c = Tables.cellAt(u, b.x + b.w / 2, b.y + b.h / 2); if (!c) continue; let k = I.own[c.r][c.c];
       if (I.gone.has(k)) continue; if (I.cells[k] && I.cells[k].ln) k += '|' + Tables.lineOf(Tables.gys(I, g, I.blocks.get(k)), b.y + b.h / 2); /* v2.58: uma linha de cada vez */ if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
-    let n = 0;
+    let n = 0, set = 0, ch = 0; const cells = { ...u.cells };
+    /* coluna (ou linha) escolhida: o título que passa por ela e continua para os lados não vai junto, salvo se só houver ele */
+    const hit = (bl) => !rng || !(bl.r2 < rng.r1 || bl.r > rng.r2 || bl.c2 < rng.c1 || bl.c > rng.c2), full = (bl) => !rng || (bl.r >= rng.r1 && bl.r2 <= rng.r2 && bl.c >= rng.c1 && bl.c2 <= rng.c2), some = [...I.blocks.values()].some((bl) => !I.gone.has(bl.k) && full(bl)), mine = some ? full : hit;
+    for (const bl of I.blocks.values()) { if (I.gone.has(bl.k) || !mine(bl) || (cells[bl.k] || {}).al === al) continue; ch++; if ((cells[bl.k] || {}).al || al !== 'c') set++; cells[bl.k] = { ...(cells[bl.k] || {}), al }; }
+    if (ch) this.recReplace(page, e0, { ...u, cells });
     for (const [kl, els] of by) {
-      const [k, li] = kl.split('|'), bl = I.blocks.get(k); if (rng && (bl.r2 < rng.r1 || bl.r > rng.r2 || bl.c2 < rng.c1 || bl.c > rng.c2)) continue;
-      const x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], y0 = g.ys[bl.r], y1 = g.ys[bl.r2 + 1], b = bboxUnion(els); if (!b) continue;
-      let dx = (x0 + x1) / 2 - (b.x + b.w / 2), dy = li == null && b.h > (y1 - y0) * 0.85 ? (y0 + y1) / 2 - (b.y + b.h / 2) : Tables.gys(I, g, bl)[+li || 0] - Align.baseline(els, b);
+      const [k, li] = kl.split('|'), bl = I.blocks.get(k); if (!mine(bl)) continue;
+      const x0 = g.xs[bl.c], x1 = g.xs[bl.c2 + 1], y0 = g.ys[bl.r], y1 = g.ys[bl.r2 + 1], b = bboxUnion(els); if (!b) continue; Object.assign(b, Tables.inkBox(els)); const gp = Tables.guidePad(x1 - x0);
+      let dx = al === 'l' ? x0 + gp - b.x : al === 'r' ? x1 - gp - b.x - b.w : (x0 + x1) / 2 - (b.x + b.w / 2), dy = li == null && b.h > (y1 - y0) * 0.85 ? (y0 + y1) / 2 - (b.y + b.h / 2) : Tables.gys(I, g, bl)[+li || 0] - Align.baseline(els, b);
       const pad = 2; if (b.w < x1 - x0 - 2 * pad) dx = clamp(dx, x0 + pad - b.x, x1 - pad - b.x - b.w); if (b.h < y1 - y0 - 2 * pad) dy = clamp(dy, y0 + pad - b.y, y1 - pad - b.y - b.h);
       if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) continue; n++;
       for (const x of els) this.recReplace(page, x, transformEl(x, { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy }));
     }
-    if (n) { this.opCommit(); this.requestRender(); } return n;
+    if (ch || n) { this.opCommit(); this.requestRender(); } return { n, set };
   },
-  tableAlignBtn(rng) { const n = this.tableAlignInk(rng); toast(n ? `Escrita alinhada em ${n} ${n === 1 ? 'célula' : 'células'}` : 'A escrita já está alinhada', 1600); },
+  SIDES: { l: 'à esquerda', c: 'no centro', r: 'à direita' },
+  tableAlignBtn(rng, al) {
+    const S = Store.settings; al = al || S.tableAl || 'c'; if (S.tableAl !== al) { S.tableAl = al; Store.saveSettings(); }
+    const R = this.tableAlignInk(rng, al), s = this.SIDES[al]; if (!R) return; UI.buildSelBar();
+    toast(R.n ? `Escrita ${s} em ${R.n} ${R.n === 1 ? 'célula' : 'células'}` : R.set ? `A escrita destas células fica ${s}` : `A escrita já está ${s}`, 1600);
+  },
   commitTablePreview() {
     const pv = this.tPreview; this.tPreview = null; const page = this.pageById(this.sel.pageId); if (!pv || !page) return this.requestRender(); this.holdPage(page); /* v2.71.1 (relato de 28/12: "Pisca a tabela ao redimensionar"): sem a trava, aparecia por um instante o tamanho antigo */
     for (const [id, n] of pv.map) { const old = page.elements.find((x) => x.id === id); if (old) this.recReplace(page, old, n); }
@@ -727,9 +769,11 @@ Object.assign(Editor, {
     if (th.k === 'tcolsel') { this.tsel = { id: e.id, r1: 0, r2: e.rows - 1, c1: th.c, c2: th.c, a: th.c, mode: 'col' }; UI.buildSelBar(); }
     else if (th.k === 'trowsel') { this.tsel = { id: e.id, c1: 0, c2: e.cols - 1, r1: th.r, r2: th.r, a: th.r, mode: 'row' }; UI.buildSelBar(); }
     else if (th.k === 'tcell') { this.tsel = { id: e.id, ...Tables.expand(e, { r1: th.r, c1: th.c, r2: th.r, c2: th.c }), ar: th.r, ac: th.c, mode: 'cell' }; UI.buildSelBar(); }
-    else if (th.k === 'trowsize' || th.k === 'tcolsize' || th.k === 'tallrows' || th.k === 'tallcols') { a.dims = Tables.dims(e); a.att = Tables.attached(a.page, e); }
+    else if (th.k === 'trowsize' || th.k === 'tcolsize' || th.k === 'tallrows' || th.k === 'tallcols') { a.dims = Tables.dims(e); a.att = Tables.attached(a.page, e); if (th.k === 'tcolsize' || th.k === 'tallcols') a.need = Tables.needs(e, a.att); }
     this.requestRender();
   },
+  /* v2.73.0: estreitando, a coluna para na largura da escrita; puxando mais 44 px, passa dela (sem salto) */
+  inkStop(lim, w0, w) { return w >= lim || w0 < lim - 0.5 ? w : lim - Math.max(0, lim - w - 44 / this.cam.z); },
   moveTableAct(p) {
     const a = this.action, e = a.table, th = a.th, z = this.cam.z; if (a.done) return;
     if (a.reorder) { const S = this.tableScreen(e), L = a.reorder === 'r' ? S.ys : S.xs, v = a.reorder === 'r' ? p.y : p.x; let best = 0; for (let i = 1; i < L.length; i++) if (Math.abs(L[i] - v) < Math.abs(L[best] - v)) best = i;
@@ -745,11 +789,11 @@ Object.assign(Editor, {
     if (th.k === 'tallrows' || th.k === 'tallcols') { /* v1.5: todas as linhas/colunas de uma vez — mantém as proporções ou (S.tableEqual) deixa todas iguais */
       const eq = !!Store.settings.tableEqual, { cw, rh } = a.dims;
       if (th.k === 'tallrows') { const H = Math.max(10 * e.rows, e.h + (p.y - a.start.y) / z), k = H / e.h; this.tPreview = Tables.relayout(a.page, e, { ...e, colW: cw, rowH: rh.map((v) => (eq ? H / e.rows : v * k)), h: H }, null, null, a.att); }
-      else { const W = Math.max(14 * e.cols, e.w + (p.x - a.start.x) / z), k = W / e.w; this.tPreview = Tables.relayout(a.page, e, { ...e, rowH: rh, colW: cw.map((v) => (eq ? W / e.cols : v * k)), w: W }, null, null, a.att); }
+      else { const W = Math.max(14 * e.cols, this.inkStop(Math.max(0, ...a.need.map((q) => { const n = q.c2 - q.c + 1; return eq ? (q.w / n) * e.cols : (q.w / cw.slice(q.c, q.c2 + 1).reduce((s, v) => s + v, 0)) * e.w; })), e.w, e.w + (p.x - a.start.x) / z)), k = W / e.w; this.tPreview = Tables.relayout(a.page, e, { ...e, rowH: rh, colW: cw.map((v) => (eq ? W / e.cols : v * k)), w: W }, null, null, a.att); }
       this.requestRender(); return;
     }
     if (th.k === 'trowsize') { const h = Math.max(10, a.dims.rh[th.r] + (p.y - a.start.y) / z); const n = Tables.resizeRow(e, th.r, h); this.tPreview = Tables.relayout(a.page, e, n, null, null, a.att); }
-    if (th.k === 'tcolsize') { const w = Math.max(14, a.dims.cw[th.c] + (p.x - a.start.x) / z); const n = Tables.resizeCol(e, th.c, w); this.tPreview = Tables.relayout(a.page, e, n, null, null, a.att); }
+    if (th.k === 'tcolsize') { const cw = a.dims.cw, w = Math.max(14, this.inkStop(Math.max(0, ...a.need.filter((q) => q.c <= th.c && q.c2 >= th.c).map((q) => q.w - cw.slice(q.c, q.c2 + 1).reduce((s, v) => s + v, 0) + cw[th.c])), cw[th.c], cw[th.c] + (p.x - a.start.x) / z)); const n = Tables.resizeCol(e, th.c, w); this.tPreview = Tables.relayout(a.page, e, n, null, null, a.att); }
     this.requestRender();
   },
   endTableAct() {

@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.73.0
+
+- **Alinhar à esquerda, no centro ou à direita nas tabelas:** um toque em **Alinhar** usa o último lado escolhido, e o ícone mostra qual é. Para trocar, segure o botão, arraste até o lado e solte.
+- **A célula guarda o lado.** Escrita arrastada para ela gruda nesse lado, e linha ou coluna nova entre iguais já nasce assim. O que você escreve com a caneta não se mexe sozinho.
+- **A escrita acompanha a coluna:** ao mudar a largura, o que está no centro continua no centro, e o que está à direita continua à direita. Vale também para o que você já tinha centralizado antes.
+- **A coluna para na largura da escrita** quando você estreita, para nada ficar para fora. Se quiser menor mesmo assim, continue puxando.
+
 ## Novidades da v2.72.0
 
 - **Arrastar para fechar:** a folha de Páginas, Sumário e Busca, o menu da nota, o Exportar e o painel do caderno de questões fecham quando você empurra a folha de volta para a borda. Se soltar antes, ela volta para o lugar. Tocar fora, no x e no Voltar continuam funcionando.

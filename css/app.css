@@ -3392,3 +3392,9 @@ button.ia-sb{cursor:pointer}
 .sp-in>*{animation:cfIn .22s cubic-bezier(.2,.8,.2,1)}
 .sp-bye{pointer-events:none;animation:spBye .15s ease-in both}
 @keyframes spBye{to{opacity:0}}
+/* v2.73.0: Alinhar da tabela: segurar, arrastar e soltar no lado */
+.al-btn{touch-action:none}.al-ic{display:flex}
+.al-pop{display:flex;gap:4px;touch-action:none}
+.al-o{border:0;background:none;color:var(--text);border-radius:14px;width:84px;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:inherit;cursor:pointer;transition:transform .14s}
+.al-o span{display:flex}.al-o svg{width:24px;height:24px}.al-o small{font-size:13px;font-weight:600;line-height:1}
+.al-pop:not(.mv) .now{background:var(--accent-soft);color:var(--accent)}.al-o.on,.al-o:active{background:var(--accent);color:var(--td-ink,#fff);transform:scale(1.05)}

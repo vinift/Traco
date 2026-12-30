@@ -111,7 +111,7 @@ const Conf = {
         B('alignGap', 'Espaço igual', 'Gruda quando o espaço entre os itens fica igual', true),
       ], m: [
         B('alignSize', 'Tamanho igual', 'Ao redimensionar, gruda na largura ou altura de outro objeto', true),
-        B('snapTable', 'Escrita nas tabelas', 'A escrita movida centraliza na célula e assenta na linha', true),
+        B('snapTable', 'Escrita nas tabelas', 'A escrita movida vai para o lado que a célula guarda (centro, se nenhum) e assenta na linha', true),
         B('alignGrid', 'Grudar na pauta', 'Usa as linhas do modelo da página', false),
         B('snapAngle', 'Ângulo ao girar', 'Gruda a cada 15 graus', true), B('snapRatio', 'Proporção ao redimensionar', 'Gruda em 1:1 ou na proporção original', true),
         B('angleSnap', 'Retas da caneta', 'Qualquer ângulo, com preferência por 0, 30, 45, 60 e 90 graus', true), B('vertexSnap', 'Pontos das formas', 'O vértice gruda quando o lado fica reto ou a 45 graus. Um segundo dedo na tela solta', true),
