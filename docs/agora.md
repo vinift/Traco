@@ -2,6 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
+- **Linha só de um lado da tabela** (v2.77.0, 30/12): pronta no branch `claude/stoic-planck-hboqwu`, testada no navegador; FALTA ele autorizar a publicação. Se relatar algo: `Tables.flank`, `insertSide`, `deleteSide`.
 - **20 detalhes do reel:** feitos na v2.72.0 os que ele escolheu; o resto e o porquê em `docs/reels.md`. Do carrossel das 10 skills, faltam os prints dele.
 - **Ponto depois de rabiscar para apagar** (v2.76.3, 30/12): publicada. Não vista no tablet. Se voltar: `Native.inkDrop`, `InkView.clearUi` (no próximo APK, fazer o `clearUi` limpar também a camada guardada quando mata `cur`/`ending`).
 - **Aula 08 de RL pelas questões** (v2.76.2, 30/12, instalada e conferida no tablet): Estudar de RL abre "Questões da aula 08" (faltavam 20) até acabar, depois o caderno se esconde sozinho; Questões abre o normal (202). Caso único, sem tela (`S.estNote`, `Tec.estOf`/`estEnd`, `HomeTop.openFor`). Dito a ele: até acabar a 08, não montar o normal com "As que não fiz" (as dela apareceriam nos dois).

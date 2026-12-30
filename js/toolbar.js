@@ -955,10 +955,14 @@ const UI = {
     if ((e.merges || []).some((m) => m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) N('split', 'Separar', 'Separar a célula juntada', () => Editor.tableOp((e) => ({ n: { ...e, merges: (e.merges || []).filter((m) => !(m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) } })));
     N.sep();
     if (t.mode === 'row' || t.mode === 'col') hint('tdrag', 'Arraste a faixa selecionada para mudar a ' + (t.mode === 'row' ? 'linha' : 'coluna') + ' de lugar (a escrita vai junto)', 2600);
+    const S1 = t.mode === 'row' || t.mode === 'col' ? null : Tables.flank(e, t.c1, t.c2), side = (fn) => Editor.tableOp((x) => fn(Editor.pageById(Editor.sel.pageId), x));
     if (t.mode !== 'col') { const rb = N('tRow', R ? 'Linhas' : 'Linha', 'Inserir, duplicar ou excluir linha', () => menu(rb, [
       { label: 'Inserir acima', icon: 'rowAbove', run: () => Editor.tableOp((e) => ({ ...Tables.insertRows(e, t.r1), tsel: { r1: t.r1 + 1, r2: t.r2 + 1 } })) },
       { label: 'Inserir abaixo', icon: 'rowBelow', run: () => Editor.tableOp((e) => Tables.insertRows(e, t.r2 + 1)) },
       { label: 'Duplicar, sem a escrita', icon: 'dup', run: () => Editor.tableOp((x) => Tables.dupRows(x, t.r1, t.r2)) },
+      ...(S1 ? ['-', { label: 'Só deste lado: acima', icon: 'sideAbove', run: () => side((g, x) => { const o = Tables.insertSide(g, x, t.r1, S1); return o.err ? o : { ...o, tsel: { r1: t.r1 + 1, r2: t.r2 + 1 } }; }) },
+        { label: 'Só deste lado: abaixo', icon: 'sideBelow', run: () => side((g, x) => Tables.insertSide(g, x, t.r2 + 1, S1)) },
+        ...(t.r2 < e.rows - 1 ? [{ label: 'Só deste lado: excluir', icon: 'sideDel', danger: true, run: () => side((g, x) => Tables.deleteSide(g, x, t.r1, t.r2, S1)) }] : [])] : []), /* v2.77 */
       ...(!fullCols || t.mode === 'row' ? ['-', { label: R ? `Excluir as ${t.r2 - t.r1 + 1} linhas` : 'Excluir a linha', icon: 'trash', danger: true, run: () => Editor.tableOp((e) => { const r = Tables.deleteRows(e, t.r1, t.r2); return r && { ...r, keepSel: false }; }) }] : [])])); } /* v2.66: com a coluna escolhida, só o menu dela (e o mesmo com a linha) */
     if (t.mode !== 'row') { const kb = N('tCol', K ? 'Colunas' : 'Coluna', 'Inserir, duplicar ou excluir coluna', () => menu(kb, [
       { label: 'Inserir à esquerda', icon: 'colLeft', run: () => Editor.tableLeft((e) => Tables.insertCols(e, t.c1), { c1: t.c1 + 1, c2: t.c2 + 1 }) },

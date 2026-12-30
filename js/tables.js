@@ -174,14 +174,15 @@ const Tables = {
   /* Reposiciona a escrita: cada item segue a sua célula (rowMap/colMap: índice antigo → novo, -1 = apagado). still = célula em que ele está escrevendo (a tabela cresceu sozinha): a escrita dela não anda */
   relayout(page, oldE, newE, rowMap, colMap, attached, still) {
     const go = tableGrid(oldE), gn = tableGrid(newE), map = new Map(), removed = [], Io = this.info(this.up(oldE)), In = this.info(this.up(newE)); attached = attached || this.attached(page, oldE);
+    const sd = rowMap && rowMap.side, rowsOf = (c) => (sd && c >= sd.c1 && c <= sd.c2 ? sd.map : rowMap); /* v2.77: linha só de um lado */
     const F = this.follow(oldE, newE, Io, In, go, gn, rowMap, colMap, attached, still);
     /* v2.58: célula com mais de uma linha de escrita: mudou de altura, cada linha vai com a guia dela */
     const lnDy = (cell, r, c, cy) => { const bo = Io.blocks.get(Io.own[cell.r][cell.c]), bn = In.blocks.get((In.own[r] || [])[c]); if (!bo || !bn) return 0; const a = Io.cells[bo.k], b = In.cells[bn.k]; if (!a || !b || !a.ln || !b.ln || a.ln.length !== b.ln.length) return 0; const p = this.gys(Io, go, bo), q = this.gys(In, gn, bn), i = this.lineOf(p, cy); return q[i] - gn.ys[bn.r] - (p[i] - go.ys[bo.r]); };
     for (const x of attached) {
       const b = elBBox(x); let cell = this.cellAt(oldE, b.x + b.w / 2, b.y + b.h / 2), mr = null, mc = null; if (!cell) continue;
       { const m = (oldE.merges || []).find((q) => cell.r >= q.r && cell.r < q.r + q.rs && cell.c >= q.c && cell.c < q.c + q.cs); /* v1.44.1: célula mesclada (ex.: título) — toda a escrita dela anda junto, presa ao canto da mesclagem (antes cada letra seguia a coluna de baixo e a frase se partia) */
-        if (m) { const left = (map, a, n) => { for (let i = a; i < a + n; i++) if (!map || map[i] >= 0) return map ? map[i] : i; return -1; }, R = left(rowMap, m.r, m.rs), C = left(colMap, m.c, m.cs); if (R >= 0 && C >= 0) { cell = { r: m.r, c: m.c }; mr = R; mc = C; } } } /* v2.66: apagou a 1ª coluna da mesclagem → a escrita vai para o canto novo dela (antes sumia) */
-      const nr = mr != null ? mr : rowMap ? rowMap[cell.r] : cell.r, nc = mc != null ? mc : colMap ? colMap[cell.c] : cell.c;
+        if (m) { const left = (map, a, n) => { for (let i = a; i < a + n; i++) if (!map || map[i] >= 0) return map ? map[i] : i; return -1; }, R = left(rowsOf(m.c), m.r, m.rs), C = left(colMap, m.c, m.cs); if (R >= 0 && C >= 0) { cell = { r: m.r, c: m.c }; mr = R; mc = C; } } } /* v2.66: apagou a 1ª coluna da mesclagem → a escrita vai para o canto novo dela (antes sumia) */
+      const nr = mr != null ? mr : rowMap ? rowsOf(cell.c)[cell.r] : cell.r, nc = mc != null ? mc : colMap ? colMap[cell.c] : cell.c;
       if (nr < 0 || nc < 0 || nr == null || nc == null) { removed.push(x); continue; }
       const fx = F && F.dx.get(x.id), dx = fx != null ? fx : gn.xs[nc] - go.xs[cell.c], dy = gn.ys[nr] - go.ys[cell.r] + lnDy(cell, nr, nc, b.y + b.h / 2);
       if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) map.set(x.id, transformEl(x, { ox: 0, oy: 0, sx: 1, sy: 1, dx, dy }));
@@ -375,6 +376,48 @@ const Tables = {
     const n = this.remap(e, this.ident(e.rows), colMap, e.rows, e.cols - (c2 - c1 + 1));
     const del = cw.slice(c1, c2 + 1).reduce((a, b) => a + b, 0); const ncw = cw.filter((_, i) => i < c1 || i > c2);
     n.colW = ncw; n.rowH = rh; n.w = e.w - del; return { n, rowMap: null, colMap };
+  },
+  /* v2.77.0 (pedido de 30/12/2026, balanço com Ativo e Passivo lado a lado: a linha nova "vai junto com o ativo"): linha só de um lado.
+     Lado = colunas que as células juntadas mantêm unidas (o cabeçalho "Passivo" em cima de duas colunas), sem contar as que vão de ponta a ponta.
+     null = a tabela não tem lados */
+  flank(e, c1, c2) {
+    const I = this.info(this.up(e)), C = e.cols, B = [...I.blocks.values()].filter((b) => b.c2 > b.c && b.c2 - b.c < C - 1); if (!B.length && C !== 2) return null;
+    for (let ch = true; ch; ) { ch = false; for (const b of B) if (b.c <= c2 && b.c2 >= c1 && (b.c < c1 || b.c2 > c2)) { c1 = Math.min(c1, b.c); c2 = Math.max(c2, b.c2); ch = true; } }
+    return c2 - c1 >= C - 1 ? null : { c1, c2 };
+  },
+  /* o que o lado tem: used = linhas com escrita, lim = primeira linha que não anda (a última, onde fica o total, ou a que atravessa os lados) */
+  sideInfo(page, e, S, at) {
+    const I = this.info(e), inS = (c) => c >= S.c1 && c <= S.c2, used = [new Set(), new Set()], R = e.rows;
+    for (const x of this.attached(page, e)) { const b = elBBox(x), q = this.cellAt(e, b.x + b.w / 2, b.y + b.h / 2); if (q) used[inS(q.c) ? 0 : 1].add(q.r); }
+    const plain = (r, side) => { if (used[side ? 0 : 1].has(r)) return false; for (let c = 0; c < e.cols; c++) if (inS(c) === side) { const b = I.blocks.get(I.own[r][c]), o = I.cells[b.k]; if (b.r2 > b.r || b.c2 > b.c || (o && (o.t || o.f || o.x))) return false; } return true; };
+    const cut = (r) => { if (r <= 0 || r >= R) return true; for (let c = S.c1; c <= S.c2; c++) if (I.own[r][c] === I.own[r - 1][c]) return false; return true; };
+    let lim = at; while (lim < R - 1 && ![S.c1, S.c2].some((c) => { const b = I.blocks.get(I.own[lim][c]); return b.c < S.c1 || b.c2 > S.c2; })) lim++;
+    return { used: used[0], plain, cut, lim };
+  },
+  /* células, juntadas e alturas do lado mudam de linha; o outro lado não anda */
+  sideShift(e, S, map, used) {
+    const inS = (c) => c >= S.c1 && c <= S.c2, n = { ...e, merges: [], cells: {} }, { cw, rh } = this.dims(e), nh = rh.slice();
+    for (const m of e.merges || []) { const r = inS(m.c) && m.c + m.cs - 1 <= S.c2 ? map[m.r] : m.r; if (r >= 0) n.merges.push({ ...m, r }); }
+    const I = this.info(e); for (const [k, v] of Object.entries(e.cells || {})) { const [r, c] = k.split(',').map(Number), b = I.blocks.get(I.own[r][c]), q = inS(c) && b.c >= S.c1 && b.c2 <= S.c2 ? map[r] : r; if (q >= 0) n.cells[q + ',' + c] = { ...v }; }
+    map.forEach((q, r) => { if (q >= 0 && q !== r && used.has(r)) nh[q] = Math.max(nh[q], rh[r]); });
+    n.rowH = nh; n.colW = cw; n.h = nh.reduce((a, b) => a + b, 0); return n;
+  },
+  SIDE_ERR: 'Há uma célula juntada no meio do caminho: separe-a antes',
+  /* usa a primeira linha vazia do lado depois do que está escrito abaixo; sem nenhuma, a tabela ganha uma linha antes da última (o total dos dois lados continua junto) */
+  insertSide(page, e, at, S) {
+    e = this.up(e); let q = this.sideInfo(page, e, S, Math.min(at, e.rows - 1)); if (at > q.lim) return this.insertRows(e, at); if (!q.cut(at)) return { err: this.SIDE_ERR };
+    const free = (r) => q.plain(r, true) && q.cut(r); let r0 = at; while (r0 < q.lim && free(r0)) r0++; while (r0 < q.lim && !free(r0)) r0++; /* as vazias coladas no ponto não contam: ele já as pediu */
+    let base = null, used = q.used, u = e; if (r0 >= q.lim) { r0 = q.lim; if (!q.cut(r0)) return { err: this.SIDE_ERR }; base = this.insertRows(e, r0); u = base.n; for (let c = S.c1; c <= S.c2; c++) delete u.cells[r0 + ',' + c]; used = new Set([...used].map((r) => base.rowMap[r])); }
+    const map = this.ident(u.rows).map((r) => (r < at || r > r0 ? r : r === r0 ? -1 : r + 1)), n = this.sideShift(u, S, map, used), I = this.info(u);
+    if (at > 0) for (let c = S.c1; c <= S.c2; c++) { const b = I.blocks.get(I.own[at - 1][c]), o = I.cells[b.k]; if (o && !o.t && b.r === b.r2 && b.c === b.c2 && (o.ln || o.al)) { const v = {}; if (o.ln) v.ln = o.ln.slice(); if (o.al) v.al = o.al; n.cells[at + ',' + c] = v; } } /* como na linha comum: guias e lado de alinhar da de cima */
+    const rowMap = base ? base.rowMap : this.ident(e.rows); rowMap.side = { ...S, map: rowMap.map((r) => map[r]) }; return { n, rowMap, colMap: null };
+  },
+  /* o que está embaixo sobe; a linha que sobrar vazia dos dois lados sai da tabela */
+  deleteSide(page, e, r1, r2, S) {
+    e = this.up(e); const q = this.sideInfo(page, e, S, r1), k = r2 - r1 + 1; if (r2 >= q.lim) return { err: 'A última linha fica nos dois lados: use Excluir a linha' }; if (!q.cut(r1) || !q.cut(r2 + 1) || !q.cut(q.lim)) return { err: this.SIDE_ERR };
+    const map = this.ident(e.rows).map((r) => (r < r1 || r >= q.lim ? r : r <= r2 ? -1 : r - k)); let n = this.sideShift(e, S, map, q.used), rowMap = this.ident(e.rows), side = map;
+    for (let r = q.lim - 1; r >= q.lim - k; r--) if (q.plain(r, false)) { const d = this.deleteRows(n, r, r); if (!d) break; n = d.n; const go = (v) => (v < 0 ? -1 : d.rowMap[v]); rowMap = rowMap.map(go); side = side.map(go); }
+    rowMap.side = { ...S, map: side }; return { n, rowMap, colMap: null, keepSel: false };
   },
   resizeRow(e, r, h) { const { cw, rh } = this.dims(e); const d = h - rh[r]; const nrh = rh.slice(); nrh[r] = h; return { ...e, rowH: nrh, colW: cw, h: e.h + d }; },
   resizeCol(e, c, w) { const { cw, rh } = this.dims(e); const d = w - cw[c]; const ncw = cw.slice(); ncw[c] = w; return { ...e, colW: ncw, rowH: rh, w: e.w + d }; },
