@@ -46,3 +46,4 @@ paths:
 - **Colchete com a caneta:** é UM toque no colchete ou no atalho, não dois (ele corrigiu em 28/12/2026); o toque duplo só vale para o hífen feito à mão.
 - **Botão de avançar na tabela** (v2.70.0, pedido de 28/12/2026): joystick, cada lado = a célula daquele lado, com a guia sempre no mesmo ponto da tela para escrever e margem folgada à esquerda (v2.70.2, `advCellX`, padrão 12%); colchete, tópico e linha só valem fora da tabela.
 - **Colchete novo, pelo botão ou pelo toque** (v2.70.1, pedido de 28/12/2026): cor e espessura do colchete do atalho, nunca a cor em que a caneta estava (salvo se for essa a escolha no atalho); pelo botão, a caneta já fica assim para escrever; no toque, conforme "a caneta acompanha".
+- **Voltar do Android na escrita** (v2.76.1, pedido de 30/12/2026): com a caneta na tela ou perto não fecha a nota; escreveu há pouco, pede o segundo voltar (`Nav.writing`). A seta da nota fecha sempre.

@@ -3,6 +3,7 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **20 detalhes do reel:** feitos na v2.72.0 os que ele escolheu; o resto e o porquê em `docs/reels.md`. Do carrossel das 10 skills, faltam os prints dele.
+- **v2.76.1 pronta em 30/12, NÃO publicada (perguntar):** voltar sem querer na escrita e tela presa (só web). Se relatar algo: tempo → `Nav.NEAR`/`WROTE`; preso → `Editor.close`, `penDown`.
 - **v2.76.0 publicada em 30/12** (só web), tablet atualizado e os 5 cadernos corrigidos daqui, conferidos antes × depois (RL 206 → 202, só saíram as 4 já feitas; escrita e respostas iguais). O Caderno de erros se atualiza quando ele abrir. A aula 08 entra quando ele tocar em "Questões desta aula › Fazer agora". Se relatar algo: aula na frente → `Tec.fst`/`build({first})`; questão cortada, sem figura ou gabarito → `Estr.parse`. Dito a ele: Informática tem 189 fora do foco no fim do caderno (tira em Montar).
 - **v2.74.1 publicada em 30/12** (só web), não vista no tablet daqui: cronômetro verde antes da hora na sobra curta (`RevDay.curK`, chave do `StudyTimer.goalHit`).
 - **v2.74.0 publicada em 30/12** (só web), não vista no tablet daqui: sobra curta de questões vira só flashcards (`RevDay.isQ`, `quick`, `endPop`).

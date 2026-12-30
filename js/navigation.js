@@ -114,6 +114,14 @@ const Nav = {
     if (this.exitT) { clearTimeout(this.exitT); this.exitT = null; return 'exit'; }
     toast('Volte de novo para sair', 2000); this.exitT = setTimeout(() => { this.exitT = null; }, 2000); return 'ok';
   },
+  /* v2.76.1 (pedido de 30/12/2026): a mão na borda disparava o voltar no meio da escrita. Caneta encostada ou perto da tela (até NEAR ms) → o voltar
+     é ignorado; escreveu há pouco (até WROTE ms) → só o segundo fecha a nota. A seta da nota não passa por aqui: fecha sempre. */
+  NEAR: 1500, WROTE: 20000, _bk: -1e9,
+  writing() {
+    const n = performance.now(), P = Palm.pen; if (P.down || n - P.t < this.NEAR) { this._bk = -1e9; return true; }
+    if (n - Palm.ct > this.WROTE || n - this._bk < 2500) { this._bk = -1e9; return false; }
+    this._bk = n; toast('Volte de novo para fechar a nota', 2000); return true;
+  },
   closeTop() {
     const pop = $('#popRoot'); if (pop && pop.firstChild) { closePop(); return true; }
     if (typeof StudyTimer !== 'undefined' && StudyTimer.pop) return StudyTimer.close(); /* v2.34: cartão do cronômetro */
@@ -133,7 +141,7 @@ const Nav = {
       if (UI.panelOpen) { UI.closePanel(); return true; }
       if (Editor._qk) { Editor.closeQuick(); return true; } /* v2.36: atalhos rápidos */
       if (Editor.sel) { Editor.sel = null; Editor.requestRender(); return true; }
-      App.closeNote(); return true;
+      if (this.writing()) return true; App.closeNote(); return true;
     }
     const L = Library;
     if (L.selecting) { Shelf.done(); return true; }
@@ -229,7 +237,7 @@ const Palm = {
   init() {
     const stop = (e) => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); };
     const penSeen = (e) => { if (e.pointerType !== 'pen') return; const t = performance.now(), dn = !!(e.buttons & 1); this.pen = { t, x: e.clientX, y: e.clientY, down: dn }; if (dn || e.type !== 'pointermove') this.ct = t; };
-    for (const t of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(t, penSeen, { capture: true, passive: true });
+    for (const t of ['pointermove', 'pointerdown', 'pointerup', 'pointercancel']) addEventListener(t, penSeen, { capture: true, passive: true });
     addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' || this.pass.has(e.pointerId)) return; if (e.target && e.target.closest && e.target.closest('#noteTimerPP')) return; /* v1.76: o pausar do cronômetro nunca é palma */ this.ids.delete(e.pointerId); this.hold.delete(e.pointerId); /* v1.46.12: id reaproveitado = o toque antigo já acabou (se o fim dele se perdeu, o id ficava barrado e o toque novo travava no editor) */ this.last = Math.round(Math.max(e.width || 0, e.height || 0));
       this.sideIds.delete(e.pointerId);

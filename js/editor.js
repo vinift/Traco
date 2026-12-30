@@ -88,7 +88,13 @@ const Editor = {
     this.requestRender(); clearTimeout(this._spT); this._spT = setTimeout(() => { if (this.note === note && typeof Spell !== 'undefined' && Spell.active()) Spell.load(); }, 1500); /* v2.65.0: o dicionário fica pronto antes do primeiro traço */
     return true;
   },
+  /* v2.76.1: fechar no meio de um traço (voltar sem querer) deixava a tinta nativa presa na tela e a caneta "encostada" para sempre, e aí a
+     proteção da palma recusava todo toque de dedo. Agora o traço em andamento é gravado, nada novo começa enquanto fecha e a entrada é zerada no fim. */
   async close() {
+    const a = this.action; if (a) { try { if (a.kind === 'draw' && a.pts && a.pts.length) this.endAction(null); else this.cancelAction(); } catch (e) { logError(e, 'fechar: traço'); } }
+    this._closing = true; try { return await this._close(); } finally { this._closing = false; this.pointers.clear(); this.penDown = false; if (Native.on) Native.inkClear('all'); }
+  },
+  async _close() {
     if (Native.on) { Native.inkClear('all'); this._natPend = null; }
     try { this.commitText(); } catch (e) { logError(e, 'fechar: texto'); }
     this.ocrDebounced.cancel(); this.viewDebounced.cancel(); this.thumbDebounced.cancel && this.thumbDebounced.cancel();
@@ -547,7 +553,7 @@ const Editor = {
   touchIds() { return [...this.pointers.entries()].filter(([, p]) => p.type === 'touch' && !p.ignored && !p.drawing).map(([id]) => id); },
   onDown(e) {
     this.lastInput = Date.now();
-    if (!this.note) return;
+    if (!this.note || this._closing) return;
     this.rect = this.stage.getBoundingClientRect();
     this.stopInertia(); if (this.flash && this.flash.hold === 'keep' && e.pointerType !== 'touch' && performance.now() - this.flash.t0 > 600) { this.flash = null; this.requestRender(); } /* tocou na página: a marca do PDF sai */
     if (this._eyedrop && !(e.target.closest && e.target.closest('#selBar,#textBar,#hbar'))) { e.preventDefault(); this.eyedropDown(e); return; } // conta-gotas (v0.32: prévia, solta para confirmar)
@@ -626,7 +632,7 @@ const Editor = {
     if (this.gesture) { this._evT = e.timeStamp || 0; this.moveGesture(); }
   },
   onUp(e, cancel = false) {
-    if (!this.note) return;
+    if (!this.note) { this.pointers.delete(e.pointerId); if (e.pointerType === 'pen') this.penDown = false; return; } /* v2.76.1 */
     const rec = this.pointers.get(e.pointerId); this.pointers.delete(e.pointerId);
     if (e.pointerType === 'pen') { this.penDown = false; this.lastPenSeen = performance.now(); Focus.writingEnd(); }
     if (!rec) return;

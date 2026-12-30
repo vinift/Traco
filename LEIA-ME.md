@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.76.1
+
+- **Voltar sem querer enquanto escreve:** com a caneta na tela ou logo depois de levantar (1,5 s), o voltar do Android é ignorado. Se você escreveu nos últimos 20 s, o primeiro voltar só avisa e o segundo fecha a nota. Só lendo, funciona como antes. A seta ← da nota fecha sempre.
+- **Tela presa depois de voltar no meio de um traço:** o risco não fica mais solto na tela e o dedo continua funcionando. O traço que você estava fazendo é salvo.
+
 ## Novidades da v2.76.0
 
 - **Fazer só as questões de uma aula:** abra a aula, toque em ⋮ › **Questões desta aula** › **Fazer agora**. Elas entram no caderno da matéria na frente das outras, na ordem da aula, e o caderno já abre na primeira. Pode sair e voltar: seguem na frente até acabar, e aí o app avisa. As outras questões continuam depois, sem mudar. "Só misturar" faz como antes.
