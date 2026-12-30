@@ -228,7 +228,7 @@ const NoteMenu = {
       T ? row('checklist', 'Questões do caderno', go(() => TecUI.open()), `${Object.keys(T.ans).length} de ${Object.keys(T.q).length}`) : null,
       built && srcs.length > 1 ? row('fileMinus', 'Remover PDF adicionado', go(() => Tec.removePdfFlow(n))) : null,
       built && Object.keys(T.q || {}).length > 1 ? row('filterX', 'Remover questões por assunto', go(() => Tec.removeAssFlow(n))) : null,
-      !T && n.pages.some((p) => p.pdf) && typeof Estr !== 'undefined' && Estr.subjOf(n.id) ? row('sendQ', 'Enviar questões ao caderno', go(() => Estr.fromLesson(n))) : null,
+      !T && n.pages.some((p) => p.pdf) && typeof Estr !== 'undefined' && Estr.subjOf(n.id) ? row('sendQ', 'Questões desta aula', go(() => Estr.fromLesson(n))) : null,
       n.pages.some((p) => p.pdf) && !(T && T.built && !n.pages.some((p) => p.pdfW && p.pdfW < p.w)) ? row('sideDraft', 'Rascunho ao lado', go(() => Tec.scratchPop(anchor)), (() => { const p = n.pages.find((x) => x.pdf); return p.pdfW && p.pdfW < p.w ? Math.round(((p.w - p.pdfW) / p.pdfW) * 100) + '%' : ''; })()) : null,
       row('info', 'Detalhes', go(() => noteDetails(n))),
       row('settings', 'Configurações', go(() => openSettings())),

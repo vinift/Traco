@@ -3,6 +3,7 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **20 detalhes do reel:** feitos na v2.72.0 os que ele escolheu; o resto e o porquê em `docs/reels.md`. Do carrossel das 10 skills, faltam os prints dele.
+- **v2.76.0 pronta em 30/12, NÃO publicada (perguntar):** "Questões desta aula › Fazer agora" e leitor de aulas corrigido (só web), não vista no tablet daqui. Se relatar algo: aula na frente → `Tec.fst`/`build({first})`; questão cortada, sem figura ou gabarito → `Estr.parse`. Ponte: o notebook recusou (Claude Code em conta diferente da do app do Claude); ele está trocando.
 - **v2.74.1 publicada em 30/12** (só web), não vista no tablet daqui: cronômetro verde antes da hora na sobra curta (`RevDay.curK`, chave do `StudyTimer.goalHit`).
 - **v2.74.0 publicada em 30/12** (só web), não vista no tablet daqui: sobra curta de questões vira só flashcards (`RevDay.isQ`, `quick`, `endPop`).
 - **v2.73.1 publicada em 30/12** (só web), não vista no tablet daqui: tamanho da sugestão depois de maiúscula ("Spy" + "ware"), `Spell.est`/`est1`/`fitL`. Relatório de 29/12, 21h05 atendido.

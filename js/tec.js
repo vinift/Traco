@@ -134,6 +134,7 @@ const Tec = {
     try { navigator.vibrate && navigator.vibrate(ok === false ? [18, 50, 18] : 8); } catch (_) {}
     if (T.roll && (ok === false || (ok && d))) setTimeout(() => this.snapInk(note, page, num), 60); /* v1.84 */
     if (q.est && q.cm && typeof Estr !== 'undefined' && Estr.prepCm) setTimeout(() => Estr.prepCm(note, num), 400); /* v1.84: comentário pronto antes do toque */
+    if (T.fst && T.fst.ids.includes(q.id) && !this.fstLeft(T).length) toast(`Acabaram as questões de ${T.fst.name}. As próximas são do resto do caderno.`, 4500); /* v2.76.0 */
     if (ui) return; /* o resultado aparece embaixo dos botões */
     if (ok == null) toast(`Questão ${num} sem gabarito (anulada ou desatualizada)`, 2200); else if (!ok) toast(`✗ Questão ${num}: gabarito ${q.md === 'ae' ? 'letra ' + g : g === 'C' ? 'Certo' : 'Errado'} — foi para o caderno de erros`, 2400); else if (d) toast('✓ Acertou, mas com dúvida — foi para a revisão', 1800);
   },
@@ -390,7 +391,7 @@ null);
      última resposta errada/com dúvida) e gera um PDF: cada questão recortada do original (embedPage, continua vetor) com uma
      faixa de cabeçalho própria (número · assunto · banca) e o número novo por cima do antigo. Devolve {bytes, tec} — tec já
      com os retângulos no PDF novo (não precisa reconhecer de novo). */
-  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, cap = null, order = 'mix', sp = 'none', notes = null, group = true, regroup = false, focus = false, bank = false, ex = null, pref = null, fresh = null, cur = null, hand = null } = {}, onStep = () => {}) {
+  async build(srcs, { filter = 'all', keep = null, mats = null, skip = null, only = null, cap = null, order = 'mix', sp = 'none', notes = null, group = true, regroup = false, focus = false, bank = false, ex = null, pref = null, fresh = null, cur = null, hand = null, first = null } = {}, onStep = () => {}) {
     const lib = await PdfCache.loadLib(), PL = await loadPdfLib(), out = await PL.PDFDocument.create(), seen = this.seen();
     const font = await out.embedFont(PL.StandardFonts.Helvetica), bold = await out.embedFont(PL.StandardFonts.HelveticaBold);
     const items = [], byId = new Set();
@@ -428,6 +429,10 @@ null);
     if (keep) list.sort((a, b) => (keep[a.q.id] || 1e9) - (keep[b.q.id] || 1e9)); else if (order === 'prio' && typeof PFoco !== 'undefined') list = PFoco.order(list); /* v2.10.0: mais estrelas primeiro, fora do foco no fim */ else if (order === 'seq') list.sort((a, b) => a.si - b.si || +a.num - +b.num); /* v1.37: em ordem = a ordem dos PDFs (os novos no fim) e a de dentro de cada um */ else for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
     const twIn = [...twDrop].filter((id) => (only ? only.has(id) : keep && keep[id])); if (keep && twIn.length) keep = Object.fromEntries(list.map((it, i) => [it.q.id, i + 1])); /* saíram repetidas: números em sequência */
     if (!keep && order !== 'seq' && order !== 'prio') this.spreadHi(list); /* v1.49: PF/PRF espalhadas pelo caderno */
+    /* v2.76.0: "Fazer agora" — as questões de uma aula vêm antes das outras, na ordem da aula (first = {note, name, ids}). A gêmea do TEC conta como da aula. */
+    let fst = null; if (first && !bank) { const F = new Set(first.ids || []); for (const it of items) if (it.q.est && srcs[it.si].note === first.note) { F.add(it.q.id); for (const id of TW.get(it.q.id) || []) F.add(id); }
+      const pos = new Map(); items.forEach((it, i) => { if (it.q.est && srcs[it.si].note === first.note) for (const id of [it.q.id, ...(TW.get(it.q.id) || [])]) if (!pos.has(id)) pos.set(id, i); });
+      const A = list.filter((it) => F.has(it.q.id)); fst = A.length ? { note: first.note, name: first.name, ids: A.map((it) => it.q.id) } : null; if (!keep && fst) list = [...A.sort((a, b) => (pos.get(a.q.id) ?? 1e9) - (pos.get(b.q.id) ?? 1e9)), ...list.filter((it) => !F.has(it.q.id))]; }
     /* v1.68: questões com o MESMO enunciado (só muda o item final) ficam em sequência; as seguintes mostram só o item */
     const SG = group ? this.stemGroups(list) : new Map(); if (SG.size && !keep) list = this.groupOrder(list, SG);
     else if (SG.size && regroup) { const L2 = this.groupOrder(list, SG); if (L2.some((it, i) => it !== list[i])) { list = L2; keep = Object.fromEntries(list.map((it, i) => [it.q.id, i + 1])); } } /* v1.82: atualização com grupos novos — junta os itens e renumera na ordem de agora */
@@ -544,7 +549,7 @@ null);
       gab[n] = g;
     }
     for (const J of grpJobs) for (let i = 1; i < J.m; i++) { newPage(J.h); const g2 = await J.draw(i); GB[J.gid].var[i] = g2.box[0]; GB[J.gid].it[i] = g2.it; } /* v1.70.1: páginas dos outros itens no fim (a nota não as mostra) */
-    return { matCount, bytes: await out.save(), groups: Object.keys(GB).length, tec: { v: 3, roll: roll ? 1 : 0, rf1: 1, bh: HDB ? U(HDB) : 0, hv: this.HV, ev: this.EV, dv: this.DV, sp, grp: !!group, gbx: GB, gv: 2, built: 1, gab, q: tq, ans: {}, d: {}, gb: null, vis, mx: M / K, cw: Math.round(cwPt / K * 10) / 10, srcs: srcs.map((x) => { const o = { name: x.name, blobId: x.blobId }; if (x.at) o.at = x.at; if (x.kind) { o.kind = x.kind; if (x.mat) o.mat = x.mat; if (x.note) o.note = x.note; } return o; }) }, total: items.length, n: list.length, twIn, twOut: [...twOut] };
+    return { matCount, bytes: await out.save(), groups: Object.keys(GB).length, tec: { v: 3, roll: roll ? 1 : 0, rf1: 1, bh: HDB ? U(HDB) : 0, hv: this.HV, ev: this.EV, dv: this.DV, sp, grp: !!group, gbx: GB, gv: 2, built: 1, gab, q: tq, ans: {}, d: {}, gb: null, vis, mx: M / K, cw: Math.round(cwPt / K * 10) / 10, srcs: srcs.map((x) => { const o = { name: x.name, blobId: x.blobId }; if (x.at) o.at = x.at; if (x.kind) { o.kind = x.kind; if (x.mat) o.mat = x.mat; if (x.note) o.note = x.note; } return o; }) }, total: items.length, n: list.length, twIn, twOut: [...twOut], fst };
   },
   /* v1.79: PDFs (como as aulas do Estratégia) em que TODAS as páginas apontam para um único dicionário de recursos: embutir uma página
      levava junto as imagens e fontes do PDF inteiro (13 páginas = 11 MB). Aqui a página ganha recursos próprios só com os XObject/Font
@@ -791,11 +796,11 @@ null);
     const { byId: ink, loose } = this.inkPack(note), out = { ...(note.tecOut || {}) };
     for (const id of done) if (ink[id]) { out[id] = ink[id]; delete ink[id]; } /* v1.31.1: a escrita das que saem vai junto com elas */
     if (bopts.ex === undefined && !note.bank && (T.dv || 0) < this.DV && typeof Estr !== 'undefined') bopts = { ...bopts, ex: await Estr.doneAll(note, (m) => this._H && this._H.set({ phase: m, total: 0 })) };
-    const P = this.prog(this._H), R = await this.build(srcs, { sp: this.spOf(T), group: this.grpOf(T), bank: !!note.bank, pref: new Set(Object.keys(ink)), cur: oldIds, ...bopts }, (m, f) => (this._H ? P.step(m, f) : toast(m, 60000))); /* v2.7.0: janela de quem chamou; v2.18.2: barra da tarefa inteira */
+    const P = this.prog(this._H), R = await this.build(srcs, { sp: this.spOf(T), group: this.grpOf(T), bank: !!note.bank, pref: new Set(Object.keys(ink)), cur: oldIds, first: T.fst, ...bopts }, (m, f) => (this._H ? P.step(m, f) : toast(m, 60000))); /* v2.7.0: janela de quem chamou; v2.18.2: barra da tarefa inteira */
     if (!R || R.empty) return { empty: true };
     const novas = Object.values(R.tec.q).filter((q) => !oldIds.has(q.id)).length; this.twKeep(note, R, ink, out);
     const oldBlob = T.blob, file = new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), pages = this.trimVar(await importPdfFile(file, P.pdf), R.tec);
-    const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord: bopts.order || T.ord }; if (T.hd) T2.hd = 1; if (after) after(T2, novas);
+    const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord: bopts.order || T.ord }; if (T.hd) T2.hd = 1; if (R.fst) T2.fst = R.fst; if (after) after(T2, novas);
     try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
     this.inkPlace(pages, T2, ink, T); this.rollPost(T2, pages, T); this.keepScratch(note.pages, pages); this.fitScratch(pages);
     if (loose.length && pages[0]) pages[0].elements.push(...loose);
@@ -903,11 +908,11 @@ null);
   },
   /* cadernos montados antes da v1.38.2: refaz o PDF uma vez com o cabeçalho novo, mesmos números, respostas e escrita */
   /* v1.69.2: cadernos agrupados na v1.68 (cartões) viram páginas de grupo */
-  EV: 10, /* v2.48.1: textos das aulas de lógica que ficavam fora da questão (só remonta caderno com questão de aula dessa matéria) */ /* v2.43.1: marca as questões de Português sem o texto (só remonta caderno que tem alguma) */ /* v2.40.6: questão que a lista da aula trouxe incompleta sai da comentada (remonta os cadernos com aula uma vez) */ /* v2.10.2: largura do cartão pela maior origem (TEC misturado com aula cortava o fim das linhas; remonta uma vez) */ /* v2.9.1: caso "julgue o próximo item" com vão maior passa para a questão seguinte (remonta os cadernos com aula) */ /* v1.82: enunciados iguais das aulas agrupados, comando antes do número e sem vão na troca de página */ /* v1.81.2: de novo (aula com alternativas "C) Certo / E) Errado" virava A–E sem gabarito); */ /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados); v1.81.1: de novo (questão de banca com minúsculas grudada na anterior) */
+  EV: 11, /* v2.76.0: item que ia para a questão seguinte, gabarito e comentário que faltavam nas aulas */ /* v2.48.1: textos das aulas de lógica que ficavam fora da questão (só remonta caderno com questão de aula dessa matéria) */ /* v2.43.1: marca as questões de Português sem o texto (só remonta caderno que tem alguma) */ /* v2.40.6: questão que a lista da aula trouxe incompleta sai da comentada (remonta os cadernos com aula uma vez) */ /* v2.10.2: largura do cartão pela maior origem (TEC misturado com aula cortava o fim das linhas; remonta uma vez) */ /* v2.9.1: caso "julgue o próximo item" com vão maior passa para a questão seguinte (remonta os cadernos com aula) */ /* v1.82: enunciados iguais das aulas agrupados, comando antes do número e sem vão na troca de página */ /* v1.81.2: de novo (aula com alternativas "C) Certo / E) Errado" virava A–E sem gabarito); */ /* v1.80.2: cadernos com aula do Estratégia refeitos uma vez (rodapé/corujinha e fim das linhas cortados); v1.81.1: de novo (questão de banca com minúsculas grudada na anterior) */
   DV: 1, /* v2.40.0: conferência de repetidas (uma vez por caderno; ver Estr.twins) */
   /* v2.40.2: as da própria aula feitas à mão no PDF dela saem do caderno, uma vez por caderno (T.hd; trazidas de propósito com "Trazer também as que já fiz" ficam: Estr.add marca T.hd); T.bh = caderno de erros */
   handOf(T) { return !!T && !T.hd && !T.bh && Object.keys(T.q || {}).length > 1 && (T.srcs || []).some((x) => x.kind === 'estr'); },
-  needsRebuild(T) { return !!(T && T.built && (this.handOf(T) || ((T.dv || 0) < this.DV && Object.keys(T.q || {}).length > 1) || (T.hv || 1) < this.HV || ((T.ev || 1) < this.EV && (T.srcs || []).some((x) => x.kind === 'estr') && Object.values(T.q || {}).some((q) => (T.ev || 1) < 8 || (q.est && (((T.ev || 1) < 9 && /portug|gram[áa]tic/i.test(q.mat + ' ' + q.ass)) || /racioc|l[óo]gic|matem|estat[íi]st/i.test(q.mat + ' ' + q.ass))))) || (T.grp && (!T.gbx || T.gv !== 2) && Object.keys(T.q || {}).length))); },
+  needsRebuild(T) { return !!(T && T.built && (this.handOf(T) || ((T.dv || 0) < this.DV && Object.keys(T.q || {}).length > 1) || (T.hv || 1) < this.HV || ((T.ev || 1) < this.EV && (T.srcs || []).some((x) => x.kind === 'estr') && Object.values(T.q || {}).some((q) => (T.ev || 1) < 8 || q.est)) || (T.grp && (!T.gbx || T.gv !== 2) && Object.keys(T.q || {}).length))); },
   async rebuild(note) {
     const T = note && note.tec; if (!T || this._mounting || !this.needsRebuild(T)) return;
     const hd = !note.bank && this.handOf(T), dv = (T.dv || 0) < this.DV; if (note.bank && !T.hd && this.handOf(T)) T.hd = 1; if (dv && note.bank) { T.dv = this.DV; Editor.markChanged(); if (!this.needsRebuild(T)) return; }
@@ -927,6 +932,8 @@ null);
     }
     if (ch && typeof StudyTimer !== 'undefined' && StudyTimer.log) StudyTimer.saveLog();
   },
+  /* v2.76.0: questões da aula posta na frente que faltam (números, em ordem) */
+  fstLeft(T) { if (!T || !T.fst) return []; const F = new Set(T.fst.ids); return Object.keys(T.q).filter((n) => F.has(T.q[n].id) && !T.ans[n]).sort((a, b) => a - b); },
   twMsg(n) { return n === 1 ? '1 repetida saiu' : `${n} repetidas saíram`; },
   async _reorder(note, ord, keepNums, sp, dropSide, opt = {}) {
     const T = note.tec; let H = null;
@@ -937,13 +944,13 @@ null);
       const { byId: ink, loose } = this.inkPack(note, true), srcs = opt.srcs || T.srcs || [{ name: note.title, blobId: T.blob }];
       const keep = opt.keep ? opt.keep : keepNums ? Object.fromEntries(Object.entries(idOf).map(([n, id]) => [id, +n])) : null;
       H = Progress.open((opt.msg || (keepNums ? (sp && sp !== T.sp && T.sp ? 'Mudando o rascunho embaixo…' : 'Atualizando o caderno…') : ord === 'seq' ? 'Pondo as questões em ordem…' : 'Embaralhando as questões…')).replace(/…$/, ''), { mini: true, unit: 'passos' }); /* v2.7.0 */
-      const HP = this.prog(H), ex = (opt.tw || opt.hd) && typeof Estr !== 'undefined' ? await Estr.doneAll(note, (m) => H.set({ phase: m, total: 0 })) : null, R = await this.build(srcs, { ex, hand: opt.hd ? new Set(Object.keys(T.ans).map((n) => idOf[n])) : null, fresh: opt.tw ? new Set(Object.keys(T.ans).map((n) => idOf[n])) : null, pref: new Set(Object.keys(ink)), cur: new Set(Object.values(idOf)), regroup: !!opt.regroup, order: ord, only: opt.only || new Set(Object.values(idOf)), keep, sp: sp || this.spOf(T), group: opt.group != null ? opt.group : this.grpOf(T), notes: note.bank ? this.noteMap() : null, bank: !!note.bank }, HP.step);
+      const HP = this.prog(H), ex = (opt.tw || opt.hd) && typeof Estr !== 'undefined' ? await Estr.doneAll(note, (m) => H.set({ phase: m, total: 0 })) : null, R = await this.build(srcs, { ex, hand: opt.hd ? new Set(Object.keys(T.ans).map((n) => idOf[n])) : null, fresh: opt.tw ? new Set(Object.keys(T.ans).map((n) => idOf[n])) : null, pref: new Set(Object.keys(ink)), cur: new Set(Object.values(idOf)), regroup: !!opt.regroup, order: ord, only: opt.only || new Set(Object.values(idOf)), keep, sp: sp || this.spOf(T), group: opt.group != null ? opt.group : this.grpOf(T), notes: note.bank ? this.noteMap() : null, bank: !!note.bank, first: opt.first === undefined ? T.fst : opt.first }, HP.step);
       if (!R || R.empty) { T.dv = this.DV; T.hd = 1; H.close(); if (opt.after) toast('Não sobraria nenhuma questão no caderno', 4000); return; }
       const numOf = {}, outK = { ...(note.tecOut || {}) }; for (const [n, q] of Object.entries(R.tec.q)) numOf[q.id] = n; this.twKeep(note, R, ink, outK); if (!opt.only) for (const id of Object.keys(ink)) if (numOf[id] == null) { outK[id] = ink[id]; delete ink[id]; } /* v2.48.1: cartão que não existe mais (texto lido como questão): a escrita dele fica guardada, não some */ note.tecOut = outK;
       const map = (k) => (idOf[k] != null && numOf[idOf[k]] != null ? numOf[idOf[k]] : null), remap = (o) => { const r = {}; for (const [k, v] of Object.entries(o || {})) { const n = map(k); if (n != null) r[n] = v; } return r; };
       for (const els of Object.values(ink)) for (const e of els) for (const k of this.TAGS) if (k !== 'tqg' && e[k] != null) { const n = map(String(e[k])); if (n != null) e[k] = typeof e[k] === 'number' ? +n : n; }
       const oldBlob = T.blob, pages = this.trimVar(await importPdfFile(new File([R.bytes], 'caderno.pdf', { type: 'application/pdf' }), HP.pdf), R.tec);
-      const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord, ans: remap(T.ans), d: remap(T.d), rep: remap(T.rep), shown: remap(T.shown), gq: remap(T.gq), gw: remap(T.gw) }; { const oc = Object.values(T.gcur || {}).map((v) => map(String(v))).filter((v) => v != null).map(String), gc = {}; for (const [g, B] of Object.entries(T2.gbx || {})) { const c = B.items.find((n) => oc.includes(n)); if (c) gc[g] = c; } T2.gcur = gc; } if (opt.hd || T.hd) T2.hd = 1; if (opt.after) opt.after(T2);
+      const T2 = { ...R.tec, blob: pages[0].pdf.blobId, topics: (T.topics || []).slice(), ord, ans: remap(T.ans), d: remap(T.d), rep: remap(T.rep), shown: remap(T.shown), gq: remap(T.gq), gw: remap(T.gw) }; { const oc = Object.values(T.gcur || {}).map((v) => map(String(v))).filter((v) => v != null).map(String), gc = {}; for (const [g, B] of Object.entries(T2.gbx || {})) { const c = B.items.find((n) => oc.includes(n)); if (c) gc[g] = c; } T2.gcur = gc; } if (opt.hd || T.hd) T2.hd = 1; if (R.fst) T2.fst = R.fst; if (opt.after) opt.after(T2);
       const side = note.pages.some((p) => p.pdfW && p.elements.some((e) => { if (this.isTag(e)) return false; const b = elBBox(e); return b && b.x + b.w > p.pdfW + 2; }));
       try { this.inkRemap(T, T2, ink, pages); } catch (e) { logError(e, 'escrita do grupo'); }
       this.inkPlace(pages, T2, ink, T); this.rollPost(T2, pages, T); if (!dropSide || side) this.keepScratch(note.pages, pages); this.noteEls(T2, pages);

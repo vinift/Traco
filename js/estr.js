@@ -86,6 +86,8 @@ const Estr = {
   /* pages = [{pg, lines}] → {q, gab, pm, n}; mat/name = nome da matéria/aula para o assunto quando não há subtítulo */
   /* v1.80.2: fim da linha (x + largura do último pedaço) */
   rx(L) { const s = L[3][L[3].length - 1]; return s ? s[1] + s[2] : 0; },
+  /* linha só com a banca: o recorte começa no texto; com vão grande no meio há figura/tabela ("tabela acima"), que entra também (v2.76.0) */
+  bo(q, pg, L) { const e = q.end; return e[0] === pg && L[1] - e[1] > 45 ? [pg, e[1] + 3] : [pg, L[1]]; },
   parse(pages, { name = '', mat = '' } = {}) {
     const pm = {}, blocks = { com: [], list: [], gab: [] }; let B = null, topic = '', hl = null;
     const rect = (pg, L, k0 = 0, k1) => { const [t, y, h, segs] = L, at = (i) => { let sg = segs[0]; for (const s of segs) if (s[0] <= i) sg = s; const f = Math.min(1, Math.max(0, (i - sg[0]) / Math.max(1, sg[3]))); return sg[1] + sg[2] * f; }; const x1 = at(k0), x2 = at(k1 == null ? t.length : k1); return [pg, Math.round(x1 * 10) / 10, Math.round(y * 10) / 10, Math.round((x2 - x1) * 10) / 10, Math.round(h * 10) / 10]; };
@@ -94,7 +96,7 @@ const Estr = {
       /* cabeçalho (autores + "Aula NN", letra pequena no alto) e rodapé (curso, site, marca d'água, número da lista) */
       for (const L of lines) { const t = L[0].trim(); if (L[2] < 2) continue;
         if (L[1] < 75 && L[2] < 15.5) M.hb = Math.max(M.hb, L[1] + L[2]);
-        if (L[1] > H * 0.82 && (/estrategiaconcursos\.com\.br/i.test(t) || /^\d{6,}\s*-\s/.test(t) || /^\d{1,3}$/.test(t) || (L[2] < 15.5 && /\s\d{1,3}$/.test(t)))) M.ft = Math.min(M.ft, L[1]); }
+        if (L[1] > H * 0.82 && (/estrategiaconcursos\.com\.br/i.test(t) || /^\d{6,}\s*-\s/.test(t) || ((/^\d{1,3}$/.test(t) || (L[2] < 15.5 && /\s\d{1,3}$/.test(t))) && !lines.some((z) => z[1] > L[1] + L[2] * 0.6 && z[2] >= 15.5 && !/estrategiaconcursos\.com|^\s*\d{6,}\s*-\s|^\s*\d{1,3}\s*$/i.test(z[0])))) /* v2.76.0: com texto comum ainda abaixo não é rodapé (o "170" de uma fração cortava o "Gabarito: CERTO" da página) */) M.ft = Math.min(M.ft, L[1]); }
       /* v1.80.2: a onda roxa do cabeçalho desce ~10 un. abaixo do texto dele */
       if (M.hb) { const nx = Math.min(1e9, ...lines.filter((L) => L[2] >= 2 && L[1] >= M.hb).map((L) => L[1])); M.hb = Math.round(Math.min(M.hb + 14, nx - 2) * 10) / 10; }
       /* v1.80.2: o rodapé começa no nome do curso (linha pequena logo acima do site) e tem a corujinha à esquerda: corta antes dele */
@@ -122,14 +124,15 @@ const Estr = {
             const Y = cur.ly; let j = Y.length - 1; const tail = Y[j], gapAt = (a) => Y[a - 1][0] !== Y[a][0] || Y[a][1] - (Y[a - 1][1] + Y[a - 1][2]) > 0.9 * L[2] /* v2.9.1: 1,2 → 0,9 (linha em branco do 03 Informática = 1,15) */;
             const g0 = tail[0] === pg ? L[1] - (tail[1] + tail[2]) : 0, prevPg = tail[0] === pg - 1 && L[1] - M.hb < 3.5 * L[2];
             if ((tail[0] === pg && g0 < 1.6 * L[2]) || prevPg) { while (j > 1 && !gapAt(j)) j--;
-              let n = Y.length - j, first = this.N(Y[j][3]); const last = this.N(Y.slice(-2).map((v) => v[3]).join(' ')), close = prevPg || g0 < 0.9 * L[2];
-              const cmdRe = /^(JULGUE|ASSINALE|CONSIDERANDO|COM RELACAO|COM REFERENCIA|A RESPEITO|ACERCA|EM RELACAO|RELATIVAMENTE|NO QUE|TENDO EM VISTA|COM BASE|QUANTO|SOBRE|NO TOCANTE|A PARTIR|TEXTO|RESPONDA|INDIQUE|MARQUE|CONSIDERE)/;
+              let n = Y.length - j, first = this.N(Y[j][3]); const last = this.N(Y.slice(Math.max(j, Y.length - 2)).map((v) => v[3]).join(' ')) /* v2.76.0: só do trecho que mudaria de questão ("…julgue o item." + item: o item ia para a questão seguinte) */, close = prevPg || g0 < 0.9 * L[2];
+              const last0 = this.N(Y.slice(-2).map((v) => v[3]).join(' ')); const cmdRe = /^(JULGUE|ASSINALE|CONSIDERANDO|COM RELACAO|COM REFERENCIA|A RESPEITO|ACERCA|EM RELACAO|RELATIVAMENTE|NO QUE|TENDO EM VISTA|COM BASE|QUANTO|SOBRE|NO TOCANTE|A PARTIR|TEXTO|RESPONDA|INDIQUE|MARQUE|CONSIDERE)/;
               /* v2.9.1: "Com referência a essa situação hipotética, julgue o próximo item." com um vão maior antes do número também é comando da
                  questão nova (antes ficava na anterior junto com o texto do caso — DPDF/2022 × PETROBRAS/2022 em "03 Informática") */
               const cmd = (close || (n <= 2 && /\bJULGUE\b/.test(first))) && n <= 3 && cmdRe.test(first);
               if (cmd && j > 1 && /SITUACAO HIPOTETICA|ESSA SITUACAO|NESSA SITUACAO|DESSA SITUACAO|ESSE CASO|O TEXTO|TEXTO ACIMA|PRECEDENTE/.test(first)) { /* o comando se refere ao caso: o parágrafo do caso (antes de um vão) também vai para a questão nova */
                 let j2 = j - 1; while (j2 > 1 && !gapAt(j2)) j2--; if (j2 >= 1 && gapAt(j2) && j - j2 <= 30 && !Y.slice(j2, j).some((v) => /^[a-eA-E]\s?\)\s/.test(v[3]))) { j = j2; n = Y.length - j; } }
               const cas = (close || /\bJULGUE\b.*\b(PROXIMOS?|ITENS?|A SEGUIR)\b/.test(last)) && !cmd && n <= 30 && /\b(JULGUE|ASSINALE|RESPONDA|MARQUE|INDIQUE)\b/.test(last) && !/^[A-E]\s?\)/.test(first); /* v2.9.1: "…julgue o próximo item." com vão um pouco maior antes do número também é do caso da questão nova */ /* texto do caso ("Determinada empresa…" + "julgue os itens a seguir") antes do número */
+              if (!cmd && !cas && j >= 1 && gapAt(j) && (close || /\bJULGUE\b.*\b(PROXIMOS?|ITENS?|A SEGUIR)\b/.test(last0)) && n <= 30 && /\b(JULGUE|ASSINALE|RESPONDA|MARQUE|INDIQUE)\b/.test(last0) && !/^[A-E]\s?\)/.test(first)) cur.idn = n; /* v2.76.0: até a v2.75 estas linhas saíam da questão e do id dela; o id continua o mesmo (as respostas e o lugar no caderno ficam) */
               /* v1.84: tabela/texto do caso SEM "julgue" ("A tabela a seguir representa…", linhas de valores) logo antes de uma questão que se refere a ele ("Nessa situação…", "as informações acima") */
               const nq = this.N([st.rest, ...lines.slice(li + 1, li + 3).map((l) => l[0])].join(' ')), refs = /\b(ACIMA|PRECEDENTES?|NESSA SITUACAO|NESSE CASO|NESSA HIPOTESE|DESSA SITUACAO|A TABELA|O QUADRO|O BALANCETE|AS INFORMACOES|OS DADOS|ESSES DADOS|ESSAS INFORMACOES)\b/.test(nq);
               let ctx = false; if (!cmd && !cas && refs && j >= 1 && gapAt(j)) { const noAlt = (a) => !Y.slice(a).some((v) => /^[a-eA-E]\s?\)\s/.test(v[3])), numy = Y.slice(j).filter((v) => /\d[\d.,]*\s*$/.test(v[3])).length;
@@ -146,12 +149,12 @@ const Estr = {
           B.qs.push(q); continue;
         }
         if (!cur || cur.closed && B.k === 'list') { if (cur && cur.ox) cur.ox.push(t); if (B.k === 'list') { (B.orph = B.orph || []).push(t); if (B.orph.length > 3) B.orph.shift(); } if (B.pre && B.k === 'list') { if (L[3][0]) B.pre.x = Math.min(B.pre.x || 1e9, L[3][0][1]); continue; } /* v1.82: margem esquerda do texto comum (não cortar o começo das linhas) */ if (!cur) continue; }
-        if (B.k === 'list') { if (cur.closed) continue; if (cur.bOnly === 1) cur.bOnly = [pg, L[1]]; const pe = cur.end; cur.ln.push(t); if (cur.lp) cur.lp.push([pg, L[1], L[2], t]); if (cur.ly) cur.ly.push([pg, L[1], L[2], t, L[3][0][1], this.rx(L)]); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); cur.rx = Math.max(cur.rx || 0, this.rx(L)); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) { cur.al.push(a[1].toUpperCase()); if (/^[cC]\s?\)\s*Cert/.test(t) || /^[eE]\s?\)\s*Errad/.test(t)) { cur.ceA = (cur.ceA || 0) + 1; if (!cur.ceCut) cur.ceCut = pe; } } continue; } /* v1.81.2: "C) Certo. / E) Errado." = Certo/Errado */
+        if (B.k === 'list') { if (cur.closed) continue; if (cur.bOnly === 1) cur.bOnly = this.bo(cur, pg, L); const pe = cur.end; cur.ln.push(t); if (cur.lp) cur.lp.push([pg, L[1], L[2], t]); if (cur.ly) cur.ly.push([pg, L[1], L[2], t, L[3][0][1], this.rx(L)]); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); cur.rx = Math.max(cur.rx || 0, this.rx(L)); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) { cur.al.push(a[1].toUpperCase()); if (/^[cC]\s?\)\s*Cert/.test(t) || /^[eE]\s?\)\s*Errad/.test(t)) { cur.ceA = (cur.ceA || 0) + 1; if (!cur.ceCut) cur.ceCut = pe; } } continue; } /* v1.81.2: "C) Certo. / E) Errado." = Certo/Errado */
         /* comentadas: enunciado até "Comentário(s)"; comentário até "Gabarito: …" (inclusive) */
         if (cur.gt) continue;
         { const A = cur.all || (cur.all = [[cur.start[0], cur.start[1] - 2, cur.end[1]]]), sa = A[A.length - 1]; if (sa[0] === pg) sa[2] = L[1] + L[2]; else A.push([pg, L[1] - 2, L[1] + L[2]]); cur.al0 = Math.min(cur.al0 || 1e9, L[3][0][1], cur.x); } /* sem "Comentários:", mostra a questão comentada inteira */
         if (!cur.cm && /^COMENTARIOS?(\s+COMPLETOS?)?\s*:?/.test(this.N(t))) { cur.cm = [[pg, L[1] - 2, L[1] + L[2]]]; cur.cl = L[3][0][1]; continue; }
-        if (!cur.cm) { cur.ln.push(t); cur.lp.push([pg, L[1], L[2], t]); cur.ly.push([pg, L[1], L[2], t, L[3][0][1], this.rx(L)]); if (cur.bOnly === 1) cur.bOnly = [pg, L[1]]; cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); cur.rx = Math.max(cur.rx || 0, this.rx(L)); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) cur.al.push(a[1].toUpperCase()); continue; } /* v2.40.6: posição do enunciado também na comentada (ver `full`) */
+        if (!cur.cm) { cur.ln.push(t); cur.lp.push([pg, L[1], L[2], t]); cur.ly.push([pg, L[1], L[2], t, L[3][0][1], this.rx(L)]); if (cur.bOnly === 1) cur.bOnly = this.bo(cur, pg, L); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); cur.rx = Math.max(cur.rx || 0, this.rx(L)); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) cur.al.push(a[1].toUpperCase()); continue; } /* v2.40.6: posição do enunciado também na comentada (ver `full`) */
         const sp = cur.cm[cur.cm.length - 1]; if (sp[0] === pg) sp[2] = L[1] + L[2]; else cur.cm.push([pg, L[1] - 2, L[1] + L[2]]); cur.cl = Math.min(cur.cl, L[3][0][1]);
         const g = t.match(/^\s*Gabarito\s*:\s*(.+)$/i); if (g) { cur.gt = g[1]; cur.g = this.ans(g[1]); }
       }
@@ -166,7 +169,7 @@ const Estr = {
         for (const m of t.matchAll(/LETRA\s+[A-E]|CERT[OA]|CORRET[OA]|ERRAD[OA]|ANULADA/gi)) { let sg = segs[0]; for (const s of segs) if (s[0] <= m.index) sg = s; const f = Math.min(1, Math.max(0, (m.index - sg[0]) / Math.max(1, sg[3]))), x = sg[1] + sg[2] * f;
           cols = cols || []; let c = cols.find((c2) => Math.abs(c2.x - x) < 90); if (!c) cols.push(c = { x, v: [] }); c.v.push(this.ans(m[0])); } }
       flush(); return { num, seq }; };
-    const q = {}, gab = {}; let n = 0;
+    const q = {}, gab = {}, kIds = new Set(); let n = 0;
     const kOf = (x) => this.N((x.ln || []).join(' ')).replace(/[^A-Z0-9]/g, '').slice(0, 60), kE = (x) => this.key((x.ln || []).slice(x.cmd || 0)) || '';
     const same = (c, x) => kOf(c) === kOf(x) || (kE(x) && kE(c) === kE(x)); /* v1.80.1: começo OU fim do enunciado (o comando "Julgue…" antes do número só está na lista) */
     /* v2.40.6: a lista do fim às vezes vem sem o final do enunciado (relatório 23/12: "Nesse caso, considera-se crime…" sem a frase a julgar) ou
@@ -180,9 +183,12 @@ const Estr = {
       const CB = blocks.com[bi], T = tab(blocks.gab[bi]), used = new Set();
       LB.qs.forEach((x, i) => {
         if (!x.ln.length) return;
-        let c = CB && CB.qs[i]; if (c && !same(c, x)) c = (CB.qs.find((y) => !used.has(y) && same(y, x))) || null; if (c) used.add(c);
-        let g = c && c.g; if (!g && T) g = (x.no && T.num[x.no]) || T.seq[i] || null;
-        const k = this.key([...x.ln.slice(x.cmd || 0), ...(x.ox || [])]) || this.keyShort(x); if (!k) return; /* v1.84: enunciado curto ("Os saldos devedores somam R$ 89 mil.") não some */ /* sem o comando "Julgue…" (o mesmo id da v1.79 e da comentada) */
+        let c = CB && CB.qs[i]; if (c && !same(c, x)) c = (CB.qs.find((y) => !used.has(y) && same(y, x))) || null;
+        /* v2.76.0: um é o começo do outro ("…N > 210." × "…N > 210. Para a próxima questão, utilizar o enunciado anterior."), na mesma prova */
+        if (!c && CB) { const a = nz(x.ln.join(' ')), pre = (y) => { if (!y || used.has(y) || y.banca !== x.banca) return false; const b = nz(y.ln.join(' ')), n = Math.min(a.length, b.length); return n >= 10 && a.slice(0, n) === b.slice(0, n); }; c = pre(CB.qs[i]) ? CB.qs[i] : CB.qs.find(pre) || null; }
+        if (c) used.add(c);
+        let g = c && c.g; if (!g && T) g = (x.no && T.num[x.no]) || T.seq[i] || (!LB.qs.some((y) => y.no) && Object.keys(T.num).length === LB.qs.length && T.num[i + 1]) || null; /* v2.76.0: lista sem números, tabela numerada: pela posição */
+        const kn = this.key([...x.ln.slice(x.cmd || 0), ...(x.ox || [])]) || this.keyShort(x), k0 = x.idn && this.key(x.ln.slice(x.cmd || 0, -x.idn)), k = k0 && !kIds.has(k0) ? k0 : kn; if (!k) return; kIds.add(k); /* v1.84: enunciado curto ("Os saldos devedores somam R$ 89 mil.") não some */ /* sem o comando "Julgue…" (o mesmo id da v1.79 e da comentada) */
         const lst = x, fu = full(x, c); if (fu) x = { ...fu, no: lst.no, ass: lst.ass, cmd: 0, pre: null, ceA: 0, fromCom: 1 };
         const ceA = x.ceA === 2 && x.al.join('') === 'CE'; if (ceA && g) g = g.toUpperCase(); /* v1.81.2: alternativas C) Certo / E) Errado */
         const md = !ceA && (x.al.length >= 2 || /^[a-e]$/.test(g || '')) ? 'ae' : 'ce', mx = Math.max(4, ...x.al.map((a) => a.charCodeAt(0) - 65)), al = md === 'ae' ? 'ABCDE'.slice(0, Math.min(5, mx + 1)).split('') : null;
@@ -250,7 +256,7 @@ const Estr = {
       for (const u of U) { const c = u.S.find((x) => t.includes(x)); if (!c) continue; const k = t.indexOf(c), y0 = at[k], y1 = Math.min(...qs.filter((y) => y > at[k + c.length - 1] + 2), 1e9); if (ys.some((y) => y >= y0 - 4 && y < y1 - 2)) out.add(u.q.id); } }
     return out;
   },
-  async add(note, ids, f, withDone) {
+  async add(note, ids, f, withDone, now) {
     const T = note.tec; Tec._mounting = true; const H = Tec._H = Progress.open('Trazendo questões das aulas', { mini: true, unit: 'passos', phase: 'Lendo as aulas' }); /* v2.7.0 */
     try {
       const at = Date.now(), add = [], none = [], lessonDone = new Set();
@@ -262,20 +268,26 @@ const Estr = {
       const have = new Set(Object.values(T.q || {}).map((q) => q.id)), fora = [...lessonDone].filter((x) => !have.has(x) && !done.has(x)).length;
       for (const x of lessonDone) if (!have.has(x)) done.add(x); /* feita na aula: não entra (a que já está no caderno fica) */
       let resp = 0; if (!withDone) for (const x of Tec.seen().keys()) if (!have.has(x) && !done.has(x)) { done.add(x); resp++; } /* v1.81: só as que ainda não fiz — respondidas em qualquer caderno ficam de fora */
-      const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, order: Tec.ordOf(T), ex: withDone ? null : await this.doneAll(note, H.say) }, withDone ? (T2) => { T2.hd = 1; } : null);
+      const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, order: Tec.ordOf(T), ...(now ? { first: { note: add[0].note, name: add[0].name } } : {}), ex: withDone ? null : await this.doneAll(note, H.say) }, withDone ? (T2) => { T2.hd = 1; } : null);
       const fz = (fora ? ` · ${fora} já ${fora > 1 ? 'feitas' : 'feita'} na aula ficaram de fora` : '') + (resp ? ` · ${resp} já ${resp > 1 ? 'respondidas' : 'respondida'} não ${resp > 1 ? 'vieram' : 'veio'}` : '');
       if (r.empty) { H.close(); toast('Nenhuma questão nova: as dessas aulas já estão no caderno, já foram respondidas' + (fora || resp ? ' ou você já fez' : ''), 4000); return; }
       H.ok(`${r.novas} questões das aulas · ${r.R.n} no caderno${fz}${none.length ? ` (sem lista: ${none.join(', ')})` : ''}`);
+      if (now) { if (!Editor.note || Editor.note.id !== note.id) await App.openNote(note.id); if (Editor.note && Editor.note.id === note.id) TecUI.go(TecUI.nums(note.tec)[0]); } /* v2.76.0 */
     } catch (e) { logError(e, 'questões das aulas'); H.fail('Não deu para trazer as questões: ' + e.message); }
     finally { Tec._mounting = false; Tec._H = null; }
   },
-  /* ⋯ de uma aula → manda as questões dela para o caderno da matéria (abre o caderno no fim) */
+  /* ⋮ de uma aula → "Questões desta aula". v2.76.0 (pedido de 30/12/2026): "Fazer agora" põe as dela na frente do caderno da matéria, na ordem da
+     aula, e abre na 1ª; as outras continuam depois, sem mudar (note.tec.fst, some quando acabam). Antes só entravam misturadas. */
   async fromLesson(lesson) {
     const f = this.subjOf(lesson.id); if (!f) return toast('A aula precisa estar dentro de uma pasta-matéria', 3500);
     const id = await Tec.qbook(f), note = await Store.getNote(id); if (!note) return;
-    if ((note.tec.srcs || []).some((x) => x.kind === 'estr' && x.note === lesson.id)) { toast('As questões desta aula já estão no caderno', 2500); return App.openNote(id); }
-    if (!(await confirmBox('Questões da aula', `As questões da lista do fim desta aula vão para "${note.title}". O PDF da aula continua igual. Depois dá para tirar pelo ⋯ do caderno → Remover PDF adicionado.`, 'Enviar'))) return;
-    return this.add(note, [lesson.id], f);
+    if ((note.tec.srcs || []).some((x) => x.kind === 'estr' && x.note === lesson.id)) {
+      const T = note.tec, r = await openModal({ title: 'Questões desta aula', body: el('p', {}, `Elas já estão em "${note.title}". Fazer agora põe as desta aula na frente das outras.`), buttons: [{ label: 'Só abrir', value: 'o' }, { label: 'Fazer agora', cls: 'primary', value: 'n' }] });
+      if (r === 'o') return App.openNote(id); if (r !== 'n' || Tec._mounting) return;
+      await Tec._reorder(note, Tec.ordOf(T), false, null, false, { first: { note: lesson.id, name: lesson.title }, msg: 'Pondo a aula na frente…', done: () => '' });
+      const L = Tec.fstLeft(note.tec); if (!L.length) return toast('Você já fez as questões desta aula', 3000); return TecUI.go(L[0]); }
+    const r = await openModal({ title: 'Questões desta aula', body: el('p', {}, `As questões do fim da aula vão para "${note.title}". Fazer agora põe as desta aula na frente das outras e abre o caderno.`), buttons: [{ label: 'Cancelar' }, { label: 'Só misturar', value: 'm' }, { label: 'Fazer agora', cls: 'primary', value: 'n' }] });
+    if (r !== 'm' && r !== 'n') return; return this.add(note, [lesson.id], f, false, r === 'n');
   },
   /* ===== comentário do professor: recorte das páginas da aula, como imagem embaixo da questão (tocar fecha). Não entra no desfazer. */
   cmEls(note, num) { const out = []; for (const p of note.pages) for (const e of p.elements) if (e.tqk != null && String(e.tqk) === String(num)) out.push([p, e]); return out; },
