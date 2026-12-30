@@ -28,3 +28,5 @@ Funciona desde 29/12/2026 (testado com um reel e um carrossel). Ele encaminha o 
 - **Feito na v2.72.0** (escolha dele): 5 (sessões e cartões; a resposta do TEC ainda pergunta), 9 (Configurações), 10 e 11. **Não marcou:** 8 nas imagens coladas. **12:** ele deixou para eu avaliar (APK novo não é problema para ele); não feito, porque com a nota aberta a tela de trás não está desenhada e manter as duas custaria memória.
 
 **2. Carrossel "10 skills para o Claude"**: só chegou o slide do **/unslop** (tira a "cara de feito por IA" das telas; o post diz 26 mil estrelas, não conferido). As outras nove, só com prints dele. Pedido: ver se alguma vale para o projeto.
+
+**3. Cinco reels salvos em 29/12/2026 e lidos em 30/12/2026** (10 transições, 10 dicas de UX, paletas, Dashboard V22, Source Code 2.0). Pedido dele: juntar as regras de layout dos reels para usar em OUTRO projeto. Feito em `docs/guia-layout.md` (o que cada item é, usado ou não, código testado, paletas com cores lidas dos quadros). Nada foi aplicado no Traço a partir destes cinco.
