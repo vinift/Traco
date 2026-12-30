@@ -3,7 +3,7 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **20 detalhes do reel:** feitos na v2.72.0 os que ele escolheu; o resto e o porquê em `docs/reels.md`. Do carrossel das 10 skills, faltam os prints dele.
-- **v2.76.0 pronta em 30/12, NÃO publicada (perguntar):** "Questões desta aula › Fazer agora" e leitor de aulas corrigido (só web); ensaiada no tablet sem gravar (caderno de RL: 206 − 4 já feitas no PDF + 48 = 250). Se relatar algo: aula na frente → `Tec.fst`/`build({first})`; questão cortada, sem figura ou gabarito → `Estr.parse`.
+- **v2.76.0 publicada em 30/12** (só web), tablet atualizado e os 5 cadernos corrigidos daqui, conferidos antes × depois (RL 206 → 202, só saíram as 4 já feitas; escrita e respostas iguais). O Caderno de erros se atualiza quando ele abrir. A aula 08 entra quando ele tocar em "Questões desta aula › Fazer agora". Se relatar algo: aula na frente → `Tec.fst`/`build({first})`; questão cortada, sem figura ou gabarito → `Estr.parse`. Dito a ele: Informática tem 189 fora do foco no fim do caderno (tira em Montar).
 - **v2.74.1 publicada em 30/12** (só web), não vista no tablet daqui: cronômetro verde antes da hora na sobra curta (`RevDay.curK`, chave do `StudyTimer.goalHit`).
 - **v2.74.0 publicada em 30/12** (só web), não vista no tablet daqui: sobra curta de questões vira só flashcards (`RevDay.isQ`, `quick`, `endPop`).
 - **v2.73.1 publicada em 30/12** (só web), não vista no tablet daqui: tamanho da sugestão depois de maiúscula ("Spy" + "ware"), `Spell.est`/`est1`/`fitL`. Relatório de 29/12, 21h05 atendido.
@@ -13,7 +13,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
   - Tabela: cores sugeridas → `Tables.inUse`/`hints`/`ideas`; modelos → `Tables.READY`, `spec`; errada, faltando ou borrada no Android → `NatInk.table`, `Tables.drawing`; item errado some ao apagar → `NatInk._n`; barra, painel, peças → `UI.tableChips`, `buildTablePanel`, `tablePartsPop`; cresce sem querer → `Editor.cellEnd`, `_ng`.
   - Botão de avançar: toque → `advanceWrite`, `lineDown`; colchete → `bracketOf`, `bracketChain`, cor → `brSty`/`topicUp`; tópico → `topicOf` (`gap`), `nextTopic`; linha → `nextLine`; joystick na tabela → `advCell`, `cellTo`, `cellMove` (`S.advCellX`); gesto e aparência → `AdvBtn.make` (`PULL`, `DIR`, `CELL`), `dress`, `.adv-*`; não vai ao fim da palavra → `inkAt`, `lastWordLeft`.
   - Sugestão: fora da linha ou do tamanho → `Spell.fitL`, `est`/`est1`; degradê → `Fades.ofWord`/`step`/`resume`.
-- `main` = **v2.74.1** (30/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 29/12, 21h05.
+- `main` = **v2.76.0** (30/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 29/12, 21h05.
 - **Feito em 27/12, não visto no tablet daqui.** Se relatar algo, comece por:
   - Escrita piscando com zoom alto (v2.63.1, causa provável, não provada): no relatório, `memoria.paginaNativa.escrita` traz `bloco média/pior ms` e `falta N`; `InkLayer.kt` → `ovDiv`, `CAP`, `work`.
   - Travou: `long` e `tar` em `eventos`. Backup, PDF, Exportar e miniatura rodam no worker (`js/pack.js`, `js/pack-worker.js`; se `Pack.ok()` for falso, voltou ao caminho antigo); PDF ou miniatura errados → `Draw`. Dicionário → `Spell.load`/`slice`; leitura para a busca → `OCR.livePage`/`keepLite`.
