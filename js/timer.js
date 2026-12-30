@@ -168,11 +168,13 @@ const StudyTimer = {
   /* v1.29: a nota é o caderno de erros do TEC (S.tecErrNote ou note.bank)? */
   inErrBook(n) { return !!n && (n.id === (Store.settings && Store.settings.tecErrNote) || !!n.bank); },
   /* v2.50: o trecho que começou agora já é do tipo e da matéria novos (antes, trocar com o cronômetro rodando deixava até 1 min no tipo antigo) */
-  segNow() { const s = this.st, err = this.inErrBook(this.curNote()); s.segSubj = err ? null : s.subj || null; s.segQ = err ? 'r' : s.q || false; s.segC = this.cardsOn() ? 1 : 0; this._pg = null; },
+  /* v2.81.0: contando como caderno de erros por causa da nota aberta? Não com o Reler ou os cartões por cima dela (o Reler contava como erros e o cronômetro ficava verde) */
+  errHere(n = this.curNote()) { return this.inErrBook(n) && !this.cardsOn() && !(typeof Reread !== 'undefined' && Reread.run); },
+  segNow() { const s = this.st, err = this.errHere(); s.segSubj = err ? null : s.subj || null; s.segQ = err ? 'r' : s.q || false; s.segC = this.cardsOn() ? 1 : 0; this._pg = null; },
   boundary(t) {
     const s = this.st;
     if (this.counts() && s.segStart && t > s.segStart && !s.segAway) this.addLog(s.segStart, t, s.segNote, s.segTitle, s.segSubj, this.segK());
-    const n = this.curNote(), err = this.inErrBook(n); s.segStart = t; s.segNote = n ? n.id : null; s.segTitle = n ? n.title : ''; s.segSubj = err ? null : s.subj || null; s.segQ = err ? 'r' : s.q || false; s.segC = this.cardsOn() ? 1 : 0; this._pg = null; this.save(); /* v1.29: dentro do caderno de erros do TEC o tempo conta como caderno de erros, sem matéria */
+    const n = this.curNote(), err = this.errHere(n); s.segStart = t; s.segNote = n ? n.id : null; s.segTitle = n ? n.title : ''; s.segSubj = err ? null : s.subj || null; s.segQ = err ? 'r' : s.q || false; s.segC = this.cardsOn() ? 1 : 0; this._pg = null; this.save(); /* v1.29: dentro do caderno de erros do TEC o tempo conta como caderno de erros, sem matéria */
   },
   /* v0.42: fecha o trecho fora da tela [awayAt, t) — só até o fim do temporizador/fase, se acabou nesse meio-tempo */
   /* v1.42.1: saída curta (até AWAY_OK, ex.: conferir no app do TEC) conta como estudo do trecho em que estava; mais longa vai para log.away */
@@ -201,7 +203,7 @@ const StudyTimer = {
     if (s.running) {
       if (this.hasTarget()) { const left = this.remaining(t); if (left <= 0) { this.phaseEnd(t + left); return this.tick(); } }
       const n = this.curNote();
-      if ((n ? n.id : null) !== s.segNote || t - s.segStart > 60000 || (s.segQ === 'v' && !!s.segC !== this.cardsOn())) this.boundary(t);
+      if ((n ? n.id : null) !== s.segNote || t - s.segStart > 60000 || (s.segQ === 'v' && !!s.segC !== this.cardsOn()) || (this.inErrBook(n) && (this.errHere(n) ? 'r' : s.q || false) !== s.segQ)) this.boundary(t);
     }
     this.wake(); this.paint(); if (typeof RevDay !== 'undefined') RevDay.tick();
   },

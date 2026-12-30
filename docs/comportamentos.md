@@ -57,7 +57,7 @@
 
 ### Compartilhar e atualizar
 - Compartilhar PDF (`exportPdfFlow(note, true)` → `sharePdfReady` em ui.js): o PDF é gerado e aparece a janela "PDF pronto"; `navigator.share` só é chamado no toque do botão "Compartilhar" — o Android exige um toque recente (gerar o PDF demora e a permissão expirava). Também no menu da nota na biblioteca.
-- "Verificar atualização" (`App.checkUpdate`) e a troca de service worker chamam `App.keepPlace()` (pasta/visão da biblioteca em `sessionStorage` 'traco-lib-place'); `App.restorePlace()` no início volta para ela.
+- Atualização sozinha: `AutoUpd` (app.js). "Verificar atualização" (`App.checkUpdate`) e a troca de service worker chamam `App.keepPlace()` (pasta/visão da biblioteca em `sessionStorage` 'traco-lib-place'); `App.restorePlace()` no início volta para ela.
 
 ### Lembrar onde estava
 - `Library.render` grava pasta/visão em `localStorage` 'traco-lib-place' (v0.29); `App.restorePlace` lê `sessionStorage` (atualização) ou `localStorage`; `reopenLast` reabre a nota ('traco-last-note', removido ao fechar a nota); tela dividida em `S.split`.

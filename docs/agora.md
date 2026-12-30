@@ -2,12 +2,10 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **Comentário no TEC** (v2.77.2, 30/12): pronta no branch, falta ele autorizar a publicação. Se relatar algo: `TecUI.card` (peça `tec`), `openTec` no Android.
-- **Itens do mesmo enunciado à vista** (v2.80.0, 30/12): no branch com as de baixo (v2.77.2 a v2.79.1), falta ele autorizar. Se relatar algo: `TecUI.gNext`, `goItem`, peça `nxi`.
-- **Segurar para responder com dúvida** (v2.79.1, 30/12): no branch com as de baixo, falta ele autorizar. Tempos em `TecUI.HOLD0`/`HOLD`.
-- **Como fiz antes sem responder; desfazer com o comentário aberto** (v2.79.0, 30/12): no branch com a v2.77.2 e a v2.78.0, falta ele autorizar. Se relatar algo: `TecUI.hasOld`, `Tec.histShift`.
-- **Cor da matéria no caderno de erros** (v2.78.0, 30/12): pronta no branch junto com a v2.77.2, falta ele autorizar. Se relatar algo: `TecUI.mats`, peça `mb` no `card`.
-- **Travada de 1,9 s** (relatório de 30/12, 14h20): analisado, app inteiro parado sem tarefa do JS; suspeita de memória, não provada (HISTORICO v2.78.0). Se repetir: comparar `pss`/`livre`, vão entre amostras `s` e rajada em `entradaAndroid`; depois, reduzir memória no nativo (`CAP`, figurinhas, `Lm`).
+- **v2.77.2 a v2.81.0 (30/12): prontas no branch, falta ele autorizar** (`publicar.sh`). Testadas só no navegador. Se relatar algo, comece por:
+  - Questões: comentário no TEC → peça `tec`; cor da matéria → `TecUI.mats`; como fiz antes → `hasOld`; desfazer com comentário → `Tec.histShift`; segurar → `HOLD0`/`HOLD`; itens do enunciado → `gNext`, `goItem`.
+  - Botão que reabre ou fica preto → `TapAgain`; atualização → `AutoUpd.free`/`go`, `App.applyUpdate`; nuvem → `Drive.cloud`; pinça no Reler → `Reread.pinch`; cronômetro verde → `StudyTimer.errHere`.
+- **Travadas de ~1,9 s** (relatórios de 30/12, 14h20 e 16h52): app inteiro parado, sem tarefa do JS; suspeita de memória, não provada. Feito: modelo de sugestões não abre em caderno de questões (`LM.on`). Se repetir: `pss`/`livre` e vão entre amostras `s`; depois, reduzir no nativo (`CAP`, figurinhas, `Lm` fechar antes dos 4 min).
 - **Duplicar tabela sobre o tópico** (v2.77.1, 30/12): publicada, testada só no navegador. Se relatar algo: `Editor.freeSpot`, `showSel`, `Tables.keepOut`.
 - **Linha só de um lado da tabela** (v2.77.0, 30/12): publicada, testada só no navegador. Se relatar algo: `Tables.flank`, `insertSide`, `deleteSide`.
 - **20 detalhes do reel:** feitos na v2.72.0 os que ele escolheu; o resto e o porquê em `docs/reels.md`. Do carrossel das 10 skills, faltam os prints dele.
@@ -23,7 +21,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
   - Tabela: cores sugeridas → `Tables.inUse`/`hints`/`ideas`; modelos → `Tables.READY`, `spec`; errada, faltando ou borrada no Android → `NatInk.table`, `Tables.drawing`; item errado some ao apagar → `NatInk._n`; barra, painel, peças → `UI.tableChips`, `buildTablePanel`, `tablePartsPop`; cresce sem querer → `Editor.cellEnd`, `_ng`.
   - Botão de avançar: toque → `advanceWrite`, `lineDown`; colchete → `bracketOf`, `bracketChain`, cor → `brSty`/`topicUp`; tópico → `topicOf` (`gap`), `nextTopic`; linha → `nextLine`; joystick na tabela → `advCell`, `cellTo`, `cellMove` (`S.advCellX`); gesto e aparência → `AdvBtn.make` (`PULL`, `DIR`, `CELL`), `dress`, `.adv-*`; não vai ao fim da palavra → `inkAt`, `lastWordLeft`.
   - Sugestão: fora da linha ou do tamanho → `Spell.fitL`, `est`/`est1`; degradê → `Fades.ofWord`/`step`/`resume`.
-- `main` = **v2.77.1** (30/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 30/12, 10h38.
+- `main` = **v2.77.1** (30/12/2026). APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando só vale com ele. Relatórios atendidos até o de 30/12, 16h52.
 - **Feito em 27/12, não visto no tablet daqui.** Se relatar algo, comece por:
   - Escrita piscando com zoom alto (v2.63.1, causa provável, não provada): no relatório, `memoria.paginaNativa.escrita` traz `bloco média/pior ms` e `falta N`; `InkLayer.kt` → `ovDiv`, `CAP`, `work`.
   - Travou: `long` e `tar` em `eventos`. Backup, PDF, Exportar e miniatura rodam no worker (`js/pack.js`, `js/pack-worker.js`; se `Pack.ok()` for falso, voltou ao caminho antigo); PDF ou miniatura errados → `Draw`. Dicionário → `Spell.load`/`slice`; leitura para a busca → `OCR.livePage`/`keepLite`.

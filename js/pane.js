@@ -232,6 +232,7 @@ const NoteMenu = {
       n.pages.some((p) => p.pdf) && !(T && T.built && !n.pages.some((p) => p.pdfW && p.pdfW < p.w)) ? row('sideDraft', 'Rascunho ao lado', go(() => Tec.scratchPop(anchor)), (() => { const p = n.pages.find((x) => x.pdf); return p.pdfW && p.pdfW < p.w ? Math.round(((p.w - p.pdfW) / p.pdfW) * 100) + '%' : ''; })()) : null,
       row('info', 'Detalhes', go(() => noteDetails(n))),
       row('settings', 'Configurações', go(() => openSettings())),
+      row('refresh', App.newV ? 'Atualizar agora' : 'Verificar atualização', (e) => App.checkUpdate(e.currentTarget), 'v' + (App.newV || App.version), App.newV ? 'upd' : ''), /* v2.81.0: volta na mesma página */
       typeof BugRec !== 'undefined' ? row('bug', 'Relatar problema', go(() => BugRec.capture('menu'))) : null,
       holdAct(row('trash', 'Excluir nota', () => {}, 'segure', 'danger'), async () => { Pane.close(true); const id = n.id; await App.closeNote(); await Store.trashNote(id); Library.render(); toast('Nota na Lixeira', 2000); }),
     ];

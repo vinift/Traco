@@ -154,6 +154,17 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.81.0
+
+- **Atualiza sozinho:** com internet, o app confere a cada minuto (e ao abrir, ao voltar para ele e quando a internet volta) e já carrega a versão nova, na tela inicial ou dentro da nota. Ele espera uma pausa de 3 segundos sem caneta nem toque, salva e volta na mesma página. Com cartões, Reler, Configurações ou outra janela aberta, espera você fechar. A lista do desfazer recomeça depois de atualizar.
+- **Botão no ⋮ da nota:** "Verificar atualização", que vira "Atualizar agora" quando há versão nova.
+- **Nuvem do Drive na tela inicial:** com ✓ está tudo salvo, com relógio está esperando, com a seta subindo e o anel está enviando.
+- **Botões da barra de cima abrem e fecham:** o segundo toque agora fecha em vez de abrir de novo.
+- **Botão que ficava preto:** fechar a folha arrastando não deixa mais o ⋮ marcado.
+- **Reler com pinça:** amplia até 6 vezes, com a letra nítida. Um dedo arrasta; toque duplo amplia e volta.
+- **Cronômetro no Reler:** ao passar dos erros para o Reler, ele troca para releitura na hora. Antes continuava verde e contando como erros.
+- **Cadernos de questões mais leves:** o modelo de sugestões de palavras não abre neles, o que libera uns 200 MB. As sugestões ali usam a ordem simples.
+
 ## Novidades da v2.80.0
 
 - **Questões com vários itens ficaram à vista:** os números dos itens agora ficam juntos numa barrinha, com o aviso ao lado ("3 itens neste enunciado", "Faltam 2 de 3 itens", "3 itens feitos").

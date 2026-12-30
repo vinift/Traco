@@ -16,6 +16,7 @@ const Drive = {
     const labels = { off: 'Drive desligado', need: 'Toque para conectar', ok: 'Salvo no Drive', busy: 'Sincronizando…', pending: 'Aguardando envio', err: 'Erro no backup' };
     for (const id of ['libSync', 'edSync']) {
       const p = document.getElementById(id); if (!p) continue;
+      if (id === 'libSync' && state !== 'err' && state !== 'need') { this.cloud(p, state, labels[state], msg); continue; } p._sy = null;
       p.className = 'sync-pill ' + ({ ok: 'ok', busy: 'busy', err: 'err', need: 'err' }[state] || '') + (id === 'edSync' ? ' small' : '');
       const pg = state === 'busy' && this.pg && this.pg.total ? this.pg : null, sub = pg && pg.sub != null ? pg.sub : null;
       const pct = pg ? Math.min(100, Math.round(((pg.done + (sub || 0) / 100) / pg.total) * 100)) : 0; // barra: progresso geral
@@ -26,6 +27,16 @@ const Drive = {
       if (state === 'busy') { const ic = p.querySelector('svg'); if (ic) ic.style.animationDelay = -(performance.now() % 1200) + 'ms'; } /* v0.48.1: o ícone é recriado a cada atualização do progresso — continua o giro de onde estava (antes recomeçava e parecia voltar) */
       p.title = (pg ? txt + ` (${pct}%)` + (pg.label ? '\n' + pg.label : '') : labels[state]) + (msg ? ' — ' + msg : '') + (this.cfg.lastSync ? '\nÚltimo backup: ' + new Date(this.cfg.lastSync).toLocaleString('pt-BR') : '');
     }
+  },
+  /* v2.81.0: na tela inicial, só a nuvem: ✓ salvo, relógio esperando, seta subindo + anel enviando, riscada desligado. Precisa de atenção (erro, conectar) = a pílula com texto.
+     O desenho só é refeito quando o estado muda (o anel anda por fora), senão a seta recomeçava a cada passo do envio. */
+  CLOUD: 'M17.500 19H9a7 7 0 1 1 6.700-9h1.800a4.500 4.500 0 1 1 0 9Z',
+  cloud(p, state, label, msg) {
+    const pg = state === 'busy' && this.pg && this.pg.total ? this.pg : null, f = pg ? Math.min(1, (pg.done + (pg.sub || 0) / 100) / pg.total) : 0;
+    if (p._sy !== state) { p._sy = state; p.className = 'sync-pill sy ' + state; const in_ = { ok: '<path d="m9.300 14 2 2 3.600-3.800"/>', pending: '<path d="M12 11.300V14l1.800 1.200"/>', busy: '<path class="sy-a" d="M12 16.500v-5M9.800 13.500l2.200-2.200 2.200 2.200"/>' }[state] || '<path d="m3 3 18 18"/>';
+      p.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${this.CLOUD}"/>${in_}</svg>` + (state === 'busy' ? '<svg class="sy-r" viewBox="0 0 42 42" aria-hidden="true"><circle class="t" cx="21" cy="21" r="19"/><circle class="p" cx="21" cy="21" r="19" pathLength="100"/></svg>' : ''); }
+    const c = p.querySelector('.sy-r .p'); if (c) c.style.strokeDashoffset = 100 - Math.round(f * 100);
+    p.title = 'Backup no Google Drive: ' + (pg && pg.label ? `${Math.round(f * 100)}%, ${pg.label}` : label) + (msg ? ', ' + msg : ''); p.setAttribute('aria-label', p.title); p.setAttribute('role', 'button');
   },
   refreshStatus() {
     if (!this.configured()) return this.setStatus('off');

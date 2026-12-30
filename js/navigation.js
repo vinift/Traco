@@ -399,3 +399,18 @@ const RangeFill = {
   },
 };
 RangeFill.init();
+
+/* ===== v2.81.0 (relato de 30/12/2026): botão que abre também fecha =====
+   Com uma folha, janela ou painel aberto, o toque cai no fundo transparente, que fecha já no encostar; quando o dedo solta, o clique do navegador
+   caía no botão embaixo e abria de novo. Aqui, se esse botão é o mesmo que abriu, o clique é engolido; outro botão continua valendo (troca direto). */
+const TapAgain = {
+  last: null, eat: null, SAME: { hudZoom: 'btnEdSettings', hudPage: 'btnPages' }, IN: '#popRoot,#modalRoot,.np,.tmc-root',
+  key(e) { const b = e.target && e.target.closest && e.target.closest('button,#hudZoom,#hudPage,.sync-pill'); return b && !b.closest(this.IN) ? this.SAME[b.id] || b.id || b : null; },
+  init() {
+    document.addEventListener('pointerdown', (e) => { this.eat = e.target && e.target.closest && e.target.closest('.pop-back,.np-veil') ? this.last : null; }, true);
+    document.addEventListener('click', (e) => { const k = this.key(e); if (!k) return; if (this.eat && this.eat === k) { this.eat = null; e.preventDefault(); e.stopImmediatePropagation(); return; } this.last = k; }, true);
+    /* fundo de "mouse em cima" só com mouse de verdade: no toque ele ficava grudado no último botão (fechar a folha arrastando deixava o ⋮ preto) */
+    const H = document.documentElement.classList; addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') H.add('mouse'); }, { capture: true, passive: true }); addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') H.remove('mouse'); }, { capture: true, passive: true });
+  },
+};
+TapAgain.init();

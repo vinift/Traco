@@ -116,15 +116,35 @@ const Reread = {
     const box = el('div', { class: 'rr-pg np-sc' + (small ? ' sm' : '') }, el('small', { class: 'rr-w' }, 'Abrindo a página…')), fail = (t) => { box.innerHTML = ''; box.append(el('small', { class: 'rr-w' }, t)); };
     box._go = () => { const y = box._y ? box._y * box.firstChild.offsetHeight - box.clientHeight * 0.18 : 0; box.scrollTop = y > 90 ? y : 0; }; /* perto do alto: mostra a página desde o começo */
     (async () => {
-      if (u.q) { const cv = await RevPlan.qImg(u.q, 1400); if (!cv) return fail('Sem imagem desta questão.'); box.innerHTML = ''; box.append(el('div', { class: 'rr-in' }, cv)); return; }
+      if (u.q) { const cv = await RevPlan.qImg(u.q, 1400); if (!cv) return fail('Sem imagem desta questão.'); box.innerHTML = ''; box.append(el('div', { class: 'rr-in' }, cv)); this.pinch(box); return; }
       const n = await this.note(u.note), p = n && n.pages.find((x) => x.id === u.pid); if (!p) return fail('Esta página não existe mais.');
       let area = null; const top = u.rects.length ? Math.min(...u.rects.map((r) => r.y)) : 0; if (n.mode !== 'infinite' && p.h > p.w * 2.4) { const h = p.w * 2.2, y = clamp(top - h * 0.3, 0, p.h - h); area = { x: 0, y, w: p.w, h }; } /* folha muito comprida: só a parte em volta do trecho */
       const cv = await renderPageCanvas(n, p, 1, { maxW: small ? 1100 : Math.min(2000, Math.round(760 * Math.max(1.5, devicePixelRatio || 1))), ...(area ? { area } : {}) }), A = area || { x: 0, y: 0, w: p.w, h: p.h }; if (!u.P.lines.length && n.mode === 'infinite') u.rects = [];
-      const inn = el('div', { class: 'rr-in' }, cv, ...(n.mode === 'infinite' ? [] : u.rects.map((r) => el('i', { style: { left: ((r.x - A.x) / A.w) * 100 + '%', top: ((r.y - A.y) / A.h) * 100 + '%', width: (r.w / A.w) * 100 + '%', height: (r.h / A.h) * 100 + '%' } })))); box.innerHTML = ''; box.append(inn); box._y = u.rects.length && n.mode !== 'infinite' ? (top - A.y) / A.h : 0; requestAnimationFrame(box._go);
+      const inn = el('div', { class: 'rr-in' }, cv, ...(n.mode === 'infinite' ? [] : u.rects.map((r) => el('i', { style: { left: ((r.x - A.x) / A.w) * 100 + '%', top: ((r.y - A.y) / A.h) * 100 + '%', width: (r.w / A.w) * 100 + '%', height: (r.h / A.h) * 100 + '%' } })))); box.innerHTML = ''; box.append(inn); this.pinch(box, n, p, A); box._y = u.rects.length && n.mode !== 'infinite' ? (top - A.y) / A.h : 0; requestAnimationFrame(box._go);
     })().catch((e) => { logError(e, 'releitura: página'); fail('Não consegui mostrar esta página.'); }); return box;
   },
   async open(u) {
     if (u.q) return Tec.openQ((RevPlan.qi(u.q) || {}).note, u.q); if (!Store.heads[u.note]) return toast('Essa nota não existe mais', 2000); await App.openNote(u.note); Editor.peek(); const i = Editor.note ? Editor.note.pages.findIndex((p) => p.id === u.pid) : -1; if (i < 0) return; setTimeout(() => { if (u.rects.length) Editor.flashRects(i, u.rects, true, 'keep'); else Editor.goToPage(i); }, 80);
+  },
+
+  /* v2.81.0 (pedido de 30/12/2026: "minha letra está pequena"): pinça amplia até 6×, um dedo arrasta, toque duplo amplia e volta. Ampliado, a parte à vista é
+     desenhada de novo na resolução da tela (n, p, A = nota, folha e área; questão do PDF fica só com a imagem dela) */
+  ZMAX: 6,
+  pinch(box, n, p, A) {
+    const inn = box.firstElementChild; let z = 1, g = null, hi = null, tk = 0, T = 0, tap = null; const at = (x, y) => { const r = box.getBoundingClientRect(), k = r.width / (box.offsetWidth || r.width) || 1; return [(x - r.left) / k, (y - r.top) / k]; };
+    const set = (nz, fx, fy, cx, cy) => { z = nz; inn.style.width = z * 100 + '%'; box.scrollLeft = fx * inn.offsetWidth - cx; box.scrollTop = fy * inn.offsetHeight - cy; }, frac = (cx, cy) => [(box.scrollLeft + cx) / inn.offsetWidth, (box.scrollTop + cy) / inn.offsetHeight];
+    const sharp = () => { clearTimeout(T); T = setTimeout(async () => {
+      if (!box.isConnected || g) return; if (z < 1.3 || !n) { if (hi) hi.remove(); hi = null; return; } const W = inn.offsetWidth, H = inn.offsetHeight, m = 80, x0 = Math.max(0, box.scrollLeft - m), y0 = Math.max(0, box.scrollTop - m), x1 = Math.min(W, box.scrollLeft + box.clientWidth + m), y1 = Math.min(H, box.scrollTop + box.clientHeight + m), k = ++tk;
+      try { const cv = await renderPageCanvas(n, p, 1, { maxW: Math.round((x1 - x0) * Math.min(2, devicePixelRatio || 1) * uiScale()), area: { x: A.x + (x0 / W) * A.w, y: A.y + (y0 / H) * A.h, w: ((x1 - x0) / W) * A.w, h: ((y1 - y0) / H) * A.h } }); if (k !== tk || !box.isConnected) return; cv.className = 'rr-hi'; Object.assign(cv.style, { left: (x0 / W) * 100 + '%', top: (y0 / H) * 100 + '%', width: ((x1 - x0) / W) * 100 + '%', height: ((y1 - y0) / H) * 100 + '%' }); if (hi) hi.remove(); hi = cv; inn.firstElementChild.after(cv); } catch (e) { logError(e, 'releitura: ampliar'); }
+    }, 160); };
+    const two = (e) => { const [a, b] = e.touches, c = at((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); return { d: Math.max(20, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), c }; };
+    box.addEventListener('touchstart', (e) => { if (e.touches.length !== 2) { if (e.touches.length > 2) g = null; return; } const t = two(e); tap = null; g = { d: t.d, z, f: frac(...t.c), c: t.c, nz: z, raf: 0 }; box.style.overflow = 'hidden'; }, { passive: true });
+    box.addEventListener('touchmove', (e) => { if (!g || e.touches.length < 2) return; const t = two(e); g.nz = clamp((g.z * t.d) / g.d, 0.85, this.ZMAX); g.c = t.c; if (!g.raf) g.raf = requestAnimationFrame(() => { if (!g) return; g.raf = 0; set(Math.max(1, g.nz), ...g.f, ...g.c); }); }, { passive: true });
+    const end = (e) => {
+      if (g && e.touches.length < 2) { const q = g; g = null; cancelAnimationFrame(q.raf); set(q.nz < 1.06 ? 1 : q.nz, ...q.f, ...q.c); box.style.overflow = ''; sharp(); tap = null; return; }
+      const c = e.changedTouches[0]; if (g || e.type !== 'touchend' || !c || e.touches.length) return; const now = performance.now(); if (tap && now - tap.t < 320 && Math.hypot(c.clientX - tap.x, c.clientY - tap.y) < 26 && Math.abs(box.scrollTop - tap.s) < 4) { tap = null; const q = at(c.clientX, c.clientY), f = frac(...q); set(z > 1.05 ? 1 : 2.5, ...f, ...q); sharp(); } else tap = { t: now, x: c.clientX, y: c.clientY, s: box.scrollTop };
+    };
+    box.addEventListener('touchend', end, { passive: true }); box.addEventListener('touchcancel', end, { passive: true }); box.addEventListener('scroll', () => { if (z > 1.05) sharp(); }, { passive: true }); box._z = () => z;
   },
 
   /* ---------- leitura em sequência ---------- */

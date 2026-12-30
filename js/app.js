@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.80.0',
+  version: '2.81.0',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -41,6 +41,7 @@ const App = {
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch((e) => console.warn('SW', e));
     }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    AutoUpd.init();
   },
   /* v1.89.6: o banco não abriu → avisa (os dados NÃO foram apagados; reabrir costuma resolver). Abriu vazio num aparelho que já
      tinha sido usado → oferece restaurar do Drive. */
@@ -83,32 +84,42 @@ const App = {
     if (!p) return; Library.view = p.view && p.view !== 'recent' ? p.view : 'home';
     Library.folder = p.folder && Store.folderChain(p.folder).length ? p.folder : null; Library.today = p.today !== false && !Library.folder && Library.view === 'home';
   },
-  /* v1.89: confere em silêncio se há versão nova (ao abrir e a cada 10 min) — a pílula só fica em destaque quando há */
-  async peekUpdate() {
-    if (!navigator.onLine || Date.now() - (this._peekT || 0) < 10 * 60000) return; this._peekT = Date.now();
-    try { const r = await fetch('js/app.js?check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const m = (await r.text()).match(/version:\s*'([^']+)'/), v = m && m[1];
-      const b = $('#btnUpdate'); if (!b || !v) return; const nw = cmpVersion(v, this.version) > 0; b.classList.toggle('has-upd', nw);
-      const t = b.querySelector('.txt'); if (t) t.textContent = nw ? 'Atualizar' : 'Verificar atualização'; const u = $('#updVer'); if (u) u.textContent = 'v' + (nw ? v : this.version);
-    } catch (_) {}
+  /* ===== atualização =====
+     v2.81.0 (pedido de 30/12/2026: "só automático"): AutoUpd confere sozinho (ao abrir, ao voltar para o app, quando a internet volta e a cada minuto
+     com o app na tela) e atualiza sem perguntar, também dentro da nota (volta na mesma página): baixa e recarrega na primeira pausa de 3 s sem toque nem caneta. */
+  newV: null,
+  async remoteV() { const r = await fetch('sw.js?check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); const m = (await r.text()).match(/traco-v([\d.]+)'/); if (!m) throw new Error('versão não encontrada'); return m[1]; },
+  async peekUpdate(gap = 55000) {
+    if (!navigator.onLine || Date.now() - (this._peekT || 0) < gap) return; this._peekT = Date.now();
+    try { this.markUpdate(await this.remoteV()); } catch (_) {}
+  },
+  markUpdate(v) {
+    const nw = cmpVersion(v, this.version) > 0; this.newV = nw ? v : null; const b = $('#btnUpdate'); if (!b) return; b.classList.toggle('has-upd', nw);
+    const t = b.querySelector('.txt'); if (t) t.textContent = nw ? 'Atualizar' : 'Verificar atualização'; const u = $('#updVer'); if (u) u.textContent = 'v' + (nw ? v : this.version); if (nw) AutoUpd.soon();
   },
   /* procura uma versão nova no GitHub; se houver, salva a nota, atualiza e reinicia */
   async checkUpdate(btn) {
     if (!navigator.onLine) return toast('Sem internet para verificar');
     if (typeof Drive !== 'undefined' && Drive.restoring) return toast('Espere a restauração do Drive terminar para atualizar', 3500); /* v1.90.3 */
-    btn && btn.classList.add('spin');
+    if (this._updGo && !this._rdy) return; btn && btn.classList.add('spin');
+    if (this._rdy) return this._rdy(); /* já baixada, esperando uma pausa: agora */
     try {
-      const r = await fetch('js/app.js?check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
-      const m = (await r.text()).match(/version:\s*'([^']+)'/), remote = m && m[1];
-      if (!remote) throw new Error('versão não encontrada');
+      const remote = await this.remoteV(); this._peekT = Date.now();
       if (cmpVersion(remote, this.version) <= 0) { toast(`Você já está na versão mais recente (${this.version})`, 2600); return; }
-      toast(`Atualizando para a versão ${remote}…`, 4000); this._updGo = true;
-      if (Editor.note) { await Editor.saveNow(); await Editor.saveView(); } /* reabre na mesma nota e página (reopenLast + meta 'views') */
-      /* v0.43.1: espera o service worker novo assumir ANTES de recarregar — senão a página nova abria na versão velha e recarregava de novo (piscava 2×) */
-      const reg = 'serviceWorker' in navigator && (await navigator.serviceWorker.getRegistration());
-      if (reg) { try { await reg.update(); const w = reg.installing || reg.waiting; if (w) await new Promise((res) => { const t = setTimeout(res, 10000); const chk = () => { if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(t); res(); } }; w.addEventListener('statechange', chk); chk(); }); } catch (_) {} }
-      this.keepPlace(); location.replace(location.pathname + '?atualizar=' + Date.now());
-    } catch (e) { toast('Não consegui verificar: ' + e.message, 3000); }
+      toast(`Atualizando para a versão ${remote}…`, 4000); await this.applyUpdate();
+    } catch (e) { this._updGo = false; toast('Não consegui verificar: ' + e.message, 3000); }
     finally { btn && btn.classList.remove('spin'); }
+  },
+  /* v0.43.1: espera o service worker novo assumir ANTES de recarregar — senão a página nova abria na versão velha e recarregava de novo (piscava 2×).
+     auto: só recarrega se a versão nova chegou inteira (publicação pela metade: fica para a próxima vez) */
+  async applyUpdate(auto) {
+    this._updGo = true; const save = async () => { if (Editor.note) { await Editor.saveNow(); await Editor.saveView(); } }; /* reabre na mesma nota e página (reopenLast + meta 'views') */
+    await save(); let got = false; const reg = 'serviceWorker' in navigator && (await navigator.serviceWorker.getRegistration());
+    if (reg) { try { await reg.update(); const w = reg.installing || reg.waiting; if (w) await new Promise((res) => { const t = setTimeout(res, auto ? 40000 : 10000); const chk = () => { if (w.state === 'activated' || w.state === 'redundant') { got = w.state === 'activated'; clearTimeout(t); res(); } }; w.addEventListener('statechange', chk); chk(); }); } catch (_) {} }
+    if (auto && !got) { this._updGo = false; return false; }
+    const go = async () => { this._rdy = null; await save(); this.keepPlace(); location.replace(location.pathname + '?atualizar=' + Date.now()); };
+    if (auto) { this._rdy = go; while (this._rdy && !AutoUpd.free(AutoUpd.IDLE)) await sleep(400); if (!this._rdy) return true; } /* nunca no meio da escrita nem com janela aberta */
+    await go(); return true;
   },
   applyTheme() { const t = Store.settings.theme; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; try { localStorage.setItem('traco-theme', t || 'auto'); } catch (_) {} if (typeof Native !== 'undefined' && Native.on && Native.bootBg) Native.bootBg(); },
   async openNote(id, focus) {
@@ -163,6 +174,32 @@ const App = {
     on(['hudPage'], () => pagesPanel()); /* v2.34: folha de Páginas (o teclado de números abre por "Ir para a página" ou pelo botão da caneta) */
     window.addEventListener('pagehide', () => { if (Editor.note) Editor.saveNow(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && Editor.note) Editor.saveNow(); });
+  },
+};
+/* v2.81.0: ver "atualização" no App. Cada versão é tentada no máximo 5 vezes, com 2 min entre elas (site no meio da publicação não vira laço) */
+const AutoUpd = {
+  K: 'traco-auto-upd', IDLE: 3000, _t: 0, _tap: 0,
+  init() {
+    const tp = () => { this._tap = performance.now(); }; for (const k of ['pointerdown', 'pointerup', 'pointercancel', 'keydown', 'wheel']) addEventListener(k, tp, { capture: true, passive: true });
+    const look = () => { if (document.visibilityState === 'visible') App.peekUpdate(20000); }; document.addEventListener('visibilitychange', look); addEventListener('online', () => setTimeout(look, 1500));
+    setInterval(() => { if (document.visibilityState === 'visible') App.peekUpdate(); }, 60000); App.peekUpdate(0);
+    try { const d = JSON.parse(localStorage.getItem(this.K) || 'null'); if (d && d.go) { if (d.v === App.version) { localStorage.removeItem(this.K); setTimeout(() => toast(`Traço atualizado para a versão ${App.version}`, 2600), 900); } else { delete d.go; localStorage.setItem(this.K, JSON.stringify(d)); } } } catch (_) {}
+  },
+  /* na tela inicial ou na nota, sem nada aberto por cima (cartões, Reler, Configurações, janelas), sem mexer há `idle` ms e sem trabalho no meio */
+  free(idle = 0) {
+    if (document.visibilityState !== 'visible' || !navigator.onLine || App._busy) return false; const P = typeof Palm !== 'undefined' && Palm.pen;
+    if (Editor.note && (Editor.action || Editor.gesture || Editor.textEl || Editor.crop || Editor.sel || UI.panelOpen || (idle && P && (P.down || performance.now() - P.t < idle)))) return false;
+    if (performance.now() - this._tap < idle || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) return false;
+    if (document.querySelector('#popRoot>*,#modalRoot>*,.settings-page,#prgStack>*,#prgMini>*,.tmc-root,.np') || (!Editor.note && (Library.selecting || Library.query || Library.view !== 'home'))) return false;
+    const w = Drive.running || LocalBak.running; if (!w) this._w0 = 0; else if (!this._w0) this._w0 = Date.now(); if (w && Date.now() - this._w0 < 30000) return false; /* backup no meio: espera até 30 s (ele continua depois) */
+    return !Drive.restoring && !Tec._mounting && !Tec._bg;
+  },
+  soon() { if (this._t || !App.newV) return; this._t = setTimeout(() => { this._t = 0; this.go(); }, 600); },
+  async go() {
+    const v = App.newV; if (!v) return; let d = null; try { d = JSON.parse(localStorage.getItem(this.K) || 'null'); } catch (_) {} if (!d || d.v !== v) d = { v, n: 0, t: 0 };
+    if (App._updGo || d.n >= 5 || Date.now() - d.t < 2 * 60000) return; if (!this.free()) return this.soon();
+    d.n++; d.t = Date.now(); d.go = 1; try { localStorage.setItem(this.K, JSON.stringify(d)); } catch (_) { return; } const b = $('#btnUpdate'); if (b) b.classList.add('spin');
+    try { if (!(await App.applyUpdate(true))) { delete d.go; localStorage.setItem(this.K, JSON.stringify(d)); } } catch (e) { App._updGo = false; console.warn('atualização', e); } finally { if (b) b.classList.remove('spin'); }
   },
 };
 /* v2.12.1: abriu com um arquivo faltando/quebrado (ex.: atualizou no meio da publicação do site → "Plugins is not defined"): apaga a

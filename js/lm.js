@@ -13,7 +13,8 @@ const LM = {
   LAM: 0.5, st: null, _t: 0, bad: 0, ms: 0, _at: 0,
   can() { return typeof Native !== 'undefined' && Native.on && !!(Native.info && Native.info.lm); },
   want() { return Store.settings.lmOn !== false; },
-  on() { return this.can() && this.want() && !!(this.st && this.st.tem && !this.st.caiu) && this.bad < 3; },
+  /* v2.81.0: nos cadernos de questões o modelo não abre: ocupa ~200 MB bem onde o PDF já pesa (relatório de 30/12, 16h52: app parado 1,9 s, 524 MB livres) */
+  on() { return this.can() && this.want() && !(typeof Editor !== 'undefined' && Editor.note && Editor.note.tec) && !!(this.st && this.st.tem && !this.st.caiu) && this.bad < 3; },
   async state() { if (this.can()) { const s = await Native.ask('lmState', this.ID); if (s && s.ok) this.st = s; } return this.st; },
   /* chamado enquanto ele escreve (Spell.load): confere o modelo e, na 1ª vez, baixa no Wi-Fi. No máximo 1× a cada 10 min */
   tick() { if (!this.can() || !this.want() || Store.settings.wordComplete === false || (this._t && Date.now() - this._t < 6e5)) return; this._t = Date.now(); this.state().then((s) => { if (s && !s.tem && !s.baixando && s.cpu && !s.caiu) this.get(true); }).catch(() => {}); },
