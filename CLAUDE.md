@@ -28,6 +28,7 @@ Estado do trabalho agora (carregado junto): @docs/agora.md
 - Quando algo "ficou pior", ele prefere **voltar ao anterior com um ajuste** a uma regra nova.
 - Ele **não quer** suíte de testes no repositório (o kit `.claude/skills/testar` é apoio; scripts de teste ficam no scratchpad).
 - **Repositório PÚBLICO:** nada de IP, porta, ids de aparelho/sessão ou dados dele em arquivos commitados. Use `vinift` em URLs de exemplo.
+- **Só o Traço aqui (pedido de 30/12/2026):** nada de outros projetos dele (painel de horas da faculdade, guias para o próximo projeto) neste repositório. O guia de layout geral fica no documento do Claude "Guia de layout e detalhes de interface" (link em `docs/reels.md`).
 - Nunca apague arquivos que só existem no repositório (ex.: `.well-known/assetlinks.json`), salvo lixo comprovadamente seu.
 - **As notas dele são reais:** no tablet, teste só na pasta "🧪 Testes do Claude" (invisível no app desde a v2.38.1: manter o nome, criar e abrir por código, sem matéria); nunca editar/mover/apagar notas dele nem mexer no backup do Drive sem ele pedir.
 - **Vídeos e prints dele:** raiz do Drive ("Screenshot_…", "Screenrecorder-…"): `search_files` com `mimeType contains 'video/'` (ou `'image/'`), `orderBy: 'modifiedTime desc'`; `download_file_content`; `ffmpeg` em quadros.
