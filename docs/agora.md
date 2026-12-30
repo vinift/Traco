@@ -5,7 +5,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
 - **v2.77.2 a v2.81.0 (30/12): publicadas**, testadas só no navegador. Se relatar algo, comece por:
   - Questões: comentário no TEC → peça `tec`; cor da matéria → `TecUI.mats`; como fiz antes → `hasOld`; desfazer com comentário → `Tec.histShift`; segurar → `HOLD0`/`HOLD`; itens do enunciado → `gNext`, `goItem`.
   - Botão que reabre ou fica preto → `TapAgain`; atualização → `AutoUpd.free`/`go`, `App.applyUpdate`; nuvem → `Drive.cloud`; pinça no Reler → `Reread.pinch`; cronômetro verde → `StudyTimer.errHere`.
-- **Relatório e cartões com desenhos** (v2.84.0, 30/12): publicada, testada só no navegador. Se relatar algo: `Report.weeks`/`ring`/`accOf`, desfazer → `mark`/`undo`, cartões por dia → `AIHub.flow`. Falta corrigir no tablet a sessão de Português de 30/12 (14h09 às 15h19; ele autorizou, uns 57 min pelos eventos `evts`), quando o Traço estiver aberto.
+- **Relatório e cartões com desenhos** (v2.84.0, 30/12): publicada, testada só no navegador. Se relatar algo: `Report.weeks`/`ring`/`accOf`, desfazer → `mark`/`undo`, cartões por dia → `AIHub.flow`.
 - **Gestos e busca** (v2.83.0, 30/12): publicada, testada só no navegador. Se relatar algo: `js/motion.js` (`Motion.swipe`, `Seek`), `closePop`.
 - **Setores e disciplinas** (v2.82.0, 30/12): publicada, testada só no navegador. Falta ele tocar em Faculdade e escolher Direito. Se relatar algo: `js/disc.js` (`setup`, `sector`, `page`, `PdfOpen` com `dv`).
 - **PdfCraft:** a pasta do notebook já traz qualquer PDF importado, de qualquer pasta (17 de Direito conferidos em 30/12); nada a fazer no app.
