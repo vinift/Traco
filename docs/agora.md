@@ -11,7 +11,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
 - **Gestos e busca** (v2.83.0, 30/12): publicada, testada só no navegador. Se relatar algo: `js/motion.js` (`Motion.swipe`, `Seek`), `closePop`.
 - **Setores e disciplinas** (v2.82.0, 30/12): publicada, testada só no navegador. Falta ele tocar em Faculdade e escolher Direito. Se relatar algo: `js/disc.js` (`setup`, `sector`, `page`, `PdfOpen` com `dv`).
 - **PdfCraft:** a pasta do notebook já traz qualquer PDF importado, de qualquer pasta (17 de Direito conferidos em 30/12); nada a fazer no app.
-- **Barras e "para hoje" reais** (v2.81.1, 30/12): publicada. Se relatar algo: `Today.model` (`shut`, `real`), `barUpd`. GitHub Pages com fila parada em 30/12, desde 20h01 UTC: conferir se o site saiu.
+- **Barras e "para hoje" reais** (v2.81.1, 30/12): publicada. Se relatar algo: `Today.model` (`shut`, `real`), `barUpd`.
 - **Travadas de ~1,9 s** (relatórios de 30/12, 14h20 e 16h52): app inteiro parado, sem tarefa do JS; suspeita de memória, não provada. Feito: modelo de sugestões não abre em caderno de questões (`LM.on`). Se repetir: `pss`/`livre` e vão entre amostras `s`; depois, reduzir no nativo (`CAP`, figurinhas, `Lm` fechar antes dos 4 min).
 - **Duplicar tabela sobre o tópico** (v2.77.1, 30/12): publicada, testada só no navegador. Se relatar algo: `Editor.freeSpot`, `showSel`, `Tables.keepOut`.
 - **Linha só de um lado da tabela** (v2.77.0, 30/12): publicada, testada só no navegador. Se relatar algo: `Tables.flank`, `insertSide`, `deleteSide`.
