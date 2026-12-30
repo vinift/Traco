@@ -67,4 +67,6 @@ A ponte (2c) foi montada numa conta; outra conta precisa da própria ligação. 
 - Ler notas com `Store.getNote` (em `DB.get('notes')` as páginas podem vir sem `elements`). Depois de abrir notas por código, devolver `S.recent` e a meta `views`; `HomeTop.openFor` abre sem ligar o cronômetro (`HomeTop.go` liga).
 - Caneta e voltar de verdade: `adb shell input stylus swipe x1 y1 x2 y2 ms` e `input keyevent 4`, só numa nota da pasta de testes.
 
+**Push recusado no branch da sessão** ("non-fast-forward", "no merge base", "unrelated histories"; 30/12/2026): a nuvem baixa uma cópia rasa e o git não vê a ligação entre os históricos. `git fetch --unshallow origin` e o push passa, sem forçar.
+
 **Estudar uma aula pelas questões** (v2.76.2): `.claude/skills/tablet/separar-aula.js` tira do caderno da matéria as questões que faltam de uma aula, põe num caderno só delas e grava `S.estNote`; o Estudar da matéria abre nele até acabar e depois o esconde. Para trazer de volta à vista: `n.folderId` = pasta da matéria + `Store.putNote(n)`.
