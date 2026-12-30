@@ -172,12 +172,18 @@ const TecUI = {
   down(e) {
     this.onUi = false; if (!Editor.note || !Editor.note.tec || (e.pointerType === 'mouse' && e.button)) return; if (this._h) { this.holdEnd(); if (e.pointerType === 'touch') return; } const b = this.btnAt(e.clientX, e.clientY); this.onUi = !!b; if (!b || b.ui) return;
     if (b.div) { e.stopImmediatePropagation(); e.preventDefault(); return this.dragDiv(b, e); }
-    const id = e.pointerId, r = this.rect(b.page, b.r[1], b.r[2], b.r[3], b.r[4]); if (!r) return; const n = el('div', { class: 'tq-hold' }, el('i')); Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); document.body.append(n);
-    const h = (this._h = { id, n, x: e.clientX, y: e.clientY }); if (e.pointerType === 'touch') setTimeout(() => { if (this._h === h && Editor.gesture) clearTimeout(Editor.gesture.holdT); }, 0); /* o dedo parado aqui não seleciona a palavra */
+    const id = e.pointerId, r = this.rect(b.page, b.r[1], b.r[2], b.r[3], b.r[4]); if (!r) return; /* v2.79.1: nada aparece nos primeiros HOLD0 ms (toque comum); depois o amarelo enche até HOLD */
+    const h = (this._h = { id, b, touch: e.pointerType === 'touch', t0: performance.now(), x: e.clientX, y: e.clientY }); h.s = setTimeout(() => { const n = (h.n = el('div', { class: 'tq-hold' }, el('i', { style: { animationDuration: this.HOLD - this.HOLD0 + 'ms' } }))); Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); document.body.append(n); }, this.HOLD0); if (e.pointerType === 'touch') setTimeout(() => { if (this._h === h && Editor.gesture) clearTimeout(Editor.gesture.holdT); }, 0); /* o dedo parado aqui não seleciona a palavra */
     h.t = setTimeout(() => { this.holdEnd(); if (Editor.note !== b.note || b.note.tec.ans[b.num]) return; if (e.pointerType === 'touch') { const g = Editor.gesture; if (!g || g.moved || g.max > 1) return; clearTimeout(g.holdT); Editor.gesture = null; } else Editor.cancelAction();
-      if (!b.note.tec.d[b.num]) { b.note.tec.d[b.num] = 1; Tec.recAdd(b.page, Tec.dMark(b.note, b.num)); } Tec.answer(b.note, b.page, b.num, b.v); try { navigator.vibrate && navigator.vibrate(24); } catch (_) {} }, 480);
+      if (!b.note.tec.d[b.num]) { b.note.tec.d[b.num] = 1; Tec.recAdd(b.page, Tec.dMark(b.note, b.num)); } Tec.answer(b.note, b.page, b.num, b.v); try { navigator.vibrate && navigator.vibrate(24); } catch (_) {} }, this.HOLD);
   },
-  holdEnd() { const h = this._h; if (!h) return; this._h = null; clearTimeout(h.t); h.n.remove(); },
+  HOLD0: 320, HOLD: 750,
+  holdEnd() { const h = this._h; if (!h) return; this._h = null; clearTimeout(h.t); clearTimeout(h.s); if (h.n) h.n.remove(); },
+  /* v2.79.1: soltou antes de completar = toque comum. O editor só aceita toque do dedo até 350 ms; daí até HOLD o botão não respondia nada */
+  holdUp() {
+    const h = this._h, g = Editor.gesture; this.holdEnd(); if (!h || !h.touch || performance.now() - h.t0 < 300 || !g || g.moved || g.max > 1) return; const { note, page, num, v } = h.b;
+    setTimeout(() => { if (Editor.note === note && !note.tec.ans[num] && this.numAt(note, page) === num) Tec.answer(note, page, num, v); }, 0);
+  },
   fx(note, page, num, v, ok) {
     const b = this.btns(note.tec.q[num]).find((x) => x[0] === v), r = b && this.rect(page, b[1][1], b[1][2], b[1][3], b[1][4]); if (!r || Today.calm() || this.P) return; /* respondida pelo enunciado preso: o próprio botão de lá muda */
     const n = el('div', { class: 'tq-fx ' + (ok === false ? 'no' : 'ok') }); Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', fontSize: 14.2 * Editor.cam.z + 'px' }); if (ok === false) n.append(iconEl('x'), b[2]); document.body.append(n); setTimeout(() => n.remove(), 460);
@@ -315,7 +321,7 @@ const TecUI = {
   init() {
     Object.assign(ICONS, { ask: `<path d="${this.I.ask}"/>`, pin: `<path d="${this.I.pin}"/>`, oldInk: `<path d="${this.I.hist}"/>` });
     { const f = Editor.updateHud; Editor.updateHud = function (...a) { const r = f.apply(this, a); TecUI.view(); return r; }; } { const f = Editor.endAction; Editor.endAction = function (...a) { const r = f.apply(this, a); TecUI.grow(); return r; }; }
-    const st = document.getElementById('stage'); st.addEventListener('pointerdown', (e) => this.down(e), true); const end = (e) => { const h = this._h; if (h && h.id === e.pointerId) this.holdEnd(); }; window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true); window.addEventListener('pointermove', (e) => { const h = this._h; if (h && h.id === e.pointerId && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 9) this.holdEnd(); }, true);
+    const st = document.getElementById('stage'); st.addEventListener('pointerdown', (e) => this.down(e), true); const end = (e) => { const h = this._h; if (h && h.id === e.pointerId) { if (e.type === 'pointerup') this.holdUp(); else this.holdEnd(); } }; window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true); window.addEventListener('pointermove', (e) => { const h = this._h; if (h && h.id === e.pointerId && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 9) this.holdEnd(); }, true);
     window.addEventListener('resize', () => { this._pt = 0; this.view(); });
   },
 };

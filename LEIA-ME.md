@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.79.1
+
+- **Responder com um toque, sem o amarelo:** o toque comum em Certo, Errado ou na letra não mostra mais o amarelo. Ele só começa se você segurar de propósito, e responder com dúvida agora pede 0,75 s. Soltou antes de encher? Responde normal, sem dúvida. Antes, um toque de dedo um pouco mais demorado podia não responder nada.
+
 ## Novidades da v2.79.0
 
 - **Como fiz antes, sem precisar responder:** no caderno de erros, as questões com escrita guardada têm o ícone antes das estrelas, e "Como fiz antes" também está no ⋮. Depois de responder, o botão continua na linha do resultado.
