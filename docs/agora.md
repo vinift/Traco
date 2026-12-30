@@ -5,6 +5,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
 - **v2.77.2 a v2.81.0 (30/12): publicadas**, testadas só no navegador. Se relatar algo, comece por:
   - Questões: comentário no TEC → peça `tec`; cor da matéria → `TecUI.mats`; como fiz antes → `hasOld`; desfazer com comentário → `Tec.histShift`; segurar → `HOLD0`/`HOLD`; itens do enunciado → `gNext`, `goItem`.
   - Botão que reabre ou fica preto → `TapAgain`; atualização → `AutoUpd.free`/`go`, `App.applyUpdate`; nuvem → `Drive.cloud`; pinça no Reler → `Reread.pinch`; cronômetro verde → `StudyTimer.errHere`.
+- **Barras e "para hoje" reais** (v2.81.1, 30/12): no branch, falta ele autorizar. Se relatar algo: `Today.model` (`shut`, `real`), `barUpd`. O envio da v2.81.0 ficou preso na fila do GitHub Pages em 30/12, 20h01 UTC: conferir se saiu.
 - **Travadas de ~1,9 s** (relatórios de 30/12, 14h20 e 16h52): app inteiro parado, sem tarefa do JS; suspeita de memória, não provada. Feito: modelo de sugestões não abre em caderno de questões (`LM.on`). Se repetir: `pss`/`livre` e vão entre amostras `s`; depois, reduzir no nativo (`CAP`, figurinhas, `Lm` fechar antes dos 4 min).
 - **Duplicar tabela sobre o tópico** (v2.77.1, 30/12): publicada, testada só no navegador. Se relatar algo: `Editor.freeSpot`, `showSel`, `Tables.keepOut`.
 - **Linha só de um lado da tabela** (v2.77.0, 30/12): publicada, testada só no navegador. Se relatar algo: `Tables.flank`, `insertSide`, `deleteSide`.

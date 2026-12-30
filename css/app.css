@@ -1758,6 +1758,7 @@ html.natpage #editor :is(.rail,.subrail,.hbar,.adv-btn,.ch-title,.ch-topleft .cp
 .td-bar i{position:relative;flex:1 1 0;min-width:0;border-radius:9px;overflow:hidden;font-style:normal;background:color-mix(in srgb,var(--c) 26%,var(--home));transition:flex-grow .32s ease-out}
 .td-bar b{position:absolute;inset:0;overflow:hidden;border-radius:9px;background:var(--c);transform:translateX(-100%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 .td-bar em{position:absolute;inset:0;display:grid;place-items:center;font-size:13.5px;font-style:normal;font-weight:650;line-height:1;white-space:nowrap;color:var(--text)}
+.td-bar i.ov::after{content:'';position:absolute;left:var(--g);top:0;bottom:0;width:2px;margin-left:-1px;opacity:.7;background:linear-gradient(var(--on,#fff) 0 6px,transparent 6px calc(100% - 6px),var(--on,#fff) 0)}
 .td-bar b em{color:var(--on,#fff);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 .td-list{position:relative;margin-top:8px}
 .td-rin{display:flex;align-items:center;gap:12px;min-height:var(--rh,84px);padding:3px 0;box-sizing:border-box;border-bottom:1px solid var(--line)}

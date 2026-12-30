@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.81.1
+
+- **"Dia cumprido" de verdade:** atividade com ✓ não deixa mais segundos sobrando. Antes, várias sobras pequenas somadas viravam "1 min para hoje".
+- **Barras com o tempo que você fez:** mostram o feito real, a mais ou a menos ("✓ 46/40 min", "✓ 74/75 min"). O que passou da meta aumenta a barra, e dois risquinhos marcam onde a meta estava. O ✓ diz que acabou.
+- **Estudo de ontem:** com atividade adiada de ontem, o mesmo tempo não aparece mais duas vezes na linha da matéria.
+
 ## Novidades da v2.81.0
 
 - **Atualiza sozinho:** com internet, o app confere a cada minuto (e ao abrir, ao voltar para ele e quando a internet volta) e já carrega a versão nova, na tela inicial ou dentro da nota. Ele espera uma pausa de 3 segundos sem caneta nem toque, salva e volta na mesma página. Com cartões, Reler, Configurações ou outra janela aberta, espera você fechar. A lista do desfazer recomeça depois de atualizar.

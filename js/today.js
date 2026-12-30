@@ -81,7 +81,8 @@ const Today = {
       const gv = o.k === 'v' && !o.f, sb = o.k === 'r' ? RV_SUBJ : gv ? RW_SUBJ : subjectOfNote('f:' + o.f), c = st.get(sb.key) || {}, d0 = o.k === 'q' ? c.q || 0 : o.k === 'v' && !gv ? c.v || 0 : c.e || 0;
       const done = o.dfr ? Math.max(0, d0 - base(o)) : d0, goal = o.min * 60000;
       const on = live && (o.k === 'r' ? T.st.q === 'r' : gv ? this.gvOn(its) : (T.st.subj || null) === o.f && (o.k === 'q' ? T.st.q === true : o.k === 'v' ? T.st.q === 'v' : !T.st.q));
-      return { ...o, gv, sb, done, goal, on, hit: !o.end && !o.def && reached(done, goal) };
+      const real = !o.dfr && g.has(o.key + ':d') ? Math.min(done, goal) : done; /* v2.81.1: com um adiado de ontem do mesmo tipo, o que passa da meta de hoje já aparece nele */
+      return { ...o, gv, sb, done, real, goal, on, hit: !o.end && !o.def && reached(done, goal) };
     });
   },
   /* revisão geral em andamento: sem matéria ou com uma matéria que não tem revisão no plano de hoje (o tempo conta para a geral) */
@@ -103,8 +104,9 @@ const Today = {
     const vs = L.filter((o) => o.k === 'v'), vOpen = vs.some((o) => !o.hit && !o.end && !o.def);
     if (!its) { if (pend) rv.extra.push('err'); if (fc) rv.extra.push('fc'); } else if (!rec && vOpen && (fc || (gv && any))) rv.extra.push('fc');
     if (rv.its.length || rv.extra.length) show.push(rv);
-    let left = 0; for (const o of L) if (!o.def && !o.end) left += Math.max(0, o.goal - o.done);
-    const bars = [...rows, { key: 'rev', color: RW_SUBJ.color, its: rv.its }].map((r) => ({ key: r.key, name: r.name || 'Revisar', color: r.color, goal: r.its.reduce((n, o) => n + o.goal, 0), done: r.its.reduce((n, o) => n + (o.hit || o.end || (o.k === 'r' && rec && rec.he > 1) ? o.goal : Math.min(o.done, o.goal)), 0) })) /* v2.54.1: com ✓ conta inteiro (a meta aceita 30 s a menos; a barra dizia 74/75) */.filter((b) => b.goal > 0);
+    const shut = (o) => !!(o.hit || o.end || (o.k === 'r' && rec && rec.he > 1)); /* feito (a meta aceita 30 s a menos) */
+    let left = 0; for (const o of L) if (!o.def && !shut(o)) left += Math.max(0, o.goal - o.done); /* v2.81.1: item com ✓ não deve nada (quatro sobras de segundos somavam "1 min para hoje") */
+    const bars = [...rows, { key: 'rev', color: RW_SUBJ.color, its: rv.its }].map((r) => ({ key: r.key, name: r.name || 'Revisar', color: r.color, goal: r.its.reduce((n, o) => n + o.goal, 0), done: r.its.reduce((n, o) => n + o.real, 0), all: r.its.reduce((n, o) => n + (shut(o) ? o.real : Math.max(o.goal, o.real)), 0), ok: r.its.every(shut) })) /* v2.81.1 (pedido de 30/12/2026): o tempo feito de verdade, a mais ou a menos, sem arredondar para a meta; all = feito + o que falta */.filter((b) => b.goal > 0);
     const M = { its, rows: show, away, left, bars, pend, fc, rec }; M.cv = []; try { M.cv = this.convs(M, L); } catch (e) { logError(e, 'tempo convertido'); } return M;
   },
   /* v2.53: tempo encerrado que virou outra coisa (questões → revisão geral, erros ou estudo): M.cv = [{cmp: matéria de origem, ck: tipo de origem, k: destino, min, rest: ms que faltam}].
@@ -132,7 +134,7 @@ const Today = {
           out.push({ key: o.key + ':' + p.k, st: s1, now: run && p.hit && here === p.k, dim: run && s1 !== 'on' && s1 !== 'done', ic: s1 === 'done' ? 'check' : RevDay.IC[p.k], lb: RevDay.NAME[p.k], sub: p.k === 'c' && !p.hit && n ? String(n) : '', val: p.hit ? this.dur(p.d) : this.dur(Math.max(60000, p.g - p.d)), cool: p.k === 'c', fill: p.hit ? 0 : Math.min(1, Math.max(p.d / Math.max(1, p.g), p.of ? p.n / p.of : 0)), aria: `${RevDay.NAME[p.k]}, ${o.sb.name}, ${this.dur(p.d)} de ${this.dur(p.g)}`, run: (b) => RevDay.go(p.k, f, b) }); }
         continue; }
       const st = o.end ? 'end' : o.def ? 'def' : o.hit || (o.k === 'r' && M.rec && M.rec.he > 1) ? 'done' /* v2.53: bateu a meta = feito, mesmo com o cronômetro ainda nele (antes só depois de zerar) */ : o.on ? 'on' : o === hot ? 'hot' : '', [ic, lb] = LB[o.k], rest = o.goal - o.done;
-      const val = st === 'done' || st === 'end' ? (o.done >= 60000 ? this.dur(o.done) : '') : st === 'def' ? 'amanhã' : o.on ? 'abrir' : this.dur(o.done >= 60000 ? Math.max(60000, rest) : o.goal);
+      const val = st === 'done' || st === 'end' ? (o.real >= 60000 ? this.dur(o.real) : '') : st === 'def' ? 'amanhã' : o.on ? 'abrir' : this.dur(o.done >= 60000 ? Math.max(60000, rest) : o.goal);
       out.push({ key: o.key, st, now: run && o.on && st === 'done', dim: run && !o.on && st !== 'done' && st !== 'end', ic: st === 'done' || st === 'end' ? 'check' : st === 'def' ? 'later' : ic, lb: st === 'done' || st === 'end' ? { e: 'Estudo', q: 'Questões', v: 'Revisão', r: 'Erros' }[o.k] /* v2.53: o ✓ já diz que está feito; o nome diz o quê */ : st === 'def' ? 'Adiado' : o.gv ? 'Revisão' : lb, sub: o.dfr ? 'de ontem' : o.k === 'r' && M.pend && !['done', 'end', 'def'].includes(st) ? String(M.pend) : '', val, warm: o.k === 'r' && !!M.pend, fill: st === 'done' || st === 'end' || st === 'def' ? 0 : o.goal ? Math.min(1, o.done / o.goal) : 0,
         aria: `${lb}, ${o.sb.name}, ${this.dur(o.done)} de ${this.dur(o.goal)}`, run: (b) => HomeTop.go(o, b) });
       for (const x of M.cv) if (o.f && o.end && x.cmp === o.f && x.ck === o.k && !!x.cy === !!o.dfr) out.push(this.convAct(r, x, M));
@@ -178,8 +180,9 @@ const Today = {
   /* v2.54 (pedido de 26/12/2026): o tempo dentro da barra, "10/40 min". O texto existe duas vezes: escuro sobre a parte clara e, dentro do pedaço cheio, na cor que se lê
      sobre ele. O cheio desliza (translateX) e o texto dele volta o mesmo tanto, então as duas cópias ficam no mesmo lugar e só a cor muda */
   barUpd(n, b) {
-    const k = clamp(b.done / b.goal, 0, 1), off = (1 - k) * 100, m = (ms) => Math.round(ms / 60000), g = m(b.goal), d = k >= 1 ? g : Math.min(m(b.done), Math.max(0, g - 1)), c = b.color || '#1c6b80'; n.style.flexGrow = b.goal; n.style.setProperty('--c', c); n.style.setProperty('--on', Groups.ctr(c) >= 3 ? '#fff' : '#1b1b1b');
-    n.lastChild.style.transform = `translateX(${-off}%)`; n.lastChild.firstChild.style.transform = `translateX(${off}%)`; n._t = [`${d}/${g} min`, `${d}/${g}`]; n._f = b.goal; n.setAttribute('aria-label', `${b.name || ''}: ${d} de ${g} minutos`);
+    /* v2.81.1: cheio = feito; o segmento cresce com o que passou da meta, e dois riscos marcam onde ela estava. ✓ = acabou, mesmo com segundos a menos */
+    const W = b.all > 0 ? b.all : b.goal, k = b.ok ? 1 : clamp(b.done / W, 0, 1), off = (1 - k) * 100, m = (ms) => Math.round(ms / 60000), g = m(b.goal), d = m(b.done), c = b.color || '#1c6b80', ov = b.ok && b.done > b.goal + 30000; n.style.flexGrow = W; n.classList.toggle('ov', ov); n.style.setProperty('--g', (ov ? (b.goal / b.done) * 100 : 100) + '%'); n.style.setProperty('--c', c); n.style.setProperty('--on', Groups.ctr(c) >= 3 ? '#fff' : '#1b1b1b');
+    n.lastChild.style.transform = `translateX(${-off}%)`; n.lastChild.firstChild.style.transform = `translateX(${off}%)`; const v = b.ok ? '✓ ' : ''; n._t = [`${v}${d}/${g} min`, `${v}${d}/${g}`, `${d}/${g}`]; n._f = W; n.setAttribute('aria-label', `${b.name || ''}: ${d} de ${g} minutos${b.ok ? ', feito' : ''}`);
   },
   /* cabe "10/40 min"? senão "10/40"; senão nada (a largura sai da conta, sem medir cada barra) */
   barTx() {
