@@ -12,6 +12,6 @@ O usuário relata problemas pelo app: toque com 4 dedos na nota, ou ⋯ → "Rel
 
 ## Erros automáticos (Sentry)
 
-Projeto "traco", org `traco-xo`; envio pelo `ErrSend` (util.js). Leia com o conector Sentry (`search_issues`) quando o usuário falar de e-mail de erro. Já resolvidos: TRACO-2/TRACO-3 (ruído: app fechado nos recentes, internet caída; filtrados na v2.26.2), TRACO-4 (cópia local com nomes ~2…~5 ocupados; v2.28.2), TRACO-6 (403 ao arrumar o Drive; v2.32.1).
+Projeto "traco", org `traco-xo`; envio pelo `ErrSend` (util.js). Leia com o conector Sentry (`search_issues`) quando o usuário falar de e-mail de erro. Já resolvidos: TRACO-2/TRACO-3 (ruído: app fechado nos recentes, internet caída; filtrados na v2.26.2), TRACO-4 (cópia local com nomes ~2…~5 ocupados; v2.28.2), TRACO-6 (403 ao arrumar o Drive; v2.32.1), TRACO-7 (reconectar o Google; filtrado na v2.85.2). Abertas: TRACO-2 (o Android fechou o app; desde a v2.85.2 só chega se ele estava na tela ou sem como saber: "app na tela" é defeito a investigar), TRACO-9 (queda falsa no PDF; v2.85.2) e TRACO-8 (memória do PDF; a v2.65.0 passou a limpar a cada página).
 
 Desde 18/12/2026 a tarefa agendada "Erros do Traço no Sentry" (todo dia ~21h50, nuvem) investiga issues novas, corrige num branch `claude/sentry-AAAA-MM-DD` sem publicar e avisa no celular. Ela precisa do conector Sentry e do repositório `vinift/Traco` nas fontes da própria tarefa (claude.ai/code → rotinas); sem o repositório o push é recusado.

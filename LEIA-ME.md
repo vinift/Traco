@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.85.2
+
+- **PDF do backup sem queda falsa:** fechar o app nos recentes enquanto ele gerava o PDF de uma nota podia contar como travamento, e o PDF dela passava a sair com qualidade menor (ou parava de ser gerado). Agora o app confere com o Android se houve queda de verdade, e as notas afetadas voltam à qualidade normal.
+- **Avisos de erro mais precisos:** quando o Android fecha o app, o registro diz se ele estava na tela ou em segundo plano. Reconectar a conta do Google não gera mais aviso de erro.
+
 ## Novidades da v2.85.1
 
 - **Cronômetro na faculdade:** com a nota ou a página de uma disciplina aberta, o tempo é dela. Antes ele ficava preso em "Revisão geral" e contava na revisão do plano. Ao sair da nota, volta o que estava antes.
