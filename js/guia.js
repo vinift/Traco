@@ -30,6 +30,7 @@ const Guia = {
   today(f, min) {
     if (!this.ok || typeof Leitura === 'undefined' || !Leitura.ok) return null; const k = StudyTimer.dayKey(Date.now()); if (this.D.k !== k) this.D = { k, f: {} };
     const now = this.at(f); if (!now) return null; let d = this.D.f[f]; if (!d || !Store.heads[d.h] || (d.h !== now.h.id && !this.done(Store.heads[d.h]))) { d = this.D.f[f] = { h: now.h.id, p: now.p }; this.save(); }
+    if (d.h !== now.h.id) { if (!this.segs(now.h)) this.want(now.h); const k = now.k === 'EX' ? 'Aula extra' : 'Aula ' + now.k; return { h: now.h, a: now.p, b: now.p, ok: false, t: now.p > 2 ? `${k}, da p. ${now.p}` : k }; } /* acabou a aula do dia e sobrou tempo: a próxima, do começo */
     const h = Store.heads[d.h], s = this.segs(h), r = +(Store.settings.pgh || {})[f] || 0; if (!s) this.want(h); const g = r && s && s.length ? this.span(s, Math.min(d.p, s[s.length - 1][1]), Math.max(1, Math.round((r * min) / 60))) : [d.p, d.p]; if (!g) return null;
     const n = Shelf.num(h.title), nm = n === 'EX' ? 'Aula extra' : 'Aula ' + n; return { h, a: g[0], b: g[1], ok: this.done(h) || (r && s && now.h.id === d.h && now.p > g[1]), t: r && s ? (g[1] > g[0] ? `${nm}, p. ${g[0]} a ${g[1]}` : `${nm}, p. ${g[0]}`) : g[0] > 2 ? `${nm}, da p. ${g[0]}` : nm };
   },
@@ -50,7 +51,7 @@ const Guia = {
     if (this.busy) return this.busy.p; if (!only && (Editor.note || document.hidden || Tec._mounting || $('.modal') || App._busy)) return; let L; try { L = await this.due(only); } catch (e) { return console.warn('guia', e); }
     for (const [f, A] of L) {
       if (Tec._mounting || this.busy || Editor.note) return; const id = await Tec.qbook(f); let ok; this.busy = { id, p: new Promise((r) => (ok = r)) };
-      try { const n = await Store.getNote(id); if (!n || !n.tec || !n.tec.built || n.bank) continue; await Estr.add(n, A.map((x) => x[1].id), f); const z = await DB.get('notes', id), S = new Set(((z && z.tec && z.tec.srcs) || []).map((x) => x.note)); for (const [h, c] of A) this.Q[h.id] = S.has(c.id) ? 1 : (this.Q[h.id] || 0) - 1; await this.save(); }
+      try { const n = await Store.getNote(id); if (!n || !n.tec || !n.tec.built || n.bank) continue; await Estr.add(n, A.map((x) => x[1].id), f, false, false, f.name + ': '); const z = await DB.get('notes', id), S = new Set(((z && z.tec && z.tec.srcs) || []).map((x) => x.note)); for (const [h, c] of A) this.Q[h.id] = S.has(c.id) ? 1 : (this.Q[h.id] || 0) - 1; await this.save(); }
       catch (e) { logError(e, 'questões da aula lida'); for (const [h] of A) this.Q[h.id] = (this.Q[h.id] || 0) - 1; await this.save(); } finally { this.busy = null; ok(); }
       if (Today.on()) Today.refresh();
     }

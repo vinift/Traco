@@ -303,7 +303,7 @@ const Estr = {
       for (const u of U) { const c = u.S.find((x) => t.includes(x)); if (!c) continue; const k = t.indexOf(c), y0 = at[k], y1 = Math.min(...qs.filter((y) => y > at[k + c.length - 1] + 2), 1e9); if (ys.some((y) => y >= y0 - 4 && y < y1 - 2)) out.add(u.q.id); } }
     return out;
   },
-  async add(note, ids, f, withDone, now) {
+  async add(note, ids, f, withDone, now, tag = '') {
     const T = note.tec; Tec._mounting = true; const H = Tec._H = Progress.open('Trazendo questões das aulas', { mini: true, unit: 'passos', phase: 'Lendo as aulas' }); /* v2.7.0 */
     try {
       const at = Date.now(), add = [], none = [], lessonDone = new Set();
@@ -317,7 +317,7 @@ const Estr = {
       if (!withDone) for (const x of Tec.seen().keys()) if (!have.has(x)) done.add(x); /* v1.81: só as que ainda não fiz — respondidas em qualquer caderno ficam de fora */
       const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, hold: (T.srcs || []).length, order: Tec.ordOf(T), ...(now ? { first: { note: add[0].note, name: add[0].name } } : {}), ex: withDone ? null : await this.doneAll(note, H.say) }, withDone ? (T2) => { T2.hd = 1; } : null);
       if (r.empty) { H.close(); toast(Tec.addMsg(r, fora), 4000); return; }
-      H.ok(Tec.addMsg(r, fora) + (none.length ? `. Sem lista de questões: ${none.join(', ')}` : ''));
+      H.ok(tag + Tec.addMsg(r, fora) + (none.length ? `. Sem lista de questões: ${none.join(', ')}` : ''));
       if (now) { if (!Editor.note || Editor.note.id !== note.id) await App.openNote(note.id); if (Editor.note && Editor.note.id === note.id) TecUI.go(TecUI.nums(note.tec)[0]); } /* v2.76.0 */
     } catch (e) { logError(e, 'questões das aulas'); H.fail('Não deu para trazer as questões. ' + whyMsg(e)); }
     finally { Tec._mounting = false; Tec._H = null; }
