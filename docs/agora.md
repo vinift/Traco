@@ -3,6 +3,8 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **`main` = v2.86.0** (31/12/2026), no ar. **Nada pela metade: comece pelo que ele pedir.** A v2.84.2 chegou ao tablet (ele confirmou em 31/12); dela em diante ele atualiza sozinho e ele já escolheu Direito na Faculdade. Relatórios atendidos até o de 31/12, 11h24. APK **1.0.56** instalado no tablet por mim em 31/12, com a conferência das imagens (`pgSprs`): lá, imagem de 4096 px certa em 7 de 7, 3 delas depois de tirada do Android de propósito. No tablet, "Copiar das notas" leu 59 das 91 notas em 6 s e achou o hífen dele (216 vezes em 6 notas).
+- **Leitor de estudos** (app dele no notebook, outra sessão): lê as aulas, o plano e as pastas do Traço; ligação em `docs/leitor.md`.
+- **Em escolha (31/12):** pasta da matéria do concurso separada em Caderno, Questões, Aulas, Outros materiais e Notas avulsas, só na tela (nada muda de pasta). Dois desenhos mandados: A (caderno grande à esquerda, como na faculdade) e B (aulas em quadrados com número). Aula = PDF com número no começo; caderno = nota sem PDF com o nome da matéria.
 - **Se ele relatar algo de versão recente:** `achar.sh -v X.Y.Z` traz as funções. Da v2.72.0 em diante, quase tudo foi testado só no navegador; sem reclamação = resolvido. As últimas:
   - v2.86.0 atalhos → `QuickUI.scan`/`S.qkDef`, `Editor.qkMerge`; imagens conferidas no Android → `NatInk.verify`.
   - v2.85.2 imagem em branco na nota → `NatInk.sprTrim`/`sprFail`. Se voltar: `estado.imagens` no relatório (`arquivo: 'loading'` = o arquivo não abre ou não está no aparelho; `enviada` > 0 e em branco = perdeu no Android, `InkLayer.sprite`, APK).
