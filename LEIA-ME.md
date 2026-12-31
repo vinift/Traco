@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.91.0
+
+- **O que ler hoje:** no Hoje, embaixo do nome da matéria, aparece a aula em que você está e a página onde parou, no tablet ou no computador. Tocar abre a aula nesse lugar. Com um plano pronto, aparecem as páginas do dia, sem contar as de questões.
+- **Plano pronto:** um plano montado pelo Claude entra por IA › Colar resposta (texto ou arquivo). Você vê a semana antes, toca em "Usar", e dá para desfazer. Ele vale só nas datas dele; depois volta o seu plano de antes.
+- **Dia de descanso:** dia livre no plano agora aparece com esse nome, e não como "Nada planejado".
+
 ## Novidades da v2.90.0
 
 - **Questões de todas as aulas do curso:** o app agora lê também as aulas de Direito Administrativo, Direito Penal, Direitos Humanos, a de Redação Oficial (Português 11) e algumas de Legislação, que vinham vazias ou incompletas. São 9.428 questões diferentes (antes, 7.511), só 2 sem gabarito no app.

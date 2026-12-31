@@ -117,6 +117,7 @@ const AITools = {
   nid(k) { return String(k || '').replace(/^n:/, ''); },
   async apply(j) {
     const k = j.traco_ia, R = (await DB.get('meta', 'aiRes')) || {}, save = async () => { R[k] = { at: Date.now(), d: j }; await DB.put('meta', R, 'aiRes'); };
+    if (k === 'agenda') { Guia.read(j); setTimeout(() => Guia.show(j).catch((e) => toast(e.message, 4000)), 350); return 'Plano recebido'; } /* v2.91.0: confere e mostra antes de usar */
     if (k === 'edital') { const P = PFoco.applyAI(j); await save(); return `Foco atualizado: ${P.name} (${P.mats.length} matérias, ${P.alto.length} assuntos que mais caem)`; } /* v2.10.0 */
     if (k === 'ocr') {
       const by = new Map(); for (const p of j.paginas || []) { const [, nid, pid] = String(p.k || '').split(':'); if (nid && pid && p.texto) (by.get(nid) || by.set(nid, []).get(nid)).push([pid, String(p.texto)]); }
