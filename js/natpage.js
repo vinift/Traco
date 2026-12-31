@@ -169,7 +169,7 @@ setTimeout(() => { try { NatPdf.warm(); } catch (_) {} }, 6000);
 const NatInk = {
   sent: new Map(), nums: new Map(), nextNum: 1, seq: 0, _cc: new Map(),
   on() { return NatPage.on() && !!(Native.info && Native.info.pgInk) && Store.settings.nativeStrokes !== false; },
-  forget() { this.sent.clear(); this.spr.clear(); if (this.jobs) { for (const J of this.jobs.values()) J.cv.width = J.cv.height = 0; this.jobs.clear(); } }, /* o Android esvaziou (pgClear): manda tudo de novo */
+  forget() { this.sent.clear(); this.spr.clear(); this._bad.clear(); if (this.jobs) { for (const J of this.jobs.values()) J.cv.width = J.cv.height = 0; this.jobs.clear(); } }, /* o Android esvaziou (pgClear): manda tudo de novo */
   num(pid) { let n = this.nums.get(pid); if (!n) { n = this.nextNum++; this.nums.set(pid, n); } return n; },
   SHAPES: new Set(['line', 'arrow', 'rect', 'ellipse', 'triangle', 'diamond', 'path', 'poly']),
   elOk(e) {
@@ -294,7 +294,8 @@ const NatInk = {
      da página — colado pelo Android na ordem dos itens, sai igual ao bloco. Refeita quando o zoom para noutra escala. ---- */
   spr: new Map(), pend: false, more: false, MAXPX: 4e6,
   sprBox(e) { const b = elBBox(e), m = 6; return { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m }; },
-  sprKey(e) { return (typeof Fonts !== 'undefined' ? Fonts.ver : 0) + '|' + (Editor.imgEpoch || 0); },
+  /* imagem (v2.85.2): só vai com o arquivo já carregado, então outra imagem terminar de carregar (imgEpoch) não pede para refazer esta; quem zera os blocos esvazia tudo (forget) */
+  sprKey(e) { return e.type === 'image' ? 'img' : (typeof Fonts !== 'undefined' ? Fonts.ver : 0) + '|' + (Editor.imgEpoch || 0); },
   /* escala da figurinha. Imagem (v2.61.1): só 3 degraus da resolução dela (1/4, 1/2, inteira; o Android estica o resto), então mudar o zoom quase nunca
      a refaz. Texto, tabela, post-it e degradê: a escala exata do nível, para ficarem nítidos */
   sprScale(e, s) {
@@ -306,8 +307,8 @@ const NatInk = {
      v2.61.1 (relato "rolagem travando": a cada parada do zoom refazia todas as da folha, até 341): area = parte da folha que importa agora (coordenadas dela);
      fora dela, as que já existem ficam como estão e as que faltam vão depois, em escala baixa (far). quick = dedo na tela: só o que falta e as pequenas */
   sprites(note, page, s, budgetEnd, { area = null, quick = false, far = false } = {}) {
-    if (!NatPage.port) return; const pnum = this.num(page.id), key = this.sprKey(); this.jobs = this.jobs || new Map(); const todo = [], later = [];
-    for (const e of page.elements) { if (this.elOk(e)) continue; const id = oid(e), have = this.spr.get(id), near = !area || rectsHit(this.sprBox(e), area);
+    if (!NatPage.port) return; const pnum = this.num(page.id); this.jobs = this.jobs || new Map(); const todo = [], later = [];
+    for (const e of page.elements) { if (this.elOk(e)) continue; const id = oid(e), key = this.sprKey(e), have = this.spr.get(id), near = !area || rectsHit(this.sprBox(e), area);
       if (have && (s == null || have.k === key && (!near || have.S === this.sprScale(e, s)))) continue;
       if (s == null) { if (near) this.pend = true; continue; } /* sem nenhuma ainda e o zoom andando: falta */
       if (!near) { later.push([e, id, have]); continue; }
@@ -318,32 +319,39 @@ const NatInk = {
       if (s == null) { this.pend = true; continue; } /* sem nenhuma ainda e o zoom andando: falta */
       const wait = () => { if (low) this.more = true; else this.pend = true; }; if (performance.now() > budgetEnd) return wait();
       if (e.type === 'image' && !ImgCache.get(e.blobId)) { wait(); continue; } /* imagem ainda carregando: espera (não manda o cinza provisório) */
-      const bb = this.sprBox(e), S = this.sprScale(e, low ? Math.min(s, Editor.dpr) : s);
+      const bb = this.sprBox(e), key = this.sprKey(e), S = this.sprScale(e, low ? Math.min(s, Editor.dpr) : s);
       let J = this.jobs.get(id);
       if (!J || J.S !== S || J.k !== key) { /* desenha uma vez; os pedaços de 512 px saem aos poucos (getImageData de uma figurinha grande travava ~60 ms) */
         const fx = Math.floor(bb.x * S), fy = Math.floor(bb.y * S), W = Math.max(1, Math.ceil((bb.x + bb.w) * S) - fx), H = Math.max(1, Math.ceil((bb.y + bb.h) * S) - fy);
-        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', { willReadFrequently: true });
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', { willReadFrequently: true }); if (!c) { this.sprFail(id); continue; }
         c.setTransform(S, 0, 0, S, -fx, -fy); try { if (e.type === 'table') Tables.draw(c, e, 'fills'); else drawElement(c, e); } catch (err) { console.warn('natink spr', err); }
         const P = []; for (let y = 0; y < H; y += 512) for (let x = 0; x < W; x += 512) P.push([x, y]);
-        J = { S, k: key, cv, c, fx, fy, P, i: 0 }; this.jobs.set(id, J);
+        J = { S, k: key, cv, c, fx, fy, P, i: 0, pid: page.id, pnum }; this.jobs.set(id, J);
       }
+      let ok = true;
       while (J.i < J.P.length) {
         if (J.i && performance.now() > budgetEnd) return wait();
         const [x, y] = J.P[J.i], w = Math.min(512, J.cv.width - x), h = Math.min(512, J.cv.height - y);
-        let im; try { im = J.c.getImageData(x, y, w, h); } catch (_) { break; }
+        let im; try { im = J.c.getImageData(x, y, w, h); } catch (_) { ok = false; break; }
         const buf = new ArrayBuffer(16 + 28 + w * h * 4), dv = new DataView(buf); dv.setInt32(0, pnum, true); dv.setInt32(4, id, true); dv.setInt32(8, (++this.seq) << 8, true); dv.setInt32(12, 20, true);
         dv.setFloat32(16, (J.fx + x) / J.S, true); dv.setFloat32(20, (J.fy + y) / J.S, true); dv.setFloat32(24, J.S, true); dv.setInt32(28, w, true); dv.setInt32(32, h, true); dv.setInt32(36, J.i, true); dv.setInt32(40, J.P.length, true);
         new Uint8Array(buf, 44).set(im.data);
         try { NatPage.port.postMessage(buf, [buf]); } catch (err) { console.warn('natink spr', err); }
         J.i++;
       }
-      J.cv.width = J.cv.height = 0; this.jobs.delete(id); this.spr.set(id, { S: J.S, k: J.k, pnum, pid: page.id });
+      J.cv.width = J.cv.height = 0; this.jobs.delete(id); if (!ok && this.sprFail(id)) continue; if (ok) this._bad.delete(id); this.spr.set(id, { S: J.S, k: J.k, pnum, pid: page.id });
     }
   },
-  /* figurinhas de páginas longe da tela saem (memória do Android); voltam quando a página voltar */
+  /* v2.85.2: sem memória para desenhar ou ler a figurinha: antes contava como enviada e o item ficava em branco. Tenta de novo no ocioso, até 5 vezes (true = vai tentar) */
+  _bad: new Map(),
+  sprFail(id) { const n = (this._bad.get(id) || 0) + 1; this._bad.set(id, n); if (n > 5) return false; this.more = true; return true; },
+  /* figurinhas de páginas longe da tela saem (memória do Android); voltam quando a página voltar.
+     v2.85.2 (relatos de 31/12, "Imagem sumindo"): o envio pela metade sai junto. O Android joga fora os pedaços que já tinha; a página continuava do pedaço
+     seguinte ao voltar, a figurinha nunca ficava completa lá e aqui constava como enviada: imagem em branco até reabrir a nota. Sai também o de item que já não existe */
   sprTrim(near) {
-    const by = new Map(); for (const [id, x] of this.spr) if (!near.has(x.pid)) { if (!by.has(x.pnum)) by.set(x.pnum, []); by.get(x.pnum).push(id); }
-    for (const [pnum, ids] of by) { const a = new Int32Array(4 + ids.length); a[0] = pnum; a[1] = ids.length; a[2] = (++this.seq) << 8; a[3] = 21; a.set(ids, 4); try { NatPage.port.postMessage(a.buffer); } catch (_) {} for (const id of ids) this.spr.delete(id); }
+    const by = new Map(), put = (id, x) => { let a = by.get(x.pnum); if (!a) by.set(x.pnum, (a = new Set())); a.add(id); }; for (const [id, x] of this.spr) if (!near.has(x.pid)) put(id, x);
+    if (this.jobs) for (const [id, J] of this.jobs) { const st = this.sent.get(J.pid); if (near.has(J.pid) && st && st.map.has(id)) continue; J.cv.width = J.cv.height = 0; this.jobs.delete(id); put(id, J); }
+    for (const [pnum, set] of by) { const ids = [...set], a = new Int32Array(4 + ids.length); a[0] = pnum; a[1] = ids.length; a[2] = (++this.seq) << 8; a[3] = 21; a.set(ids, 4); try { NatPage.port.postMessage(a.buffer); } catch (_) {} for (const id of ids) this.spr.delete(id); }
   },
   /* a tela nativa já mostra tudo o que foi mandado? (a tinta ao vivo só sai depois disso) */
   /* v2.47 (vídeo de 25/12: a forma aparecia partida em blocos ao soltar um ponto): o Android guarda o último número aplicado enquanto o app

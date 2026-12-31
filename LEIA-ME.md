@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.85.2
+
+- **Imagem que sumia da nota:** se você saía da folha enquanto a imagem ainda estava sendo preparada, ela podia voltar em branco e só reaparecia ao reabrir a nota. A imagem nunca foi apagada, só não era desenhada. Com pouca memória livre, o app agora tenta de novo em vez de deixar em branco.
+- **Relatório de problema:** passa a dizer o estado de cada imagem na tela.
+
 ## Novidades da v2.85.1
 
 - **Cronômetro na faculdade:** com a nota ou a página de uma disciplina aberta, o tempo é dela. Antes ele ficava preso em "Revisão geral" e contava na revisão do plano. Ao sair da nota, volta o que estava antes.

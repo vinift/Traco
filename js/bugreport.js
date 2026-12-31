@@ -84,6 +84,17 @@ const BugRec = {
           out.push({ num: k, id: q.id, assunto: q.ass, banca: q.banca, gabarito: (T.gab || {})[k] ?? null, resposta: T.ans && T.ans[k] ? T.ans[k].a : null, noOriginal: q.on || null, pdf: S ? S.name : null, aula: S && S.kind === 'estr' ? S.note : undefined, recortes: V /* [página do PDF original, de, até] */, grupo: q.gid || undefined, tela: [Math.round((o.y - y0) * z), Math.round((o.y + p.h - y0) * z)] }); } });
       return { caderno: n.title, total: Object.keys(T.q).length, naTela: out }; } catch (e) { return { erro: String(e.message || e) }; }
   },
+  /* v2.85.2 (relatos de 31/12, "Imagem sumindo"): cada imagem à vista: tamanho do arquivo aberto ('loading' = não abriu; null = nem pediu) e, na escrita nativa,
+     a escala enviada ao Android (0 = não foi) e o envio em andamento */
+  images() {
+    try {
+      const E = Editor, v = E.cam, vis = { x: v.x, y: v.y, w: E.W / v.z, h: E.H / v.z }, out = [], nat = E.natInkOn && E.natInkOn();
+      E.note.pages.forEach((p, i) => { const o = E.layout[i]; if (!o || out.length > 11) return; for (const e of p.elements) { if (e.type !== 'image' || out.length > 11) continue; const b = elBBox(e); if (!rectsHit({ x: o.x + b.x, y: o.y + b.y, w: b.w, h: b.h }, vis)) continue;
+        const bm = ImgCache.map.get(e.blobId) || null, id = oid(e), sp = nat && NatInk.spr.get(id), J = nat && NatInk.jobs && NatInk.jobs.get(id);
+        out.push({ pag: i + 1, caixa: [b.x, b.y, b.w, b.h].map(Math.round), arquivo: bm && bm !== 'loading' ? bm.width + 'x' + bm.height : bm, enviada: nat ? (sp ? +sp.S.toFixed(2) : 0) : undefined, enviando: J ? J.i + '/' + J.P.length : undefined, falhas: (nat && NatInk._bad.get(id)) || undefined }); } });
+      return out.length ? out : undefined;
+    } catch (e) { return { erro: String(e.message || e) }; }
+  },
   state() {
     const S = Store.settings, E = typeof Editor !== 'undefined' ? Editor : null, n = E && E.note, m = this.canvasMB(), mm = (q) => { try { return matchMedia(q).matches; } catch (_) { return null; } };
     return {
@@ -92,6 +103,7 @@ const BugRec = {
       nota: n ? { paginas: n.pages.length, pagina: E.currentPageIndex ? E.currentPageIndex() + 1 : null, modo: n.mode || 'pages', elementos: n.pages.reduce((a, p) => a + ((p.elements && p.elements.length) || 0), 0), pdf: n.pages.some((p) => !!p.pdf) } : null,
       editor: E && n ? { z: E.cam.z, cam: [Math.round(E.cam.x), Math.round(E.cam.y)], ferramenta: E.tool, classes: document.getElementById('editor').className, blocos: E.tiles ? E.tiles.size : null, dividida: !!(S.split && S.split.id) } : null,
       questoes: E ? this.questoes() : undefined,
+      imagens: E && n ? this.images() : undefined, /* v2.85.2: imagens na tela: arquivo carregado? enviada ao Android? */
       memoria: Object.assign(m, { android: this.nmem(), paginaNativa: typeof NatPage !== 'undefined' && NatPage.on() ? Object.assign(NatPage.stat() || {}, { enviados: NatPage.sent, fila: NatPage._sq.length, apagar: NatPage._fq.length, nivelAtual: Editor._curLvl, reserva: Editor._fbLvl, afastado: Editor._ovLvl, completo: !!Editor._curDone }) : undefined, telasPerdidas: this.lostN, telasVoltaram: this.restoredN, canvases: document.querySelectorAll('canvas').length }), nos: document.getElementsByTagName('*').length, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, barras: this.bars(),
       config: { zoomQuality: S.zoomQuality || 'eco', barSize: S.barSize, barScale: S.barScale, hideWhileWriting: S.hideWhileWriting !== false, writeHideSec: S.writeHideSec, lowLatency: !!S.lowLatency, palmGuard: S.palmGuard, palmSize: S.palmSize, palmZone: S.palmZone, hand: S.hand, theme: S.theme },
       erros: typeof readErrors === 'function' ? readErrors().slice(-10) : [],
