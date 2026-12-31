@@ -156,8 +156,8 @@ Para não esperar, toque em **Verificar atualização** (ao lado do número da v
 
 ## Novidades da v2.90.0
 
-- **Questões de todas as aulas do curso:** o app agora lê também as aulas de Direito Administrativo, Direito Penal, Direitos Humanos, a de Redação Oficial (Português 11) e algumas de Legislação, que vinham vazias ou incompletas. São 9.542 questões, 2 delas sem gabarito no app.
-- **Gabaritos corrigidos** na Constitucional 07, na Aula Extra de Estatística e em algumas de Direitos Humanos, Administrativo, Legislação e Informática. Os cadernos que você já montou não mudam.
+- **Questões de todas as aulas do curso:** o app agora lê também as aulas de Direito Administrativo, Direito Penal, Direitos Humanos, a de Redação Oficial (Português 11) e algumas de Legislação, que vinham vazias ou incompletas. São 9.428 questões diferentes (antes, 7.511), só 2 sem gabarito no app.
+- **Gabaritos e comentários corrigidos** na Constitucional 07, nas aulas 17 e Extra de Estatística e em algumas de Direitos Humanos, Administrativo, Legislação e Informática. Os cadernos que você já montou não mudam.
 
 ## Novidades da v2.89.0
 

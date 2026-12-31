@@ -6,9 +6,9 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
 - **Leitor de estudos** (app dele no notebook, outra sessão): lê as aulas, o plano e as pastas do Traço; ligação em `docs/leitor.md`.
 - **Curso da PF todo no Traço** (31/12): 164 aulas, 11 matérias; o vigia do notebook está desligado (como religar: `docs/leitor.md`). Contabilidade 18 é só vídeo (o PDF vazio foi para a Lixeira).
 - **Plano combinado, em 4 passos:** `docs/leitor.md` (Leitor na internet e guia do que ler). Feitos o 1 e o 2 (v2.90.0); **o próximo é o 3**: guia dentro do PDF + horários dele. Falta ele dizer os horários e aprovar o protótipo.
-- **Leitura das questões, como conferir de novo:** no notebook, `~/traco-ponte/analise/` (`LEIA-ME.md` lá): linhas de todos os PDFs já extraídas; `ler.mjs` conta, `auditar.mjs` compara comentário × tabela, `iguais.mjs` prova que os cadernos montados não mudam. Mudou o `Estr.parse` → rodar os três. Falta tirar dali o mapa assunto → páginas de teoria → questões, para o guia.
+- **Leitura das questões, como conferir de novo:** no notebook, `~/traco-ponte/analise/` (`LEIA-ME.md` lá): linhas de todos os PDFs já extraídas; `ler.mjs` conta, `auditar.mjs` compara comentário × tabela, `trocadas.mjs` acha comentário de outra questão (tem de dar 0 com número diferente), `iguais.mjs` prova que os cadernos montados não mudam. Mudou o `Estr.parse` → rodar todos. Falta tirar dali o mapa assunto → páginas de teoria → questões, para o guia.
 - **Se ele relatar algo de versão recente:** `achar.sh -v X.Y.Z` traz as funções. Da v2.72.0 em diante, quase tudo foi testado só no navegador; sem reclamação = resolvido. As últimas:
-  - v2.90.0 questões de todas as aulas → `Estr.parse` (`solta`, `said`, `far`, `tabOf`).
+  - v2.90.0 questões de todas as aulas → `Estr.parse` (`solta`, `said`, `far`/`best`, `tabOf`).
   - v2.89.0 onde parou → `js/leitura.js`.
   - v2.88.0 aula só de questões → `Estr.onlyQ`/`left`, `Shelf.subject`.
   - v2.87.1 simplificada × completa → `Estr.simp`/`fullOf`, `Shelf.subject`.
