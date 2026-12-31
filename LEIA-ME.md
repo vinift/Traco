@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.87.1
+
+- **Aulas simplificadas:** a aula com "simplificada" no nome é só para ler. Se a completa do mesmo número também estiver na pasta, as duas ficam numa linha só: tocar abre a simplificada, e o botão "Completa" abre a outra.
+- **Questões:** vêm sempre da completa, mesmo quando você pede pela simplificada. A simplificada não aparece na lista de trazer questões. O que já está nos seus cadernos não muda.
+
 ## Novidades da v2.87.0
 
 - **Pasta da matéria separada:** o caderno (a nota com o nome da matéria) e as Questões ficam à esquerda. À direita, as Aulas em ordem de número, os Outros materiais e as Notas avulsas. Nada mudou de pasta, é só o jeito de mostrar.

@@ -222,13 +222,16 @@ const Estr = {
   /* aulas candidatas: notas com PDF dentro da pasta (e subpastas), menos os cadernos */
   lessons(f) { const ids = new Set([f.id, ...(typeof Library !== 'undefined' ? Library.descendants(f.id).map((x) => x.id) : [])]);
     return Object.values(Store.heads).filter((h) => h.hasPdf && !h.qb && ids.has(h.folderId) && !h.trashed).sort((a, b) => String(a.title).localeCompare(String(b.title), 'pt', { numeric: true })); },
+  /* v2.87.1: aula simplificada = só leitura (pelo nome); as questões vêm da completa de mesmo número na mesma pasta */
+  simp(t) { return /\bsimplif/i.test(String(t || '')); },
+  fullOf(h) { const k = Shelf.num(h.title); return k ? Object.values(Store.heads).find((x) => x.id !== h.id && x.folderId === h.folderId && x.hasPdf && !x.qb && !this.simp(x.title) && Shelf.num(x.title) === k) || null : null; },
   async blobOf(id) { const m = await DB.get('notes', id); if (!m || m.tec) return null; const c = {}; for (const p of m.pages || []) if (p.pdf && p.pdf.blobId) c[p.pdf.blobId] = (c[p.pdf.blobId] || 0) + 1; const b = Object.entries(c).sort((a, b2) => b2[1] - a[1])[0]; return b ? b[0] : null; },
   /* ⋯ do caderno / da pasta-matéria → "Trazer questões das aulas…": escolhe as aulas (nada é automático) */
   async pick(note, f) {
     const T = note && note.tec; if (!T || !T.built || note.bank || Tec._mounting) return;
     f = f || this.subjOf(note.id) || (Store.heads[note.id] && Store.folderChain(Store.heads[note.id].folderId || '')?.slice(-1)[0]); if (!f) return toast('Ponha o caderno dentro de uma pasta-matéria para achar as aulas', 3500);
-    const L = this.lessons(f); if (!L.length) return toast(`Nenhuma aula em PDF na pasta "${f.name}"`, 3500);
-    const have = new Set((T.srcs || []).filter((x) => x.kind === 'estr').map((x) => x.note)), sel = new Set();
+    const have = new Set((T.srcs || []).filter((x) => x.kind === 'estr').map((x) => x.note)), L = this.lessons(f).filter((h) => have.has(h.id) || !this.simp(h.title)); if (!L.length) return toast(`Nenhuma aula completa em PDF na pasta "${f.name}"`, 3500);
+    const sel = new Set();
     const list = el('div', { class: 'rp-list' }), info = el('p', { class: 'lbl-sm' }); let ok = null;
     const wd = el('input', { type: 'checkbox' }), wdRow = el('label', { class: 'check' }, wd, el('span', {}, 'Trazer também as que já fiz (no PDF da aula ou respondidas em outro caderno)'));
     const paint = () => { list.innerHTML = '';
@@ -279,8 +282,9 @@ const Estr = {
      aula, e abre na 1ª; as outras continuam depois, sem mudar (note.tec.fst, some quando acabam). Antes só entravam misturadas. */
   async fromLesson(lesson) {
     const f = this.subjOf(lesson.id); if (!f) return toast('A aula precisa estar dentro de uma pasta-matéria', 3500);
-    const id = await Tec.qbook(f), note = await Store.getNote(id); if (!note) return;
-    if ((note.tec.srcs || []).some((x) => x.kind === 'estr' && x.note === lesson.id)) {
+    const id = await Tec.qbook(f), note = await Store.getNote(id); if (!note) return; const inn = (x) => (note.tec.srcs || []).some((s) => s.kind === 'estr' && s.note === x.id);
+    if (this.simp(lesson.title) && !inn(lesson)) { const x = this.fullOf(Store.heads[lesson.id] || lesson); if (!x) return toast('Esta é a aula simplificada, só para ler. As questões vêm da completa: importe a completa nesta mesma pasta.', 5000); lesson = x; }
+    if (inn(lesson)) {
       const T = note.tec, r = await openModal({ title: 'Questões desta aula', body: el('p', {}, `Elas já estão em "${note.title}". Fazer agora põe as desta aula na frente das outras.`), buttons: [{ label: 'Só abrir', value: 'o' }, { label: 'Fazer agora', cls: 'primary', value: 'n' }] });
       if (r === 'o') return App.openNote(id); if (r !== 'n' || Tec._mounting) return;
       await Tec._reorder(note, Tec.ordOf(T), false, null, false, { first: { note: lesson.id, name: lesson.title }, msg: 'Pondo a aula na frente…', done: () => '' });
