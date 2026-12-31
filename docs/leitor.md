@@ -21,7 +21,7 @@ Registrado a pedido dele em 31/12/2026 ("para ele saber que eu estou fazendo iss
 - **Onde parou** (v2.89.0): `leitura.json`, na pasta de dados do Drive. Traço = `js/leitura.js`; Leitor = `~/leitor-estudos/leitura.py`. Formato no topo dos dois; mudou num, mude no outro.
 
 ## Plano combinado (31/12/2026): "faça o que achar melhor"
-1. **Onde parou, nos dois:** feito (v2.89.0).
+1. **Onde parou, nos dois:** feito (v2.89.0) e conferido de verdade em 31/12: as 35 aulas do Leitor aparecem no tablet. O Leitor acha a pasta de dados pelo id (há pastas de mesmo nome no Drive).
 2. **Acertar a leitura das questões** de todas as aulas (`docs/agora.md`). É a base do passo 3.
 3. **Guia do que ler.** Regra decidida com pesquisa: **pular a leitura pode, pular a cobrança nunca.** Antes de cada aula, ~15 questões Cebraspe dela, por assunto. Foi bem: pula a teoria daquele assunto, e ele volta em revisão e teste umas 3 semanas depois; errou então, entra para ler. Foi mal: o app mostra as páginas a ler. Certo/Errado tem 50% de chute: só vale com amostra suficiente e contando "dúvida" como erro. Não há data de edital, então nada é jogado fora, só adiado. Ordem: Informática e Contabilidade (60 dos 120 itens em 2025), Português, RL; depois Estatística e as de Direito pelas questões. Protótipo antes.
    Base: pré-teste ajuda no que foi testado (metanálise de 2024, g = 0,54), pouco no resto; parar de estudar o que já se sabe custa pouco, parar de testar custa muito (Kornell e Bjork, 2008).
