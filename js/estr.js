@@ -224,19 +224,23 @@ const Estr = {
     return Object.values(Store.heads).filter((h) => h.hasPdf && !h.qb && ids.has(h.folderId) && !h.trashed).sort((a, b) => String(a.title).localeCompare(String(b.title), 'pt', { numeric: true })); },
   /* v2.87.1: aula simplificada = só leitura (pelo nome); as questões vêm da completa de mesmo número na mesma pasta */
   simp(t) { return /\bsimplif/i.test(String(t || '')); },
+  /* v2.88.0 (pedido de 31/12: a aula 12 de Português "é só de questões… separar isso para eu adicionar no final"): pelo nome, "12 Língua Portuguesa (só questões)" */
+  onlyQ(t) { return /\bs[óo]\s+(?:de\s+)?quest/i.test(String(t || '')); },
+  /* números das aulas com teoria que ainda não estão no caderno (depois da última que já está) */
+  async left(f) { const T = f.qNote && (await DB.get('notes', f.qNote)), S = new Set((((T && T.tec) || {}).srcs || []).filter((x) => x.kind === 'estr').map((x) => x.note)), L = this.lessons(f).filter((h) => h.folderId === f.id && !this.onlyQ(h.title) && Shelf.num(h.title)), mx = Math.max(-1, ...L.filter((h) => S.has(h.id)).map((h) => +Shelf.num(h.title))); return { n: new Set(L.map((h) => +Shelf.num(h.title)).filter((k) => k > mx)).size, has: S }; },
   fullOf(h) { const k = Shelf.num(h.title); return k ? Object.values(Store.heads).find((x) => x.id !== h.id && x.folderId === h.folderId && x.hasPdf && !x.qb && !this.simp(x.title) && Shelf.num(x.title) === k) || null : null; },
   async blobOf(id) { const m = await DB.get('notes', id); if (!m || m.tec) return null; const c = {}; for (const p of m.pages || []) if (p.pdf && p.pdf.blobId) c[p.pdf.blobId] = (c[p.pdf.blobId] || 0) + 1; const b = Object.entries(c).sort((a, b2) => b2[1] - a[1])[0]; return b ? b[0] : null; },
   /* ⋯ do caderno / da pasta-matéria → "Trazer questões das aulas…": escolhe as aulas (nada é automático) */
   async pick(note, f) {
     const T = note && note.tec; if (!T || !T.built || note.bank || Tec._mounting) return;
     f = f || this.subjOf(note.id) || (Store.heads[note.id] && Store.folderChain(Store.heads[note.id].folderId || '')?.slice(-1)[0]); if (!f) return toast('Ponha o caderno dentro de uma pasta-matéria para achar as aulas', 3500);
-    const have = new Set((T.srcs || []).filter((x) => x.kind === 'estr').map((x) => x.note)), L = this.lessons(f).filter((h) => have.has(h.id) || !this.simp(h.title)); if (!L.length) return toast(`Nenhuma aula completa em PDF na pasta "${f.name}"`, 3500);
+    const have = new Set((T.srcs || []).filter((x) => x.kind === 'estr').map((x) => x.note)), L = this.lessons(f).filter((h) => have.has(h.id) || !this.simp(h.title)).sort((a, b) => this.onlyQ(a.title) - this.onlyQ(b.title)); if (!L.length) return toast(`Nenhuma aula completa em PDF na pasta "${f.name}"`, 3500);
     const sel = new Set();
     const list = el('div', { class: 'rp-list' }), info = el('p', { class: 'lbl-sm' }); let ok = null;
     const wd = el('input', { type: 'checkbox' }), wdRow = el('label', { class: 'check' }, wd, el('span', {}, 'Trazer também as que já fiz (no PDF da aula ou respondidas em outro caderno)'));
     const paint = () => { list.innerHTML = '';
       for (const h of L) { const on = have.has(h.id), cb = el('input', { type: 'checkbox', checked: on || sel.has(h.id), disabled: on, onchange: () => { cb.checked ? sel.add(h.id) : sel.delete(h.id); paint(); } });
-        list.append(el('label', { class: 'check rm-src' + (on ? ' off' : '') }, cb, el('span', {}, el('b', { class: 'rm-wrap' }, h.title || 'Aula'), el('small', {}, on ? 'já está no caderno (para tirar: ⋯ → Remover PDF adicionado)' : `${h.pages} páginas`)))); }
+        list.append(el('label', { class: 'check rm-src' + (on ? ' off' : '') }, cb, el('span', {}, el('b', { class: 'rm-wrap' }, h.title || 'Aula'), el('small', {}, on ? 'já está no caderno (para tirar: ⋯ → Remover PDF adicionado)' : `${h.pages} páginas` + (this.onlyQ(h.title) ? ', só questões: deixe para o final' : ''))))); }
       info.textContent = sel.size ? `${sel.size} ${sel.size > 1 ? 'aulas' : 'aula'}: as questões da lista do fim entram embaralhadas com as que faltam. Repetidas (mesma questão em outra aula ou no TEC) entram uma vez só.` : 'Marque as aulas. Só a lista de questões do fim da aula entra; o PDF da aula não muda.';
       if (ok) ok.disabled = !sel.size; };
     const body = el('div', { class: 'rm-pop' }, el('p', { class: 'lbl-sm' }, `Aulas em PDF da pasta "${f.name}" (Estratégia: "Questões comentadas" + "Lista de questões" + "Gabarito").`), list, info, wdRow); paint();

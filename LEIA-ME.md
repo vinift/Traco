@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.88.0
+
+- **Aula só de questões:** a que tem "(só questões)" no nome sai da lista de Aulas e fica embaixo, em "Só de questões". Ela diz quantas aulas ainda faltam entrar no caderno e, quando não falta nenhuma, mostra o botão "Trazer".
+- Na lista de trazer questões, ela aparece por último, com o aviso de deixar para o final.
+
 ## Novidades da v2.87.1
 
 - **Aulas simplificadas:** a aula com "simplificada" no nome é só para ler. Se a completa do mesmo número também estiver na pasta, as duas ficam numa linha só: tocar abre a simplificada, e o botão "Completa" abre a outra.
