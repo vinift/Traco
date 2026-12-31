@@ -22,6 +22,8 @@ SK=~/traco-ponte/Traco/.claude/skills/tablet
 echo "return { v: App.version, notas: Object.keys(Store.heads).length };" > $SP/v.js   # $SP = scratchpad
 python3 $SK/cdp.py $SP/v.js                # confere que o app responde
 ```
+Se o Traço não estiver aberto na tela do tablet, o `cdp.py` trava: peça para ele abrir. Permissões do notebook só ele muda, no próprio notebook; `adb` já está liberado, e o comando para liberar o `cdp.py` foi passado a ele em 30/12 (não se sabe se rodou).
+
 `cdp.py` (nesta pasta, Python puro) faz o `adb forward`, acha a página do Traço, roda o arquivo `.js` como CORPO de função async (use `await` e `return`), espera o resultado e devolve `{"ok": …}` ou `{"err": …}`; com um 2º argumento grava em arquivo (para material grande). Escreva os `.js` e as saídas no scratchpad, nunca no repositório.
 
 ## 2. Flashcards

@@ -14,12 +14,13 @@ Estado do trabalho agora (carregado junto): @docs/agora.md
 ## 2. Sessão nova e publicação
 
 1. `git fetch origin main && git log --oneline -3 origin/main`; trabalhe a partir da `main` mais recente, no branch `claude/...` da sessão.
-2. Publicar = `.claude/scripts/publicar.sh` (envia, espera o site e responde numa linha; tempo limite de 300 s; `--ver` só confere). Não use subagente para isso: ele começa do zero e gasta mais. Se a `main` andou: fetch + merge antes; nunca force-push; não crie pull requests. Push recusado: a conta precisa do GitHub conectado com acesso a `vinift/Traco` (claude.ai → Configurações → Conectores).
+2. Publicar = `.claude/scripts/publicar.sh` (envia, espera o site e responde numa linha; tempo limite de 300 s; `--ver` só confere). Não use subagente para isso: ele começa do zero e gasta mais. **Fila do GitHub parada** (30/12/2026, umas 3h30): não reenvie nem mande registro para a `main`, porque cada envio cancela o anterior e volta ao fim da fila; o registro espera no branch. Se a `main` andou: fetch + merge antes; nunca force-push; não crie pull requests. Push recusado: a conta precisa do GitHub conectado com acesso a `vinift/Traco` (claude.ai → Configurações → Conectores).
 3. **Só registro** (CLAUDE.md, `docs/`, HISTORICO, regras e skills) vai direto para a `main`, sem perguntar. **Mudança no app: publique você, sem perguntar, UMA vez no fim da rodada**, já testada (decisão dele, 30/12/2026: "você decide"). O que gasta é a mensagem a mais, não o envio. Pergunte antes só se mexer em dados ou backup dele, em `android/` (APK), desfizer uma decisão dele ou for tela nova sem protótipo aprovado; se ele disser para esperar, espere.
 
 ## 3. Como trabalhar com o Vinicius
 
 - **Responda sempre em português (pt-BR).** Ele é destro, estuda (informática, redes, concurso de Agente da PF) e usa o app todo dia.
+- **Pouco texto com ele** (30/12/2026: "tenho dificuldade em muita coisa escrita na tela"): respostas e relatórios curtos, e em trabalho com várias etapas uma lista de tarefas marcada conforme avança.
 - **Vários pedidos seguidos:** faça todos e publique UMA vez no final; ajuste pequeno espera os outros do mesmo assunto.
 - **Testes:** NÃO peça a ele para confirmar nem liste "falta testar". Sem problema relatado = resolvido.
 - **Sugestões e decisões de produto** com mais de um caminho: caixas de opções (AskUserQuestion, uma "(Recomendado)", `multiSelect` quando couber). No fim, sugestões curtas (ele recusa a maioria). Às vezes ele gosta de um acréscimo seu no que pediu: pode fazer, dizendo no relatório o que foi ideia sua.
