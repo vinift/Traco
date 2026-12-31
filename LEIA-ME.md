@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.93.1
+
+- **Ritmo de verdade:** as páginas do dia agora contam o tempo de ler e de escrever o resumo no caderno. O app mede sozinho, por matéria, com as páginas lidas no Leitor e o tempo de Estudo no cronômetro.
+
 ## Novidades da v2.93.0
 
 - **O mesmo trecho no Traço e no Leitor:** as páginas de hoje são combinadas entre o tablet e o computador. Vale a de quem você abrir primeiro no dia, e ela não muda enquanto você lê. No Leitor, aparece no início e no topo da aula, com uma linha fina onde a leitura de hoje termina.

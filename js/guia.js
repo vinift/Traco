@@ -3,17 +3,19 @@
    1. Linha embaixo do nome da matéria no Hoje: "Aula 11, p. 41 a 58". Aula = a mais adiantada que ele já abriu (Leitura) ou a seguinte, se acabou;
       páginas = as de teoria (fora os bancos de questões), do lugar em que parou, no ritmo dele (S.pgh[pasta] = páginas por hora, vem no plano pronto; sem ritmo, só onde parou).
       O trecho do dia não anda enquanto ele lê (D.f). NADA é pulado: a ideia de passar assunto pelo teste foi medida e descartada (docs/leitor.md).
+      Ritmo (v2.93.1) = ler E escrever o resumo no caderno, que é como ele estuda: páginas novas lidas no Leitor ÷ tempo de Estudo no cronômetro, medido sozinho a cada dia novo (learn).
+      R[pasta] = {k: dia em que a conta começou, n: páginas lidas até ali, b: ritmo de partida, h: [[páginas, horas], … 6 últimas]}.
    2. Plano pronto: {"traco_ia":"agenda", nome, de, ate, dias: {"1": [["Informática","e",60], …]}, ritmo: {"Informática": 35}} colado em Colar resposta; prévia, Usar e Desfazer.
    3. Questões sozinhas (v2.92.0, pedido de 31/12/2026: "adicionando as questões que eu já vi"): aula lida → as questões dela entram no caderno da matéria (auto).
       Lida = "Leitura concluída" no Leitor, "Terminei a aula" no ⋮ do Hoje, ou 90% das páginas de teoria lidas. As já lidas quando isto chegou ficam como estavam (Q).
    Q = nota da aula → 1 (já tratada) | -n (n tentativas sem conseguir). T = nota → {n: páginas do PDF, s: [[de,até]] teoria}, lido uma vez em segundo plano. */
 const Guia = {
-  T: {}, D: {}, Q: null, ok: false, _q: 0, busy: null,
-  async init() { const m = (await DB.get('meta', 'guia')) || {}; this.T = m.T || {}; this.D = m.D || {}; this.Q = m.Q || null; this.ok = true;
+  T: {}, D: {}, R: {}, Q: null, ok: false, _q: 0, busy: null,
+  async init() { const m = (await DB.get('meta', 'guia')) || {}; this.T = m.T || {}; this.D = m.D || {}; this.R = m.R || {}; this.Q = m.Q || null; this.ok = true;
     /* o caderno que está recebendo questões só abre depois de pronto (senão uma resposta dada no meio se perderia) */
     const o = App.openNote; App.openNote = async function (id, ...a) { while (Guia.busy && Guia.busy.id === id) await Guia.busy.p; return o.call(this, id, ...a); };
     setInterval(() => this.auto(), 60000); setTimeout(() => this.auto(), 20000); if (Today.on()) Today.refresh(); },
-  save() { return DB.put('meta', { T: this.T, D: this.D, Q: this.Q }, 'guia').catch((e) => console.warn('guia', e)); },
+  save() { return DB.put('meta', { T: this.T, D: this.D, R: this.R, Q: this.Q }, 'guia').catch((e) => console.warn('guia', e)); },
   /* aulas de leitura da matéria, em ordem; com simplificada e completa do mesmo número, a simplificada */
   list(f) { const by = new Map(); for (const h of Estr.lessons({ id: f })) { const k = h.folderId === f && !Estr.onlyQ(h.title) && Shelf.num(h.title); if (k && (!by.has(k) || Estr.simp(h.title))) by.set(k, h); } return [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([k, h]) => ({ k, h })); },
   segs(h) { const t = this.T[h.id]; return t && t.n === h.pages ? t.s : null; },
@@ -25,10 +27,20 @@ const Guia = {
     const L = this.list(f); let i = -1; L.forEach((x, j) => { const e = Leitura.of(x.h.id); if (e && (e.fim || e.p > 2)) i = j; }); if (i < 0) i = 0; while (L[i] && this.done(L[i].h)) i++;
     const x = L[i]; if (!x) return null; const e = Leitura.of(x.h.id); return { ...x, p: (e && e.p) || 1 };
   },
+  /* páginas lidas na matéria (as faixas do Leitor) */
+  lidas(f) { let n = 0; for (const { h } of this.list(f)) for (const [a, b] of (Leitura.of(h.id) || {}).l || []) n += b - a + 1; return n; },
+  /* uma vez por dia: do começo da conta até ontem. Dia só escrevendo, sem página nova, soma o tempo no seguinte; mais de 4 h sem nenhuma página = leu fora do Leitor, recomeça */
+  learn(k) {
+    const S = Store.settings, a0 = new Date(k + 'T00:00').getTime(); let ch = false;
+    for (const f of StudyPlan.subjects()) { const n = this.lidas(f.id), r = this.R[f.id], ini = () => { this.R[f.id] = { ...(r || {}), k, n, b: r ? r.b : (S.pgh || {})[f.id] || 0, h: r ? r.h : [] }; }; if (!r || r.n > n) { ini(); continue; } if (r.k >= k) continue;
+      const c = (StudyPlan.stats(new Date(r.k + 'T00:00').getTime(), a0) || []).find((x) => x.key === f.id), hr = ((c && c.e) || 0) / 36e5, pg = n - r.n; if (pg < 2 || hr < 0.33) { if (hr > 4 || (pg >= 2 && !hr)) ini(); continue; }
+      r.h = [...r.h, [pg, Math.round(hr * 100) / 100]].slice(-6); ini(); const P = r.h.reduce((s, x) => s + x[0], 0), H = r.h.reduce((s, x) => s + x[1], 0), w = r.b ? 2 : 0; if (H + w < 1) continue; S.pgh = { ...(S.pgh || {}), [f.id]: Math.round(clamp((P + r.b * w) / (H + w), 1, 120) * 10) / 10 }; ch = true; }
+    if (ch) { Store.saveSettings(); Leitura.dirty = true; } this.save();
+  },
   /* n páginas de teoria a partir de p: [de, até] */
   span(s, p, n) { let a = 0, b = 0; for (const [x, y] of s) { if (y < p) continue; const i = Math.max(x, p); if (!a) a = i; const j = Math.min(y, i + n - 1); b = j; n -= j - i + 1; if (n <= 0) break; } return a ? [a, b] : null; },
   today(f, min) {
-    if (!this.ok || typeof Leitura === 'undefined' || !Leitura.ok) return null; const k = StudyTimer.dayKey(Date.now()); if (this.D.k !== k) this.D = { k, f: {} };
+    if (!this.ok || typeof Leitura === 'undefined' || !Leitura.ok) return null; const k = StudyTimer.dayKey(Date.now()); if (this.D.k !== k) { this.D = { k, f: {} }; try { this.learn(k); } catch (e) { logError(e, 'ritmo de leitura'); } }
     const now = this.at(f); if (!now) return null; let d = this.D.f[f];
     /* v2.93.0: o trecho combinado com o Leitor (quem abriu primeiro hoje) vale mais que o daqui */
     const nome = (Store.folders.find((x) => x.id === f) || {}).name, G = Leitura.g.d && Leitura.g.d.k === k ? Leitura.g.d : null, c = G && G.f[nome], ch = c && this.list(f).find((x) => Leitura.nb[x.h.id] === c.b); if (ch && (!d || d.h !== ch.h.id || d.p !== c.a)) { d = this.D.f[f] = { h: ch.h.id, p: c.a }; this.save(); } if (!d || !Store.heads[d.h] || (d.h !== now.h.id && !this.done(Store.heads[d.h]))) { d = this.D.f[f] = { h: now.h.id, p: now.p }; this.save(); }
