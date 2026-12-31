@@ -30,6 +30,8 @@ const Leitura = {
     for (const x of L) { const z = l[l.length - 1]; if (z && x[0] <= z[1] + 1) z[1] = Math.max(z[1], x[1]); else l.push(x); } if (l.length) r.l = l; const i = [a.ini, b.ini].filter(Boolean).sort()[0]; if (i) r.ini = i; if (!('fim' in n)) delete r.fim; if (!('r' in n)) delete r.r; return r;
   },
   joinDay(a, b) { if (!a || !b) return a || b; if (a.k !== b.k) return a.k > b.k ? a : b; const f = { ...a.f }; for (const n in b.f) if (!f[n] || (b.f[n].t || 0) < (f[n].t || 0)) f[n] = b.f[n]; return { k: a.k, f }; },
+  /* v2.94.0: o = {<nome da pasta>: [números das aulas que faltam, na ordem de leitura]}, só o Traço escreve */
+  orders() { const o = {}; for (const [id, v] of Object.entries(Store.settings.ordA || {})) { const f = Store.folders.find((x) => x.id === id); if (f && Array.isArray(v) && v.length) o[f.name] = v; } return o; },
   rates() { const o = {}; for (const [id, v] of Object.entries(Store.settings.pgh || {})) { const f = Store.folders.find((x) => x.id === id); if (f) o[f.name] = v; } return o; },
   day(t) { const d = new Date(t), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; },
   /* página parada por 10 s na tela = é onde ele está */
@@ -50,9 +52,9 @@ const Leitura = {
       const f = (await Drive.query(`appProperties has { key='traco' and value='read' }`)).sort((a, b) => Date.parse(a.createdTime) - Date.parse(b.createdTime))[0]; let R = null, J = {}, ch = false;
       if (f) { if (!Drive.entry('read')) await Drive.setEntry('read', { id: f.id, parent: (f.parents || [])[0] }); if (f.modifiedTime === this.seen && !this.dirty) return; J = (await Drive.api('GET', `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)) || {}; R = J.a || {};
         for (const k in R) { const j = this.join(this.m[k], R[k]); if (JSON.stringify(j) !== JSON.stringify(this.m[k])) { this.m[k] = j; ch = true; } } }
-      const d = this.joinDay(this.g.d, J.d), rt = this.rates(), rr = Object.keys(rt).length ? rt : J.r, X = JSON.stringify; if (X(d) !== X(this.g.d)) { this.g.d = d; ch = true; } /* v2.93.0 */
-      const up = !R || Object.keys(this.m).some((k) => { const r = R[k]; return !r || (this.m[k].t || 0) > (r.t || 0) || JSON.stringify(this.m[k].l || []) !== JSON.stringify(r.l || []); }) || X(d) !== X(J.d) || X(rr) !== X(J.r);
-      if (up) await Drive.upsert('read', { name: 'leitura.json', mime: 'application/json', data: X({ ...J, v: 1, a: this.m, ...(d ? { d } : {}), ...(rr ? { r: rr } : {}) }), parent: await Drive.ensureDataFolder(), props: { traco: 'read' } });
+      const d = this.joinDay(this.g.d, J.d), rt = this.rates(), rr = Object.keys(rt).length ? rt : J.r, od = this.orders(), oo = Store.settings.ordA ? od : J.o, X = JSON.stringify; if (X(d) !== X(this.g.d)) { this.g.d = d; ch = true; } /* v2.93.0 */
+      const up = !R || Object.keys(this.m).some((k) => { const r = R[k]; return !r || (this.m[k].t || 0) > (r.t || 0) || JSON.stringify(this.m[k].l || []) !== JSON.stringify(r.l || []); }) || X(d) !== X(J.d) || X(rr) !== X(J.r) || X(oo) !== X(J.o);
+      if (up) await Drive.upsert('read', { name: 'leitura.json', mime: 'application/json', data: X({ ...J, v: 1, a: this.m, ...(d ? { d } : {}), ...(rr ? { r: rr } : {}), ...(oo ? { o: oo } : {}) }), parent: await Drive.ensureDataFolder(), props: { traco: 'read' } });
       this.seen = up ? '' : f.modifiedTime; this.dirty = false; await this.save(); if (ch && !Editor.note && !Library.selecting) { if (Today.on()) Today.refresh(); else Library.render(); }
     } catch (e) { console.warn('leitura', e); } finally { this.busy = false; }
   },

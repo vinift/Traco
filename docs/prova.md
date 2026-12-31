@@ -27,3 +27,9 @@ Lido item a item em 31/12/2026, a pedido dele: só prova de verdade, nada de pla
 - **Português (58):** redação oficial (aula 11) 11, ou 1 em cada 5; o resto é texto: sentido, reescrita, pontuação, pronomes, sintaxe.
 - **Constitucional (13):** 08 segurança pública 5; 01 art. 5º 3; 09 meio ambiente e índios 2; estado de defesa 2 (não achei aula própria); 07: 1. **Zero:** 00, 02, 03, 05, 06.
 - **Legislação (16):** drogas, migração e ambiental em todas as provas (3 cada); o resto 1 cada em 2025.
+
+## Ordem de leitura (31/12/2026, decisão dele: mudar, mas sem deixar faltar base)
+Conferido nas aulas (termos de uma dentro da outra, `~/traco-ponte/analise/base.mjs`). A aula em andamento sempre termina antes.
+- **Estatística e Contabilidade: ordem do curso.** Em Estatística tudo é degrau (regressão usa variância em 34 de 94 páginas, normal e teste de hipótese) e ele só tem a base do ensino médio. Em Contabilidade, DRE e estrutura conceitual citam reservas e dividendos (11 e 12).
+- **Informática:** 10, 11, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31, 33, 35, 19, 34, 28, 32, 18, 12, 14, 16, 13, 15, 17, 20. (28 antes da 32: Big Data usa data warehouse em 15 páginas.)
+- **Raciocínio Lógico:** 10, 09. **Português:** 04, 11, 05 a 10. **Constitucional:** 02, 08, 09, 04, 07, 05, 03, 06.

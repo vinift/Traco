@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.94.0
+
+- **Ordem das aulas pelo que cai:** em Informática, Português, Raciocínio Lógico e Constitucional, o "o que ler" segue o que mais caiu nas provas de Agente de 2018, 2021 e 2025. Nada foi cortado: o que quase não cai ficou para o fim. Estatística e Contabilidade seguem o passo a passo do curso, porque uma aula é base da outra.
+
 ## Novidades da v2.93.1
 
 - **Ritmo de verdade:** as páginas do dia agora contam o tempo de ler e de escrever o resumo no caderno. O app mede sozinho, por matéria, com as páginas lidas no Leitor e o tempo de Estudo no cronômetro.

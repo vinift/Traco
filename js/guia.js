@@ -1,6 +1,8 @@
 'use strict';
 /* ===== v2.91.0 — o que ler hoje, e plano pronto (pedido de 31/12/2026: "você me falando quando, o que e quanto estudar") =====
    1. Linha embaixo do nome da matéria no Hoje: "Aula 11, p. 41 a 58". Aula = a mais adiantada que ele já abriu (Leitura) ou a seguinte, se acabou;
+      Matéria com ordem própria (v2.94.0, S.ordA[pasta] = números das aulas que faltam, na ordem): a primeira dessas ainda não lida. A ordem sai do que caiu nas provas (docs/prova.md)
+      e só muda onde a aula adiada não é base de outra (conferido nas próprias aulas); sem ela, a ordem do curso.
       páginas = as de teoria (fora os bancos de questões), do lugar em que parou, no ritmo dele (S.pgh[pasta] = páginas por hora, vem no plano pronto; sem ritmo, só onde parou).
       O trecho do dia não anda enquanto ele lê (D.f). NADA é pulado: a ideia de passar assunto pelo teste foi medida e descartada (docs/leitor.md).
       Ritmo (v2.93.1) = ler E escrever o resumo no caderno, que é como ele estuda: páginas novas lidas no Leitor ÷ tempo de Estudo no cronômetro, medido sozinho a cada dia novo (learn).
@@ -24,7 +26,8 @@ const Guia = {
   seen(l, s) { let n = 0, k = 0; for (const [a, b] of s) for (let p = Math.max(a, 4); p <= b; p++) { n++; if ((l || []).some(([x, y]) => p >= x && p <= y)) k++; } return n ? k / n : 0; },
   /* aula de agora e a página em que ele está */
   at(f) {
-    const L = this.list(f); let i = -1; L.forEach((x, j) => { const e = Leitura.of(x.h.id); if (e && (e.fim || e.p > 2)) i = j; }); if (i < 0) i = 0; while (L[i] && this.done(L[i].h)) i++;
+    const L = this.list(f), O = (Store.settings.ordA || {})[f]; if (O) for (const k of O) { const x = L.find((y) => y.k === k); if (x && !this.done(x.h)) return { ...x, p: (Leitura.of(x.h.id) || {}).p || 1 }; }
+    let i = -1; L.forEach((x, j) => { const e = Leitura.of(x.h.id); if (e && (e.fim || e.p > 2)) i = j; }); if (i < 0) i = 0; while (L[i] && this.done(L[i].h)) i++;
     const x = L[i]; if (!x) return null; const e = Leitura.of(x.h.id); return { ...x, p: (e && e.p) || 1 };
   },
   /* páginas lidas na matéria (as faixas do Leitor) */
