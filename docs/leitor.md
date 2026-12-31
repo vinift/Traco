@@ -17,7 +17,17 @@ Registrado a pedido dele em 31/12/2026 ("para ele saber que eu estou fazendo iss
 | Nomes das pastas principais (PF, Direito, Outros) e número no começo do título ("05 …", "Aula 05 …") | setor e o que é aula (aqui, a mesma regra está em `Shelf.num`, v2.87.0) |
 
 ## O que volta
-O que ele marca entra no próprio PDF, sobe por cima do mesmo arquivo do Drive e o Traço busca (`js/pdfext.js`, v2.75.0). Nunca com páginas a mais ou a menos: os dois lados recusam. O progresso de leitura fica só no notebook; o Traço não o vê.
+- **Marcas:** entram no próprio PDF, sobem por cima do mesmo arquivo do Drive e o Traço busca (`js/pdfext.js`, v2.75.0). Nunca com páginas a mais ou a menos: os dois lados recusam.
+- **Onde parou** (v2.89.0): `leitura.json`, na pasta de dados do Drive. Traço = `js/leitura.js`; Leitor = `~/leitor-estudos/leitura.py`. Formato no topo dos dois; mudou num, mude no outro.
+
+## Plano combinado (31/12/2026): "faça o que achar melhor"
+1. **Onde parou, nos dois:** feito (v2.89.0).
+2. **Acertar a leitura das questões** de todas as aulas (`docs/agora.md`). É a base do passo 3.
+3. **Guia do que ler.** Regra decidida com pesquisa: **pular a leitura pode, pular a cobrança nunca.** Antes de cada aula, ~15 questões Cebraspe dela, por assunto. Foi bem: pula a teoria daquele assunto, e ele volta em revisão e teste umas 3 semanas depois; errou então, entra para ler. Foi mal: o app mostra as páginas a ler. Certo/Errado tem 50% de chute: só vale com amostra suficiente e contando "dúvida" como erro. Não há data de edital, então nada é jogado fora, só adiado. Ordem: Informática e Contabilidade (60 dos 120 itens em 2025), Português, RL; depois Estatística e as de Direito pelas questões. Protótipo antes.
+   Base: pré-teste ajuda no que foi testado (metanálise de 2024, g = 0,54), pouco no resto; parar de estudar o que já se sabe custa pouco, parar de testar custa muito (Kornell e Bjork, 2008).
+4. **Leitor na internet.** A tela dele (`app/`) já conversa com um motor por `api/…`. Mesma tela, dois motores: no notebook fraco continua o local (poppler, rápido); em qualquer outro computador, uma página com pdf.js, páginas desenhadas antes e guardadas, PDFs e progresso no Drive. Preocupação dele: desempenho; medir no notebook antes de trocar qualquer coisa.
+- **Leve sempre** (pedido dele): arquivos pequenos, nada de relatório grande para IA ler. As medidas de cada aula (teoria × questões) estão em `~/traco-ponte/analise/` no notebook, com um `LEIA-ME`.
+- **Outra conta do Claude Code dele** (mais conectores: Gmail, Drive): começa por este repositório, tudo está aqui e nos `LEIA-ME` do notebook.
 
 ## Aula nova
 - **Baixar do Estratégia é sempre ele, com o clique dele.** Os termos (4.13) proíbem "utilizar meios automatizados para acessar o material", com cancelamento sem reembolso (6.3) e 50 downloads por dia por produto (3.5.9). Não abrir aula, baixar nem percorrer o site por robô. Exceção única, a pedido dele em 31/12: ler a página "Meus cursos" para saber os nomes das matérias (feito, abaixo). Ele concordou em 31/12/2026: "eu baixo e você incorpora".

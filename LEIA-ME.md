@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.89.0
+
+- **Onde parei, no Traço e no Leitor de estudos:** a pasta da matéria mostra em cada aula "parou na 27 de 82" ou "lida". Se a última leitura foi no computador, a aula abre no Traço naquela página, com o seu recado. E o contrário também vale. Precisa de internet para trocar.
+- **Aula extra do curso** (sem número) vai para o fim da lista de aulas, ou para "Só de questões".
+
 ## Novidades da v2.88.0
 
 - **Aula só de questões:** a que tem "(só questões)" no nome sai da lista de Aulas e fica embaixo, em "Só de questões". Ela diz quantas aulas ainda faltam entrar no caderno e, quando não falta nenhuma, mostra o botão "Trazer".
