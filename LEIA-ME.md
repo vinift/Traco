@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.90.0
+
+- **Questões de todas as aulas do curso:** o app agora lê também as aulas de Direito Administrativo, Direito Penal, Direitos Humanos, a de Redação Oficial (Português 11) e algumas de Legislação, que vinham vazias ou incompletas. São 9.542 questões, 2 delas sem gabarito no app.
+- **Gabaritos corrigidos** na Constitucional 07, na Aula Extra de Estatística e em algumas de Direitos Humanos, Administrativo, Legislação e Informática. Os cadernos que você já montou não mudam.
+
 ## Novidades da v2.89.0
 
 - **Onde parei, no Traço e no Leitor de estudos:** a pasta da matéria mostra em cada aula "parou na 27 de 82" ou "lida". Se a última leitura foi no computador, a aula abre no Traço naquela página, com o seu recado. E o contrário também vale. Precisa de internet para trocar.

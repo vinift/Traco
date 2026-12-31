@@ -128,7 +128,7 @@ const Estr = {
         if (!B) continue;
         if (L[2] >= 21 && L[2] < 25) { M.hx = L[1] + L[2]; if (solta) continue; if (B.k === 'list' && /^GABARITO$/.test(this.N(t).replace(/[^A-Z]/g, ''))) { B = { k: 'gab', qs: [], pre: null, rows: [], pg }; blocks.gab.push(B); topic = ''; continue; } /* v2.90.0 */
           if (/^(CESPE|CEBRASPE|CESPE ?\/ ?CEBRASPE|FCC|FGV|VUNESP|INEDITAS?|OUTRAS BANCAS)$/.test(this.N(t).trim())) { B.pre = null; continue; } /* a banca não é o assunto */
-          const jt = this._tp; topic = jt && jt[0] === pg && jt[3] === B && L[1] - jt[1] < 1.4 * L[2] && Math.abs(jt[2] - L[2]) < 1 && /^[a-zà-ú]/.test(t) ? topic + ' ' + t : t; this._tp = [pg, L[1], L[2], B]; /* assunto em duas linhas */ if (B.k === 'gab') B.rows.push({ sub: t }); B.pre = null; continue; } /* subtítulo do tema */
+          const jt = this._tp; topic = jt && jt[0] === pg && jt[3] === B && L[1] - jt[1] < 1.4 * L[2] && Math.abs(jt[2] - L[2]) < 1 && (/^[a-zà-ú]/.test(t) || /\s(?:de|da|do|das|dos|e|ou|em|para|com)$/i.test(topic)) ? topic + ' ' + t : t; this._tp = [pg, L[1], L[2], B]; /* assunto em duas linhas */ if (B.k === 'gab') B.rows.push({ sub: t }); B.pre = null; continue; } /* subtítulo do tema */
         if (B.k === 'gab') { B.rows.push({ pg, L }); continue; }
         const cur = B.qs[B.qs.length - 1], nx = lines[li + 1]; let st = this.startOf(t);
         if (!st && nx && /^\d{1,3}\s*\.[\s\u200b]*\(/.test(t) && !/\)/.test(t) && nx[1] - L[1] < 2.2 * L[2]) { st = this.startOf(t + ' ' + nx[0].trim()); if (st) skip = true; } /* v1.80.1: banca quebrada em 2 linhas ("…Suprimento de Ben" / "Serviços/2024) A …") */

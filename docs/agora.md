@@ -2,12 +2,13 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **`main` = v2.89.0** (31/12/2026), no ar. **Nada pela metade: comece pelo que ele pedir.** A v2.84.2 chegou ao tablet (ele confirmou em 31/12); dela em diante ele atualiza sozinho e ele já escolheu Direito na Faculdade. Relatórios atendidos até o de 31/12, 11h24. APK **1.0.56** instalado no tablet por mim em 31/12, com a conferência das imagens (`pgSprs`): lá, imagem de 4096 px certa em 7 de 7, 3 delas depois de tirada do Android de propósito. No tablet, "Copiar das notas" leu 59 das 91 notas em 6 s e achou o hífen dele (216 vezes em 6 notas).
+- **`main` = v2.90.0** (31/12/2026), no ar. **Nada pela metade: comece pelo que ele pedir.** A v2.84.2 chegou ao tablet (ele confirmou em 31/12); dela em diante ele atualiza sozinho e ele já escolheu Direito na Faculdade. Relatórios atendidos até o de 31/12, 11h24. APK **1.0.56** instalado no tablet por mim em 31/12, com a conferência das imagens (`pgSprs`): lá, imagem de 4096 px certa em 7 de 7, 3 delas depois de tirada do Android de propósito. No tablet, "Copiar das notas" leu 59 das 91 notas em 6 s e achou o hífen dele (216 vezes em 6 notas).
 - **Leitor de estudos** (app dele no notebook, outra sessão): lê as aulas, o plano e as pastas do Traço; ligação em `docs/leitor.md`.
 - **Curso da PF todo no Traço** (31/12): 164 aulas, 11 matérias; o vigia do notebook está desligado (como religar: `docs/leitor.md`). Contabilidade 18 é só vídeo (o PDF vazio foi para a Lixeira).
-- **Plano combinado, em 4 passos:** `docs/leitor.md` (Leitor na internet e guia do que ler). Feito o 1; **o próximo é o 2**, abaixo.
-- **Passo 2, pode começar** (ele terminou de baixar em 31/12): rodar `~/traco-ponte/ler_aulas.py` em todas as aulas (conta questões e gabaritos) e acertar o `Estr.parse` de uma vez. Já se sabe: **Português 11** (Redação Oficial) tem 144 questões no meio da teoria, numeradas de 1 a 144, sem os títulos "Questões comentadas"/"Lista", e dá zero. Ideia: sem nenhum bloco, reler tratando a aula toda como comentada (só questão numerada em ordem e com "Gabarito:"). Conferir que ids das outras não mudam. Na 12, o assunto poderia vir dos subtítulos ("1 - ORTOGRAFIA").
+- **Plano combinado, em 4 passos:** `docs/leitor.md` (Leitor na internet e guia do que ler). Feitos o 1 e o 2 (v2.90.0); **o próximo é o 3**: guia dentro do PDF + horários dele. Falta ele dizer os horários e aprovar o protótipo.
+- **Leitura das questões, como conferir de novo:** no notebook, `~/traco-ponte/analise/` (`LEIA-ME.md` lá): linhas de todos os PDFs já extraídas; `ler.mjs` conta, `auditar.mjs` compara comentário × tabela, `iguais.mjs` prova que os cadernos montados não mudam. Mudou o `Estr.parse` → rodar os três. Falta tirar dali o mapa assunto → páginas de teoria → questões, para o guia.
 - **Se ele relatar algo de versão recente:** `achar.sh -v X.Y.Z` traz as funções. Da v2.72.0 em diante, quase tudo foi testado só no navegador; sem reclamação = resolvido. As últimas:
+  - v2.90.0 questões de todas as aulas → `Estr.parse` (`solta`, `said`, `far`, `tabOf`).
   - v2.89.0 onde parou → `js/leitura.js`.
   - v2.88.0 aula só de questões → `Estr.onlyQ`/`left`, `Shelf.subject`.
   - v2.87.1 simplificada × completa → `Estr.simp`/`fullOf`, `Shelf.subject`.

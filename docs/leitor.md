@@ -22,7 +22,7 @@ Registrado a pedido dele em 31/12/2026 ("para ele saber que eu estou fazendo iss
 
 ## Plano combinado (31/12/2026): "faça o que achar melhor"
 1. **Onde parou, nos dois:** feito (v2.89.0) e conferido de verdade em 31/12: as 35 aulas do Leitor aparecem no tablet. O Leitor acha a pasta de dados pelo id (há pastas de mesmo nome no Drive).
-2. **Acertar a leitura das questões** de todas as aulas (`docs/agora.md`). É a base do passo 3.
+2. **Leitura das questões** de todas as aulas: feito (v2.90.0), 9.540 com gabarito, de 9.542. É a base do passo 3; falta o mapa assunto → páginas de teoria → questões.
 3. **Guia do que ler.** Regra decidida com pesquisa: **pular a leitura pode, pular a cobrança nunca.** Antes de cada aula, ~15 questões Cebraspe dela, por assunto. Foi bem: pula a teoria daquele assunto, e ele volta em revisão e teste umas 3 semanas depois; errou então, entra para ler. Foi mal: o app mostra as páginas a ler. Certo/Errado tem 50% de chute: só vale com amostra suficiente e contando "dúvida" como erro. Não há data de edital, então nada é jogado fora, só adiado. Ordem: Informática e Contabilidade (60 dos 120 itens em 2025), Português, RL; depois Estatística e as de Direito pelas questões. Protótipo antes.
    - **Dentro do PDF** (pedido dele, 31/12): o guia aparece na própria visualização da aula (o que ler, o que pular), não numa tela à parte; nos dois apps. Depende do mapa por aula: assunto → páginas de teoria → questões.
    - **Horários dele** (pedido de 31/12): ele quer dizer os tempos que tem e ouvir quando, o que e quanto estudar. Perguntar os horários antes de desenhar; o plano do Traço (`StudyPlan`) já guarda dia, matéria e minutos: usar o que existe.
