@@ -70,11 +70,11 @@ const Estr = {
   /* início de questão: "12. (CEBRASPE / PF - 2025) …", "3.​ CEBRASPE/ANM/2025 …", "(CEBRASPE/ANM/2025) …" (sem número) */
   START: /^(?:(\d{1,3})\s*\.[\s\u200b]*)?(\()?\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9.]{1,14})(?=[^\n]{0,70}?(?:\/|\s[-–]\s))/,
   START2: /^(\d{1,3})\s*\.[\s\u200b]*(\()\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÀ-ÿ0-9.]{1,14}(?:\s[A-Za-zÀ-ÿ0-9.]{1,14}){0,3})(?=\s*(?:\/|[-–]\s|–))/,
-  START3: /^(\d{1,3})\s*\.[\s\u200b]*\(\s*((?:19|20)\d{2})\s*\/\s*([^()]{4,110})\)\s*/, /* v2.90.0: "32. (2022/CESPE/DPE-PA /Defensor Público) …" */
+  START3: /^(\d{1,3})\s*\.[\s\u200b]*\(\s*((?:19|20)\d{2})\s*(?:\/|[-–])\s*([^()]{4,110})\)\s*/, /* v2.90.0: "32. (2022/CESPE/DPE-PA /Defensor Público) …" */
   startOf(t) {
     const s = t.replace(/^[\s\u200b]+/, ''); let m = s.match(this.START), mix = false;
     { const z = s.match(/^(\d{1,3})\s*\.[\s\u200b]*\(\s*(?:quest[ãa]o\s+)?in[ée]dita[^()]{0,60}\)\s*/i); if (z) return { no: z[1], banca: 'Inédita', rest: s.slice(z[0].length), nlen: s.indexOf(z[1]) + z[1].length + 1, lead: t.length - s.length }; } /* v2.90.0 */
-    { const z = s.match(this.START3); if (z) { const P = z[3].split('/').map((x) => x.trim()).filter(Boolean); return { no: z[1], banca: `${P[0]}${P[1] ? ' - ' + P.slice(1).join('/') : ''}/${z[2]}`, rest: s.slice(z[0].length), nlen: s.indexOf(z[1]) + z[1].length + 1, lead: t.length - s.length }; } }
+    { const z = s.match(this.START3); if (z) { const P = z[3].replace(/CESPE\s*\/\s*CEBRASPE/i, 'CEBRASPE').split(/\s*\/\s*|\s+[-–]\s+/).map((x) => x.trim()).filter(Boolean); return { no: z[1], banca: `${P[0]}${P[1] ? ' - ' + P.slice(1).join('/') : ''}/${z[2]}`, rest: s.slice(z[0].length), nlen: s.indexOf(z[1]) + z[1].length + 1, lead: t.length - s.length }; } }
     if (!m) { m = s.match(this.START2); mix = !!m; } /* v1.81.1: banca com minúsculas ("6. (Avança SP / …)") só com número + "(" + ano */
     if (!m || (!m[1] && !m[2])) return null;
     const i0 = m.index + m[0].length - m[3].length, head = s.slice(i0, i0 + 140); let y = head.match(/(?:19|20)\d{2}/), endY;
@@ -96,7 +96,7 @@ const Estr = {
   /* v2.90.0: a resposta dita no comentário, para aula sem "Gabarito:" (Direitos Humanos). Só frase clara; as que se contradizem ficam sem */
   said(ct, ae) {
     const t = this.N((ct || []).join(' ')).replace(/([A-Z])(E?STA)(IN)?(CORRET|CERT|ERRAD)/g, '$1 $2 $3$4').replace(/\s+/g, ' ');
-    if (ae) { const S = new Set([...t.matchAll(/ALTERNATIVA\s*["“']?([A-E])["”']?\s*,?\s*(?:E|ESTA)\s*(?:A\s*)?(?:CORRETA|CERTA|(?:A|O)?\s*(?:GABARITO|RESPOSTA))|(?:GABARITO|RESPOSTA|CORRETA)[^.]{0,30}(?:ALTERNATIVA|LETRA)\s*["“']?([A-E])\b/g)].map((m) => m[1] || m[2])); return S.size === 1 ? [...S][0].toLowerCase() : null; }
+    if (ae) { const S = new Set([...t.matchAll(/ALTERNATIVA\s*["“']?([A-E])["”']?\s*,?\s*(?:E|ESTA)\s*(?:A\s*)?(?:CORRETA|CERTA|(?:A|O)?\s*(?:GABARITO|RESPOSTA))|(?:GABARITO|RESPOSTA|CORRETA)[^.]{0,30}(?:ALTERNATIVA|LETRA)\s*["“']?([A-E])(?=\b|E\b)/g)].map((m) => m[1] || m[2])); return S.size === 1 ? [...S][0].toLowerCase() : null; }
     const V = '(INCORRET|CORRET|CERT|ERRAD|FALS|VERDADEIR)[AO]', C = '(?:ASSERTIVA|AFIRMATIVA|AFIRMACAO|ITEM|QUESTAO)', R = new RegExp(`${C},?\\s*(?:PORTANTO,?\\s*)?(?:ESTA|E)?(?:,[^,.]{2,30},)?\\s*${V}|(?:ESTA|CONSIDERA-SE|E)\\s*(?:,[^,.]{2,30},)?\\s*${V}\\s+[AO]\\s+${C}`, 'g');
     const L = [...t.matchAll(R)].map((m) => [m.index, /^(CORRET|CERT|VERD)/.test(m[1] || m[2]) ? 'C' : 'E']); let S = new Set(L.map((x) => x[1])); if (S.size > 1) S = new Set(L.filter((x) => x[0] > t.length - 160).map((x) => x[1])); /* contraditório: vale a conclusão, no fim */ return S.size === 1 ? [...S][0] : null;
   },
@@ -221,7 +221,7 @@ const Estr = {
         if (!c && CB) { const a = nz(x.ln.join(' ')), pre = (y) => { if (!y || used.has(y) || y.banca !== x.banca) return false; const b = nz(y.ln.join(' ')), n = Math.min(a.length, b.length); return n >= 10 && a.slice(0, n) === b.slice(0, n); }; c = pre(CB.qs[i]) ? CB.qs[i] : CB.qs.find(pre) || null; }
         if (!c) c = far(x); /* v2.90.0: em outro bloco (um bloco a mais desencontrava todos os seguintes) */
         if (c) used.add(c);
-        let g = c && c.g; if (!g && T && x.no) g = T.num[x.no] || null; if (!g && c && c.cm) g = this.said(c.ct, x.al.length >= 2); if (!g && T) g = T.seq[i] || (!LB.qs.some((y) => y.no) && Object.keys(T.num).length === LB.qs.length && T.num[i + 1]) || null; /* v2.76.0: lista sem números, tabela numerada: pela posição */
+        let g = c && c.g; if (!g && c && c.cm) g = this.said(c.ct, x.al.length >= 2); /* antes da tabela: em Legislação 03 a tabela está errada e o comentário não */ if (!g && T && x.no) g = T.num[x.no] || null; if (!g && T) g = T.seq[i] || (!LB.qs.some((y) => y.no) && Object.keys(T.num).length === LB.qs.length && T.num[i + 1]) || null; /* v2.76.0: lista sem números, tabela numerada: pela posição */
         const kn = this.key([...x.ln.slice(x.cmd || 0), ...(x.ox || [])]) || this.keyShort(x), k0 = x.idn && this.key(x.ln.slice(x.cmd || 0, -x.idn)), k = k0 && !kIds.has(k0) ? k0 : kn; if (!k) return; kIds.add(k); /* v1.84: enunciado curto ("Os saldos devedores somam R$ 89 mil.") não some */ /* sem o comando "Julgue…" (o mesmo id da v1.79 e da comentada) */
         const lst = x, fu = full(x, c); if (fu) x = { ...fu, no: lst.no, ass: lst.ass, cmd: 0, pre: null, ceA: 0, fromCom: 1 };
         const ceA = x.ceA === 2 && x.al.join('') === 'CE'; if (ceA && g) g = g.toUpperCase(); /* v1.81.2: alternativas C) Certo / E) Errado */
