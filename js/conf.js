@@ -153,6 +153,7 @@ const Conf = {
         go('ocrall', 'Ler todas as notas agora', '', 'Ler', () => this.readAll()),
       ] },
       { k: 'tec', n: 'Questões e concurso', s: () => (PFoco.on() ? PFoco.prof().name : 'Foco desligado'), o: [
+        { k: 'autoQ', n: 'Trazer questões das aulas lidas', d: 'Leu a aula: as questões dela entram no caderno da matéria', t: 'sw', def: true, get: () => S.autoQ !== false, set: (v) => { S.autoQ = v; save(); } },
         { k: 'foco', n: 'Usar o foco do concurso', d: 'Estrelas nas questões, ordem por prioridade e revisão pelo peso', t: 'sw', def: true, get: () => PFoco.prof().on !== false, set: (v) => { if (!S.foco || !S.foco.mats) S.foco = clone(FOCO_PF2025); S.foco.on = v; save(); PFoco.reset(); } },
         { k: 'pesos', n: 'Peso das matérias', d: () => PFoco.prof().name, t: 'sub', v: 'Ajustar', el: () => PFoco.section() },
         T ? H('Cronômetro') : null,

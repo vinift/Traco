@@ -4,15 +4,22 @@
       páginas = as de teoria (fora os bancos de questões), do lugar em que parou, no ritmo dele (S.pgh[pasta] = páginas por hora, vem no plano pronto; sem ritmo, só onde parou).
       O trecho do dia não anda enquanto ele lê (D.f). NADA é pulado: a ideia de passar assunto pelo teste foi medida e descartada (docs/leitor.md).
    2. Plano pronto: {"traco_ia":"agenda", nome, de, ate, dias: {"1": [["Informática","e",60], …]}, ritmo: {"Informática": 35}} colado em Colar resposta; prévia, Usar e Desfazer.
-   T = nota → {n: páginas do PDF, s: [[de,até]] teoria}, lido uma vez em segundo plano. */
+   3. Questões sozinhas (v2.92.0, pedido de 31/12/2026: "adicionando as questões que eu já vi"): aula lida → as questões dela entram no caderno da matéria (auto).
+      Lida = "Leitura concluída" no Leitor, "Terminei a aula" no ⋮ do Hoje, ou 90% das páginas de teoria lidas. As já lidas quando isto chegou ficam como estavam (Q).
+   Q = nota da aula → 1 (já tratada) | -n (n tentativas sem conseguir). T = nota → {n: páginas do PDF, s: [[de,até]] teoria}, lido uma vez em segundo plano. */
 const Guia = {
-  T: {}, D: {}, ok: false, _q: 0,
-  async init() { const m = (await DB.get('meta', 'guia')) || {}; this.T = m.T || {}; this.D = m.D || {}; this.ok = true; if (Today.on()) Today.refresh(); },
-  save() { return DB.put('meta', { T: this.T, D: this.D }, 'guia').catch((e) => console.warn('guia', e)); },
+  T: {}, D: {}, Q: null, ok: false, _q: 0, busy: null,
+  async init() { const m = (await DB.get('meta', 'guia')) || {}; this.T = m.T || {}; this.D = m.D || {}; this.Q = m.Q || null; this.ok = true;
+    /* o caderno que está recebendo questões só abre depois de pronto (senão uma resposta dada no meio se perderia) */
+    const o = App.openNote; App.openNote = async function (id, ...a) { while (Guia.busy && Guia.busy.id === id) await Guia.busy.p; return o.call(this, id, ...a); };
+    setInterval(() => this.auto(), 60000); setTimeout(() => this.auto(), 20000); if (Today.on()) Today.refresh(); },
+  save() { return DB.put('meta', { T: this.T, D: this.D, Q: this.Q }, 'guia').catch((e) => console.warn('guia', e)); },
   /* aulas de leitura da matéria, em ordem; com simplificada e completa do mesmo número, a simplificada */
   list(f) { const by = new Map(); for (const h of Estr.lessons({ id: f })) { const k = h.folderId === f && !Estr.onlyQ(h.title) && Shelf.num(h.title); if (k && (!by.has(k) || Estr.simp(h.title))) by.set(k, h); } return [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([k, h]) => ({ k, h })); },
   segs(h) { const t = this.T[h.id]; return t && t.n === h.pages ? t.s : null; },
-  done(h) { const e = Leitura.of(h.id), s = this.segs(h); return !!e && (!!e.fim || (s && s.length ? e.p >= s[s.length - 1][1] : e.p >= h.pages)); },
+  done(h) { const e = Leitura.of(h.id), s = this.segs(h); return !!e && (!!e.fim || (!!s && s.length > 0 && this.seen(e.l, s) >= 0.9)); }, /* não basta estar numa página do fim: ele pode ter ido só olhar as questões */
+  /* parte das páginas de teoria que já foi lida (l = faixas lidas, vêm do Leitor) */
+  seen(l, s) { let n = 0, k = 0; for (const [a, b] of s) for (let p = Math.max(a, 4); p <= b; p++) { n++; if ((l || []).some(([x, y]) => p >= x && p <= y)) k++; } return n ? k / n : 0; },
   /* aula de agora e a página em que ele está */
   at(f) {
     const L = this.list(f); let i = -1; L.forEach((x, j) => { const e = Leitura.of(x.h.id); if (e && (e.fim || e.p > 2)) i = j; }); if (i < 0) i = 0; while (L[i] && this.done(L[i].h)) i++;
@@ -23,9 +30,33 @@ const Guia = {
   today(f, min) {
     if (!this.ok || typeof Leitura === 'undefined' || !Leitura.ok) return null; const k = StudyTimer.dayKey(Date.now()); if (this.D.k !== k) this.D = { k, f: {} };
     const now = this.at(f); if (!now) return null; let d = this.D.f[f]; if (!d || !Store.heads[d.h] || (d.h !== now.h.id && !this.done(Store.heads[d.h]))) { d = this.D.f[f] = { h: now.h.id, p: now.p }; this.save(); }
-    const h = Store.heads[d.h], s = this.segs(h), r = +(Store.settings.pgh || {})[f] || 0; if (r && !s) this.want(h); const g = r && s && s.length ? this.span(s, Math.min(d.p, s[s.length - 1][1]), Math.max(1, Math.round((r * min) / 60))) : [d.p, d.p]; if (!g) return null;
+    const h = Store.heads[d.h], s = this.segs(h), r = +(Store.settings.pgh || {})[f] || 0; if (!s) this.want(h); const g = r && s && s.length ? this.span(s, Math.min(d.p, s[s.length - 1][1]), Math.max(1, Math.round((r * min) / 60))) : [d.p, d.p]; if (!g) return null;
     const n = Shelf.num(h.title), nm = n === 'EX' ? 'Aula extra' : 'Aula ' + n; return { h, a: g[0], b: g[1], ok: this.done(h) || (r && s && now.h.id === d.h && now.p > g[1]), t: r && s ? (g[1] > g[0] ? `${nm}, p. ${g[0]} a ${g[1]}` : `${nm}, p. ${g[0]}`) : g[0] > 2 ? `${nm}, da p. ${g[0]}` : nm };
   },
+  /* "Terminei a aula" (⋮ do Hoje): para quem leu no tablet; vai para o Leitor também. Devolve o desfazer */
+  finish(h) {
+    const b = Leitura.nb[h.id]; if (!b) return null; const e = Leitura.m[b], old = e ? clone(e) : null, day = StudyTimer.dayKey(Date.now()), put = (x) => { Leitura.m[b] = { ...x, t: Math.round(Date.now() / 1000), s: 't' }; Leitura.dirty = true; Leitura.save(); };
+    put({ ...(e || { p: 1 }), ini: (e && e.ini) || day, fim: day }); return () => { const x = { ...(old || { p: 1 }) }; delete x.fim; put(x); };
+  },
+  /* aulas lidas cujas questões ainda não entraram, por matéria: [[pasta, [notas]]] */
+  async due(only) {
+    if (!this.ok || !Leitura.ok || Store.settings.autoQ === false) return []; const F = StudyPlan.subjects().filter((f) => !only || f.id === only), first = !this.Q, out = []; if (first) { if (!Object.keys(Leitura.nb).length) return []; this.Q = {}; for (const f of StudyPlan.subjects()) for (const { h } of this.list(f.id)) if (this.done(h)) this.Q[h.id] = 1; await this.save(); return []; }
+    for (const f of F) { const L = this.list(f.id).map((x) => x.h).filter((h) => { const q = this.Q[h.id] || 0; return q <= 0 && q > -3 && this.done(h); }); if (!L.length) continue;
+      const n = f.qNote && (await DB.get('notes', f.qNote)), have = new Set((((n && n.tec) || {}).srcs || []).map((x) => x.note)), A = []; for (const h of L) { const c = Estr.simp(h.title) ? Estr.fullOf(h) : h; if (!c || have.has(c.id)) this.Q[h.id] = 1; else A.push([h, c]); } if (A.length) out.push([f, A]); }
+    return out;
+  },
+  /* traz as questões. Com o app na tela inicial e nenhuma nota aberta; ou na hora, antes de abrir o caderno (only) */
+  async auto(only) {
+    if (this.busy) return this.busy.p; if (!only && (Editor.note || document.hidden || Tec._mounting || $('.modal') || App._busy)) return; let L; try { L = await this.due(only); } catch (e) { return console.warn('guia', e); }
+    for (const [f, A] of L) {
+      if (Tec._mounting || this.busy || Editor.note) return; const id = await Tec.qbook(f); let ok; this.busy = { id, p: new Promise((r) => (ok = r)) };
+      try { const n = await Store.getNote(id); if (!n || !n.tec || !n.tec.built || n.bank) continue; await Estr.add(n, A.map((x) => x[1].id), f); const z = await DB.get('notes', id), S = new Set(((z && z.tec && z.tec.srcs) || []).map((x) => x.note)); for (const [h, c] of A) this.Q[h.id] = S.has(c.id) ? 1 : (this.Q[h.id] || 0) - 1; await this.save(); }
+      catch (e) { logError(e, 'questões da aula lida'); for (const [h] of A) this.Q[h.id] = (this.Q[h.id] || 0) - 1; await this.save(); } finally { this.busy = null; ok(); }
+      if (Today.on()) Today.refresh();
+    }
+  },
+  /* tocou em Questões: o que acabou de ler no computador entra antes de abrir */
+  async before(f) { try { const x = this.at(f), s = x && this.segs(x.h), e = x && Leitura.of(x.h.id); if (s && e && this.seen(e.l, s) > 0.6) await Promise.race([Leitura.sync(true), new Promise((r) => setTimeout(r, 2500))]); /* só perto do fim da aula, para não atrasar o toque */ await this.auto(f); } catch (e) { console.warn('guia', e); } },
   async open(g) { const e = Leitura.of(g.h.id); await App.openNote(g.h.id); const p = e && e.p >= g.a && e.p <= g.b ? e.p : g.a, n = Editor.note; if (!n || n.id !== g.h.id) return; const i = n.pages.findIndex((x) => x.pdf && x.pdf.index === p - 1); if (i >= 0 && i !== Editor.currentPageIndex()) Editor.goToPage(i); },
   /* onde está a teoria: lê os títulos em segundo plano, com o app parado e nenhuma nota aberta */
   want(h) { this._w = this._w || new Set(); if (this._w.has(h.id)) return; this._w.add(h.id); this._q = Promise.resolve(this._q).then(() => this.scan(h)).catch((e) => console.warn('guia', e)); },

@@ -216,6 +216,7 @@ const Today = {
     const defer = (L, what) => { for (const o of L) P.setDefer(now, r.f, true, o.k); fin(); this.snack(`${what} para amanhã`, () => { for (const o of L) P.setDefer(now, r.f, false, o.k); fin(); }); };
     if (can.length > 1 || (can.length === 1 && !many)) out.push({ label: 'Adiar para amanhã', icon: 'chevRight', run: () => defer(can, r.name) });
     if (many) for (const o of can) out.push({ label: `Adiar só ${KN[o.k]}`, icon: 'chevRight', run: () => defer([o], `${KN[o.k].replace(/^\w+ /, '').replace(/^./, (c) => c.toUpperCase())} de ${r.name}`) });
+    { const o = typeof Guia !== 'undefined' && r.its.some((x) => x.k === 'e') && Guia.ok && Leitura.ok ? Guia.at(r.f) : null; if (o && Leitura.nb[o.h.id]) { const nm = o.k === 'EX' ? 'a aula extra' : 'a aula ' + o.k; out.push({ label: `Terminei ${nm}`, icon: 'check', run: () => { const u = Guia.finish(o.h); fin(); if (u) this.snack(`${nm[2].toUpperCase() + nm.slice(3)} terminada`, () => { clearTimeout(this._ta); u(); fin(); }); clearTimeout(this._ta); this._ta = setTimeout(() => Guia.auto(), 6000); /* dá tempo de desfazer */ } }); } } /* v2.92.0 */
     const E = [];
     for (const o of r.its) {
       if (o.dfr) { const D = P.dfrOf(now, r.f, o.k), on = D.some((d) => d.end); if (!D.length || (!on && o.hit)) continue; /* o que veio de ontem */

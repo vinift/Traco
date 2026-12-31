@@ -321,7 +321,7 @@ const HomeTop = {
     if (o.k === 'r') { const eid = typeof Tec !== 'undefined' ? Tec.errBookId() : S.tecErrNote && Store.heads[S.tecErrNote] ? S.tecErrNote : null; if (eid) open(eid); else StudyPlan.redoPop(); return; } /* v1.92: acha o caderno mesmo sem a configuração */
     if (!o.f) return; /* revisão geral: qualquer nota */
     const F = Store.folders.find((x) => x.id === o.f);
-    if (o.k === 'q') { const id = typeof Tec !== 'undefined' ? Tec.qbookOf(F) : null; if (id) return open(id); }
+    if (o.k === 'q') { if (typeof Guia !== 'undefined') await Guia.before(o.f); /* v2.92.0 */ const id = typeof Tec !== 'undefined' ? Tec.qbookOf(F) : null; if (id) return open(id); }
     if (o.k === 'e' && typeof Tec !== 'undefined') { const id = await Tec.estOf(o.f); if (id) return open(id); } /* v2.76.2 */
     const list = this.notesOf(o.f);
     if (list.length && list[0]._same) return open(list[0].id); /* v1.59.1: nota com o nome da matéria (não a última aberta: o PDF da aula também é aberto só para consultar) */

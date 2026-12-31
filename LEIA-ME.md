@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.92.0
+
+- **Questões da aula lida entram sozinhas:** quando você termina uma aula, as questões dela vão para o caderno da matéria. Vale marcar "Leitura concluída" no Leitor, ter lido quase todas as páginas de teoria, ou tocar em ⋮ › "Terminei a aula" no Hoje. Aula que você ainda não leu não entra, e as que você já respondeu não voltam.
+- Tocar em Questões logo depois de ler já traz as novas antes de abrir. Para desligar: Configurações › Questões e concurso.
+
 ## Novidades da v2.91.0
 
 - **O que ler hoje:** no Hoje, embaixo do nome da matéria, aparece a aula em que você está e a página onde parou, no tablet ou no computador. Tocar abre a aula nesse lugar. Com um plano pronto, aparecem as páginas do dia, sem contar as de questões.

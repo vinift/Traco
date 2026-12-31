@@ -13,6 +13,7 @@ paths:
 - **Caderno de erros:** errou volta em 3 dias, acertou com dúvida em 7, acertou sem dúvida SAI de vez (sem FSRS nas questões); pega a cota no 1º acesso do dia (`bank.day`). Caderno do TEC montado se refaz ao sair só com as não respondidas (`Tec.leave`/`autoTrim`).
 - **Onde abre** (v2.40.6): caderno refeito ao sair → 1ª questão por fazer; nota olhada pelo flashcard/revisão/busca sem escrever → última página escrita.
 - **Grupos de itens** (v2.48.1): ao abrir o caderno, cada grupo começa no 1º item por fazer, nunca no último visto (`Tec.gFirst`).
+- **Questões entram sozinhas depois da aula lida** (v2.92.0, pedido de 31/12/2026): só aula que ele leu, nunca antes, e nunca com o caderno aberto. Trazer à mão continua existindo.
 - **Nada de mandar pular teoria** por teste curto (31/12/2026): medido e descartado, números em `docs/leitor.md`. O Hoje diz aula e páginas (`Guia`), e o trecho do dia não anda enquanto ele lê.
 - **Leitura das aulas** (v2.90.0): os códigos (`id`) das questões já nos cadernos não podem mudar; ao mexer no `Estr.parse`, conferir todas as aulas no notebook (`docs/agora.md`). Gabarito: "Gabarito:" do comentário, depois a frase do comentário, por último a tabela.
 - **Repetidas** (v2.40): a mesma questão (TEC, aula ou dois cadernos) entra uma vez só; respondida ou feita à mão no PDF da aula não volta ao importar. Só vale o item inteiro igual (`Estr.twSame`), nunca "parecido". As da própria aula feitas à mão também saem, em todas as matérias (v2.40.2); só ficam as trazidas com "Trazer também as que já fiz".
