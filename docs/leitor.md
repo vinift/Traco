@@ -37,7 +37,7 @@ Passos 1 (onde parou), 2 (leitura das questões) e 3 (guia) feitos; falta só o 
 
 **4. Leitor na internet (falta).** A tela dele (`app/`) já conversa com um motor por `api/…`. Mesma tela, dois motores: no notebook continua o local (poppler, rápido); em outro computador, uma página com pdf.js, páginas desenhadas antes e guardadas, PDFs e progresso no Drive. Preocupação dele: desempenho; medir antes de trocar. A ligação direta (`vivo.py`) só vale na rede da casa.
 
-**Mexer no Leitor:** sempre numa cópia da pasta, testar com dados copiados (`LEITOR_*`, no `LEIA-ME` dele), guardar a versão anterior e só então trazer; ele precisa fechar e abrir.
+**Mexer no Leitor:** sempre numa cópia da pasta, testar com dados copiados (`LEITOR_*`, no `LEIA-ME` dele), e só então trazer; ele precisa fechar e abrir. No fim, na pasta: `git add -A && git commit -m "o que mudou"` (histórico local, sem GitHub: `git log --oneline`) e `./copia-drive`. O Drive dele tem uma cópia por dia, "Cópia do Leitor de estudos" (22h, guarda 14), conferida e restaurada em 31/12. Arquivo novo que pareça ter chave faz a cópia parar: testar com `./copia-drive --lista`.
 
 ## Aula nova
 - **Baixar do Estratégia é sempre ele, com o clique dele.** Os termos (4.13) proíbem "utilizar meios automatizados para acessar o material", com cancelamento sem reembolso (6.3) e 50 downloads por dia por produto (3.5.9). Não abrir aula, baixar nem percorrer o site por robô. Exceção única, a pedido dele em 31/12: ler a página "Meus cursos" para saber os nomes das matérias (feito, abaixo). Ele concordou em 31/12/2026: "eu baixo e você incorpora".

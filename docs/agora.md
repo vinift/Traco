@@ -3,7 +3,7 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **`main` = v2.96.1** (31/12/2026), no ar e no tablet. **Nada pela metade: ele está usando e testando; comece pelo que ele pedir.** APK 1.0.56 no tablet (nada novo em `android/`).
-- **Em outra conta:** ligar o GitHub (`vinift/Traco`) e, para mexer no Leitor ou no tablet, o notebook pelo Remote Control (pasta `~/traco-ponte`; tablet no cabo, `docs/ponte.md`). O Leitor só existe no notebook: `~/leitor-estudos/LEIA-ME.md`.
+- **Em outra conta:** ligar o GitHub (`vinift/Traco`) e, para mexer no Leitor ou no tablet, o notebook pelo Remote Control (pasta `~/traco-ponte`; tablet no cabo, `docs/ponte.md`). O Leitor fica no notebook, `~/leitor-estudos` (`LEIA-ME.md`, histórico em git local), com cópia diária no Drive dele.
 
 ## O que foi montado em 31/12 (o sistema de estudo)
 - **Como funciona:** o Traço (tablet) manda no dia; o Leitor (computador) mostra o que fazer agora e abre na página. Ele lê no Leitor e escreve o resumo no caderno; terminou a aula, as questões entram sozinhas; na revisão, primeiro os cartões do que mais cai. O porquê de cada escolha: `docs/leitor.md`; o que caiu nas provas: `docs/prova.md`.
@@ -14,7 +14,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
   - Questões da aula não entraram → `Guia.auto`/`done`/`Q`. Questão sem gabarito ou comentário trocado → `Estr.parse` (conferir com os scripts de `~/traco-ponte/analise/`, `LEIA-ME.md` lá).
   - Cartão estranho na frente → `CAIU_PF` e `PFoco.cardW` (`js/pfoco.js`).
   - "Anote" ou "só marque" errado → `incidencia.py` e `faixa` (`app.js`); só em Informática.
-  - Voltar o Leitor atrás: cópias em `~/traco-ponte/tmp-claude/leitor-antes-*` (guia, faixa, ordem, inicio, vivo).
+  - Voltar o Leitor atrás: `git log --oneline` em `~/leitor-estudos`.
 - **A fazer quando chegar a hora:** acabou a teoria de RL → pôr Estatística no lugar, no plano; Administrativo 00, 02, 05 e 06 contam questão como teoria (`Guia.theory`): corrigir antes de entrarem no plano; ao montar plano, conferir quantas questões sobram em cada caderno. Contagem e probabilidade (uns 9 dos 30 itens de RL) só estão nas aulas 06 e 07 de Estatística.
 - **Próximo do plano, só se ele pedir:** Leitor em qualquer computador (passo 4 de `docs/leitor.md`); imagem do cronograma a partir do plano; "anote ou só marque" nas outras matérias (falta fonte real por assunto; o Raio-X do curso veio vazio).
 
