@@ -59,6 +59,7 @@ Estado do trabalho agora (carregado junto): @docs/agora.md
 | Reel ou post do Instagram que ele mandou (AgentDood) | `docs/reels.md` |
 | Teste no navegador além do kit | `docs/testes.md` |
 | APK antigo do PWABuilder, `assetlinks` | `docs/apk-pwabuilder.md` |
+| O que caiu nas provas de Agente da PF (ordem das aulas, prioridade, cartões) | `docs/prova.md` |
 | Formato `.notewise` | `docs/notewise.md` |
 
 Os `docs/` citam seções do CLAUDE.md antigo: 2b = `relatorios.md`, 2c/2d = `ponte.md`, 3b = `apk-pwabuilder.md`, 3c/3d = `nativo.md`, 4 = `arquitetura.md`, 5 = `comportamentos.md`, 6 = `configuracoes.md`, 7 = `testes.md`, 8 = `notewise.md`.
