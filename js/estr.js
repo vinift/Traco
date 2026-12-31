@@ -69,27 +69,40 @@ const Estr = {
   },
   /* início de questão: "12. (CEBRASPE / PF - 2025) …", "3.​ CEBRASPE/ANM/2025 …", "(CEBRASPE/ANM/2025) …" (sem número) */
   START: /^(?:(\d{1,3})\s*\.[\s\u200b]*)?(\()?\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9.]{1,14})(?=[^\n]{0,70}?(?:\/|\s[-–]\s))/,
-  START2: /^(\d{1,3})\s*\.[\s\u200b]*(\()\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÀ-ÿ0-9.]{1,14}(?:\s[A-Za-zÀ-ÿ0-9.]{1,14}){0,3})(?=\s*(?:\/|[-–]\s))/,
+  START2: /^(\d{1,3})\s*\.[\s\u200b]*(\()\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÀ-ÿ0-9.]{1,14}(?:\s[A-Za-zÀ-ÿ0-9.]{1,14}){0,3})(?=\s*(?:\/|[-–]\s|–))/,
+  START3: /^(\d{1,3})\s*\.[\s\u200b]*\(\s*((?:19|20)\d{2})\s*\/\s*([^()]{4,110})\)\s*/, /* v2.90.0: "32. (2022/CESPE/DPE-PA /Defensor Público) …" */
   startOf(t) {
     const s = t.replace(/^[\s\u200b]+/, ''); let m = s.match(this.START), mix = false;
+    { const z = s.match(this.START3); if (z) { const P = z[3].split('/').map((x) => x.trim()).filter(Boolean); return { no: z[1], banca: `${P[0]}${P[1] ? ' - ' + P.slice(1).join('/') : ''}/${z[2]}`, rest: s.slice(z[0].length), nlen: s.indexOf(z[1]) + z[1].length + 1, lead: t.length - s.length }; } }
     if (!m) { m = s.match(this.START2); mix = !!m; } /* v1.81.1: banca com minúsculas ("6. (Avança SP / …)") só com número + "(" + ano */
     if (!m || (!m[1] && !m[2])) return null;
     const i0 = m.index + m[0].length - m[3].length, head = s.slice(i0, i0 + 140); let y = head.match(/(?:19|20)\d{2}/), endY;
     if (mix && !y) return null;
     if (y) endY = i0 + head.indexOf(y[0]) + 4; else { const cp = m[2] ? head.indexOf(')') : -1; if (cp < 4 || !/\//.test(head.slice(0, cp))) return null; endY = i0 + cp; } /* v1.80.1: lista sem o ano ("(CEBRASPE/PC DF/Contador)") */
+    /* v2.90.0: ano no meio ("(CEBRASPE/2025/MPE CE/Analista Ministerial/Direito)"): a banca vai até o parêntese; open = ele fecha na linha de baixo */
+    let open = false, mid = null; if (y && m[2] && /^\s*\//.test(s.slice(endY))) { const cp = s.indexOf(')', endY); if (cp < 0) open = true; else if (cp - i0 < 170) { mid = y[0]; endY = cp; } }
     const ban = s.slice(i0, endY).replace(/\)\s*$/, ''), rest = s.slice(endY).replace(/^\s*\)?\s*/, '');
-    const parts = ban.split(/\s*\/\s*|\s+[-–]\s*/).map((x) => x.trim()).filter(Boolean), banca = parts.length > 1 ? `${parts[0]} - ${parts.slice(1).join('/')}` : parts[0] || '';
-    return { no: m[1] || null, banca, rest, nlen: m[1] ? s.indexOf(m[1]) + m[1].length + 1 : 0, lead: t.length - s.length };
+    const parts = (mid ? ban.replace(new RegExp('/\\s*' + mid + '\\s*/'), '/') + '/' + mid : mix ? ban.replace(/\s*–\s*/g, ' - ').replace(/^cebraspe\b/i, 'CEBRASPE') : ban).split(/\s*\/\s*|\s+[-–]\s*/).map((x) => x.trim()).filter(Boolean), banca = parts.length > 1 ? `${parts[0]} - ${parts.slice(1).join('/')}` : parts[0] || '';
+    return { no: m[1] || null, banca, rest, nlen: m[1] ? s.indexOf(m[1]) + m[1].length + 1 : 0, lead: t.length - s.length, ...(open ? { open } : {}) };
   },
   isHdr(L) { return L[2] >= 25; },
-  kind(t) { const n = this.N(t).replace(/[^A-Z]/g, ''); if (/^QUESTOESCOMENTADAS/.test(n)) return 'com'; if (/^LISTADEQUESTOES/.test(n)) return 'list'; if (/^GABARITO/.test(n)) return 'gab'; return null; },
+  kind(t) { const n = this.N(t).replace(/[^A-Z]/g, ''); if (/^(QUESTOESCOMENTADASNAAULA|EXERCICIOSDAAULA|LISTADEEXERCICIOS|(QUESTOES|EXERCICIOS)SEMCOMENTARIOS)/.test(n)) return 'list'; if (/^(QUESTOESCOMENTADAS|(LISTADE)?QUESTOESCOMCOMENTARIOS|EXERCICIOSCOMENTADOS|QUESTOESPARAFIXACAO)/.test(n)) return 'com'; /* v2.90.0: títulos de Administrativo, Penal e Direitos Humanos */ if (/^LISTADEQUESTOES/.test(n)) return 'list'; if (/^GABARITO/.test(n)) return 'gab'; return null; },
   /* pages = [{pg, lines}] → {q, gab, pm, n}; mat/name = nome da matéria/aula para o assunto quando não há subtítulo */
   /* v1.80.2: fim da linha (x + largura do último pedaço) */
   rx(L) { const s = L[3][L[3].length - 1]; return s ? s[1] + s[2] : 0; },
   /* linha só com a banca: o recorte começa no texto; com vão grande no meio há figura/tabela ("tabela acima"), que entra também (v2.76.0) */
   bo(q, pg, L) { const e = q.end; return e[0] === pg && L[1] - e[1] > 45 ? [pg, e[1] + 3] : [pg, L[1]]; },
-  parse(pages, { name = '', mat = '' } = {}) {
-    const pm = {}, blocks = { com: [], list: [], gab: [] }; let B = null, topic = '', hl = null;
+  /* v2.90.0: a resposta dita no comentário, para aula sem "Gabarito:" (Direitos Humanos). Só frase clara; as que se contradizem ficam sem */
+  said(ct, ae) {
+    const t = this.N((ct || []).join(' ')).replace(/([A-Z])(E?STA)(IN)?(CORRET|CERT|ERRAD)/g, '$1 $2 $3$4').replace(/\s+/g, ' ');
+    if (ae) { const S = new Set([...t.matchAll(/ALTERNATIVA\s*["“']?([A-E])["”']?\s*,?\s*(?:E|ESTA)\s*(?:A\s*)?(?:CORRETA|CERTA|(?:A|O)?\s*(?:GABARITO|RESPOSTA))|(?:GABARITO|RESPOSTA|CORRETA)[^.]{0,30}(?:ALTERNATIVA|LETRA)\s*["“']?([A-E])\b/g)].map((m) => m[1] || m[2])); return S.size === 1 ? [...S][0].toLowerCase() : null; }
+    const S = new Set([...t.matchAll(/(?:ASSERTIVA|AFIRMATIVA|AFIRMACAO|ITEM|QUESTAO)(?: [IVX]+)?,?\s*(?:PORTANTO,?\s*)?(?:ESTA|E|ESTA,? PORTANTO,?)?\s*(INCORRET|CORRET|CERT|ERRAD|FALS|VERDADEIR)[AO]/g)].map((m) => (/^(CORRET|CERT|VERD)/.test(m[1]) ? 'C' : 'E'))); return S.size === 1 ? [...S][0] : null;
+  },
+  /* solta (v2.90.0): aula sem o título "Questões comentadas": questões numeradas em ordem, com comentário e gabarito, no meio da teoria (Português 11) ou
+     no fim (Administrativo). Só é usada quando a leitura normal não acha nenhum bloco de comentadas */
+  parse(pages, { name = '', mat = '', solta = 0 } = {}) {
+    const pm = {}, blocks = { com: [], list: [], gab: [] }; let B = null, topic = '', hl = null, fim = false;
+    const nova = (pg) => { B = { k: 'com', qs: [], pre: null, rows: [], pg, so: 1 }; blocks.com.push(B); }; if (solta) nova(0);
     const rect = (pg, L, k0 = 0, k1) => { const [t, y, h, segs] = L, at = (i) => { let sg = segs[0]; for (const s of segs) if (s[0] <= i) sg = s; const f = Math.min(1, Math.max(0, (i - sg[0]) / Math.max(1, sg[3]))); return sg[1] + sg[2] * f; }; const x1 = at(k0), x2 = at(k1 == null ? t.length : k1); return [pg, Math.round(x1 * 10) / 10, Math.round(y * 10) / 10, Math.round((x2 - x1) * 10) / 10, Math.round(h * 10) / 10]; };
     for (const { pg, lines, h: PH } of pages) {
       const H = PH || Math.max(1100, ...lines.map((L) => L[1] + L[2])), M = pm[pg] = { hb: 0, ft: H };
@@ -104,21 +117,25 @@ const Estr = {
         const body = Math.max(0, ...lines.filter((L) => L[2] >= 2 && L[1] + L[2] < top && L[1] < top - 4).map((L) => L[1] + L[2])); M.ft = Math.round(Math.max(body + 3, top - 18) * 10) / 10; }
       for (let li = 0, skip = false; li < lines.length; li++) { const L = lines[li]; if (skip) { skip = false; continue; }
         const t = L[0].trim(); if (!t || L[2] < 2 || L[1] < M.hb || L[1] >= M.ft) continue;
+        if (fim) break; if (solta && this.isHdr(L)) { if (this.kind(t) === 'list' || this.kind(t) === 'gab') { fim = true; break; } M.hx = L[1] + L[2]; topic = t.length < 60 ? t[0] + t.slice(1).toLowerCase() : topic; B.pre = null; continue; }
         if (this.isHdr(L)) { const k = this.kind(t);
           if (k) { M.hx = L[1] + L[2]; hl = [pg, L[1] + L[2]]; topic = ''; B = { k, qs: [], pre: null, rows: [], pg }; blocks[k].push(B); continue; }
           if (hl && hl[0] === pg && L[1] - hl[1] < 20) { M.hx = hl[1] = L[1] + L[2]; continue; } /* v1.80.1: 2ª linha do título ("… – CEBRASPE") */
           if (!B || B.k === 'gab') { M.hx = L[1] + L[2]; topic = ''; B = null; continue; } /* capítulo de teoria */
         } /* letra grande dentro das questões (tabela no comentário): texto comum */
         if (!B) continue;
-        if (L[2] >= 21 && L[2] < 25) { M.hx = L[1] + L[2]; topic = t; if (B.k === 'gab') B.rows.push({ sub: t }); B.pre = null; continue; } /* subtítulo do tema */
+        if (L[2] >= 21 && L[2] < 25) { M.hx = L[1] + L[2]; if (solta) continue; topic = t; if (B.k === 'gab') B.rows.push({ sub: t }); B.pre = null; continue; } /* subtítulo do tema */
         if (B.k === 'gab') { B.rows.push({ pg, L }); continue; }
         const cur = B.qs[B.qs.length - 1], nx = lines[li + 1]; let st = this.startOf(t);
         if (!st && nx && /^\d{1,3}\s*\.[\s\u200b]*\(/.test(t) && !/\)/.test(t) && nx[1] - L[1] < 2.2 * L[2]) { st = this.startOf(t + ' ' + nx[0].trim()); if (st) skip = true; } /* v1.80.1: banca quebrada em 2 linhas ("…Suprimento de Ben" / "Serviços/2024) A …") */
+        if (st && st.open && nx && nx[1] - L[1] < 2.6 * L[2] && nx[0].indexOf(')') >= 0 && nx[0].indexOf(')') < 90) { const s2 = this.startOf(t + ' ' + nx[0].trim()); if (s2 && !s2.open) { st = s2; skip = true; } } /* v2.90.0 */
         const nt = this.N(t.replace(/^[\s\u200b]*\([^)]{2,40}\)\s*/, '')).replace(/[^A-Z]/g, ''); /* v2.48.1: "(PF/2018) Texto para as próximas questões" virava uma questão e a seguinte ficava sem o texto */
         if (/^TEXTOS?PARAAS?PROXIMAS?QUEST[OA]/.test(nt) || /^TEXTOS?PARAAS?QUEST(OES|AO)/.test(nt)) { if (cur) { if (!st && B.k === 'list' && !cur.closed && !/^TEXTOPARA(AS?PROXIMAS?QUESTO|ASQUESTOES)/.test(nt)) cur.ox = [t]; cur.closed = 1; } B.pre = { at: [pg, L[1]], banca: null }; continue; } /* ox: até a v2.48.0 este texto ia grudado na questão de cima e entrava no id dela; guardado só para o id não mudar (as respostas ficam) */
-        const can = st && (B.k === 'list' || !cur || cur.gt || (st.no && cur.no && +st.no === +cur.no + 1));
+        if (solta && st && st.no === "1" && cur && cur.gt) nova(pg); /* a numeração recomeça a cada capítulo */
+        const cur0 = solta ? B.qs[B.qs.length - 1] : cur, seq = !solta || (st && st.no && (!cur0 || (+st.no > +cur0.no && +st.no <= +cur0.no + 5)));
+        const can = st && seq && (B.k === 'list' || !cur0 || cur0.gt || (st.no && cur0.no && +st.no === +cur0.no + 1));
         if (can) {
-          if (cur) cur.closed = 1;
+          if (cur0) cur0.closed = 1;
           const q = { bOnly: !String(st.rest || '').trim() && !skip ? 1 : 0 /* v1.84: linha só com a banca ("1. CEBRASPE / PF / 2018"): o recorte começa na linha seguinte */, no: st.no, banca: st.banca, ass: topic || name, ln: st.rest ? [st.rest] : [], lp: st.rest ? [skip ? [pg, nx[1], nx[2], st.rest] : [pg, L[1], L[2], st.rest]] : [] /* v1.82: posição de cada linha do enunciado (enunciados iguais) */, start: [pg, L[1]], end: [pg, L[1] + L[2]], x: L[3][0][1], rx: this.rx(L), al: [], pg0: pg, ly: [[pg, L[1], L[2], '', L[3][0][1], this.rx(L)]] };
           if (B.k === 'list' && cur && cur.ly && cur.ly.length > 1) { /* v1.80.1: "Julgue o item a seguir…" logo antes do número é da questão nova (vão grande antes dele, colado no número) */
             const Y = cur.ly; let j = Y.length - 1; const tail = Y[j], gapAt = (a) => Y[a - 1][0] !== Y[a][0] || Y[a][1] - (Y[a - 1][1] + Y[a - 1][2]) > 0.9 * L[2] /* v2.9.1: 1,2 → 0,9 (linha em branco do 03 Informática = 1,15) */;
@@ -153,12 +170,17 @@ const Estr = {
         /* comentadas: enunciado até "Comentário(s)"; comentário até "Gabarito: …" (inclusive) */
         if (cur.gt) continue;
         { const A = cur.all || (cur.all = [[cur.start[0], cur.start[1] - 2, cur.end[1]]]), sa = A[A.length - 1]; if (sa[0] === pg) sa[2] = L[1] + L[2]; else A.push([pg, L[1] - 2, L[1] + L[2]]); cur.al0 = Math.min(cur.al0 || 1e9, L[3][0][1], cur.x); } /* sem "Comentários:", mostra a questão comentada inteira */
-        if (!cur.cm && /^COMENTARIOS?(\s+COMPLETOS?)?\s*:?/.test(this.N(t))) { cur.cm = [[pg, L[1] - 2, L[1] + L[2]]]; cur.cl = L[3][0][1]; continue; }
+        if (cur.cm) (cur.ct = cur.ct || []).push(t);
+        if (!cur.cm && /^COMENTARIOS?(\s+COMPLETOS?)?\s*:?/.test(this.N(t))) { cur.cm = [[pg, L[1] - 2, L[1] + L[2]]]; cur.cl = L[3][0][1]; cur.ct = [t.replace(/^\s*coment[áa]rios?\s*:?/i, '')]; continue; }
         if (!cur.cm) { cur.ln.push(t); cur.lp.push([pg, L[1], L[2], t]); cur.ly.push([pg, L[1], L[2], t, L[3][0][1], this.rx(L)]); if (cur.bOnly === 1) cur.bOnly = this.bo(cur, pg, L); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); cur.rx = Math.max(cur.rx || 0, this.rx(L)); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) cur.al.push(a[1].toUpperCase()); continue; } /* v2.40.6: posição do enunciado também na comentada (ver `full`) */
         const sp = cur.cm[cur.cm.length - 1]; if (sp[0] === pg) sp[2] = L[1] + L[2]; else cur.cm.push([pg, L[1] - 2, L[1] + L[2]]); cur.cl = Math.min(cur.cl, L[3][0][1]);
         const g = t.match(/^\s*Gabarito\s*:\s*(.+)$/i); if (g) { cur.gt = g[1]; cur.g = this.ans(g[1]); }
       }
     }
+    if (!solta && !blocks.com.some((b) => b.qs.length)) { /* sem comentadas: procura soltas; valem com pelo menos 5 respondidas */
+      const R = this.parse(pages, { name, mat, solta: 1 }); if (R.so.reduce((n, b) => n + b.qs.length, 0) >= 5) blocks.com = R.so;
+    }
+    if (solta) return { so: blocks.com.map((b) => ({ ...b, qs: b.qs.filter((x) => x.gt && x.g && x.ln.length) })).filter((b) => b.qs.length) };
     /* gabarito da tabela do fim: numerado ("12. LETRA B") ou em colunas sem número (lidas coluna por coluna) */
     const tab = (G) => { if (!G) return null; const num = {}, seq = []; let cols = null;
       const flush = () => { if (!cols) return; cols.sort((a, b) => a.x - b.x); for (const c of cols) seq.push(...c.v); cols = null; };
@@ -179,15 +201,20 @@ const Estr = {
       const lp = c.lp.filter((v) => !foot(v[3])), L = lp.map((v) => v[3]), e = L.length; let k = 0, h = ''; while (k < L.length && h.length < a.length) h += nz(L[k++]); /* k = 1ª linha a mais (o resto pode começar no meio da linha) */
       if (!h.startsWith(a) || h.length - a.length + nz(L.slice(k).join(' ')).length < 15 || L.slice(k).some((t) => this.startOf(t) || /\([A-Z]{3,}[^)]{2,60}(19|20)\d{2}\)/.test(t))) return null; /* outra questão grudada */
       const z = lp[e - 1]; return { ...c, ln: L, lp, end: [z[0], z[1] + z[2]], ly: (c.ly || []).filter((v) => !foot(v[3])), xk: k }; }; /* sem as linhas do rodapé, o recorte pula o fim da página (q.br) */
-    blocks.list.forEach((LB, bi) => {
-      const CB = blocks.com[bi], T = tab(blocks.gab[bi]), used = new Set();
+    /* v2.90.0: comentadas sem lista correspondente (a aula não repetiu aquele bloco sem os comentários): entram pela própria comentada, na ordem das páginas */
+    const all = blocks.com.flatMap((b) => b.qs), used = new Set(), KC = new Map(); for (const y of all) { const k = kOf(y), e = kE(y); for (const z of [k, e]) if (z) (KC.get(z) || KC.set(z, []).get(z)).push(y); }
+    const far = (x) => { for (const z of [kOf(x), kE(x)]) if (z) for (const y of KC.get(z) || []) if (!used.has(y)) return y; return null; };
+    const LS = blocks.list.map((b, i) => ({ b, T: tab(blocks.gab[i]), CB: blocks.com[i] })), hit = new Set(); for (const { b } of LS) for (const x of b.qs) { const y = far(x); if (y) hit.add(y); }
+    for (const b of blocks.com) { const Q = b.qs.filter((x) => x.gt && x.g && x.ln.length); if (Q.length && !b.qs.some((x) => hit.has(x))) LS.push({ b: { k: 'list', pg: b.pg, qs: Q }, T: null, CB: { qs: Q } }); } LS.sort((x, y) => (x.b.pg || 0) - (y.b.pg || 0));
+    LS.forEach(({ b: LB, T, CB }) => {
       LB.qs.forEach((x, i) => {
         if (!x.ln.length) return;
         let c = CB && CB.qs[i]; if (c && !same(c, x)) c = (CB.qs.find((y) => !used.has(y) && same(y, x))) || null;
         /* v2.76.0: um é o começo do outro ("…N > 210." × "…N > 210. Para a próxima questão, utilizar o enunciado anterior."), na mesma prova */
         if (!c && CB) { const a = nz(x.ln.join(' ')), pre = (y) => { if (!y || used.has(y) || y.banca !== x.banca) return false; const b = nz(y.ln.join(' ')), n = Math.min(a.length, b.length); return n >= 10 && a.slice(0, n) === b.slice(0, n); }; c = pre(CB.qs[i]) ? CB.qs[i] : CB.qs.find(pre) || null; }
+        if (!c) c = far(x); /* v2.90.0: em outro bloco (um bloco a mais desencontrava todos os seguintes) */
         if (c) used.add(c);
-        let g = c && c.g; if (!g && T) g = (x.no && T.num[x.no]) || T.seq[i] || (!LB.qs.some((y) => y.no) && Object.keys(T.num).length === LB.qs.length && T.num[i + 1]) || null; /* v2.76.0: lista sem números, tabela numerada: pela posição */
+        let g = c && c.g; if (!g && T && x.no) g = T.num[x.no] || null; if (!g && c && c.cm) g = this.said(c.ct, x.al.length >= 2); if (!g && T) g = T.seq[i] || (!LB.qs.some((y) => y.no) && Object.keys(T.num).length === LB.qs.length && T.num[i + 1]) || null; /* v2.76.0: lista sem números, tabela numerada: pela posição */
         const kn = this.key([...x.ln.slice(x.cmd || 0), ...(x.ox || [])]) || this.keyShort(x), k0 = x.idn && this.key(x.ln.slice(x.cmd || 0, -x.idn)), k = k0 && !kIds.has(k0) ? k0 : kn; if (!k) return; kIds.add(k); /* v1.84: enunciado curto ("Os saldos devedores somam R$ 89 mil.") não some */ /* sem o comando "Julgue…" (o mesmo id da v1.79 e da comentada) */
         const lst = x, fu = full(x, c); if (fu) x = { ...fu, no: lst.no, ass: lst.ass, cmd: 0, pre: null, ceA: 0, fromCom: 1 };
         const ceA = x.ceA === 2 && x.al.join('') === 'CE'; if (ceA && g) g = g.toUpperCase(); /* v1.81.2: alternativas C) Certo / E) Errado */
