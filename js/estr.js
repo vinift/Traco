@@ -119,14 +119,16 @@ const Estr = {
         const body = Math.max(0, ...lines.filter((L) => L[2] >= 2 && L[1] + L[2] < top && L[1] < top - 4).map((L) => L[1] + L[2])); M.ft = Math.round(Math.max(body + 3, top - 18) * 10) / 10; }
       for (let li = 0, skip = false; li < lines.length; li++) { const L = lines[li]; if (skip) { skip = false; continue; }
         const t = L[0].trim(); if (!t || L[2] < 2 || L[1] < M.hb || L[1] >= M.ft) continue;
-        if (fim) break; if (solta && this.isHdr(L)) { if (this.kind(t) === 'list' || this.kind(t) === 'gab') { fim = true; break; } M.hx = L[1] + L[2]; topic = t.length < 60 ? t[0] + t.slice(1).toLowerCase() : topic; B.pre = null; continue; }
+        if (fim) break; if (solta && this.isHdr(L)) { if (this.kind(t) === 'list' || this.kind(t) === 'gab') { fim = true; break; } M.hx = L[1] + L[2]; topic = /COMPILADO|JURISPRUD|SUMULA|RESUMO|CONSIDERACOES|REFERENCIAS|QUEST|EXERCICIO|DISPOSITIVOS|LEGISLACAO|INDICE/.test(this.N(t)) ? '' /* não é assunto */ : t.length < 60 ? t[0] + t.slice(1).toLowerCase() : topic; B.pre = null; continue; }
         if (this.isHdr(L)) { const k = this.kind(t);
           if (k) { M.hx = L[1] + L[2]; hl = [pg, L[1] + L[2]]; topic = ''; B = { k, qs: [], pre: null, rows: [], pg }; blocks[k].push(B); continue; }
           if (hl && hl[0] === pg && L[1] - hl[1] < 20) { M.hx = hl[1] = L[1] + L[2]; continue; } /* v1.80.1: 2ª linha do título ("… – CEBRASPE") */
           if (!B || B.k === 'gab') { M.hx = L[1] + L[2]; topic = ''; B = null; continue; } /* capítulo de teoria */
         } /* letra grande dentro das questões (tabela no comentário): texto comum */
         if (!B) continue;
-        if (L[2] >= 21 && L[2] < 25) { M.hx = L[1] + L[2]; if (solta) continue; if (B.k === 'list' && /^GABARITO$/.test(this.N(t).replace(/[^A-Z]/g, ''))) { B = { k: 'gab', qs: [], pre: null, rows: [], pg }; blocks.gab.push(B); topic = ''; continue; } /* v2.90.0 */ topic = t; if (B.k === 'gab') B.rows.push({ sub: t }); B.pre = null; continue; } /* subtítulo do tema */
+        if (L[2] >= 21 && L[2] < 25) { M.hx = L[1] + L[2]; if (solta) continue; if (B.k === 'list' && /^GABARITO$/.test(this.N(t).replace(/[^A-Z]/g, ''))) { B = { k: 'gab', qs: [], pre: null, rows: [], pg }; blocks.gab.push(B); topic = ''; continue; } /* v2.90.0 */
+          if (/^(CESPE|CEBRASPE|CESPE ?\/ ?CEBRASPE|FCC|FGV|VUNESP|INEDITAS?|OUTRAS BANCAS)$/.test(this.N(t).trim())) { B.pre = null; continue; } /* a banca não é o assunto */
+          const jt = this._tp; topic = jt && jt[0] === pg && jt[3] === B && L[1] - jt[1] < 1.4 * L[2] && Math.abs(jt[2] - L[2]) < 1 && /^[a-zà-ú]/.test(t) ? topic + ' ' + t : t; this._tp = [pg, L[1], L[2], B]; /* assunto em duas linhas */ if (B.k === 'gab') B.rows.push({ sub: t }); B.pre = null; continue; } /* subtítulo do tema */
         if (B.k === 'gab') { B.rows.push({ pg, L }); continue; }
         const cur = B.qs[B.qs.length - 1], nx = lines[li + 1]; let st = this.startOf(t);
         if (!st && nx && /^\d{1,3}\s*\.[\s\u200b]*\(/.test(t) && !/\)/.test(t) && nx[1] - L[1] < 2.2 * L[2]) { st = this.startOf(t + ' ' + nx[0].trim()); if (st) skip = true; } /* v1.80.1: banca quebrada em 2 linhas ("…Suprimento de Ben" / "Serviços/2024) A …") */
