@@ -55,3 +55,5 @@ O próprio arquivo começa com as regras, e elas valem: siga-as à risca. Resumo
 - Não altere o repositório nem publique versão: este comando só gera cartões.
 - Não grave o material nem os cartões no repositório (ele é PÚBLICO e o material tem as notas do usuário). Use só o scratchpad.
 - Não use a API do Claude nem peça a chave: o objetivo é não gastar créditos.
+
+**O que mais cai:** antes de escolher os cartões, veja `docs/prova.md` (itens das provas de Agente de 2018, 2021 e 2025 por aula). Mais cartões do que mais caiu; do que quase não caiu, só o essencial.

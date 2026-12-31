@@ -154,7 +154,7 @@ const Conf = {
       ] },
       { k: 'tec', n: 'Questões e concurso', s: () => (PFoco.on() ? PFoco.prof().name : 'Foco desligado'), o: [
         { k: 'autoQ', n: 'Trazer questões das aulas lidas', d: 'Leu a aula: as questões dela entram no caderno da matéria', t: 'sw', def: true, get: () => S.autoQ !== false, set: (v) => { S.autoQ = v; save(); } },
-        { k: 'foco', n: 'Usar o foco do concurso', d: 'Estrelas nas questões, ordem por prioridade e revisão pelo peso', t: 'sw', def: true, get: () => PFoco.prof().on !== false, set: (v) => { if (!S.foco || !S.foco.mats) S.foco = clone(FOCO_PF2025); S.foco.on = v; save(); PFoco.reset(); } },
+        { k: 'foco', n: 'Usar o foco do concurso', d: 'Estrelas e ordem das questões, revisão pelo peso e cartões do que mais cai primeiro', t: 'sw', def: true, get: () => PFoco.prof().on !== false, set: (v) => { if (!S.foco || !S.foco.mats) S.foco = clone(FOCO_PF2025); S.foco.on = v; save(); PFoco.reset(); } },
         { k: 'pesos', n: 'Peso das matérias', d: () => PFoco.prof().name, t: 'sub', v: 'Ajustar', el: () => PFoco.section() },
         T ? H('Cronômetro') : null,
         T ? { k: 'tmn', n: 'Avisos do cronômetro', d: () => (this.canNotify() ? 'Tempo na tela de bloqueio e alarme ao terminar' : 'Bloqueados no Android: libere em Apps, Traço, Notificações'), x: 'notificações temporizador', t: 'sw', get: () => S.timerNotify !== false && this.canNotify(), set: (v) => { S.timerNotify = v; save(); if (v) T.askNotify(); T._sysKey = null; T.sysSync(); } } : null,

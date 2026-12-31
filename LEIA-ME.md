@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.95.0
+
+- **Cartões do que mais cai primeiro:** quando não cabe tudo no tempo do dia, passam na frente os cartões dos assuntos que mais caíram nas provas de Agente de 2018, 2021 e 2025. O que cai pouco não some: volta quando estiver mais esquecido. Vale também para os cartões novos.
+- Os próximos cartões que o Claude gerar também dão mais espaço ao que mais cai.
+
 ## Novidades da v2.94.0
 
 - **Ordem das aulas pelo que cai:** em Informática, Português, Raciocínio Lógico e Constitucional, o "o que ler" segue o que mais caiu nas provas de Agente de 2018, 2021 e 2025. Nada foi cortado: o que quase não cai ficou para o fim. Estatística e Contabilidade seguem o passo a passo do curso, porque uma aula é base da outra.

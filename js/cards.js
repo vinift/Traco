@@ -16,6 +16,7 @@ const Cards = {
     'Regras dos cartões:\n- Um fato ou conceito por cartão (atômico). Frente: pergunta direta e curta. Verso: resposta curta (até 2 frases), sem repetir a pergunta.\n' +
     '- Só o que está nas anotações: não acrescente fatos de fora. Se a anotação estiver incompleta, faça o cartão só do que dá para entender.\n' +
     '- Priorize o que costuma cair em prova: definições, exceções, prazos, números, listas curtas, diferenças entre conceitos parecidos.\n' +
+    '- O que mais caiu nas provas de Agente da PF (2018, 2021 e 2025): Informática = redes, protocolos, nuvem, teoria de sistemas, tipos de dados, banco de dados, Python; Contabilidade = balanço, fatos contábeis, lançamentos, balancete, competência, DRE, estrutura conceitual; Português = redação oficial, pontuação, pronomes, conectivos, orações; Raciocínio Lógico = proposições, equivalências, argumentos, conjuntos, contagem e probabilidade; Constitucional = segurança pública, art. 5º, meio ambiente; Estatística = regressão, estimação, normal. Faça mais cartões desses. Quase não caíram: Office e LibreOffice, e-mail, redes sociais, regras de acentuação e hífen, geometria, assimetria: só o essencial.\n' +
     '- Nada de cartões triviais, sobre a organização da página ou sobre títulos soltos. Página sem conteúdo de estudo = nenhum cartão.\n' +
 '- O cartão precisa se sustentar SOZINHO, sem o texto da prova nem a questão: quem lê só a frente tem que conseguir responder. Nunca escreva "no texto", "o trecho", "o autor", "a linha 5", "o 2º parágrafo" nem cite palavras que só fazem sentido dentro do texto.\n' +
     '- Questões que dependem de um texto (interpretação, sentido de palavra no texto, a que termo um pronome se refere, reescrita de trecho, ideia do autor): faça o cartão da REGRA geral cobrada (crase, regência, concordância, pontuação, função do "que"/"se", conectivos, colocação pronominal…) com um exemplo curto escrito no próprio cartão. Se for pura interpretação daquele texto, sem regra geral por trás, NÃO crie cartão.\n' +
@@ -57,14 +58,15 @@ const Cards = {
   todo(sb, nocap) {
     const D = this.D; if (!D) return { rev: [], nw: [] }; const end = this.d0(Date.now()) + 864e5;
     const ok = (c) => !c.sus && !this.skd(c) && this.inSb(c, sb);
+    const W = (c) => (typeof PFoco !== 'undefined' ? PFoco.cardW(c) : 1); /* v2.95.0: o que mais cai na prova passa na frente quando não cabe tudo; o que cai pouco volta quando estiver mais esquecido */
     let rev = D.list.filter((c) => ok(c) && c.r + c.l > 0 && c.due < end).sort((a, b) => a.due - b.due);
-    let nw = D.list.filter((c) => ok(c) && c.r + c.l === 0).sort((a, b) => a.t - b.t).slice(0, this.newLeft());
+    let nw = D.list.filter((c) => ok(c) && c.r + c.l === 0).sort((a, b) => W(b) - W(a) || a.t - b.t).slice(0, this.newLeft());
     if (nocap) return { rev, nw };
     /* v2.28.0: cota pelo tempo de revisão do plano — os errados de hoje sempre voltam; dos outros, os mais esquecidos primeiro
        (FSRS.R menor); ~20% da cota fica para os novos. O que não coube fica para os próximos dias. */
     const t0 = this.d0(Date.now()), again = rev.filter((c) => (c.u || 0) >= t0), cap = this.quotaLeft(sb), now = Date.now();
     const rr = (c) => (c.fs ? FSRS.R(Math.max(0, (now - (c.u || c.t || now)) / 864e5), c.fs) : 0.5);
-    const rest = rev.filter((c) => !((c.u || 0) >= t0)).sort((a, b) => rr(a) - rr(b) || a.due - b.due), nr = Math.min(nw.length, Math.ceil(cap * 0.2));
+    const rest = rev.filter((c) => !((c.u || 0) >= t0)).sort((a, b) => W(b) * (1 - rr(b)) - W(a) * (1 - rr(a)) || a.due - b.due), nr = Math.min(nw.length, Math.ceil(cap * 0.2));
     rev = [...again, ...rest.slice(0, Math.max(0, cap - nr))]; nw = nw.slice(0, Math.max(0, cap - (rev.length - again.length)));
     return { rev, nw };
   },

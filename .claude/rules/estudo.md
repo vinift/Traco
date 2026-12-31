@@ -14,6 +14,7 @@ paths:
 - **Onde abre** (v2.40.6): caderno refeito ao sair → 1ª questão por fazer; nota olhada pelo flashcard/revisão/busca sem escrever → última página escrita.
 - **Grupos de itens** (v2.48.1): ao abrir o caderno, cada grupo começa no 1º item por fazer, nunca no último visto (`Tec.gFirst`).
 - **Questões entram sozinhas depois da aula lida** (v2.92.0, pedido de 31/12/2026): só aula que ele leu, nunca antes, e nunca com o caderno aberto. Trazer à mão continua existindo.
+- **Cartões do que mais cai primeiro** (v2.95.0, ideia dele de 31/12/2026): só provas reais como fonte (`docs/prova.md`), nunca plataforma de questões; nenhum cartão some por cair pouco.
 - **Ordem das aulas** (v2.94.0, 31/12/2026): pelo que caiu nas provas reais, só onde não falta base; Estatística e Contabilidade no passo a passo do curso, a pedido dele. Antes de mudar, conferir a dependência (`docs/prova.md`).
 - **Nada de mandar pular teoria** por teste curto (31/12/2026): medido e descartado, números em `docs/leitor.md`. O Hoje diz aula e páginas (`Guia`), e o trecho do dia não anda enquanto ele lê.
 - **Leitura das aulas** (v2.90.0): os códigos (`id`) das questões já nos cadernos não podem mudar; ao mexer no `Estr.parse`, conferir todas as aulas no notebook (`docs/agora.md`). Gabarito: "Gabarito:" do comentário, depois a frase do comentário, por último a tabela.
