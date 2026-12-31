@@ -2,8 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **`main` = v2.96.1** (31/12/2026), no ar e no tablet. **Nada pela metade: ele está usando e testando; comece pelo que ele pedir.** APK 1.0.56 no tablet (nada novo em `android/`).
-- **Pronto no branch da sessão, sem versão nem publicação (revisão de 31/12):** `js/leitura.js` gravava `v: 1` por cima do endereço do Leitor no `leitura.json`; o tablet perdia a ligação direta até o Leitor escrever de novo. Testado com o Leitor ligado (cópia, dados falsos). Entra na próxima versão.
+- **`main` = v2.97.0** (31/12/2026). Cores e títulos ampliados para as 6 matérias novas da PF (`js/groups.js`): quem cria os grupos é ele, em ⋮ › Cores e títulos. Se relatar cor errada: `Groups.C`, `twos`, `styles`. **Nada pela metade: ele está usando e testando; comece pelo que ele pedir.** APK 1.0.56 no tablet (nada novo em `android/`).
 - **Em outra conta:** ligar o GitHub (`vinift/Traco`) e, para mexer no Leitor ou no tablet, o notebook pelo Remote Control (pasta `~/traco-ponte`; tablet no cabo, `docs/ponte.md`). O Leitor fica no notebook, `~/leitor-estudos` (`LEIA-ME.md`, histórico em git local), com cópia diária no Drive dele.
 
 ## O que foi montado em 31/12 (o sistema de estudo)
@@ -18,6 +17,8 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
   - Voltar o Leitor atrás: `git log --oneline` em `~/leitor-estudos`.
 - **A fazer quando chegar a hora:** acabou a teoria de RL → pôr Estatística no lugar, no plano; Administrativo 00, 02, 05 e 06 contam questão como teoria (`Guia.theory`): corrigir antes de entrarem no plano; ao montar plano, conferir quantas questões sobram em cada caderno. Contagem e probabilidade (uns 9 dos 30 itens de RL) só estão nas aulas 06 e 07 de Estatística.
 - **Próximo do plano, só se ele pedir:** Leitor em qualquer computador (passo 4 de `docs/leitor.md`); imagem do cronograma a partir do plano; "anote ou só marque" nas outras matérias (falta fonte real por assunto; o Raio-X do curso veio vazio).
+
+- **Vigia das aulas baixadas:** desligado, ele já baixou tudo (31/12); não religar sem ele pedir.
 
 ## Mais antigo, sem reclamação = resolvido (`achar.sh -v X.Y.Z` traz as funções)
 - **Imagem em branco na nota** (v2.85.2): se voltar, `estado.imagens` no relatório (`'loading'` = o arquivo não abre; `enviada` > 0 e em branco = perdeu no Android, `InkLayer.sprite`).

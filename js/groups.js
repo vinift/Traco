@@ -10,7 +10,19 @@ const Groups = {
   MIN: 4.5, W1: 2.8, W2: 2.3, RED: '#d10000', PENS: [0.6, 0.9, 1.1, 1.4, 1.7, 2.3, 2.8],
   /* pares que combinam; os 5 primeiros são os mais fáceis de distinguir entre si */
   C: [['Esmeralda e mar', '#047857', '#0369a1'], ['Vinho e laranja', '#881337', '#c2410c'], ['Azul e turquesa', '#1d4ed8', '#0e7490'], ['Magenta e índigo', '#a21caf', '#4f46e5'], ['Ouro e musgo', '#a16207', '#3f6212'],
-    ['Petróleo e verde', '#155e75', '#15803d'], ['Violeta e rosa', '#6d28d9', '#db2777'], ['Café e âmbar', '#78350f', '#b45309'], ['Rosa e violeta', '#be185d', '#7c3aed'], ['Índigo e celeste', '#3730a3', '#0369a1'], ['Musgo e ouro', '#3f6212', '#a16207'], ['Turquesa e azul', '#0f766e', '#2563eb']],
+    ['Petróleo e verde', '#155e75', '#15803d'], ['Violeta e rosa', '#6d28d9', '#db2777'], ['Café e âmbar', '#78350f', '#b45309'], ['Rosa e violeta', '#be185d', '#7c3aed'], ['Índigo e celeste', '#3730a3', '#0369a1'], ['Musgo e ouro', '#3f6212', '#a16207'], ['Turquesa e azul', '#0f766e', '#2563eb'],
+    /* v2.97.0 (pedido de 31/12/2026: "as opções são poucas"); a ordem destas só importa para a sugestão automática */
+    ['Âmbar e petróleo', '#b45309', '#155e75'], ['Mar e magenta', '#0369a1', '#a21caf'], ['Uva e magenta', '#581c87', '#c026d3'], ['Verde e azul', '#15803d', '#1d4ed8'], ['Marinho e âmbar', '#1e3a8a', '#b45309'], ['Cereja e turquesa', '#9d174d', '#0e7490'],
+    ['Azul e violeta', '#1d4ed8', '#7c3aed'], ['Marinho e azul', '#1e3a8a', '#2563eb'], ['Mar e esmeralda', '#0369a1', '#047857'], ['Mar e âmbar', '#0369a1', '#b45309'], ['Azul e rosa', '#1d4ed8', '#be185d'],
+    ['Petróleo e âmbar', '#155e75', '#b45309'], ['Turquesa e roxo', '#0f766e', '#7c3aed'], ['Ciano e rosa', '#0e7490', '#be185d'], ['Turquesa e ouro', '#0f766e', '#a16207'], ['Ciano e azul', '#0e7490', '#1d4ed8'],
+    ['Floresta e ouro', '#14532d', '#a16207'], ['Verde e violeta', '#166534', '#7c3aed'], ['Esmeralda e vinho', '#047857', '#9f1239'], ['Limão e âmbar', '#4d7c0f', '#b45309'], ['Esmeralda e roxo', '#065f46', '#9333ea'],
+    ['Ouro e vinho', '#a16207', '#881337'], ['Ouro e petróleo', '#a16207', '#155e75'], ['Âmbar e azul', '#b45309', '#1d4ed8'], ['Café e verde', '#78350f', '#15803d'], ['Café e turquesa', '#78350f', '#0f766e'],
+    ['Âmbar e vinho', '#b45309', '#881337'], ['Âmbar e violeta', '#b45309', '#6d28d9'], ['Tijolo e petróleo', '#9a3412', '#155e75'], ['Vinho e rosa', '#881337', '#db2777'], ['Vinho e ouro', '#881337', '#a16207'], ['Vinho e azul', '#881337', '#1d4ed8'],
+    ['Cereja e âmbar', '#9d174d', '#b45309'], ['Rosa e mar', '#be185d', '#0369a1'], ['Cereja e violeta', '#9d174d', '#6d28d9'], ['Magenta e rosa', '#86198f', '#db2777'], ['Magenta e âmbar', '#a21caf', '#b45309'], ['Magenta e turquesa', '#a21caf', '#0f766e'],
+    ['Violeta e azul', '#6d28d9', '#2563eb'], ['Violeta e turquesa', '#6d28d9', '#0f766e'], ['Uva e ouro', '#581c87', '#a16207'], ['Índigo e rosa', '#3730a3', '#db2777'], ['Índigo e violeta', '#4338ca', '#9333ea'],
+    ['Grafite e azul', '#374151', '#2563eb'], ['Grafite e âmbar', '#374151', '#b45309'], ['Grafite e esmeralda', '#374151', '#047857'], ['Grafite e rosa', '#374151', '#be185d'], ['Ardósia e violeta', '#475569', '#7c3aed']],
+  /* famílias do filtro: [nome, cor da bolinha, até que matiz (graus no OKLab)]; cinza = quase sem cor */
+  FAM: [['Vinho e laranja', '#c2410c', 44], ['Ouro e café', '#a16207', 110], ['Verde', '#15803d', 168], ['Turquesa', '#0f766e', 228], ['Azul', '#1d4ed8', 274], ['Roxo', '#6d28d9', 314], ['Rosa', '#be185d', 366], ['Cinza', '#475569', 0]],
 
   /* ---------- contas de cor ---------- */
   rgb(h) { const q = hexToRgba(h) || { r: 0, g: 0, b: 0 }; return [q.r, q.g, q.b]; },
@@ -21,6 +33,24 @@ const Groups = {
     return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]; },
   hex([L, a, b]) { const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3, f = (v) => { v = clamp(v, 0, 1); return Math.round((v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055) * 255).toString(16).padStart(2, '0'); };
     return '#' + f(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s) + f(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s) + f(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s); },
+  lch(h) { const [L, a, b] = this.lab(h); return [L, Math.hypot(a, b), (Math.atan2(b, a) * 180) / Math.PI]; },
+  /* cor pelo tom (graus), sempre legível na folha e longe do vermelho de marcar */
+  tom(L, C, h) { let c; for (let i = 0; i < 5; i++) { const r = ((h + i * 14) * Math.PI) / 180; c = this.fit(this.hex([L, C * Math.cos(r), C * Math.sin(r)])); if (this.dif(c, this.RED) > 0.09) break; } return c; },
+  fam(h) { const [, C, a] = this.lch(h); if (C < 0.045) return 7; const x = (((a - 6) % 360) + 360) % 360 + 6; return this.FAM.findIndex((f) => x < f[2]); },
+  /* v2.97.0: Títulos 2 que combinam com um Título 1: os pares prontos dele e a volta inteira das cores, na ordem do arco-íris */
+  twos(t1) {
+    const h0 = this.lch(t1)[2], out = [], put = (c, own) => { if (this.dif(t1, c) >= 0.13 && (own || this.dif(c, this.RED) > 0.09) && out.every((x) => this.dif(x, c) >= 0.05)) out.push(c); };
+    for (const x of this.C) if (x[1] === t1.toLowerCase()) put(x[2], true); for (const d of [40, -40, 65, -65, 90, -90, 115, -115, 140, -140, 165, 190]) put(this.tom(0.52, 0.17, h0 + d)); for (const c of ['#374151', '#1e3a8a', '#881337', '#14532d', '#78350f']) put(c);
+    return out.sort((a, b) => this.fam(a) - this.fam(b) || this.lch(a)[2] - this.lch(b)[2]);
+  },
+  /* v2.97.0: estilos de degradê a partir dos dois títulos (o estilo escolhido se refaz quando as cores mudam: set) */
+  styles(t1, t2) {
+    const [L1, C1, a1] = this.lch(t1), [L2, C2, a2] = this.lch(t2), g1 = C1 < 0.045, H1 = g1 ? a2 : a1, D = ((a2 - H1 + 540) % 360) - 180, s = D < 0 ? -1 : 1, T = (h) => this.tom(0.56, 0.17, h), ton = (t, L, C, h) => [this.tom(Math.max(0.28, L - 0.17), C, h), this.tom(0.62, Math.max(C, C < 0.045 ? C : 0.15), h)];
+    return { par: [t1, t2], ton1: ton(t1, L1, C1, a1), ton2: ton(t2, L2, C2, a2), meio: [t1, T(H1 + D / 2), t2], volta: [t1, T(H1 + D / 2 + 180), t2], tres: [t1, t2, T(a2 + s * 60)], viz: [t1, T(H1 - s * 65)], opo: [t1, T(H1 + 180)],
+      ouro: [t1, this.dif(t1, '#a16207') < 0.13 ? '#0e7490' : '#a16207'], graf: [t1, g1 ? '#2563eb' : '#374151'], arco: [t1, ...[72, 144, 216, 288].map((d) => T(H1 + d))], arco2: [t1, T(H1 + 40), t2, T(a2 + 40)] };
+  },
+  /* estilo em que o degradê está: {k, r: invertido} ou null (mexido à mão) */
+  styleOf(c, t1, t2) { const j = (x) => x.join().toLowerCase(), S = this.styles(t1, t2); for (const k in S) { if (j(S[k]) === j(c)) return { k }; if (j(S[k].slice().reverse()) === j(c)) return { k, r: 1 }; } return null; },
   dif(a, b) { const x = this.lab(a), y = this.lab(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); },
   /* a mesma cor, escura o bastante para ler */
   fit(h, min = this.MIN) { h = h.toLowerCase().slice(0, 7); if (this.ctr(h) >= min) return h; const [L, a, b] = this.lab(h); for (let l = L; l > 0.1; l -= 0.01) { const k = Math.min(1, (l / L) * 1.08), x = this.hex([l, a * k, b * k]); if (this.ctr(x) >= min) return x; } return '#374151'; },
@@ -57,7 +87,8 @@ const Groups = {
     /* degradê: o do grupo muda de cor; se outro grupo usa o mesmo, este ganha um só dele */
     let id = l.fd; const shared = id && this.G().some((x) => x !== g && this.pens(x).includes('fade:' + id)), old = id && Fades.get(id);
     if (!id || shared) { const nid = Fades.create(v.t1); Object.assign(Fades.get(nid), { m: 'len', p: old ? old.p : 60, o: 0 }); const k = Q.indexOf('fade:' + id); if (k >= 0) Q[k] = 'fade:' + nid; else Q.splice(Q.findIndex((c) => lo(c) === lo(v.t2)) + 1, 0, 'fade:' + nid); id = nid; }
-    const f = Fades.get(id), ch = lo(v.t1) !== lo(l.t1) || lo(v.t2) !== lo(l.t2); if (!old) f.c = [v.t1, v.t2]; else { const has = old.c.some((c) => lo(c) === lo(l.t1)) && old.c.some((c) => lo(c) === lo(l.t2)); f.c = has ? old.c.map((c) => (lo(c) === lo(l.t1) ? v.t1 : lo(c) === lo(l.t2) ? v.t2 : c)) : ch ? [v.t1, v.t2] : old.c.slice(); } /* troca só as cores do grupo: a ordem e as outras cores do degradê dele ficam */ if (o.rev) f.c.reverse(); f.o = 0; g.fd = id;
+    const f = Fades.get(id), ch = lo(v.t1) !== lo(l.t1) || lo(v.t2) !== lo(l.t2), z = old && ch && !o.fc ? this.styleOf(old.c, l.t1, l.t2) : null; if (!old) f.c = [v.t1, v.t2]; else { const has = old.c.some((c) => lo(c) === lo(l.t1)) && old.c.some((c) => lo(c) === lo(l.t2)); f.c = has ? old.c.map((c) => (lo(c) === lo(l.t1) ? v.t1 : lo(c) === lo(l.t2) ? v.t2 : c)) : ch ? [v.t1, v.t2] : old.c.slice(); } /* troca só as cores do grupo: a ordem e as outras cores do degradê dele ficam */ 
+    if (o.fc) f.c = o.fc.slice(); else if (z) { f.c = this.styles(v.t1, v.t2)[z.k].slice(); if (z.r) f.c.reverse(); } /* v2.97.0: o estilo escolhido se refaz com as cores novas */ if (o.rev) f.c.reverse(); f.o = 0; g.fd = id;
     g.ttl = [{ lv: 1, c: v.t1, w: v.w1 }, { lv: 2, c: v.t2, w: v.w2 }]; const same = (x, y) => x.lv === y.lv && lo(x.c) === lo(y.c) && Math.abs(x.w - y.w) < 0.01, was = []; for (const x of [...B.was, ...B.ttl]) if (!g.ttl.some((y) => same(x, y)) && !was.some((y) => same(x, y))) was.push(x); if (was.length) g.was = was.slice(-12); else delete g.was;
     if (g.cv !== false && !o.keep) for (const x of this.linked(g)) x.color = v.t1;
     const pen = Store.settings.tools.pen; if (Editor.note && Store.activeGroup(Editor.note) === g) { if (lo(pen.color) === lo(l.t1)) pen.color = v.t1; else if (lo(pen.color) === lo(l.t2)) pen.color = v.t2; }
@@ -80,7 +111,7 @@ const Groups = {
   /* uma combinação para cada pasta, longe das que as vizinhas já usam */
   suggest(L) {
     const used = []; for (const f of Store.folders) { const g = f.groupId && this.get(f.groupId); if (g && g.ttl && L.some((x) => x.parentId === f.parentId)) used.push(g.ttl[0].c); } const out = new Map();
-    for (const f of L) { const k = this.C.find((c) => !used.some((u) => this.dif(u, c[1]) < 0.13)) || this.C[used.length % this.C.length]; used.push(k[1]); out.set(f.id, [k[1], k[2]]); } return out;
+    for (const f of L) { const k = this.C.find((c) => !used.some((u) => this.dif(u, c[1]) < 0.13)) || this.C.reduce((b, c) => { const m = Math.min(...used.map((u) => this.dif(u, c[1]))); return m > b[0] ? [m, c] : b; }, [-1, null])[1]; /* v2.97.0: a mais distante das que já existem */ used.push(k[1]); out.set(f.id, [k[1], k[2]]); } return out;
   },
   make(f, [t1, t2], up) {
     const b = up || this.get('default') || this.G()[0], g = { id: uid(), name: f.name, colors: { pen: ['#000000', t1, t2, this.RED], highlighter: ((b.colors || {}).highlighter || []).slice() }, widths: clone(b.widths || {}) };
@@ -105,7 +136,7 @@ const Groups = {
   /* ---------- tela ---------- */
   page: null, v: 'g', id: null, sel: null, _base: new Map(),
   open({ g, f } = {}) {
-    if (this.page) this.page.remove(); this.sel = null; this._new = false; this._base = new Map(); this.L = this.pending(); if (f && !f.groupId && !this.L.includes(f)) this.L = [f, ...this.L]; this.P = this.suggest(this.L); this.off = new Set();
+    if (this.page) this.page.remove(); this.sel = null; this.fm = null; this._new = false; this._base = new Map(); this.L = this.pending(); if (f && !f.groupId && !this.L.includes(f)) this.L = [f, ...this.L]; this.P = this.suggest(this.L); this.off = new Set();
     if (f && f.groupId) { this.v = 'g'; this.id = f.groupId; } else if (g && !f) { this.v = 'g'; this.id = g; } else if (this.L.length) this.v = 'new'; else { this.v = 'g'; this.id = (this.get(this.id) || this.G()[0]).id; }
     this.nav = el('nav', { class: 'gc-nav np-sc', 'aria-label': 'Grupos' }); this.main = el('section', { class: 'gc-main np-sc' }); this.bar = el('div', { class: 'gc-bar' });
     this.sb = el('button', { class: 'cf-go td-p', onclick: () => { this.sel = this.sel ? null : new Set(); this.paint(); } });
@@ -113,7 +144,7 @@ const Groups = {
     document.body.append(this.page); this.paint(true);
   },
   back() { if (this.sel) { this.sel = null; return this.paint(); } this.page.remove(); this.page = null; if (Editor.note) UI.refresh(); },
-  show(v, id) { this.v = v; if (id) this.id = id; this.paint(true); },
+  show(v, id) { this.fm = null; this.v = v; if (id) this.id = id; this.paint(true); },
   act(msg, fn) { const u = this.snap(); fn(); this.save(); this.paint(); if (msg) Today.snack(msg, u); },
   async add() { const n = await askText('Novo grupo', '', 'Nome (ex.: Direito Penal)'); if (!n) return; const g = { id: uid(), name: n, colors: clone((this.get('default') || this.G()[0]).colors || {}), widths: clone((this.get('default') || this.G()[0]).widths || {}) }; this.G().push(g); this.save(); this.show('g', g.id); },
 
@@ -122,9 +153,16 @@ const Groups = {
     return el('div', { class: 'gc-pap' + (small ? ' sm' : '') }, el('b', { style: { color: l.t1 } }, a), el('strong', { style: { color: l.t2 } }, b), el('p', {}, small ? null : 'Texto em preto e um ', el('span', { style: { backgroundImage: this.css(l) } }, 'destaque em degradê'), small ? null : ' no meio da frase.'));
   },
   dots(l) { return el('span', { class: 'gc-dots' }, el('i', { style: { background: l.t1 } }), el('i', { style: { background: l.t2 } }), el('i', { class: 'f', style: { background: this.css(l) } })); },
-  combos(cur, pick, cover) {
-    const lo = (x) => x.toLowerCase(), L = cover ? [['Pela capa de hoje', ...this.from(cover)], ...this.C] : this.C;
-    return el('div', { class: 'gc-cs' }, ...L.map(([n, a, b]) => el('button', { class: 'gc-c td-p', 'aria-pressed': String(lo(a) === lo(cur[0]) && lo(b) === lo(cur[1])), onclick: () => pick([a, b]) }, el('i', { style: { background: `linear-gradient(90deg, ${a} 0 34%, ${b} 66% 100%)` } }), el('span', {}, n))));
+  /* capas já em uso nas outras matérias: [[cor, nome]] */
+  taken(g) { return Store.folders.filter((f) => f.groupId && (!g || f.groupId !== g.id) && !Store.folderChain(f.id).some(Library.hidF)).map((f) => { const x = this.get(f.groupId); return x && x.ttl ? [this.look(x).t1, f.name] : null; }).filter(Boolean); }, /* pastas ainda sem grupo entram pela cor proposta (newV) */
+  /* v2.97.0: filtro por cor em cima e as combinações embaixo; a que outra matéria já usa vai para o fim, com o nome dela */
+  combos(cur, pick, cover, g, more = []) {
+    const lo = (x) => x.toLowerCase(), box = el('div', {}), tk = [...this.taken(g), ...more], who = (a) => { const t = tk.find((x) => this.dif(x[0], a) < 0.03); return t && t[1]; }, A = cover ? [['Pela capa de hoje', ...this.from(cover), 1], ...this.C] : this.C, F = A.map((x) => this.fam(x[1]));
+    const draw = (first) => {
+      const k = this.fm == null ? this.fam(cur[0]) : this.fm, L = A.filter((x, i) => k < 0 || F[i] === k || x[3]).map((x) => [x, who(x[1])]).sort((x, y) => !!x[1] - !!y[1]), go = (v) => () => { this.fm = v; draw(); };
+      box.replaceChildren(el('div', { class: 'gc-fm', role: 'group', 'aria-label': 'Filtrar por cor' }, el('button', { class: 'td-p tx', 'aria-pressed': String(k < 0), onclick: go(-1) }, `Todas (${this.C.length})`), ...this.FAM.map(([n, c], i) => el('button', { class: 'td-p', title: n, 'aria-label': n, 'aria-pressed': String(k === i), onclick: go(i) }, el('i', { style: { background: c } })))),
+        el('div', { class: 'gc-cs' + (first || Today.calm() ? '' : ' in') }, ...L.map(([[n, a, b], w]) => el('button', { class: 'gc-c td-p', 'aria-pressed': String(lo(a) === lo(cur[0]) && lo(b) === lo(cur[1])), 'aria-label': n + (w ? ', em uso em ' + w : ''), onclick: () => pick([a, b]) }, el('i', { style: { background: `linear-gradient(90deg, ${a} 0 34%, ${b} 66% 100%)` } }), w ? el('span', { class: 'us', html: tdSvg('folder') }, el('em', {}, w)) : el('span', {}, n)))));
+    }; draw(true); return box;
   },
 
   paint(fresh) {
@@ -146,7 +184,7 @@ const Groups = {
     box.append(el('h2', { class: 'cf-t' }, L.length === 1 ? 'Uma pasta sem cores' : `${L.length} pastas sem cores`), el('p', { class: 'np-p gc-lead' }, 'Cada pasta ganha o seu grupo. As notas dela já abrem com o Título 1, o Título 2 e o degradê, e a capa fica na cor do Título 1.'));
     for (const f of L) { const p = this.P.get(f.id), l = { t1: p[0], t2: p[1] }, of = this.off.has(f.id);
       const ck = el('button', { class: 'gc-ckb' + (of ? '' : ' on'), role: 'checkbox', 'aria-checked': String(!of), 'aria-label': f.name, onclick: () => { of ? this.off.delete(f.id) : this.off.add(f.id); this.paint(); } }, el('i', { class: 'gc-ck' }, of ? null : iconEl('check')));
-      const sw = el('button', { class: 'gc-sw td-p', 'aria-label': `Trocar as cores de ${f.name}`, onclick: (e) => openPop(e.currentTarget, el('div', { class: 'pu gc-pu' }, el('h3', {}, f.name), this.combos(p, (c) => { closePop(); this.P.set(f.id, c); this.off.delete(f.id); this.paint(); }, f.color))) }, this.dots(l), el('span', {}, 'Trocar'));
+      const sw = el('button', { class: 'gc-sw td-p', 'aria-label': `Trocar as cores de ${f.name}`, onclick: (e) => { this.fm = null; openPop(e.currentTarget, el('div', { class: 'pu gc-pu' }, el('h3', {}, f.name), this.combos(p, (c) => { closePop(); this.P.set(f.id, c); this.off.delete(f.id); this.paint(); }, f.color, null, L.filter((x) => x !== f && !this.off.has(x.id)).map((x) => [this.P.get(x.id)[0], x.name])))); } }, this.dots(l), el('span', {}, 'Trocar'));
       box.append(el('div', { class: 'gc-row' + (of ? ' off' : '') }, ck, el('span', { class: 'gc-fi', html: folderSvg(p[0]) }), this.paper(l, f.name, 'Título 2', true), sw)); }
     const n = on.length; box.append(el('div', { class: 'gc-end' }, el('button', { class: 'np-go td-p', disabled: n ? null : true, onclick: () => { this.act(`${n} ${n === 1 ? 'grupo criado' : 'grupos criados'}${same ? ` em ${u0.name}` : ''}`, () => { let g = null; for (const f of on) { const x = this.make(f, this.P.get(f.id), up(f)); g = g || x; } this.L = this.pending(); this.P = this.suggest(this.L); this.off = new Set(); this.v = 'g'; this.id = g.id; this._new = true; }); } }, n === 1 ? 'Criar o grupo' : `Criar ${n} subgrupos`, same ? ` em ${u0.name}` : ''),
       L.length === 1 ? el('button', { class: 'cf-go td-p', onclick: (e) => menu(e.currentTarget, UI.groupTree().map(([g, d]) => ({ label: '\u2003'.repeat(d) + g.name, run: () => this.act(`${L[0].name} usa o grupo ${g.name}`, () => { L[0].groupId = g.id; this.L = this.pending(); this.v = 'g'; this.id = g.id; }) }))) }, 'Usar um grupo que já existe') : null));
@@ -157,11 +195,16 @@ const Groups = {
     const od = this._new ? this.olds() : []; if (od.length) box.append(el('div', { class: 'gc-note' }, el('span', {}, `${od.length === 1 ? 'O grupo antigo' : `Os ${od.length} grupos antigos`} (${od.map((x) => x.name).join(', ')}) ${od.length === 1 ? 'continua' : 'continuam'} na lista.`), el('button', { class: 'cf-go td-p', onclick: () => { this._new = false; this.sel = new Set(od.map((x) => x.id)); this.paint(); this.nav.querySelector('.on').scrollIntoView({ block: 'center' }); } }, 'Tirar da lista')));
     if (!l.own) box.append(el('div', { class: 'gc-note' }, el('span', {}, 'Neste grupo o Título 1 e o Título 2 ainda são escolhidos em cada nota.'), el('button', { class: 'cf-go td-p', onclick: () => up({ t1: l.t1, t2: l.t2, w1: l.w1, w2: l.w2 }, `Notas de ${g.name} já abrem com estes títulos`) }, 'Usar estas cores no grupo')));
     const bad = l.own ? [['O Título 1', l.t1], ['O Título 2', l.t2]].filter((x) => this.ctr(x[1]) < 3.9) : []; if (bad.length) box.append(el('div', { class: 'gc-note warn' }, el('span', {}, `${bad.map((x) => x[0]).join(' e ').replace(' e O', ' e o')} ${bad.length > 1 ? 'ficam claros' : 'fica claro'} demais para ler na folha branca.`), el('button', { class: 'cf-go td-p', onclick: () => up({ t1: this.fit(l.t1), t2: this.fit(l.t2) }, 'Cores escurecidas para leitura') }, 'Escurecer')));
-    box.append(el('h3', { class: 'cf-h' }, 'Combinações'), this.combos([l.t1, l.t2], ([t1, t2]) => up({ t1, t2 }), F.length === 1 && l.t1.toLowerCase() !== String(F[0].color || '').toLowerCase() ? F[0].color : null), el('h3', { class: 'cf-h' }, 'Do seu jeito'));
+    box.append(el('h3', { class: 'cf-h' }, 'Combinações'), this.combos([l.t1, l.t2], ([t1, t2]) => up({ t1, t2 }), F.length === 1 && l.t1.toLowerCase() !== String(F[0].color || '').toLowerCase() ? F[0].color : null, g), el('h3', { class: 'cf-h' }, 'Do seu jeito'));
     const ws = (w) => { const L = [...new Set([...this.pens2(g), w])].filter((x) => x >= 1.4 || x === w).sort((a, b) => a - b); return L.slice(-5).includes(w) ? L.slice(-5) : [w, ...L.slice(-4)]; }, nf = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
     const row = (n, lv) => { const c = lv === 1 ? l.t1 : l.t2, w = lv === 1 ? l.w1 : l.w2, kc = lv === 1 ? 't1' : 't2', kw = lv === 1 ? 'w1' : 'w2', seg = el('div', { class: 'np-seg gc-ws', role: 'group', 'aria-label': 'Espessura do ' + n }, ...ws(w).map((x) => el('button', { class: 'td-p', 'aria-pressed': String(x === w), title: nf(x), onclick: () => up({ [kw]: x }) }, el('i', { style: { height: Math.max(1.5, Math.min(7, x * 1.4)) + 'px', background: c } }))));
       return el('div', { class: 'cf-row' }, el('div', { class: 'cf-tx' }, el('div', { class: 'cf-n' }, n)), seg, el('button', { class: 'gc-col td-p', style: { background: c }, title: 'Cor do ' + n, 'aria-label': 'Cor do ' + n, onclick: (e) => colorPop(e.currentTarget, c, (v) => up({ [kc]: v }), [...new Set(this.C.map((x) => x[lv]))]) })); };
-    box.append(row('Título 1', 1), row('Título 2', 2), el('div', { class: 'cf-row' }, el('div', { class: 'cf-tx' }, el('div', { class: 'cf-n' }, 'Degradê')), el('button', { class: 'cf-go td-p', onclick: () => up({ rev: true }) }, 'Inverter'), el('i', { class: 'gc-fd', style: { background: this.css(l) } })));
+    /* v2.97.0: fileiras de cores prontas embaixo de cada título e estilos de degradê; a cor grande à direita continua abrindo a escolha livre */
+    const lo = (x) => String(x).toLowerCase(), strip = (L, c, kc, n) => el('div', { class: 'gc-st', role: 'group', 'aria-label': 'Cores do ' + n }, ...(L.some((x) => lo(x) === lo(c)) ? L : [c, ...L]).map((x) => el('button', { class: 'td-p', 'aria-pressed': String(lo(x) === lo(c)), 'aria-label': `${n}: ${x}`, onclick: () => up({ [kc]: x }) }, el('i', { style: { background: x } })))), ones = [...new Set(this.C.map((x) => x[1]))].sort((a, b) => this.fam(a) - this.fam(b) || this.lch(a)[2] - this.lch(b)[2]);
+    const f0 = l.fd && Fades.get(l.fd), S = this.styles(l.t1, l.t2), z = f0 ? this.styleOf(f0.c, l.t1, l.t2) : { k: 'par' }, seen = new Set(), fk = Object.keys(S).filter((k) => { const j = S[k].join(); return !seen.has(j) && seen.add(j); });
+    const edit = async () => { const u = this.snap(), r = await Fades.edit(l.fd); if (r === 'del') { Fades.purge(l.fd); this.set(g, {}, base); } this.save(); this.paint(); if (JSON.stringify(f0.c) !== j0 || r === 'del') Today.snack('Degradê mudado', u); }, j0 = f0 && JSON.stringify(f0.c);
+    box.append(row('Título 1', 1), strip(ones, l.t1, 't1', 'Título 1'), row('Título 2', 2), strip(this.twos(l.t1), l.t2, 't2', 'Título 2'), el('div', { class: 'cf-row' }, el('div', { class: 'cf-tx' }, el('div', { class: 'cf-n' }, 'Degradê')), f0 ? el('button', { class: 'cf-go td-p', onclick: edit }, 'Editar') : null, el('button', { class: 'cf-go td-p', onclick: () => up({ rev: true }) }, 'Inverter'), el('i', { class: 'gc-fd', style: { background: this.css(l) } })),
+      el('div', { class: 'gc-st fd', role: 'group', 'aria-label': 'Estilos de degradê' }, ...fk.map((k, i) => { const on = !!z && z.k === k, c = on && z.r ? S[k].slice().reverse() : S[k]; return el('button', { class: 'td-p', 'aria-pressed': String(on), 'aria-label': `Degradê ${i + 1}`, onclick: () => up({ fc: c }) }, el('i', { style: { background: `linear-gradient(90deg, ${c.join(', ')})` } })); })));
     if (F.length) box.append(el('div', { class: 'cf-row' }, el('div', { class: 'cf-tx' }, el('div', { class: 'cf-n' }, 'Capa na cor do Título 1'), el('small', {}, (F.length === 1 ? 'Pasta ' : 'Pastas ') + F.map((f) => f.name).join(', '))), Conf.sw('Capa na cor do Título 1', () => g.cv !== false, (v) => this.act(null, () => { if (v) { delete g.cv; for (const f of F) f.color = l.t1; } else g.cv = false; }))));
     else if (g.id !== 'default') box.append(el('div', { class: 'cf-row' }, el('div', { class: 'cf-tx' }, el('div', { class: 'cf-n' }, 'Pasta'), el('small', {}, 'As notas da pasta ligada abrem com este grupo')), el('button', { class: 'cf-go td-p', onclick: (e) => menu(e.currentTarget, this.free().map((f) => ({ label: Store.folderChain(f.id).map((x) => x.name).join(' › '), run: () => this.act(`${f.name} usa o grupo ${g.name}`, () => { f.groupId = g.id; this.L = this.pending(); }) }))) }, 'Ligar a uma pasta', iconEl('chevRight'))));
     box.append(el('div', { class: 'cf-row' }, el('div', { class: 'cf-tx' }, el('div', { class: 'cf-n' }, 'Outras cores e marca-texto')), el('button', { class: 'cf-go td-p', onclick: () => UI.cleanColors('pen', g.id).then(() => this.paint()) }, 'Gerenciar', iconEl('chevRight'))));

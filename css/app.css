@@ -3200,6 +3200,21 @@ button.ia-sb{cursor:pointer}
 .gc-c{height:78px;padding:9px 10px 7px;border:0;border-radius:18px;background:var(--td-b);color:var(--text);font:inherit;font-size:14px!important;font-weight:550!important;text-align:left;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer}
 .gc-c i{height:32px;border-radius:11px}
 .gc-c[aria-pressed=true]{box-shadow:inset 0 0 0 2.5px var(--accent);color:var(--td-on)}
+/* v2.97.0: filtro por cor, matéria que já usa a combinação e fileiras de cores e degradês */
+.gc-c .us{display:flex;align-items:center;gap:5px;color:var(--muted)}.gc-c .us svg{width:15px;height:15px;flex:none}.gc-c .us em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-cs.in{animation:gcin .2s ease-out}@keyframes gcin{from{opacity:0;transform:translateY(6px)}}
+.gc-fm{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:2px 0 2px -8px}
+.gc-fm button,.gc-st button{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;cursor:pointer}
+.gc-fm i,.gc-st i{width:28px;height:28px;border-radius:50%;box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 14%,transparent)}
+.gc-fm .tx{width:auto;padding:0 14px;margin:0 6px 0 8px;border-radius:14px;height:40px;background:var(--td-b);color:var(--text);font:inherit;font-size:15px!important;font-weight:600!important}
+.gc-fm .tx[aria-pressed=true]{background:var(--side-on);color:var(--td-on)}
+:is(.gc-fm,.gc-st) button[aria-pressed=true] i{box-shadow:0 0 0 3px var(--home),0 0 0 5.5px var(--accent)}
+.pu .gc-fm button[aria-pressed=true] i{box-shadow:0 0 0 3px var(--panel,var(--home)),0 0 0 5.5px var(--accent)}
+.pu .gc-fm{gap:0}.pu .gc-fm button:not(.tx){width:40px}.pu .gc-fm .tx{padding:0 11px;margin-right:2px}
+.gc-st{display:flex;flex-wrap:wrap;gap:2px;margin:-2px 0 10px -8px}
+.gc-st.fd{gap:8px 10px;margin:4px 0 12px}
+.gc-st.fd button{width:104px;height:44px;border-radius:14px}
+.gc-st.fd i{width:100%;height:30px;border-radius:11px}
 .pu.gc-pu{width:500px;max-width:calc(100vw - 60px)}
 .gc-note{margin-top:12px;min-height:56px;padding:4px 12px 4px 18px;border-radius:18px;background:var(--accent-soft);display:flex;align-items:center;gap:14px;font-size:15.5px;line-height:1.35}
 .gc-note span:first-child{flex:1;padding:8px 0}

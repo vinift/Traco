@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.97.0
+
+- **Muito mais cores para as matérias** (Cores e títulos): 60 combinações, em vez de 12, com filtro por cor. A que outra matéria já usa aparece com o nome dela, no fim da lista.
+- **Título 1 e Título 2:** uma fileira de cores prontas embaixo de cada um; as do Título 2 combinam com o Título 1 escolhido.
+- **Degradê:** até 12 estilos (tom sobre tom, três cores, arco-íris e outros), além de Editar e Inverter. O estilo continua o mesmo se você mudar as cores.
+- **Leitor de estudos:** o tablet não esquece mais o endereço do computador depois de salvar a leitura.
+
 ## Novidades da v2.96.1
 
 - A ligação com o Leitor volta em poucos segundos quando você abre ou reabre o Leitor.
