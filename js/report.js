@@ -83,7 +83,7 @@ const Report = {
     if (this._page) this._page.remove(); const back = el('button', { class: 'cbtn round', title: 'Voltar', html: icon('arrowLeft'), onclick: () => { if (this.back()) return; this._page.remove(); this._page = null; if (L.view === 'rel') L.render(); } });
     this.start(); this._page = el('div', { class: 'settings-page rl-page' }, el('header', { class: 'sp-head' }, back, el('h1', {}, 'Relatório'), StudyTimer.widget(true)), this.root()); document.body.append(this._page); this.refresh();
   },
-  start() { this.anchor = Date.now(); this.month = this.today(); this.day = this.today(); this.sel = this.hl = this.ses = this.wi = null; if (this.E) this.E.sc.scrollTop = 0; },
+  start() { this.anchor = Date.now(); this.month = this.today(); this.day = this.today(); this.sel = this.hl = this.kd = this.ses = this.wi = null; if (this.E) this.E.sc.scrollTop = 0; },
   /* chamado pelo Library.render */
   render() {
     if (this._page) { if (App._held) App._held = App._held.filter((x) => x !== this._page); this._page.remove(); this._page = null; }
@@ -111,7 +111,7 @@ const Report = {
       this.paintBar(); this.sides();
     } catch (e) { logError(e, 'relatório'); } if (sl) Slide.run(dir);
   },
-  go(v, key) { Slide.end(); const o = ['ritmo', 'acertos', 'dias'], d = o.indexOf(v) - o.indexOf(this.view); if (!d) return; this.view = v; this.ses = null; this.pop = null; if (v !== 'ritmo') this.hl = null; this.mt = key || null; this.paint(d, 0); },
+  go(v, key) { Slide.end(); const o = ['ritmo', 'acertos', 'dias'], d = o.indexOf(v) - o.indexOf(this.view); if (!d) return; this.view = v; this.ses = null; this.pop = null; if (v !== 'ritmo') this.hl = this.kd = null; this.mt = key || null; this.paint(d, 0); },
   step(n) { if (this._mv) return; Slide.end(); const N = this.nav; if (!N || !(n < 0 ? N.prev : N.next)) return; this.shift(n); this.paint(n); },
   /* só o estado: um período para trás ou para a frente */
   shift(n) {
@@ -119,7 +119,7 @@ const Report = {
     if (this.view === 'dias') { const d = new Date(N.a); d.setMonth(d.getMonth() + n, 1); this.month = d.getTime(); const M = R.range('month', this.month); this.day = Math.min(this.today(), R.addDays(M.b, -1)); this.ses = null; this.offs = false; }
     else { const d = new Date(N.a); if (this.unit === 'week') d.setDate(d.getDate() + 7 * n); else if (this.unit === 'month') d.setMonth(d.getMonth() + n, 1); else d.setFullYear(d.getFullYear() + n); this.anchor = d.getTime(); this.sel = null; }
   },
-  back() { if (!this.ses && !(this.mt && this.view === 'acertos') && !this.hl) return false; this.ses = this.mt = this.hl = null; this.paint(); return true; },
+  back() { if (!this.ses && !(this.mt && this.view === 'acertos') && !this.hl && !this.kd) return false; this.ses = this.mt = this.hl = this.kd = null; this.paint(); return true; },
   tap(f) { return (e) => { if (Date.now() - this._swT > 90) f(e); }; },
 
   /* v2.38.1: arrastar de lado = rolagem nativa (.rl-hs). Antes a página seguia o pointermove, e no tablet ele só chega umas 8 vezes por segundo
@@ -158,7 +158,7 @@ const Report = {
   wait2(ms) { clearTimeout(this._pt); this._pt = setTimeout(() => { if (!this.nav || !this.shown()) return; if (this._mv || this._tc || this._hd || Slide.s) return this.wait2(300); const n = [1, -1].find((n) => !this._rd[n] && (n < 0 ? this.nav.prev : this.nav.next)); if (n) { this.fill(n); this.wait2(30); } }, ms); },
   /* pinta o vizinho n sem mexer no que está na tela: muda o estado, desenha em outra cópia das peças e devolve o estado */
   fill(n) {
-    const V = this.view, P = n < 0 ? this.E.pv : this.E.nx, K = ['anchor', 'month', 'day', 'sel', 'ses', 'offs', 'pop', 'hl', 'nav', 'A', 'B', '_si', '_win'], was = K.map((k) => this[k]); this._rd[n] = 1; if (!this.nav) return;
+    const V = this.view, P = n < 0 ? this.E.pv : this.E.nx, K = ['anchor', 'month', 'day', 'sel', 'ses', 'offs', 'pop', 'hl', 'kd', 'nav', 'A', 'B', '_si', '_win'], was = K.map((k) => this[k]); this._rd[n] = 1; if (!this.nav) return;
     try { this.shift(n); this.nav = this.calc(); P._lab = this.nav.label; const S = P._v || (P._v = {}); if (!S[V]) { S[V] = this['mk_' + V](); if (!P.firstChild) P.append(el('div', { class: 'rl-mv' })); P.firstChild.append(S[V].root); } for (const k in S) S[k].root.classList.toggle('hidden', k !== V); this['up_' + V](S[V]); }
     catch (e) { logError(e, 'relatório: vizinho'); } finally { K.forEach((k, i) => (this[k] = was[i])); }
   },
@@ -181,10 +181,17 @@ const Report = {
 
   /* ---------- Ritmo ---------- */
   mk_ritmo() {
-    const E = {}; E.big = el('b', {}); E.of = el('span', {}); E.s1 = el('p', { class: 'rl-say' }); E.s2 = el('p', { class: 'rl-sub' }); E.bars = el('div', { class: 'rl-bars', role: 'group', 'aria-label': 'Tempo por dia', 'data-ns': 1 }); E.cur = el('i', { class: 'rl-cur', 'aria-hidden': 'true' }); E.bw = el('div', { class: 'rl-bw' }, E.cur, E.bars); E.dt = el('b', {}); E.ds = el('span', {}); E.dj = el('button', { class: 'rl-btn txt td-p rl-dj' }); E.dl = el('div', { class: 'rl-dl' }); E.day = el('div', { class: 'rl-day' }, el('div', { class: 'rl-dt' }, el('p', { 'aria-live': 'polite' }, E.dt, E.ds), el('span', { class: 'td-sp' }), E.dj), E.dl); E.wt = el('span', { class: 'rl-wl', 'aria-live': 'polite' }); E.wb = el('div', { class: 'rl-bars rl-w8', role: 'group', 'aria-label': 'Tempo por semana', 'data-ns': 1 }); E.mix = el('div', { class: 'rl-ring' }); E.subs = el('div', { class: 'rl-subs' }); E.leg = el('small', {}, 'A marca é o plano');
-    E.root = el('div', { class: 'rl-v' }, el('div', { class: 'rl-2' }, el('section', {}, el('p', { class: 'rl-big' }, E.big, E.of), E.s1, E.s2, E.bw, E.day), el('section', {}, this.h2('Últimas 8 semanas', el('span', { class: 'td-sp' }), E.wt), E.wb, E.mix)), this.h2('Matérias', el('span', { class: 'td-sp' }), E.leg), E.subs);
-    const scrub = (e) => { if (e.type === 'pointermove' && !e.buttons) return; const b = E.bars.getBoundingClientRect(), n = E.bars.children.length, i = clamp(Math.floor(((e.clientX - b.left) / b.width) * n), 0, n - 1); if (i !== this._si) { const d = i - this._si; this.sel = i; this.bars(E, d); } }; /* o dedo corre pelas barras e abre cada dia */
-    E.bars.addEventListener('pointerdown', scrub); E.bars.addEventListener('pointermove', scrub); return E;
+    const E = {}; E.big = el('b', {}); E.of = el('span', {}); E.s1 = el('p', { class: 'rl-say fx' }); E.s2 = el('p', { class: 'rl-sub fx' }); E.bars = el('div', { class: 'rl-bars', role: 'group', 'aria-label': 'Tempo por dia', 'data-ns': 1 }); E.cur = el('i', { class: 'rl-cur', 'aria-hidden': 'true' }); E.bw = el('div', { class: 'rl-bw' }, E.cur, E.bars); E.dt = el('b', {}); E.ds = el('span', {}); E.dj = el('button', { class: 'rl-btn txt td-p rl-dj' }); E.dl = el('div', { class: 'rl-dl' }); E.day = el('div', { class: 'rl-day' }, el('div', { class: 'rl-dt' }, el('p', { 'aria-live': 'polite' }, E.dt, E.ds), el('span', { class: 'td-sp' }), E.dj), E.dl); E.wt = el('span', { class: 'rl-wl', 'aria-live': 'polite' }); E.wb = this.mk_w8('Tempo por semana'); E.mix = this.mk_ring(); E.subs = el('div', { class: 'rl-subs' }); E.leg = el('small', {}, 'A marca é o plano');
+    E.root = el('div', { class: 'rl-v' }, el('div', { class: 'rl-2' }, el('section', {}, el('p', { class: 'rl-big' }, E.big, E.of), E.s1, E.s2, E.bw, E.day), el('section', {}, this.h2('Últimas 8 semanas', el('span', { class: 'td-sp' }), E.wt), E.wb.parentNode, E.mix)), this.h2('Matérias', el('span', { class: 'td-sp' }), E.leg), E.subs);
+    this.scrub(E.bars, (i) => { if (i !== this._si) { const d = i - this._si; this.sel = i; this.bars(E, d); } }); /* o dedo corre pelas barras e abre cada dia */
+    let h0 = null; this.scrub(E.wb, (i) => { this.hl = h0; this.toWeek(i); }, () => { h0 = this.hl; }); return E; /* a matéria escolhida continua ao passar por uma semana sem ela */
+  },
+  /* o dedo corre por um grupo de barras: fn(i). Com `start`, só depois de andar 8 px de lado (toque = clique da barra): para o que muda a tela toda,
+     senão começar a rolar em cima dela já mudaria */
+  scrub(box, fn, start) {
+    let g = null; const at = (e) => { const b = box.getBoundingClientRect(), n = box.children.length; if (n) fn(clamp(Math.floor(((e.clientX - b.left) / b.width) * n), 0, n - 1)); };
+    box.addEventListener('pointerdown', (e) => { g = { x: e.clientX, on: !start }; if (g.on) at(e); });
+    box.addEventListener('pointermove', (e) => { if (!g || !e.buttons) return; if (!g.on) { if (Math.abs(e.clientX - g.x) < 8) return; g.on = true; start(); } at(e); });
   },
   up_ritmo(E) {
     const N = this.nav, A = this.agg(N.a, N.b), R = StudyReport, t0 = this.today(), now = Date.now(), set = Today.set.bind(Today), pl = this.planOn(Math.min(now, N.a + 432e5)) || this.planOn(), P = pl ? 'plano' : 'meta', do_ = pl ? 'do plano' : 'da meta', fm = this.fm.bind(this); this.A = A;
@@ -200,11 +207,11 @@ const Report = {
     }
     if (N.fut) { const w = StudyPlan.week(N.a + 432e5), top = N.bk.map((b) => [b, this.dayOf(b.a).g]).sort((x, y) => y[1] - x[1])[0]; s1 = w ? w.name + (w.pos != null ? `, ${w.pos + 1}ª semana do ciclo` : '') : ''; s2 = top && top[1] ? `Dia mais cheio: ${top[0].long.split(',')[0].toLowerCase()}, ${fm(top[1])}.` : ''; } /* v2.51: semana que ainda vem = só o plano */
     if (!N.fut && !A.v && !A.g) s2 = 'O tempo conta com o cronômetro rodando.';
-    set(E.s1, s1); set(E.s2, s2); this.bars(E); this.weeks(E); this.ring(E); E.leg.classList.toggle('hidden', N.fut || !A.rows.some((r) => r.gt));
-    const mx = Math.max(1, ...A.rows.map((r) => Math.max(r.d, r.gt))), Q = this.acc().map, w = (v) => (v / mx) * 100;
+    set(E.s1, s1); set(E.s2, s2); this.bars(E, this._mo); this.weeks(E); this.ring(E); E.leg.classList.toggle('hidden', N.fut || !A.rows.some((r) => r.gt));
+    const kd = this.kd, dn = (r) => (kd ? this.kdOf(r) : r.d), gl = (r) => (kd ? this.kdOf(r, 1) : r.gt), mx = Math.max(1, ...A.rows.map((r) => Math.max(r.d, r.gt))), Q = this.acc().map, w = (v) => (v / mx) * 100;
     Today.sync(E.subs, A.rows, (r) => { const n = el('div', { class: 'rl-sr' }, el('button', { class: 'rl-sb td-p', onclick: this.tap(() => { this.hl = this.hl === r.key ? null : r.key; this.paint(); }) }, el('i', { class: 'td-dot' }), el('b', {}), el('span', { class: 'rl-tr' }, el('i', {}), el('u', {}), el('small', {})), el('span', { class: 'rl-sv' }, el('b', {}), el('small', {})), el('span', { class: 'rl-sp' })), el('button', { class: 'rl-btn td-p rl-see' })), b = n.firstChild; n._ = { b, dot: b.children[0], nm: b.children[1], bar: b.children[2].children[0], mk: b.children[2].children[1], det: b.children[2].children[2], v: b.children[3].firstChild, g: b.children[3].lastChild, p: b.children[4], see: n.lastChild }; return n; }, (n, r) => {
-      const _ = n._, on = this.hl === r.key, q = Q.get(r.key); n.className = 'rl-sr' + (on ? ' on' : this.hl ? ' dim' : ''); _.b.setAttribute('aria-pressed', on); _.dot.style.background = _.bar.style.background = r.color; set(_.nm, r.name); _.bar.style.width = `max(3px, ${w(N.fut ? r.gt : r.d)}%)`; _.bar.style.opacity = N.fut ? 0.5 : ''; _.mk.style.display = r.gt && !N.fut ? '' : 'none'; _.mk.style.left = w(r.gt) + '%'; set(_.v, fm(N.fut ? r.gt : r.d)); set(_.g, r.gt && !N.fut ? ' de ' + fm(r.gt) : '');
-      const kd = r.key === '_r' || r.key === '_v' ? [] : [['Estudo', r.e, r.ge], ['questões', r.q, r.gq], ['revisão', r.v, r.gv]].filter((x) => x[1] >= 30000 || x[2]); set(_.det, on ? this.cap(kd.map(([k, v, g]) => N.fut ? `${k} ${fm(g)}` : `${k} ${fm(v)}${g ? ' de ' + fm(g) : ''}`).join(', ')) : '');
+      const _ = n._, on = this.hl === r.key, q = Q.get(r.key); n.className = 'rl-sr' + (on ? ' on' : this.hl || (kd && !dn(r) && !gl(r)) ? ' dim' : ''); _.b.setAttribute('aria-pressed', on); _.dot.style.background = _.bar.style.background = r.color; set(_.nm, r.name); _.bar.style.width = `max(3px, ${w(N.fut ? gl(r) : dn(r))}%)`; _.bar.style.opacity = N.fut ? 0.5 : ''; _.mk.style.display = gl(r) && !N.fut ? '' : 'none'; _.mk.style.left = w(gl(r)) + '%'; set(_.v, fm(N.fut ? gl(r) : dn(r))); set(_.g, gl(r) && !N.fut ? ' de ' + fm(gl(r)) : '');
+      const ks = r.key === '_r' || r.key === '_v' ? [] : [['Estudo', r.e, r.ge], ['questões', r.q, r.gq], ['revisão', r.v, r.gv]].filter((x) => x[1] >= 30000 || x[2]); set(_.det, on ? this.cap(ks.map(([k, v, g]) => N.fut ? `${k} ${fm(g)}` : `${k} ${fm(v)}${g ? ' de ' + fm(g) : ''}`).join(', ')) : '');
       const er = r.key === '_r' && typeof Tec !== 'undefined' ? StudyPlan.pending().length : 0, lab = r.key === '_r' ? (er ? `${er} para refazer` : 'Abrir') : r.key === '_v' ? 'O que revisar' : q && q.n ? `${q.p}% de acerto` : ''; set(_.p, r.key[0] === '_' ? (er ? lab : '') : lab); _.p.classList.toggle('hidden', on); _.see.classList.toggle('hidden', !on || !lab);
       if (on && lab) { _.see.innerHTML = ''; _.see.append(lab); _.see.insertAdjacentHTML('beforeend', rlSvg('right')); _.see.onclick = this.tap(() => (r.key === '_r' ? this.errBook() : r.key === '_v' ? RevPlan.recent() : this.go('acertos', r.key))); }
     });
@@ -214,17 +221,31 @@ const Report = {
   none(t) { return el('p', { class: 'rl-none' }, t); },
   /* dir = o usuário trocou de dia (anima); sem dir, só desenha */
   bars(E, dir) {
-    const N = this.nav, H = 150, now = Date.now(), ni = N.bk.findIndex((b) => now >= b.a && now < b.b), hl = this.hl, fm = this.fm.bind(this), t0 = this.today(), si = this.sel != null && N.bk[this.sel] ? this.sel : ni >= 0 ? ni : N.fut ? 0 : N.bk.length - 1; this._si = si;
-    const D = N.bk.map((b) => this.agg(b.a, b.b)), mx = Math.max(1, ...D.map((d) => Math.max(d.v, d.g))) * 1.04 /* só o feito e a marca do plano: ele não quis o que ainda falta no gráfico (25/12) */, S = this.A.rows, base = hl ? [...S.filter((r) => r.key === hl), ...S.filter((r) => r.key !== hl)] : S; /* a matéria destacada vai para a base: aí dá para comparar os dias */
+    const N = this.nav, H = 150, now = Date.now(), ni = N.bk.findIndex((b) => now >= b.a && now < b.b), fm = this.fm.bind(this), t0 = this.today(), si = this.sel != null && N.bk[this.sel] ? this.sel : ni >= 0 ? ni : N.fut ? 0 : N.bk.length - 1; this._si = si;
+    const D = N.bk.map((b) => this.agg(b.a, b.b)), mx = Math.max(1, ...D.map((d) => Math.max(d.v, d.g))) * 1.04 /* só o feito e a marca do plano: ele não quis o que ainda falta no gráfico (25/12) */;
     E.cur.style.setProperty('--n', N.bk.length); E.cur.style.setProperty('--i', si);
     Today.sync(E.bars, N.bk.map((b, i) => ({ key: i, b, i })), (x) => el('button', { onclick: () => { if (this._si !== x.i) { const d = x.i - this._si; this.sel = x.i; this.bars(E, d); } } }, el('span', { class: 'rl-st' }), el('u', {}), el('small', {})), (n, { b, i }) => {
-      const d = D[i], by = new Map(d.rows.map((r) => [r.key, r.d])), L = base.map((r) => [r, by.get(r.key) || 0]), top = L.map((x) => x[1] >= 30000).lastIndexOf(true); let y = 0; const G = new Map();
-      L.forEach(([r, v], j) => { const h = v >= 30000 ? Math.max(3, (v / mx) * H - 2) : 0; G.set(r.key, { key: r.key, c: r.color, y, h, r: j === top ? '5px 5px 0 0' : '0', o: hl && r.key !== hl ? 0.22 : 1 }); if (h) y += h + 2; });
+      const d = D[i];
       n.className = (i === si ? 'on' : '') + (N.bk.length > 7 ? ' thin' : ''); n.setAttribute('aria-pressed', i === si); n.setAttribute('aria-label', `${b.long}: ${fm(d.v)}${d.g ? ' de ' + fm(d.g) : ''}`);
-      Today.sync(n.children[0], [...G.values()], () => el('i', {}), (s, g) => { s.style.background = g.c; s.style.bottom = g.y + 'px'; s.style.height = g.h + 'px'; s.style.borderRadius = g.r; s.style.opacity = g.o; });
+      this.pile(n.children[0], this.split(this.A.rows, d.rows), H / mx);
       const u = n.children[1]; u.style.bottom = 30 + (d.g / mx) * H - 1 + 'px'; u.style.opacity = d.g ? (b.a > t0 ? 0.3 : 0.75) : 0; Today.set(n.children[2], b.lab);
     });
     this.dayBox(E, D, si, dir);
+  },
+
+  /* tempo de um tipo (estudo, questões, revisão e erros) numa linha; g = o do plano */
+  kdOf(r, g) { const k = this.kd; return !r ? 0 : r.key === '_v' || r.key === '_r' ? (k === 'v' ? (g ? r.gt : r.d) : 0) : r[(g ? 'g' : '') + k]; },
+  /* v2.85.0: pedaços de uma barra, para todos os gráficos: o que está escolhido (matéria, tipo ou os dois) vai para a base, na cor cheia, e o resto
+     fica claro em cima: aí dá para comparar as barras */
+  split(base, rows) {
+    const by = new Map(rows.map((r) => [r.key, r])), hl = this.hl, kd = this.kd, up = [], dn = []; if (kd) this._k2 = 1;
+    for (const { key, color: c } of base) { const x = by.get(key), d = x ? x.d : 0, on = hl && key !== hl ? 0 : kd ? this.kdOf(x) : d, z = d - on, m = on >= 30000 || z < 30000; (m ? up : dn).push({ key, c, v: m ? on : z, o: m ? 1 : 0.22 }); if (this._k2) dn.push({ key: key + '~', c, v: m && z >= 30000 ? z : 0, o: 0.22 }); }
+    return [...up, ...dn].map((x) => (x.v < 30000 ? { ...x, v: 0 } : x));
+  },
+  /* desenha os pedaços empilhados; no DOM a ordem é fixa, porque um nó que muda de lugar perde a transição */
+  pile(st, L, k) {
+    let y = 0; const top = L.map((x) => x.v > 0).lastIndexOf(true); L.forEach((x, j) => { x.y = y; x.h = x.v > 0 ? Math.max(3, x.v * k - 2) : 0; x.r = j === top ? '5px 5px 0 0' : '0'; if (x.h) y += x.h + 2; });
+    Today.sync(st, L.slice().sort((p, q) => (p.key < q.key ? -1 : 1)), () => el('i', {}), (n, x) => { const s = n.style; s.background = x.c; s.bottom = x.y + 'px'; s.height = x.h + 'px'; s.borderRadius = x.r; s.opacity = x.o; });
   },
 
   /* ---------- v2.51: o dia da barra tocada, matéria por matéria (pedido de 25/12/2026: ver o que tem de fazer em cada dia, com as cores das matérias) ----------
@@ -247,7 +268,7 @@ const Report = {
     E.dl.querySelectorAll('.rl-none').forEach((n) => n.remove());
     Today.sync(E.dl, L, () => { const n = el('button', { class: 'rl-dr td-p' }, el('i', { class: 'td-dot' }), el('b', {}), el('span', { class: 'rl-db' }), el('span', { class: 'rl-dk' })); n._ = { dot: n.children[0], nm: n.children[1], b: n.children[2], k: n.children[3] }; return n; }, (n, o) => {
       const _ = n._, on = this.hl === o.key; _.dot.style.background = o.color; set(_.nm, o.name); n.className = 'rl-dr td-p' + (this.hl && !on ? ' dim' : ''); n.setAttribute('aria-pressed', on); n.onclick = this.tap(() => { this.hl = on ? null : o.key; this.paint(); }); n.setAttribute('aria-label', `${o.name}: ` + o.segs.map((x) => `${x.nm} ${fut ? fm(x.g) : fm(x.d) + (x.g ? ' de ' + fm(x.g) : '')}`).join(', '));
-      Today.sync(_.b, o.segs.map((x) => ({ ...x, key: x.k })), () => el('i', {}, el('i', {})), (g, x) => { const w = Math.max(x.d, x.g); g.style.width = `max(6px, calc(${(w / mx) * 100}% - 3px))`; g.style.setProperty('--c', x.c); g.firstChild.style.transform = `scaleX(${fut ? 0 : clamp(x.d / w, 0, 1)})`; });
+      Today.sync(_.b, o.segs.map((x) => ({ ...x, key: x.k })), () => el('i', {}, el('i', {})), (g, x) => { const w = Math.max(x.d, x.g); g.style.width = `max(6px, calc(${(w / mx) * 100}% - 3px))`; g.style.setProperty('--c', x.c); g.style.opacity = !this.kd || this.kd === (x.k === 'e' || x.k === 'q' ? x.k : 'v') ? '' : 0.25; g.firstChild.style.transform = `scaleX(${fut ? 0 : clamp(x.d / w, 0, 1)})`; });
       const tx = JSON.stringify(o.segs.map((x) => [x.k, Math.round(x.d / 6e4), Math.round(x.g / 6e4), fut])); if (_.k._t !== tx) { _.k._t = tx; _.k.innerHTML = ''; if (!wk) { const g = o.segs.reduce((n, x) => n + x.g, 0), v = o.segs.reduce((n, x) => n + x.d, 0); _.k.append(el('span', {}, el('b', {}, fm(fut ? g : v)), g && !fut ? el('small', {}, 'de ' + fm(g)) : '')); } /* mês e ano: só o total, senão a barra some */ else for (const x of o.segs) { const ok = !fut && x.g > 0 && reached(x.d, x.g), s = el('span', { class: ok ? 'ok' : '', html: rlSvg(x.ic) }); const so = fut || (hj && x.d < 30000), de = !so && !ok && x.g; s.append(el('b', {}, so ? fm(x.g) : de && Math.round(x.g / 6e4) < 60 ? String(Math.round(x.d / 6e4)) : fm(x.d)), de ? el('small', {}, 'de ' + fm(x.g)) : ''); _.k.append(s); } }
     });
     E.dl.style.removeProperty('--kw'); E.dl.style.setProperty('--kw', Math.max(0, ...[...E.dl.children].map((n) => (n._ ? n._.k.offsetWidth : 0))) + 'px'); /* tempos na mesma largura: as barras ficam na mesma escala */
@@ -264,29 +285,46 @@ const Report = {
   },
 
   /* ---------- v2.84.0: no lugar de "Merece atenção" (30/12/2026: "eu acabo não lendo"): dois desenhos, sem frase ----------
-     weeks = tempo das últimas 8 semanas (tocar abre a semana ao lado); ring = de que foi feito o tempo do período */
-  w8(box, L) { /* L = [{n, g, lab, aria, on, fn}] */
-    const H = 104, mx = Math.max(1, ...L.map((x) => Math.max(x.n, x.g || 0)));
-    Today.sync(box, L.map((x, i) => ({ key: i, x })), () => el('button', {}, el('span', { class: 'rl-st' }, el('i', {})), el('u', {}), el('small', {})), (n, { x }) => { n.className = x.on ? 'on' : ''; n.setAttribute('aria-label', x.aria); n.setAttribute('aria-pressed', !!x.on); n.onclick = this.tap(x.fn); const i = n.children[0].firstChild; i.style.height = (x.n ? Math.max(3, (x.n / mx) * H) : 0) + 'px'; i.style.background = x.c || 'var(--accent)'; const u = n.children[1]; u.style.bottom = 28 + ((x.g || 0) / mx) * H - 1 + 'px'; u.style.opacity = x.g ? 0.75 : 0; Today.set(n.children[2], x.lab); });
+     weeks = tempo das últimas 8 semanas (tocar ou correr o dedo muda a semana ao lado, sem sair do lugar); ring = de que foi feito o tempo do período
+     (tocar num pedaço mostra só ele nas barras e nas matérias). v2.85.0 (31/12/2026): mesmo movimento e mesmo toque das barras do período. */
+  mk_w8(lab) { const b = el('div', { class: 'rl-bars rl-w8', role: 'group', 'aria-label': lab, 'data-ns': 1 }); el('div', { class: 'rl-bw w8' }, el('i', { class: 'rl-cur', 'aria-hidden': 'true' }), b); return b; },
+  w8(box, L) { /* L = [{n, g, lab, aria, on, fn, segs: [{key, c, v, o}]}] */
+    const H = 104, mx = Math.max(1, ...L.map((x) => Math.max(x.n, x.g || 0))), cur = box.previousSibling, i = L.findIndex((x) => x.on); cur.style.setProperty('--n', L.length); cur.style.opacity = i < 0 ? 0 : 1; if (i >= 0) cur.style.setProperty('--i', i);
+    Today.sync(box, L.map((x, i) => ({ key: i, x })), () => el('button', {}, el('span', { class: 'rl-st' }), el('u', {}), el('small', {})), (n, { x }) => { n.className = x.on ? 'on' : ''; n.setAttribute('aria-label', x.aria); n.setAttribute('aria-pressed', !!x.on); n.onclick = this.tap(x.fn); this.pile(n.children[0], x.segs, H / mx); const u = n.children[1]; u.style.bottom = 28 + ((x.g || 0) / mx) * H - 1 + 'px'; u.style.opacity = x.g ? 0.75 : 0; Today.set(n.children[2], x.lab); });
   },
+  wkA(i) { return StudyReport.addDays(StudyReport.range('week', Date.now()).a, (i - 7) * 7); },
   weeks(E) {
-    const R = StudyReport, w0 = R.range('week', Date.now()).a, L = Array.from({ length: 8 }, (_, i) => { const a = R.addDays(w0, (i - 7) * 7), D = this.agg(a, R.addDays(a, 7)), d = new Date(a), nm = i === 7 ? 'Esta semana' : 'Semana de ' + d.getDate() + ' ' + RL_MO[d.getMonth()].slice(0, 3); return { a, n: D.v, g: D.g, nm, lab: d.getDate() + '/' + (d.getMonth() + 1), on: this.unit === 'week' && this.nav.a === a }; });
-    for (const x of L) { x.aria = `${x.nm}: ${this.fm(x.n)}${x.g ? ' de ' + this.fm(x.g) : ''}`; x.fn = () => { if (x.on) return; const d = this.nav.a < x.a ? 1 : -1; this.unit = 'week'; this.anchor = x.a + 432e5; this.sel = null; this.paint(d); }; }
-    this.w8(E.wb, L); const c = L.find((x) => x.on); Today.set(E.wt, c ? this.fm(c.n) : '');
+    const R = StudyReport, z = R.addDays(this.wkA(7), 7), all = this.agg(this.wkA(0), z), L = Array.from({ length: 8 }, (_, i) => { const a = this.wkA(i), D = this.agg(a, R.addDays(a, 7)), d = new Date(a), nm = i === 7 ? 'Esta semana' : 'Semana de ' + d.getDate() + ' ' + RL_MO[d.getMonth()].slice(0, 3); return { n: D.v, g: D.g, D, lab: d.getDate() + '/' + (d.getMonth() + 1), on: this.unit === 'week' && this.nav.a === a, segs: this.split(all.rows, D.rows), aria: `${nm}: ${this.fm(D.v)}${D.g ? ' de ' + this.fm(D.g) : ''}`, fn: () => this.toWeek(i) }; });
+    this.w8(E.wb, L); const c = L.find((x) => x.on), sum = (D) => D.rows.reduce((n, r) => n + (this.hl && r.key !== this.hl ? 0 : this.kd ? this.kdOf(r) : r.d), 0); Today.set(E.wt, c ? this.fm(this.hl || this.kd ? sum(c.D) : c.n) : '');
+  },
+  /* abre a semana i das 8: as barras, os dias e as matérias mudam de tamanho no lugar; vindo de mês ou ano, a página desliza */
+  toWeek(i) {
+    const a = this.wkA(i), wk = this.unit === 'week', d = this.nav.a < a ? 1 : -1; if (wk && this.nav.a === a) return; Slide.end(); this.unit = 'week'; this.anchor = a + 432e5; this.sel = wk ? this._si : null; this.pop = null; if (!wk) return this.paint(d); /* mesmo dia da semana nas duas */ this._mo = d; try { this.paint(); } finally { this._mo = 0; }
   },
   KIND3: [['e', 'Estudo', 1], ['q', 'Questões', 0.55], ['v', 'Revisão e erros', 0.24]],
+  tone(o) { return `color-mix(in srgb,var(--rc,var(--accent)) ${o * 100}%,var(--home))`; },
+  mk_ring() {
+    const pick = (k) => { this.kd = this.kd === k ? null : k; this.paint(); }, col = (o) => this.tone(o), box = el('div', { class: 'rl-ring' }), sv = el('span', { class: 'rl-rg', 'data-ns': 1 }); box._r = {};
+    sv.innerHTML = `<svg viewBox="0 0 128 128" width="128" height="128" aria-hidden="true"><g transform="rotate(-90 64 64)">${this.KIND3.map(([, , o]) => `<circle cx="64" cy="64" r="50" style="stroke:${col(o)}"/>`).join('')}</g></svg>`; box._n = el('b', {}); sv.append(box._n);
+    const at = (e) => { const b = sv.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2, f = ((Math.atan2(y, x) / (2 * Math.PI)) + 1.25) % 1, G = box._at || [], g = G.find((q) => f < q[1]) || G[G.length - 1]; return g && g[0]; };
+    let g = null; sv.addEventListener('pointerdown', (e) => { g = { x: e.clientX, on: false }; }); sv.addEventListener('pointermove', (e) => { if (!g || !e.buttons || (!g.on && Math.abs(e.clientX - g.x) < 8)) return; g.on = true; const k = at(e); if (k && k !== this.kd) pick(k); });
+    sv.addEventListener('click', this.tap((e) => { if (g && g.on) return; const k = at(e); if (k) pick(k); })); /* o dedo também corre em volta do anel */
+    box.append(sv, el('div', {}, ...this.KIND3.map(([k, n, o], i) => { const v = el('b', {}), b = el('button', { class: 'td-p', onclick: this.tap(() => pick(k)) }, el('i', { style: { background: col(o) } }), v, n); box._r[k] = { b, v, i: b.firstChild, c: sv.querySelectorAll('circle')[i] }; return b; }))); return box;
+  },
   ring(E) {
-    const t = { e: 0, q: 0, v: 0 }; for (const r of this.A.rows) { if (r.key === '_v' || r.key === '_r') t.v += r.d; else { t.e += r.e; t.q += r.q; t.v += r.v; } } const T = t.e + t.q + t.v, box = E.mix; box.classList.toggle('hidden', this.nav.fut || T < 6e4); if (this.nav.fut || T < 6e4) return;
-    const r = 50, C = 2 * Math.PI * r, G = this.KIND3.filter(([k]) => t[k] >= 6e4), gap = G.length > 1 ? 4 : 0; let at = 0; const arcs = G.map(([k, , o]) => { const l = (t[k] / T) * C, a = `<circle cx="64" cy="64" r="${r}" style="stroke:color-mix(in srgb,var(--accent) ${o * 100}%,var(--home))" stroke-dasharray="${Math.max(1, l - gap).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at - gap / 2).toFixed(1)}"/>`; at += l; return a; }).join('');
-    box.innerHTML = `<svg viewBox="0 0 128 128" width="128" height="128" aria-hidden="true"><g transform="rotate(-90 64 64)">${arcs}</g></svg>`; box.append(el('div', {}, ...G.map(([k, n, o]) => el('p', {}, el('i', { style: { background: `color-mix(in srgb,var(--accent) ${o * 100}%,var(--home))` } }), el('b', {}, this.fm(t[k])), n))));
+    const box = E.mix, h = this.hl && this.A.rows.find((r) => r.key === this.hl), t = { e: 0, q: 0, v: 0 }; for (const r of h ? [h] : this.A.rows) { if (r.key === '_v' || r.key === '_r') t.v += r.d; else { t.e += r.e; t.q += r.q; t.v += r.v; } } const T = t.e + t.q + t.v, off = this.nav.fut || (T < 6e4 && !h); box.classList.toggle('hidden', off); if (off) return;
+    const C = 100 * Math.PI, G = this.KIND3.filter(([k]) => t[k] >= 6e4), gap = G.length > 1 ? 4 : 0, S = G.reduce((n, [k]) => n + t[k], 0) || 1; let at = 0; box._at = []; box.style.setProperty('--rc', h ? h.color : 'var(--accent)');
+    for (const [k, , o] of this.KIND3) { const R = box._r[k], has = t[k] >= 6e4, l = has ? (t[k] / S) * C : 0, on = this.kd === k, s = R.c.style; s.strokeDasharray = `${Math.max(has ? 1 : 0, l - gap).toFixed(1)}px ${C.toFixed(1)}px`; s.strokeDashoffset = (-at - (has ? gap / 2 : 0)).toFixed(1) + 'px'; s.strokeWidth = on ? '24px' : ''; s.stroke = R.i.style.background = this.tone(on ? 1 : o); /* escolhido = cor cheia */ s.opacity = !has ? 0 : this.kd && !on ? 0.3 : 1; at += l; if (has) box._at.push([k, at / C]);
+      Today.set(R.v, this.fm(t[k])); R.b.className = 'td-p' + (on ? ' on' : this.kd ? ' dim' : ''); R.b.setAttribute('aria-pressed', on); R.b.classList.toggle('hidden', !has && !on && !h); }
+    Today.set(box._n, this.kd ? Math.round((t[this.kd] / (T || 1)) * 100) + '%' : this.fm(T));
   },
   errBook() { if (typeof Tec !== 'undefined' && Tec.errBookId()) return App.openNote(Tec.errBookId()); if (StudyPlan.pending().length) return StudyPlan.redoPop(this.E.per); return Tec.bankCreate(); },
 
   /* ---------- Acertos ---------- */
   mk_acertos() {
-    const E = {}; E.big = el('b', {}); E.of = el('span', {}); E.s1 = el('p', { class: 'rl-say' }); E.mix = el('div', { class: 'rl-mix', 'aria-hidden': 'true' }, el('i', {}), el('i', {}), el('i', {})); E.leg = el('p', { class: 'rl-leg' }); E.wl = el('span', { class: 'rl-wl', 'aria-live': 'polite' }); E.line = el('div', { class: 'rl-line', 'data-ns': 1 }); E.qt = el('span', { class: 'rl-wl', 'aria-live': 'polite' }); E.qb = el('div', { class: 'rl-bars rl-w8', role: 'group', 'aria-label': 'Questões por semana', 'data-ns': 1 }); E.qs = el('section', {}, this.h2('Questões por semana', el('span', { class: 'td-sp' }), E.qt), E.qb); E.list = el('div', { class: 'rl-ms' });
+    const E = {}; E.big = el('b', {}); E.of = el('span', {}); E.s1 = el('p', { class: 'rl-say' }); E.mix = el('div', { class: 'rl-mix', 'aria-hidden': 'true' }, el('i', {}), el('i', {}), el('i', {})); E.leg = el('p', { class: 'rl-leg' }); E.wl = el('span', { class: 'rl-wl', 'aria-live': 'polite' }); E.line = el('div', { class: 'rl-line', 'data-ns': 1 }); E.qt = el('span', { class: 'rl-wl', 'aria-live': 'polite' }); E.qb = this.mk_w8('Questões por semana'); E.qs = el('section', {}, this.h2('Questões por semana', el('span', { class: 'td-sp' }), E.qt), E.qb.parentNode); E.list = el('div', { class: 'rl-ms' });
     E.root = el('div', { class: 'rl-v' }, el('div', { class: 'rl-2' }, el('section', {}, el('p', { class: 'rl-big' }, E.big, E.of), E.s1, E.mix, E.leg), el('section', {}, this.h2('Últimas 8 semanas', el('span', { class: 'td-sp' }), E.wl), E.line)), el('div', { class: 'rl-2' }, el('section', {}, this.h2('Por matéria'), E.list), E.qs));
-    const rd = (e) => { if ((e.type === 'pointermove' && !e.buttons) || !this._lx) return; const b = E.line.getBoundingClientRect(), x = (e.clientX - b.left) / uiScale(), i = this._lx.reduce((m, p) => (Math.abs(p.x - x) < Math.abs(m.x - x) ? p : m)).i; if (i !== this.wi) { this.wi = i; const s = this.accOf(); this.lineEl(E, s); this.qsEl(E, s); } }; E.line.addEventListener('pointerdown', rd); E.line.addEventListener('pointermove', rd); return E;
+    const rd = (e) => { if ((e.type === 'pointermove' && !e.buttons) || !this._lx) return; const b = E.line.getBoundingClientRect(), x = (e.clientX - b.left) / uiScale(), i = this._lx.reduce((m, p) => (Math.abs(p.x - x) < Math.abs(m.x - x) ? p : m)).i; this.wkSel(E, i); }; E.line.addEventListener('pointerdown', rd); E.line.addEventListener('pointermove', rd); this.scrub(E.qb, (i) => this.wkSel(E, i)); return E;
   },
   up_acertos(E) {
     const A = this.accOf(), t = A.tot, set = Today.set.bind(Today), half = (a, b) => { let n = 0, k = 0; for (let i = a; i < b; i++) { n += A.wk[i].n; k += A.wk[i].ok + A.wk[i].d; } return n >= 10 ? Math.round((k / n) * 100) : null; }, p0 = half(0, 4), p1 = half(4, 8), df = p1 - p0;
@@ -301,14 +339,23 @@ const Report = {
   },
   /* os números de todas as matérias ou só da escolhida (this.mt) */
   accOf() { const A = this.acc(), s = this.mt && A.map.get(this.mt); if (!s) { this.mt = null; return A; } return { ...A, tot: s, wk: s.wk }; },
+  /* a linha e as barras andam juntas: escolher a semana numa escolhe na outra */
+  wkOn(A) { if (this.wi != null) return this.wi; let i = 7; while (i > 0 && !A.wk[i].n) i--; return A.wk[i].n ? i : 7; }, /* sem escolha: a última com questões */
+  wkSel(E, i) { if (i === this.wkOn(this.accOf())) return; this.wi = i; const s = this.accOf(); this.lineEl(E, s); this.qsEl(E, s); },
   qsEl(E, A) {
-    const L = A.wk.map((w, i) => { const d = new Date(A.starts[i]); return { n: w.n, i, on: i === (this.wi == null ? 7 : this.wi), lab: d.getDate() + '/' + (d.getMonth() + 1), aria: `${w.n} questões`, fn: () => { this.wi = i; const s = this.accOf(); this.lineEl(E, s); this.qsEl(E, s); } }; }); this.w8(E.qb, L); const c = L.find((x) => x.on); Today.set(E.qt, c ? `${c.n} ${c.n === 1 ? 'questão' : 'questões'}` : '');
+    const wi = this.wkOn(A), L = A.wk.map((w, i) => { const d = new Date(A.starts[i]); return { n: w.n, on: i === wi, lab: d.getDate() + '/' + (d.getMonth() + 1), aria: w.n ? `${w.n} questões: ${w.ok} com certeza, ${w.d} na dúvida, ${w.no} erradas` : 'sem questões', fn: () => this.wkSel(E, i), segs: [['ok', 'var(--accent)'], ['d', 'var(--rl-dv)'], ['no', 'var(--rl-no)']].map(([key, c]) => ({ key, c, v: w[key], o: 1 })) }; }); this.w8(E.qb, L); const c = L.find((x) => x.on); Today.set(E.qt, c ? `${c.n} ${c.n === 1 ? 'questão' : 'questões'}` : '');
   },
+  /* v2.85.0: o desenho fica e só muda de forma (antes era refeito a cada toque). São sempre 8 pontos, para o caminho poder se transformar no outro:
+     semana sem questão fica em cima da reta entre as vizinhas, e antes da primeira ou depois da última, no mesmo ponto dela */
   lineEl(E, A) {
     const P = A.wk.map((w, i) => ({ ...w, i })).filter((w) => w.n), W = E.line.clientWidth || 416, X = (i) => 4 + (i / 7) * (W - 56), hi = Math.min(100, Math.max(...P.map((w) => w.p)) + 4), lo = Math.max(0, Math.min(hi - 24, Math.min(...P.map((w) => w.p)) - 4)), Y = (p) => 104 - ((p - lo) / (hi - lo || 1)) * 88, dt = (i) => { const d = new Date(A.starts[i]); return d.getDate() + ' ' + RL_MO[d.getMonth()].slice(0, 3); };
-    this._lx = P.length ? P.map((w) => ({ i: w.i, x: X(w.i) })) : null; if (!P.length) { E.line.innerHTML = ''; Today.set(E.wl, ''); return; }
-    const last = P[P.length - 1], c = P.find((w) => w.i === this.wi) || last, a = P[0]; Today.set(E.wl, `${c.i === 7 ? 'Esta semana' : 'Semana de ' + dt(c.i)}: ${c.p}%`);
-    E.line.innerHTML = `<svg role="img" aria-label="Acerto por semana: ${P.map((w) => w.p + '%').join(', ')}" width="${W}" height="136"><path class="ax" d="M0 112H${W - 48}"/><path class="cur" d="M${X(c.i)} 6V112"/><path class="ln" d="${P.map((w, j) => (j ? 'L' : 'M') + X(w.i).toFixed(1) + ' ' + Y(w.p).toFixed(1)).join('')}"/><circle cx="${X(c.i)}" cy="${Y(c.p)}" r="6.500"/><text x="0" y="132">${dt(0)}</text><text x="${W - 48}" y="132" text-anchor="end">esta semana</text>${a !== last ? `<text x="${X(a.i)}" y="${Y(a.p) - 12}">${a.p}%</text>` : ''}<text class="b" x="${X(last.i) + 12}" y="${Y(last.p) + 6}">${last.p}%</text></svg>`;
+    this._lx = P.length ? P.map((w) => ({ i: w.i, x: X(w.i) })) : null; if (!P.length) { E.line.innerHTML = ''; E.ln = null; Today.set(E.wl, ''); return; }
+    const last = P[P.length - 1], a = P[0], wi = this.wkOn(A), c = P.find((w) => w.i === wi); Today.set(E.wl, `${wi === 7 ? 'Esta semana' : 'Semana de ' + dt(wi)}: ${c ? c.p + '%' : 'sem questões'}`);
+    if (!E.ln) { E.line.innerHTML = '<svg role="img" height="136"><path class="ax"/><path class="cur" d="M0 6V112"/><path class="ln"/><circle r="6.5"/><text y="132"></text><text y="132" text-anchor="end">esta semana</text><text class="mv"></text><text class="b mv"></text></svg>'; const v = E.line.firstChild; E.ln = { v, ax: v.children[0], cur: v.children[1], ln: v.children[2], dot: v.children[3], t0: v.children[4], t1: v.children[5], a: v.children[6], z: v.children[7] }; }
+    const _ = E.ln, mv = (n, x, y) => { n.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }, at = (i) => { const n = P.find((w) => w.i >= i) || last, p = [...P].reverse().find((w) => w.i <= i) || a, f = n.i === p.i ? 0 : (i - p.i) / (n.i - p.i); return [X(clamp(i, a.i, last.i)), Y(p.p + (n.p - p.p) * f)]; };
+    _.v.setAttribute('width', W); _.v.setAttribute('aria-label', 'Acerto por semana: ' + P.map((w) => w.p + '%').join(', ')); _.ax.setAttribute('d', `M0 112H${W - 48}`); _.t1.setAttribute('x', W - 48); Today.set(_.t0, dt(0));
+    _.ln.style.d = `path("${A.wk.map((_w, i) => (i ? 'L' : 'M') + at(i).map((v) => v.toFixed(1)).join(' ')).join('')}")`; const q = at(wi); mv(_.cur, X(wi), 0); mv(_.dot, X(wi), q[1]); _.dot.style.opacity = c ? 1 : 0;
+    Today.set(_.a, a !== last ? a.p + '%' : ''); mv(_.a, X(a.i), Y(a.p) - 12); Today.set(_.z, last.p + '%'); mv(_.z, X(last.i) + 12, Y(last.p) + 6);
   },
 
   /* ---------- Dias ---------- */

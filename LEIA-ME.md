@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.85.0
+
+- **Últimas 8 semanas:** corra o dedo pelas barras e a semana ao lado muda junto, sem trocar de página. As barras têm as cores das matérias.
+- **Anel do tempo:** toque num pedaço (Estudo, Questões ou Revisão) para ver só ele nas barras, nas semanas e nas matérias. Com uma matéria escolhida, o anel mostra só ela. Tocar de novo ou voltar solta.
+- **Acertos:** a linha e as "Questões por semana" andam juntas com o dedo, e cada barra mostra certas, na dúvida e erradas.
+- **Cartões:** as barras dos dias têm as cores das matérias, com a contagem de cada uma embaixo. Toque numa cor, ali ou nos pontinhos, para ver só aquela matéria.
+
 ## Novidades da v2.84.2
 
 - **Adicionar questões ao caderno:** o aviso conta só as da aula ou do PDF que você acabou de adicionar. Antes ele somava todas as questões que você já respondeu na vida, e o número só crescia. Exemplo: "23 questões novas. 6 repetidas ficaram de fora. O caderno tem 30."
