@@ -29,9 +29,12 @@ const Guia = {
   span(s, p, n) { let a = 0, b = 0; for (const [x, y] of s) { if (y < p) continue; const i = Math.max(x, p); if (!a) a = i; const j = Math.min(y, i + n - 1); b = j; n -= j - i + 1; if (n <= 0) break; } return a ? [a, b] : null; },
   today(f, min) {
     if (!this.ok || typeof Leitura === 'undefined' || !Leitura.ok) return null; const k = StudyTimer.dayKey(Date.now()); if (this.D.k !== k) this.D = { k, f: {} };
-    const now = this.at(f); if (!now) return null; let d = this.D.f[f]; if (!d || !Store.heads[d.h] || (d.h !== now.h.id && !this.done(Store.heads[d.h]))) { d = this.D.f[f] = { h: now.h.id, p: now.p }; this.save(); }
+    const now = this.at(f); if (!now) return null; let d = this.D.f[f];
+    /* v2.93.0: o trecho combinado com o Leitor (quem abriu primeiro hoje) vale mais que o daqui */
+    const nome = (Store.folders.find((x) => x.id === f) || {}).name, G = Leitura.g.d && Leitura.g.d.k === k ? Leitura.g.d : null, c = G && G.f[nome], ch = c && this.list(f).find((x) => Leitura.nb[x.h.id] === c.b); if (ch && (!d || d.h !== ch.h.id || d.p !== c.a)) { d = this.D.f[f] = { h: ch.h.id, p: c.a }; this.save(); } if (!d || !Store.heads[d.h] || (d.h !== now.h.id && !this.done(Store.heads[d.h]))) { d = this.D.f[f] = { h: now.h.id, p: now.p }; this.save(); }
     if (d.h !== now.h.id) { if (!this.segs(now.h)) this.want(now.h); const k = now.k === 'EX' ? 'Aula extra' : 'Aula ' + now.k; return { h: now.h, a: now.p, b: now.p, ok: false, t: now.p > 2 ? `${k}, da p. ${now.p}` : k }; } /* acabou a aula do dia e sobrou tempo: a próxima, do começo */
     const h = Store.heads[d.h], s = this.segs(h), r = +(Store.settings.pgh || {})[f] || 0; if (!s) this.want(h); const g = r && s && s.length ? this.span(s, Math.min(d.p, s[s.length - 1][1]), Math.max(1, Math.round((r * min) / 60))) : [d.p, d.p]; if (!g) return null;
+    { const b = Leitura.nb[h.id], z = r && s ? g[1] : 0; if (b && nome && (r ? s : 1)) { if (ch && c.m === min && c.z) { g[0] = c.a; g[1] = c.z; } else if (!ch || c.m !== min || (z && !c.z)) { if (!Leitura.g.d || Leitura.g.d.k !== k) Leitura.g.d = { k, f: {} }; Leitura.g.d.f[nome] = { b, a: g[0], ...(z ? { z } : {}), m: min, t: ch ? c.t : Math.round(Date.now() / 1000) }; Leitura.dirty = true; Leitura.save(); } } }
     const n = Shelf.num(h.title), nm = n === 'EX' ? 'Aula extra' : 'Aula ' + n; return { h, a: g[0], b: g[1], ok: this.done(h) || (r && s && now.h.id === d.h && now.p > g[1]), t: r && s ? (g[1] > g[0] ? `${nm}, p. ${g[0]} a ${g[1]}` : `${nm}, p. ${g[0]}`) : g[0] > 2 ? `${nm}, da p. ${g[0]}` : nm };
   },
   /* "Terminei a aula" (⋮ do Hoje): para quem leu no tablet; vai para o Leitor também. Devolve o desfazer */

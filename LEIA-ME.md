@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.93.0
+
+- **O mesmo trecho no Traço e no Leitor:** as páginas de hoje são combinadas entre o tablet e o computador. Vale a de quem você abrir primeiro no dia, e ela não muda enquanto você lê. No Leitor, aparece no início e no topo da aula, com uma linha fina onde a leitura de hoje termina.
+- O Hoje se atualiza sozinho quando chega a leitura feita no computador.
+
 ## Novidades da v2.92.0
 
 - **Questões da aula lida entram sozinhas:** quando você termina uma aula, as questões dela vão para o caderno da matéria. Vale marcar "Leitura concluída" no Leitor, ter lido quase todas as páginas de teoria, ou tocar em ⋮ › "Terminei a aula" no Hoje. Aula que você ainda não leu não entra, e as que você já respondeu não voltam.
