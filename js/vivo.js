@@ -29,7 +29,7 @@ const Vivo = {
       for (const u of v.u.slice(0, 3)) { let w; try { w = new WebTransport(`${u}/${v.s}`, { serverCertificateHashes: [{ algorithm: 'sha-256', value: Uint8Array.from(atob(v.h), (c) => c.charCodeAt(0)) }] }); w.closed.catch(() => {}).then(() => { if (this.w === w) this.off(); }); await Promise.race([w.ready, new Promise((_, r) => setTimeout(() => r(new Error('demorou')), 2500))]); }
         catch (_) { try { w && w.close(); } catch (_) {} continue; }
         const s = await w.createBidirectionalStream(); this.w = w; this.W = s.writable.getWriter(); this.on = true; this.n = 0; this._t = Date.now(); this.listen(w, s.readable.getReader()); this.sent = ''; this.day(); this.read(true); break; }
-    } catch (e) { console.warn('ligação direta', e); this.off(); } finally { this.busy = false; if (!this.on) { this.n++; this.next = Date.now() + Math.min(60000, 4000 * this.n); if (this.n === 2) Leitura.sync(true); } } /* endereço pode ter mudado */
+    } catch (e) { console.warn('ligação direta', e); this.off(); } finally { this.busy = false; if (!this.on) { this.n++; this.next = Date.now() + Math.min(Editor.note ? 20000 : 8000, 3000 * this.n); if (this.n === 2 || this.n % 40 === 0) Leitura.sync(true); } } /* endereço pode ter mudado */
   },
   async listen(w, R) { let b = ''; const D = new TextDecoder(); try { for (;;) { const { value, done } = await R.read(); if (done) break; this._t = Date.now(); b += D.decode(value, { stream: true }); let i; while ((i = b.indexOf('\n')) >= 0) { const l = b.slice(0, i); b = b.slice(i + 1); if (l) try { this.take(JSON.parse(l)); } catch (e) { logError(e, 'mensagem do Leitor'); } } if (b.length > 4e6) break; } } catch (_) {} if (this.w === w) this.off(); },
   take(o) {

@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.96.1
+
+- A ligação com o Leitor volta em poucos segundos quando você abre ou reabre o Leitor.
+
 ## Novidades da v2.96.0
 
 - **Traço e Leitor ligados direto:** com os dois abertos na mesma rede da casa, tudo chega na hora, sem passar pela internet: o que você trocou, encerrou, adiou ou desfez no Hoje, o tempo do cronômetro, a página em que está e a aula concluída. Fora de casa, continua pelo Drive, como antes.
