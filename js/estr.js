@@ -210,7 +210,10 @@ const Estr = {
       const z = lp[e - 1]; return { ...c, ln: L, lp, end: [z[0], z[1] + z[2]], ly: (c.ly || []).filter((v) => !foot(v[3])), xk: k }; }; /* sem as linhas do rodapé, o recorte pula o fim da página (q.br) */
     /* v2.90.0: comentadas sem lista correspondente (a aula não repetiu aquele bloco sem os comentários): entram pela própria comentada, na ordem das páginas */
     const all = blocks.com.flatMap((b) => b.qs), used = new Set(), KC = new Map(); for (const y of all) { const k = kOf(y), e = kE(y); for (const z of [k, e]) if (z) (KC.get(z) || KC.set(z, []).get(z)).push(y); }
-    const far = (x) => { for (const z of [kOf(x), kE(x)]) if (z) for (const y of KC.get(z) || []) if (!used.has(y)) return y; return null; };
+    /* v2.90.0: itens do mesmo enunciado começam iguais ("…julgue os próximos itens"): entre as candidatas, a de fim mais parecido; empate = a primeira */
+    const tri = (y) => y._tr || (y._tr = ((t) => { const S = new Set(); for (let i = 0; i + 4 <= t.length; i++) S.add(t.slice(i, i + 4)); return S; })(this.N((y.ln || []).join(' ').replace(/Gabarito:.*$/i, '')).replace(/[^A-Z0-9]/g, '').slice(-120)));
+    const best = (x, L) => { if (L.length < 2) return L[0] || null; const a = tri(x); let b = null, m = -1; for (const y of L) { let k = 0; for (const t of tri(y)) if (a.has(t)) k++; k = k / Math.max(1, a.size) + (kE(x) && kE(x) === kE(y) ? 1 : 0); if (k > m + 0.05) { m = k; b = y; } } return b; };
+    const far = (x) => { const S = new Set(); for (const z of [kOf(x), kE(x)]) if (z) for (const y of KC.get(z) || []) if (!used.has(y)) S.add(y); return best(x, [...S]); };
     /* quantidades iguais: pela ordem, como sempre. Diferentes: a tabela que vem entre esta lista e a próxima, ou a única com o mesmo tanto de respostas; sem certeza, nenhuma */
     const nL = blocks.list.length, tabOf = (b, i) => { if (blocks.gab.length === nL) return tab(blocks.gab[i]); const nx = blocks.list[i + 1], A = blocks.gab.filter((g) => g.pg >= b.pg && (!nx || g.pg < nx.pg)); if (A.length === 1) return tab(A[0]); const S = blocks.gab.map(tab).filter((x) => (Object.keys(x.num).length || x.seq.length) === b.qs.length); return S.length === 1 ? S[0] : null; };
     const LS = blocks.list.map((b, i) => ({ b, T: tabOf(b, i), CB: blocks.com[i] })), hit = new Set(); for (const { b } of LS) for (const x of b.qs) { const y = far(x); if (y) hit.add(y); }
@@ -218,7 +221,7 @@ const Estr = {
     LS.forEach(({ b: LB, T, CB }) => {
       LB.qs.forEach((x, i) => {
         if (!x.ln.length) return;
-        let c = CB && CB.qs[i]; if (c && !same(c, x)) c = (CB.qs.find((y) => !used.has(y) && same(y, x))) || null;
+        let c = CB && CB.qs[i]; if (c) { const L = CB.qs.filter((y) => !used.has(y) && same(y, x)); if (L.includes(c)) L.unshift(...L.splice(L.indexOf(c), 1)); c = best(x, L); }
         /* v2.76.0: um é o começo do outro ("…N > 210." × "…N > 210. Para a próxima questão, utilizar o enunciado anterior."), na mesma prova */
         if (!c && CB) { const a = nz(x.ln.join(' ')), pre = (y) => { if (!y || used.has(y) || y.banca !== x.banca) return false; const b = nz(y.ln.join(' ')), n = Math.min(a.length, b.length); return n >= 10 && a.slice(0, n) === b.slice(0, n); }; c = pre(CB.qs[i]) ? CB.qs[i] : CB.qs.find(pre) || null; }
         if (!c) c = far(x); /* v2.90.0: em outro bloco (um bloco a mais desencontrava todos os seguintes) */
