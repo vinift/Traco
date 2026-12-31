@@ -450,6 +450,8 @@ const Report = {
     const x = this.cur(); if (!x) return; const box = el('div', { class: 'rl-pop' }), subs = Store.folders.filter((f) => f.subject).sort((p, q) => p.name.localeCompare(q.name, 'pt-BR'));
     box.append(el('div', { class: 'rs-chips' }, ...subs.map((f) => { const s = subjectOfNote('f:' + f.id), on = x.sb.key === s.key; return el('button', { class: 'rs-chip' + (on ? ' on' : ''), onclick: () => { closePop(); if (!on) this.swap('Matéria: ' + s.name, (P) => P.map((p) => ({ ...p, f: f.id }))); } }, el('i', { class: 'sr-dot', style: { background: s.color } }), s.name); })),
       el('div', { class: 'rs-chips' }, ...Object.entries(RL_KIND).map(([k, [nm]]) => el('button', { class: 'rs-chip' + (x.k === k ? ' on' : ''), onclick: () => { closePop(); if (x.k !== k) this.swap('Tipo: ' + nm, (P) => P.map((p) => { const o = { ...p }; delete o.q; delete o.r; delete o.v; if (k === 'q' || k === 'r') o.q = 1; if (k === 'r') o.r = 1; if (k === 'v') o.v = 1; return o; })); } }, nm))));
+    const ds = new Map(); for (const p of x.parts) { const d = p.n && Disc.ofNote(p.n); if (d && (p.f || p.v || p.r)) ds.set(d.id, d); } /* v2.85.1: só os trechos feitos em notas da disciplina passam para ela */
+    if (ds.size) box.append(el('div', { class: 'rs-chips' }, ...[...ds.values()].map((d) => el('button', { class: 'rs-chip', onclick: () => { closePop(); this.swap('Faculdade: ' + d.name, (P) => P.map((p) => { const o = { ...p }; if ((Disc.ofNote(p.n) || {}).id !== d.id) return o; delete o.f; delete o.q; delete o.r; delete o.v; delete o.c; return o; })); } }, el('i', { class: 'sr-dot', style: { background: d.color || FOLDER_COLORS[0] } }), d.name))));
     openPop(b, box);
   },
 };

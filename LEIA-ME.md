@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.85.1
+
+- **Cronômetro na faculdade:** com a nota ou a página de uma disciplina aberta, o tempo é dela. Antes ele ficava preso em "Revisão geral" e contava na revisão do plano. Ao sair da nota, volta o que estava antes.
+- **Escolher a disciplina:** no cronômetro, toque no nome da matéria: as disciplinas ativas agora estão na lista.
+- **Consertar tempo antigo:** em Relatório, Dias, toque na sessão e troque a matéria. Se ela foi feita numa nota da faculdade, a disciplina aparece como opção.
+
 ## Novidades da v2.85.0
 
 - **Últimas 8 semanas:** corra o dedo pelas barras e a semana ao lado muda junto, sem trocar de página. As barras têm as cores das matérias.

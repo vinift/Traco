@@ -288,7 +288,7 @@ function subjectOfNote(id) {
   if (id === '_') return { key: '_', name: 'Fora das notas', color: 'var(--muted)' };
   if (id === '_r') return { key: '_r', name: 'Caderno de erros', color: '#f59e0b' }; /* v1.15 */
   if (id === '_v') return { key: '_v', name: 'Revisão geral', color: '#0ea5e9' }; /* v1.16 */
-  if (id.startsWith('f:')) { /* v0.42.1: ajuste manual do relatório gravado direto na matéria */ const ch = Store.folderChain(id.slice(2)) || []; for (let i = ch.length - 1; i >= 0; i--) if (ch[i].subject) return { key: ch[i].id, name: ch[i].name, color: ch[i].color || FOLDER_COLORS[0] }; return { key: '~', name: 'Sem matéria', color: 'var(--muted)' }; }
+  if (id.startsWith('f:')) { /* v0.42.1: ajuste manual do relatório gravado direto na matéria */ const ch = Store.folderChain(id.slice(2)) || []; for (let i = ch.length - 1; i >= 0; i--) if (ch[i].subject) return { key: ch[i].id, name: ch[i].name, color: ch[i].color || FOLDER_COLORS[0] }; const d = typeof Disc !== 'undefined' && Disc.chain(id.slice(2)); return d ? { key: '~', name: d.name, color: d.color || FOLDER_COLORS[0], disc: d.id } : { key: '~', name: 'Sem matéria', color: 'var(--muted)' }; }
   const h = Store.heads[id]; if (!h) return { key: '?', name: 'Notas apagadas', color: 'var(--line)' };
   const ch = h.folderId ? Store.folderChain(h.folderId) : [];
   for (let i = ch.length - 1; i >= 0; i--) if (ch[i].subject) return { key: ch[i].id, name: ch[i].name, color: ch[i].color || FOLDER_COLORS[0] };

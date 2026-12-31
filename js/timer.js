@@ -98,7 +98,7 @@ const StudyTimer = {
   segK() { const s = this.st; return s.segQ === 'v' && s.segC ? 'c' : s.segQ; },
   sessKey(x) { return x.f ? 'f:' + x.f : x.n || '_'; },
   /* matéria escolhida no cronômetro (null = pela nota aberta) */
-  setSubj(v) { const s = this.st; if (s.running) this.boundary(Date.now()); s.subj = v || null; s.gen = v === '~' && (s.q === 'v' || s.q === 'r') ? 1 : 0; s.was = null; if (!s.running) s.segSubj = s.subj; else this.segNow(); this.save(); this.renderPanel(); this.paint(); },
+  setSubj(v, hand) { const s = this.st; if (s.running) this.boundary(Date.now()); if (hand) { const n = this.curNote(), d = n && Disc.ofNote(n.id); s.fx = v && d && d.id !== v ? d.id : null; } s.pg = null; s.subj = v || null; if ((s.q === 'v' || s.q === 'r') && v && v !== '~' && (Disc.get(v) || {}).disc) s.q = false; /* disciplina não tem revisão */ s.gen = v === '~' && (s.q === 'v' || s.q === 'r') ? 1 : 0; s.was = null; if (!s.running) s.segSubj = s.subj; else this.segNow(); this.save(); this.renderPanel(); this.paint(); },
   /* v2.52.1: revisão e erros são GERAIS, a não ser que o plano de hoje tenha revisão daquela matéria (relato de 25/12/2026: o Reler vinha como revisão da
      matéria que estava no cronômetro). Geral = subj '~' (nem a matéria de antes, nem a da nota aberta) com gen = 1; s.was = a matéria de antes, que volta
      ao sair da revisão. Todo caminho que liga revisão ou erros passa por aqui (Hoje, aviso, cartões, releitura, painel). */
@@ -109,10 +109,22 @@ const StudyTimer = {
   /* v1.13: modo questões — ligado no cronômetro (não pela nota: na mesma nota tem aula e questões). O tempo fica marcado com q: 1
      e, enquanto roda, os botões ✓/✗ (QuizPad) ficam na tela, até em tela cheia. Respostas em log.qa = [[t, 1|0, nota, matéria escolhida]] */
   setQ(v) { const s = this.st; v = v === 'r' || v === 'v' ? v : !!v; /* v1.16: 'v' = revisão */ /* v1.15: 'r' = refazer o caderno de erros */ if (s.q === v) return; if (s.running) this.boundary(Date.now()); s.q = v; if (s.gen && v !== 'r' && v !== 'v') { s.subj = s.was || null; s.gen = 0; s.was = null; if (!s.running) s.segSubj = s.subj; } if (!s.running) s.segQ = v; else this.segNow(); this.save(); this.renderPanel(); this.paint(); },
-  qOn() { const s = this.st; return !!(s && (s.q === true || s.q === 'r') && this.counts()); },
+  /* v2.85.1 (relato de 31/12/2026: o temporizador numa disciplina da faculdade ficava preso em "Revisão geral" e contava na revisão do plano): a revisão da
+     última vez continua ligada e a disciplina não é matéria, então caía na geral. Agora a nota de uma disciplina aberta manda, como a do caderno de erros:
+     o tempo é dela, como estudo (ou questões), e a revisão ou a matéria de antes volta ao sair da nota. fac() = a disciplina que vale agora: a da nota
+     aberta (s.fx = nela ele escolheu outra matéria no painel), a escolhida no painel, a da página dela (parado) ou onde começou (s.pg). Com cartões,
+     releitura ou revisão por cima, nenhuma. kd() = a atividade de verdade; segOf() = como o trecho de agora é gravado. */
+  fac() {
+    const s = this.st; if (!s || typeof Disc === 'undefined' || document.querySelector('body > :is(.ru-page, .fc-study, .rr)')) return null; const n = this.curNote(), ok = (id) => { const f = id && Disc.get(id); return f && f.disc ? f : null; };
+    const d = n && Disc.ofNote(n.id); if (d) return s.fx === d.id ? null : d; if (s.subj) { const f = ok(s.subj); if (f || !this.idle()) return f; } if (n) return null;
+    return this.idle() ? (typeof Library !== 'undefined' && Library.view === 'home' && !Today.on() ? Disc.chain(Library.folder) : null) : s.q ? null : ok(s.pg);
+  },
+  kd(f = this.fac()) { const q = this.st.q; return f && (q === 'v' || q === 'r') ? false : q; },
+  segOf(n = this.curNote()) { const s = this.st, err = this.errHere(n), f = err ? null : this.fac(), d = f && n && Disc.ofNote(n.id); return { subj: err ? null : f ? (d && d.id === f.id ? null : f.id) : s.subj || null, q: err ? 'r' : this.kd(f) || false, f }; },
+  qOn() { const s = this.st, q = s && this.kd(); return !!((q === true || q === 'r') && this.counts()); },
   answer(ok) {
-    if (!this.qOn() || this.st.q === 'r') return; const n = this.curNote(), A = this.log.qa || (this.log.qa = []);
-    A.push([Date.now(), ok ? 1 : 0, n ? n.id : null, this.st.subj || null]); if (A.length > 30000) A.splice(0, A.length - 30000);
+    if (!this.qOn() || this.kd() === 'r') return; const n = this.curNote(), A = this.log.qa || (this.log.qa = []);
+    A.push([Date.now(), ok ? 1 : 0, n ? n.id : null, this.segOf(n).subj]); if (A.length > 30000) A.splice(0, A.length - 30000);
     this.saveLog(); QuizPad.sync(true); this._statT = 0;
     if (!ok && typeof StudyPlan !== 'undefined') StudyPlan.askErr(A[A.length - 1]); /* v1.14: caderno de erros */
   },
@@ -123,7 +135,7 @@ const StudyTimer = {
   /* matéria de uma resposta (como a das sessões: a escolhida no cronômetro ou a da nota) */
   ansSubj(x) { return subjectOfNote(x[3] ? 'f:' + x[3] : x[2] || '_'); },
   autoSubj() { const n = this.curNote(); return n ? subjectOfNote(n.id) : subjectOfNote('_'); },
-  curSubj() { const s = this.st, sb = s.subj ? subjectOfNote('f:' + s.subj) : this.autoSubj(); return (s.q === 'v' || s.q === 'r') && '_~?'.includes(sb.key[0]) ? (s.q === 'r' ? RV_SUBJ : RW_SUBJ) : sb; },
+  curSubj() { const s = this.st, fc = this.fac(); if (fc) return subjectOfNote('f:' + fc.id); const sb = s.subj ? subjectOfNote('f:' + s.subj) : this.autoSubj(); return (s.q === 'v' || s.q === 'r') && '_~?'.includes(sb.key[0]) ? (s.q === 'r' ? RV_SUBJ : RW_SUBJ) : sb; },
   /* v1.42.1 (uma vez): completa os vãos (saídas curtas do app) da sessão de 26/11/2026 entre 18:45 e 19:55, como a regra nova faria */
   fillGaps1126() {
     const L = this.log; if (L.fill1126) return; L.fill1126 = 1;
@@ -170,11 +182,11 @@ const StudyTimer = {
   /* v2.50: o trecho que começou agora já é do tipo e da matéria novos (antes, trocar com o cronômetro rodando deixava até 1 min no tipo antigo) */
   /* v2.81.0: contando como caderno de erros por causa da nota aberta? Não com o Reler ou os cartões por cima dela (o Reler contava como erros e o cronômetro ficava verde) */
   errHere(n = this.curNote()) { return this.inErrBook(n) && !this.cardsOn() && !(typeof Reread !== 'undefined' && Reread.run); },
-  segNow() { const s = this.st, err = this.errHere(); s.segSubj = err ? null : s.subj || null; s.segQ = err ? 'r' : s.q || false; s.segC = this.cardsOn() ? 1 : 0; this._pg = null; },
+  segNow() { const s = this.st, g = this.segOf(); s.segSubj = g.subj; s.segQ = g.q; s.segC = this.cardsOn() ? 1 : 0; this._pg = null; },
   boundary(t) {
     const s = this.st;
     if (this.counts() && s.segStart && t > s.segStart && !s.segAway) this.addLog(s.segStart, t, s.segNote, s.segTitle, s.segSubj, this.segK());
-    const n = this.curNote(), err = this.errHere(n); s.segStart = t; s.segNote = n ? n.id : null; s.segTitle = n ? n.title : ''; s.segSubj = err ? null : s.subj || null; s.segQ = err ? 'r' : s.q || false; s.segC = this.cardsOn() ? 1 : 0; this._pg = null; this.save(); /* v1.29: dentro do caderno de erros do TEC o tempo conta como caderno de erros, sem matéria */
+    const n = this.curNote(), g = this.segOf(n); if (n) { s.pg = g.f ? g.f.id : null; if (s.fx && (Disc.ofNote(n.id) || {}).id !== s.fx) s.fx = null; } s.segStart = t; s.segNote = n ? n.id : null; s.segTitle = n ? n.title : ''; s.segSubj = g.subj; s.segQ = g.q; s.segC = this.cardsOn() ? 1 : 0; this._pg = null; this.save(); /* v1.29: dentro do caderno de erros do TEC o tempo conta como caderno de erros, sem matéria */
   },
   /* v0.42: fecha o trecho fora da tela [awayAt, t) — só até o fim do temporizador/fase, se acabou nesse meio-tempo */
   /* v1.42.1: saída curta (até AWAY_OK, ex.: conferir no app do TEC) conta como estudo do trecho em que estava; mais longa vai para log.away */
@@ -202,15 +214,15 @@ const StudyTimer = {
     if (s.segAway && !document.hidden) { this.evt('x', t); this.closeAway(t); s.segAway = false; s.segStart = t; this.save(); } /* v1.42.7: na tela mas marcado como fora → conserta na hora */
     if (s.running) {
       if (this.hasTarget()) { const left = this.remaining(t); if (left <= 0) { this.phaseEnd(t + left); return this.tick(); } }
-      const n = this.curNote();
-      if ((n ? n.id : null) !== s.segNote || t - s.segStart > 60000 || (s.segQ === 'v' && !!s.segC !== this.cardsOn()) || (this.inErrBook(n) && (this.errHere(n) ? 'r' : s.q || false) !== s.segQ)) this.boundary(t);
+      const n = this.curNote(), g = this.segOf(n);
+      if ((n ? n.id : null) !== s.segNote || t - s.segStart > 60000 || (s.segQ === 'v' && !!s.segC !== this.cardsOn()) || g.q !== s.segQ || g.subj !== (s.segSubj || null)) this.boundary(t); /* caderno de erros, disciplina ou uma revisão que abriu por cima */
     }
     this.wake(); this.paint(); if (typeof RevDay !== 'undefined') RevDay.tick();
   },
 
   /* ---------- controles ---------- */
   start() {
-    const s = this.st; if (s.running) return; if (this.idle() && s.q !== 'v' && s.q !== 'r' && document.querySelector('body > :is(.ru-page, .fc-study, .rr)')) this.review('v'); /* v2.52.1: ▶ numa tela de revisão = revisão */ const t = Date.now();
+    const s = this.st; if (s.running) return; if (this.idle() && s.q !== 'v' && s.q !== 'r' && document.querySelector('body > :is(.ru-page, .fc-study, .rr)')) this.review('v'); /* v2.52.1: ▶ numa tela de revisão = revisão */ else if (this.idle()) { const f = this.fac(); if (f) { if (s.q === 'v' || s.q === 'r') s.q = false; if (s.subj !== f.id) s.subj = null; s.gen = 0; s.was = null; s.pg = f.id; } } /* v2.85.1: começou na disciplina = o que sobrou da última vez sai */ const t = Date.now();
     if (this.hasTarget() && this.remaining(t) <= 0) this.resetPhase();
     this.evt('s', t); s.segAway = !!document.hidden; s.segStart = 0; /* v1.13.1: o tempo pausado NÃO vira estudo — antes o boundary daqui gravava [hora da pausa, agora) */ s.running = true; s.runStart = t; this.boundary(t); this.unlockAudio(); this.askNotify(); this.paint(); this.renderPanel();
   },
@@ -220,16 +232,16 @@ const StudyTimer = {
     this.boundary(t); s.acc += t - s.runStart; s.running = false; this._pg = this._gh = null; this.save(); if (typeof RevDay !== 'undefined') { RevDay._t = 0; RevDay.tick(); } /* v2.53: parou logo depois de acabar uma parte → já marca */ this.paint(); this.renderPanel();
   },
   reset() {
-    this.pause(); const s = this.st; s.acc = 0; s.cycle = 0; s.phase = 'focus'; s.subj = null; s.segSubj = null; s.gen = 0; s.was = null; this.resetPhase(); this.save(); this.paint(); this.renderPanel();
+    this.pause(); const s = this.st; s.acc = 0; s.cycle = 0; s.phase = 'focus'; s.subj = null; s.segSubj = null; s.gen = 0; s.was = s.pg = s.fx = null; if (s.q === 'v' || s.q === 'r') s.q = s.segQ = false; /* v2.85.1: zerar também sai da revisão */ this.resetPhase(); this.save(); this.paint(); this.renderPanel();
   },
   /* v1.84: nova etapa do plano (tela inicial) — o mostrador recomeça do zero; o tempo de antes já foi gravado (boundary) */
   restartView() { const s = this.st; if (s.mode === 'pomodoro') return; s.acc = 0; if (s.running) s.runStart = Date.now(); if (s.mode === 'countdown') s.target = s.cdMin * 60000; this.save(); this.paint(); this.renderPanel(); },
   /* v1.84: bateu a meta de hoje do que está sendo contado (item do plano: matéria + estudo/questões/revisão, ou caderno de erros;
      sem plano: a meta do dia) → o cronômetro fica verde. Conta refeita a cada 15 s. */
   goalHit() {
-    const s = this.st, now = Date.now(), k0 = [s.subj, s.q, s.segQ, s.running, this.cardsOn()].join('|') /* v2.74.1: abrir os cartões refaz a conta na hora (ficava 15 s com a resposta da releitura) */; if (this._gh && now - this._gh.t < 15000 && this._gh.k === k0) return this._gh.v; let v = false;
+    const s = this.st, now = Date.now(), fc = this.fac(), Q = this.kd(fc), k0 = [fc ? fc.id : s.subj, Q, s.segQ, s.running, this.cardsOn()].join('|') /* v2.74.1: abrir os cartões refaz a conta na hora (ficava 15 s com a resposta da releitura) */; if (this._gh && now - this._gh.t < 15000 && this._gh.k === k0) return this._gh.v; let v = false;
     try {
-      const P = typeof StudyPlan !== 'undefined' ? StudyPlan : null, it = P && P.dayItems(now), kind = s.q === 'r' ? 'r' : s.q === 'v' ? 'v' : s.q ? 'q' : 'e';
+      const P = typeof StudyPlan !== 'undefined' ? StudyPlan : null, it = P && P.dayItems(now), kind = Q === 'r' ? 'r' : Q === 'v' ? 'v' : Q ? 'q' : 'e';
       if (it && kind === 'v') { /* v2.3.12: revisão — meta da revisão da matéria escolhida; sem ela (ou sem matéria), a da revisão geral */
         const d = new Date(now); d.setHours(0, 0, 0, 0); const R = P.stats(d.getTime(), now + 1) || [], sb = this.curSubj(), f = sb && sb.key, c = f && !'_~?'.includes(f[0]) ? R.find((x) => x.key === f) : null, w = R.find((x) => x.key === '_v');
         v = c && c.gv > 0 ? reached(c.v, c.gv) : !!(w && w.ge > 0 && reached(w.e, w.ge)); }
@@ -237,7 +249,7 @@ const StudyTimer = {
         else { const sb = this.curSubj(), f = sb && sb.key; if (f && !'_~?'.includes(f[0])) { const g = it.filter((x) => x.f === f && x.k === kind).reduce((a, x) => a + x.min, 0) * 60000; v = g > 0 && reached(P.qDone(now, f, kind), g); } } }
       else if (typeof StudyReport !== 'undefined') { const g = StudyReport.goalMs(now), d = new Date(); d.setHours(0, 0, 0, 0); const tot = [...StudyReport.within(d.getTime(), now + 1)].reduce((a, [x, ms]) => a + (StudyReport.countable(x) ? ms : 0), 0); v = g > 0 && reached(tot, g); }
     } catch (_) { v = false; }
-    { const rec = (s.q === 'v' || s.q === 'r') && typeof RevDay !== 'undefined' && RevDay.today(), p = rec && RevDay.cur(rec); if (p) v = p.hit; } /* v2.50: na revisão, verde = a parte de agora (cartões, erros ou releitura) foi batida */
+    { const rec = (Q === 'v' || Q === 'r') && typeof RevDay !== 'undefined' && RevDay.today(), p = rec && RevDay.cur(rec); if (p) v = p.hit; } /* v2.50: na revisão, verde = a parte de agora (cartões, erros ou releitura) foi batida */
     this._gh = { t: now, k: k0, v }; return v;
   },
   resetPhase() {
@@ -329,15 +341,15 @@ const StudyTimer = {
 
   paint() {
     this.sysSync(); this.armEnd();
-    const s = this.st, show = !this.idle(), txt = this.display(), brk = s.mode === 'pomodoro' && s.phase !== 'focus', pg = show ? this.prog() : null, pf = pg ? Math.round(clamp(pg.d / Math.max(1, pg.g), 0, 1) * 500) / 500 : -1; /* v2.50: linha de progresso na pílula */
+    const s = this.st, Q = this.kd(), show = !this.idle(), txt = this.display(), brk = s.mode === 'pomodoro' && s.phase !== 'focus', pg = show ? this.prog() : null, pf = pg ? Math.round(clamp(pg.d / Math.max(1, pg.g), 0, 1) * 500) / 500 : -1; /* v2.50: linha de progresso na pílula */
     for (const n of [document.getElementById('noteTimer'), document.getElementById('libTimer'), ...document.querySelectorAll('.tm-dyn')]) {
       if (!n) continue; const dyn = n.classList.contains('tm-dyn');
       if (dyn && !show) { if (n._k !== 'idle') { n._k = 'idle'; n.className = 'timer-pill tm-dyn tm-click idle'; n.innerHTML = icon('timer') + '<b>Cronômetro</b>'; n.title = 'Toque para abrir o cronômetro'; } continue; }
       if (dyn) n.classList.remove('idle');
       n.classList.toggle('hidden', !show); if (!show) continue;
-      const gh = show && this.goalHit(), key = txt + '|' + s.running + '|' + brk + '|' + s.q + '|' + gh + '|' + pf; if (n._k === key) continue; n._k = key; n.classList.toggle('goal', !!gh && !brk);
-      const eq = s.running && s.segQ === 'r' ? 'r' : s.q; /* v1.29: no caderno de erros o chip mostra E */
-      n.innerHTML = icon('timer') + (eq ? '<i class="tm-qtag">' + (eq === 'r' ? 'E' : eq === 'v' ? 'R' : 'Q') + '</i>' : '') + '<b>' + txt + '</b>' + (pf >= 0 ? `<i class="tm-pb"><i style="transform:scaleX(${pf})"></i></i>` : ''); n.classList.toggle('paused', !s.running); n.classList.toggle('brk', brk); n.classList.toggle('qmode', !!s.q);
+      const gh = show && this.goalHit(), key = txt + '|' + s.running + '|' + brk + '|' + Q + '|' + gh + '|' + pf; if (n._k === key) continue; n._k = key; n.classList.toggle('goal', !!gh && !brk);
+      const eq = s.running && s.segQ === 'r' ? 'r' : Q; /* v1.29: no caderno de erros o chip mostra E */
+      n.innerHTML = icon('timer') + (eq ? '<i class="tm-qtag">' + (eq === 'r' ? 'E' : eq === 'v' ? 'R' : 'Q') + '</i>' : '') + '<b>' + txt + '</b>' + (pf >= 0 ? `<i class="tm-pb"><i style="transform:scaleX(${pf})"></i></i>` : ''); n.classList.toggle('paused', !s.running); n.classList.toggle('brk', brk); n.classList.toggle('qmode', !!Q);
       n.title = `${this.phaseName()}${s.running ? '' : ' (pausado)'}${gh ? ', meta de hoje batida' : pg ? ', ' + this.progTx(pg).join(', ') : ''}. Toque para abrir`;
     }
     for (const pp of [document.getElementById('noteTimerPP'), document.getElementById('libTimerPP'), ...document.querySelectorAll('.tm-pp')]) /* v1.39.1: pausar/continuar com um toque; v1.45.1: sempre na nota, embaixo do botão de tela cheia; v2.3.5: também na tela inicial e nos flashcards */
@@ -355,12 +367,12 @@ const StudyTimer = {
      {t: nome, d: feito (ms), g: meta (ms), p: parte da revisão}; null = nada no plano para isso (com temporizador ou Pomodoro, vale o tempo deles).
      A conta do histórico é refeita a cada 10 s; entre uma e outra só soma o relógio. */
   prog() {
-    const s = this.st, now = Date.now(); if (!s || this.idle()) return null; const brk = s.mode === 'pomodoro' && s.phase !== 'focus', sb = this.curSubj(), k = [s.q, s.segQ, s.running, sb.key, this.cardsOn(), s.mode, s.phase].join('|');
+    const s = this.st, now = Date.now(); if (!s || this.idle()) return null; const brk = s.mode === 'pomodoro' && s.phase !== 'focus', sb = this.curSubj(), k = [this.kd(), s.segQ, s.running, sb.key, sb.disc, this.cardsOn(), s.mode, s.phase].join('|');
     if (!this._pg || this._pg.k !== k || now - this._pg.at > 10000) { let v = null; try { v = brk ? null : this.prog0(now, sb); } catch (e) { logError(e, 'progresso do cronômetro'); } this._pg = { k, at: now, v }; }
     const v = this._pg.v; if (v) return { ...v, d: v.d + (this.counts() ? now - this._pg.at : 0) }; return this.hasTarget() ? { t: this.phaseName(), d: this.elapsed(now), g: s.target, tm: 1 } : null;
   },
   prog0(now, sb) {
-    const s = this.st, P = typeof StudyPlan !== 'undefined' ? StudyPlan : null, it = P && P.dayItems(now); if (!it) return null; const q = s.running && s.segQ === 'r' ? 'r' : s.q, sum = (f) => it.filter(f).reduce((n, x) => n + x.min, 0) * 60000;
+    const s = this.st, P = typeof StudyPlan !== 'undefined' ? StudyPlan : null, it = P && P.dayItems(now); if (!it) return null; const q = s.running && s.segQ === 'r' ? 'r' : this.kd(), sum = (f) => it.filter(f).reduce((n, x) => n + x.min, 0) * 60000;
     if (q === 'r' || q === 'v') { const rec = RevDay.today(), p = rec && RevDay.cur(rec); if (p && (p.g > 0 || p.d > 0)) return { t: p.k === 'e' ? 'Erros' : (p.k === 'c' ? 'Cartões' : 'Releitura') + RevDay.sbj(p.f), d: p.d, g: p.g, p }; if (q === 'r') { const g = sum((x) => x.k === 'r'); return g ? { t: 'Erros', d: P.rDone(now), g } : null; } return null; }
     const f = sb.key, K = q ? 'q' : 'e', g = '_~?'.includes(f[0]) ? 0 : sum((x) => x.f === f && x.k === K && !x.end); return g ? { t: (q ? 'Questões de ' : 'Estudo de ') + sb.name, d: P.qDone(now, f, K), g } : null;
   },
@@ -368,7 +380,7 @@ const StudyTimer = {
   progTx(p) { const m = (v) => Math.floor(v / 60000), left = p.g - p.d, run = this.counts() || (p.tm && this.st.running); return [`${this.fmtDur(m(p.d + 500) * 60000)} de ${this.fmtDur(p.g)}`, left > 0 ? `${left < 60000 ? 'falta menos de 1 min' : (Math.ceil(left / 60000) === 1 ? 'falta ' : 'faltam ') + this.fmtDur(Math.ceil(left / 60000) * 60000)}${run ? ', até ' + this.hhmm(Date.now() + left) : ''}` : left > -60000 ? 'feito' : 'feito, ' + this.fmtDur(-left) + ' a mais']; },
   /* bloco do painel: a atividade atual ou, na revisão, as três partes (tocar numa vai para ela) */
   actEl() {
-    const p = this.prog(), rv = !p && this.st.q === 'v' && typeof RevDay !== 'undefined' ? RevDay.today() : null /* revisão de matéria fora do plano de hoje: mostra as partes que há */, rec = p && p.p ? RevDay.today() : rv, row = (t, l, r, f, ok, fn, on) => { const n = el(fn ? 'button' : 'div', { class: 'tmc-ac' + (ok ? ' ok' : '') + (on ? ' on' : '') + (fn ? ' td-p' : ''), ...(fn ? { onclick: fn } : {}) }, el('span', {}, el('b', {}, t), el('small', {}, l), el('em', {}, r)), el('i', {}, el('i', {}))); n.lastChild.firstChild.style.transform = `scaleX(${clamp(f, 0, 1)})`; return n; };
+    const p = this.prog(), rv = !p && this.kd() === 'v' && typeof RevDay !== 'undefined' ? RevDay.today() : null /* revisão de matéria fora do plano de hoje: mostra as partes que há */, rec = p && p.p ? RevDay.today() : rv, row = (t, l, r, f, ok, fn, on) => { const n = el(fn ? 'button' : 'div', { class: 'tmc-ac' + (ok ? ' ok' : '') + (on ? ' on' : '') + (fn ? ' td-p' : ''), ...(fn ? { onclick: fn } : {}) }, el('span', {}, el('b', {}, t), el('small', {}, l), el('em', {}, r)), el('i', {}, el('i', {}))); n.lastChild.firstChild.style.transform = `scaleX(${clamp(f, 0, 1)})`; return n; };
     if (!p && !rec) return el('div', { class: 'tmc-acs' }); if (!rec) { const [a, b] = this.progTx(p); return el('div', { class: 'tmc-acs one' }, row(p.t.split(' de ')[0], a, b, p.d / p.g, p.d >= p.g)); }
     const f0 = p ? p.p.f : null, many = Object.keys(rec.s).length > 1, L = RevDay.parts(rec).filter((x) => x.k === 'e' || !p || x.f === f0);
     return el('div', { class: 'tmc-acs' }, ...L.map((x) => { const on = !!p && x.k === p.p.k, y = on ? p : x, [a, b] = this.progTx({ ...y, g: Math.max(y.g, 1) }), ok = x.hit; return row(RevDay.NAME[x.k] + (many && x.k !== 'e' && x.f !== '*' ? RevDay.sbj(x.f) : ''), x.of ? `${x.n} de ${x.of}` : '', ok ? 'feito' : on ? b : y.d > 30000 ? `faltam ${this.fmtDur(Math.max(60000, y.g - y.d))}` : this.fmtDur(y.g), ok ? 1 : x.of ? Math.max(x.n / x.of, y.d / y.g) : y.d / y.g, ok, on ? null : () => RevDay.go(x.k, x.f), on); }));
@@ -400,12 +412,12 @@ const StudyTimer = {
     root.classList.add('out'); const b = box.getBoundingClientRect(), k = clamp(r.width / b.width, 0.2, 1); box.style.transformOrigin = '50% 0'; const dy = this._dy || 0; this._dy = 0; box.animate([{ transform: `translateY(${dy}px)`, opacity: 1 }, { opacity: 1, offset: 0.5 }, { transform: `translate(${r.left + r.width / 2 - b.left - b.width / 2}px,${r.top - b.top}px) scale(${k})`, opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }); setTimeout(end, 195); return true;
   },
   renderPanel() {
-    const box = this._in; if (!box || this._drag) return; const s = this.st, P = s.pomo, idle = this.idle(), brk = s.mode === 'pomodoro' && s.phase !== 'focus', cs = this.curSubj(), dot = (c) => el('i', { class: 'tmc-dot', style: { background: c } }), go = (fn) => () => { this.close(true); fn(); };
+    const box = this._in; if (!box || this._drag) return; const s = this.st, P = s.pomo, idle = this.idle(), brk = s.mode === 'pomodoro' && s.phase !== 'focus', cs = this.curSubj(), fc = this.fac(), Q = this.kd(fc), sel = fc ? this.segOf().subj : s.subj, dot = (c) => el('i', { class: 'tmc-dot', style: { background: c } }), go = (fn) => () => { this.close(true); fn(); };
     const ic = (i, title, fn) => el('button', { class: 'np-ib td-p', title, 'aria-label': title, onclick: fn }, iconEl(i)), lk = (t, fn) => el('button', { class: 'tmc-lk td-p', onclick: fn }, t), K = [];
     K.push(el('div', { class: 'tmc-top' }, el('button', { class: 'tmc-sj td-p', 'aria-expanded': String(!!this._subjOpen), onclick: () => { this._subjOpen = !this._subjOpen; this.renderPanel(); } }, dot(cs.color), el('span', {}, cs.name), iconEl('chevDown')), el('span', { class: 'td-sp' }), idle ? null : ic('toZero', 'Zerar', () => this.zero())));
     if (this._subjOpen) {
-      const row = (c, n, on, v, t) => el('button', { class: 'tmc-sr td-p' + (on ? ' on' : ''), onclick: () => { this._subjOpen = false; this.setSubj(v); } }, dot(c), el('span', {}, n), t ? el('small', {}, t) : null), auto = this.autoSubj(), subs = Store.folders.filter((f) => f.subject).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
-      K.push(el('div', { class: 'tmc-sl np-sc' }, row(auto.color, auto.name, !s.subj, null, 'pela nota aberta'), ...subs.map((f) => row(f.color || FOLDER_COLORS[0], f.name, s.subj === f.id, f.id)), row('var(--muted)', s.q === 'v' ? 'Revisão geral' : s.q === 'r' ? 'Todas as matérias' : 'Sem matéria', s.subj === '~', '~'), subs.length ? null : el('p', { class: 'np-p' }, 'Marque pastas como matéria (⋯ da pasta) para escolher aqui.')));
+      const row = (c, n, on, v, t) => el('button', { class: 'tmc-sr td-p' + (on ? ' on' : ''), onclick: () => { this._subjOpen = false; this.setSubj(v, 1); } }, dot(c), el('span', {}, n), t ? el('small', {}, t) : null), auto = this.autoSubj(), subs = Store.folders.filter((f) => f.subject).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR')), dcs = Store.folders.filter((f) => f.disc && f.id !== auto.disc && !Store.folderChain(f.id).some((x) => x.kept)).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
+      K.push(el('div', { class: 'tmc-sl np-sc' }, row(auto.color, auto.name, !sel, null, 'pela nota aberta'), ...subs.map((f) => row(f.color || FOLDER_COLORS[0], f.name, sel === f.id, f.id)), ...dcs.map((f) => row(f.color || FOLDER_COLORS[0], f.name, sel === f.id, f.id, 'faculdade')), row('var(--muted)', Q === 'v' ? 'Revisão geral' : Q === 'r' ? 'Todas as matérias' : 'Sem matéria', sel === '~', '~'), subs.length ? null : el('p', { class: 'np-p' }, 'Marque pastas como matéria (⋯ da pasta) para escolher aqui.')));
     } else {
       const set0 = s.mode === 'countdown' && idle, txt = this.display(), big = el('div', { class: 'tmc-big' + (s.running || idle ? '' : ' off') + (txt.length > 5 ? ' h' : '') + (set0 ? ' set' : '') }, txt); if (set0) this.dragTime(big);
       const more = (d) => { if (set0) this.setCountdown(Math.max(5, Math.round((s.cdMin + d) / 5) * 5)); else { s.target += d * 60000; this.save(); this.paint(); this.renderPanel(); } };
@@ -414,11 +426,11 @@ const StudyTimer = {
         : s.mode === 'countdown' ? (s.running ? 'termina às ' + left : idle ? 'arraste o tempo para ajustar' : 'pausado')
         : brk ? (s.running ? 'pausa até ' + left : 'pausa parada') : `foco ${cyc + 1} de ${P.every}, ` + (s.running ? 'pausa às ' + left : `depois ${cyc + 1 === P.every ? P.long : P.short} min de pausa`);
       K.push(el('div', { class: 'tmc-st' }, s.mode === 'pomodoro' ? el('span', { class: 'tmc-dots' }, ...Array.from({ length: P.every }, (_, i) => el('i', { class: i < cyc ? 'ok' : i === cyc && !brk ? 'now' : '' }))) : null, el('span', {}, when), s.mode === 'pomodoro' && !idle ? lk(brk ? 'Pular a pausa' : 'Pular', () => this.skip()) : null));
-      K.push(el('div', { class: 'tmc-kd', role: 'group', 'aria-label': 'O que estou fazendo' }, ...this.KIND.map(([k, n, i]) => el('button', { class: 'td-p', 'aria-pressed': String((s.q || false) === k), onclick: () => { if (k === 'r' || k === 'v') this.review(k, s.gen ? s.was : s.subj || this.autoSubj().key); else this.setQ(k); if (k === true) hint('tmQ', 'Com o cronômetro rodando, os botões de acerto e erro ficam na tela: toque a cada questão', 3500); } }, el('span', { html: tdSvg(i) }), n))));
+      K.push(el('div', { class: 'tmc-kd', role: 'group', 'aria-label': 'O que estou fazendo' }, ...this.KIND.filter(([k]) => !fc || (k !== 'r' && k !== 'v')).map(([k, n, i]) => el('button', { class: 'td-p', 'aria-pressed': String((Q || false) === k), onclick: () => { if (k === 'r' || k === 'v') this.review(k, s.gen ? s.was : s.subj || this.autoSubj().key); else this.setQ(k); if (k === true) hint('tmQ', 'Com o cronômetro rodando, os botões de acerto e erro ficam na tela: toque a cada questão', 3500); } }, el('span', { html: tdSvg(i) }), n))));
       if (!idle) K.push(this.actEl());
-      if (s.q === 'r' && typeof StudyPlan !== 'undefined') { const n = StudyPlan.pending().length; K.push(el('div', { class: 'tmc-lks' }, lk(n ? `Ver os ${n} erros` : 'Ver os erros', go(() => StudyPlan.redoPop())))); }
-      else if (s.q === 'v' && typeof RevPlan !== 'undefined') K.push(el('div', { class: 'tmc-lks' }, s.subj && Store.folders.some((f) => f.id === s.subj) ? lk('O que revisar', go(() => RevPlan.open(s.subj))) : null, lk('Releitura por dia', go(() => RevPlan.recent())), typeof AIHub !== 'undefined' ? lk('Orientação', go(() => AIHub.open('ori'))) : null));
-      if (s.q !== 'r' && s.q !== 'v' && '_~?'.includes(cs.key)) K.push(el('button', { class: 'tmc-no td-p', onclick: () => { this._subjOpen = true; this.renderPanel(); } }, cs.disc ? 'Faculdade: aparece à parte no Relatório, sem contar na meta' : 'Sem matéria, este tempo não entra no relatório. Escolher'));
+      if (Q === 'r' && typeof StudyPlan !== 'undefined') { const n = StudyPlan.pending().length; K.push(el('div', { class: 'tmc-lks' }, lk(n ? `Ver os ${n} erros` : 'Ver os erros', go(() => StudyPlan.redoPop())))); }
+      else if (Q === 'v' && typeof RevPlan !== 'undefined') K.push(el('div', { class: 'tmc-lks' }, s.subj && Store.folders.some((f) => f.id === s.subj) ? lk('O que revisar', go(() => RevPlan.open(s.subj))) : null, lk('Releitura por dia', go(() => RevPlan.recent())), typeof AIHub !== 'undefined' ? lk('Orientação', go(() => AIHub.open('ori'))) : null));
+      if (Q !== 'r' && Q !== 'v' && '_~?'.includes(cs.key)) K.push(el('button', { class: 'tmc-no td-p', onclick: () => { this._subjOpen = true; this.renderPanel(); } }, cs.disc ? 'Faculdade: não conta na meta' : 'Sem matéria, este tempo não entra no relatório. Escolher'));
       K.push(el('button', { class: 'tmc-day td-p', title: 'Abrir o relatório', onclick: go(() => StudyReport.open()) }, el('span', {}, el('b', {}), el('span', { class: 'g' }), el('small', {})), el('i', {}, el('i', {}))));
       K.push(el('div', { class: 'tmc-md', role: 'group', 'aria-label': 'Modo' }, ...[['stopwatch', 'Cronômetro'], ['countdown', 'Temporizador'], ['pomodoro', 'Pomodoro']].map(([m, n]) => el('button', { 'aria-pressed': String(s.mode === m), onclick: () => this.setMode(m) }, n))));
       if (s.mode === 'pomodoro' && idle) { K.push(el('button', { class: 'tmc-lk td-p tmc-pt' + (this._pomoOpen ? ' open' : ''), onclick: () => { this._pomoOpen = !this._pomoOpen; this.renderPanel(); } }, `Tempos: ${P.focus} de foco, ${P.short} de pausa`, iconEl('chevRight'))); if (this._pomoOpen) K.push(this.pomoRows()); }
@@ -428,7 +440,7 @@ const StudyTimer = {
   /* tempos do Pomodoro (também nas Configurações) */
   pomoRows() { const P = this.st.pomo; return el('div', { class: 'tmc-pm' }, ...[['focus', 'Foco', 5, ' min'], ['short', 'Pausa', 1, ' min'], ['long', 'Pausa longa', 5, ' min'], ['every', 'Longa a cada', 1, ' focos']].map(([k, n, d, u]) => { const v = el('b', {}, P[k] + u), st = (x) => () => { const y = P[k] + x; this.setPomo(k, d === 5 && P[k] % 5 ? (x > 0 ? Math.ceil(P[k] / 5) : Math.floor(P[k] / 5)) * 5 || 1 : y); v.textContent = P[k] + u; }; return el('div', {}, el('span', {}, n), Pane.btn('minus', 'Menos', st(-d)), v, Pane.btn('plus', 'Mais', st(d))); })); },
   /* zerar com "Desfazer": volta o mostrador, a matéria e o ponto do Pomodoro (o tempo estudado já está no histórico) */
-  zero() { const s = this.st, run = s.running, o = { acc: this.elapsed(), cycle: s.cycle, phase: s.phase, subj: s.subj, gen: s.gen, was: s.was, segSubj: s.segSubj, target: s.target, mode: s.mode }; this.reset(); Today.snack('Cronômetro zerado', () => { this.pause(); Object.assign(s, o); this.save(); if (run) this.start(); else { this.paint(); this.renderPanel(); } }); },
+  zero() { const s = this.st, run = s.running, o = { acc: this.elapsed(), cycle: s.cycle, phase: s.phase, subj: s.subj, q: s.q, pg: s.pg, fx: s.fx, gen: s.gen, was: s.was, segSubj: s.segSubj, target: s.target, mode: s.mode }; this.reset(); Today.snack('Cronômetro zerado', () => { this.pause(); Object.assign(s, o); this.save(); if (run) this.start(); else { this.paint(); this.renderPanel(); } }); },
   /* temporizador parado: arrastar o tempo para os lados ajusta de 5 em 5 minutos */
   dragTime(b) {
     let d = null; const s = this.st;

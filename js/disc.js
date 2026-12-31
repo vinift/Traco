@@ -115,7 +115,7 @@ const Disc = {
   async wide(file) { try { if (file.size > 80e6) return false; const lib = await PdfCache.loadLib(), doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, v = (await doc.getPage(Math.min(2, doc.numPages))).getViewport({ scale: 1 }); doc.destroy && doc.destroy(); return v.width > v.height * 1.15; } catch (_) { return false; } },
 
   /* ---------- tempo, à parte da meta ---------- */
-  time(a, b) { const m = new Map(); for (const x of StudyTimer.allSess()) { if (!x.n || x.f || x.r || x.v || x.s >= b || x.e <= a) continue; const f = this.ofNote(x.n); if (!f) continue; m.set(f.id, (m.get(f.id) || 0) + Math.min(x.e, b) - Math.max(x.s, a)); } return [...m].map(([id, ms]) => ({ f: this.get(id), ms })).filter((x) => x.ms >= 30000).sort((p, q) => q.ms - p.ms); },
+  time(a, b) { const m = new Map(); for (const x of StudyTimer.allSess()) { if (x.r || x.v || x.s >= b || x.e <= a) continue; const f = x.f ? this.chain(x.f) : x.n && this.ofNote(x.n); if (!f) continue; m.set(f.id, (m.get(f.id) || 0) + Math.min(x.e, b) - Math.max(x.s, a)); } return [...m].map(([id, ms]) => ({ f: this.get(id), ms })).filter((x) => x.ms >= 30000).sort((p, q) => q.ms - p.ms); },
   report() {
     const N = Report.nav, L = N.fut ? [] : this.time(N.a, N.b); if (!L.length) return null; const sum = L.reduce((n, x) => n + x.ms, 0);
     return el('section', { class: 'dsc-rp' }, el('header', {}, el('h3', {}, 'Faculdade'), el('b', {}, Report.fm(sum)), el('small', {}, 'à parte da meta')), ...L.map((x) => el('div', {}, el('i', { class: 'td-dot', style: { background: x.f.color } }), el('span', {}, x.f.name), el('b', {}, Report.fm(x.ms)))));

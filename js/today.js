@@ -237,7 +237,7 @@ const Today = {
   },
   /* chamado a cada segundo pelo StudyTimer.paint: mudou de estado → atualiza tudo; senão, só o relógio */
   tick() {
-    if (!this.on() || !this.E) return; const s = StudyTimer.st, k = [StudyTimer.idle(), s.running, s.subj, s.q, s.mode, s.phase, this.hitNow(), s.running ? Math.floor(Date.now() / 60000) : 0].join('|'); /* v2.53: bater a meta e cada minuto também atualizam a tela */
+    if (!this.on() || !this.E) return; const s = StudyTimer.st, k = [StudyTimer.idle(), s.running, s.subj, s.pg, s.q, s.mode, s.phase, this.hitNow(), s.running ? Math.floor(Date.now() / 60000) : 0].join('|'); /* v2.53: bater a meta e cada minuto também atualizam a tela */
     if (k !== this._tk) { this._tk = k; return this.refresh(); } if (!StudyTimer.idle()) { this.set(this.E.time, StudyTimer.display()); this.set(this.E.kind, this.kindTx()); }
   },
   hitNow() { try { const p = StudyTimer.idle() ? null : StudyTimer.prog(); return !!(p && !p.tm && reached(p.d, p.g)); } catch (_) { return false; } },

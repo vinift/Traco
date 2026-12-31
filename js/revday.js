@@ -112,7 +112,7 @@ const RevDay = {
     if (k === 'c') return Cards.study(m, { rev: true }); if (k === 'l' && !timerOnly) { if (now) return Reread.begin(); if (StudyTimer.st.running) StudyTimer.review('v', m); return RevUI.open({ mode: 'dia' }); } /* v2.52: parado, o cronômetro só liga ao começar a ler; andando, já passa para revisão */ HomeTop.go({ k: k === 'e' ? 'r' : 'v', f: m, min }, btn, timerOnly);
   },
   /* parte em que o cronômetro está agora */
-  cur(rec) { const s = StudyTimer.st, q = s.running && s.segQ === 'r' ? 'r' : s.q; if (q === 'r') return this.part(rec, 'e'); if (q !== 'v') return null; const k = StudyTimer.curSubj().key, f = rec.s[k] ? k : '*'; return rec.s[f] ? this.part(rec, this.curK(rec, f), f) : null; },
+  cur(rec) { const s = StudyTimer.st, q = s.running && s.segQ === 'r' ? 'r' : StudyTimer.kd(); if (q === 'r') return this.part(rec, 'e'); if (q !== 'v') return null; const k = StudyTimer.curSubj().key, f = rec.s[k] ? k : '*'; return rec.s[f] ? this.part(rec, this.curK(rec, f), f) : null; },
   /* v2.74.1: fora da tela de cartões é releitura; sem releitura para fazer e com cartões faltando (sobra curta), continua nos cartões (a releitura de 0 min deixava o cronômetro verde) */
   curK(rec, f) { const s = rec.s[f]; return StudyTimer.cardsOn() || (s && !s.hc && s.c > 0.3 && this.part(rec, 'l', f).g < 30000) ? 'c' : 'l'; },
   /* cartões que cabem no dia t (gráfico da aba Cartões) */
