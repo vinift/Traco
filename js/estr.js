@@ -199,7 +199,8 @@ const Estr = {
           cols = cols || []; let c = cols.find((c2) => Math.abs(c2.x - x) < 90); if (!c) cols.push(c = { x, v: [] }); c.v.push(this.ans(m[0])); } }
       flush(); return { num, seq }; };
     const q = {}, gab = {}, kIds = new Set(); let n = 0;
-    const kOf = (x) => this.N((x.ln || []).join(' ')).replace(/[^A-Z0-9]/g, '').slice(0, 60), kE = (x) => this.key((x.ln || []).slice(x.cmd || 0)) || '';
+    const memo = (f) => { const M = new WeakMap(); return (x) => { let v = M.get(x); if (v == null) M.set(x, v = f(x)); return v; }; }; /* cada uma é comparada com todas: calcula uma vez só */
+    const kOf = memo((x) => this.N((x.ln || []).join(' ')).replace(/[^A-Z0-9]/g, '').slice(0, 60)), kE = memo((x) => this.key((x.ln || []).slice(x.cmd || 0)) || '');
     const same = (c, x) => kOf(c) === kOf(x) || (kE(x) && kE(c) === kE(x)); /* v1.80.1: começo OU fim do enunciado (o comando "Julgue…" antes do número só está na lista) */
     /* v2.40.6: a lista do fim às vezes vem sem o final do enunciado (relatório 23/12: "Nesse caso, considera-se crime…" sem a frase a julgar) ou
        sem as alternativas, e a comentada tem tudo. Se a comentada é o texto da lista + mais alguma coisa, o recorte sai dela (id continua o da lista) */
@@ -211,7 +212,7 @@ const Estr = {
     /* v2.90.0: comentadas sem lista correspondente (a aula não repetiu aquele bloco sem os comentários): entram pela própria comentada, na ordem das páginas */
     const all = blocks.com.flatMap((b) => b.qs), used = new Set(), KC = new Map(); for (const y of all) { const k = kOf(y), e = kE(y); for (const z of [k, e]) if (z) (KC.get(z) || KC.set(z, []).get(z)).push(y); }
     /* v2.90.0: itens do mesmo enunciado começam iguais ("…julgue os próximos itens"): entre as candidatas, a de fim mais parecido; empate = a primeira */
-    const tri = (y) => y._tr || (y._tr = ((t) => { const S = new Set(); for (let i = 0; i + 4 <= t.length; i++) S.add(t.slice(i, i + 4)); return S; })(this.N((y.ln || []).join(' ').replace(/Gabarito:.*$/i, '')).replace(/[^A-Z0-9]/g, '').slice(-120)));
+    const tri = memo((y) => ((t) => { const S = new Set(); for (let i = 0; i + 4 <= t.length; i++) S.add(t.slice(i, i + 4)); return S; })(this.N((y.ln || []).join(' ').replace(/Gabarito:.*$/i, '')).replace(/[^A-Z0-9]/g, '').slice(-120)));
     const best = (x, L) => { if (L.length < 2) return L[0] || null; const a = tri(x); let b = null, m = -1; for (const y of L) { let k = 0; for (const t of tri(y)) if (a.has(t)) k++; k = k / Math.max(1, a.size) + (kE(x) && kE(x) === kE(y) ? 1 : 0); if (k > m + 0.05) { m = k; b = y; } } return b; };
     const far = (x) => { const S = new Set(); for (const z of [kOf(x), kE(x)]) if (z) for (const y of KC.get(z) || []) if (!used.has(y)) S.add(y); return best(x, [...S]); };
     /* quantidades iguais: pela ordem, como sempre. Diferentes: a tabela que vem entre esta lista e a próxima, ou a única com o mesmo tanto de respostas; sem certeza, nenhuma */
