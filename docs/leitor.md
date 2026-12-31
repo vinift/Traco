@@ -19,6 +19,7 @@ Registrado a pedido dele em 31/12/2026 ("para ele saber que eu estou fazendo iss
 ## O que volta
 - **Marcas:** entram no próprio PDF, sobem por cima do mesmo arquivo do Drive e o Traço busca (`js/pdfext.js`, v2.75.0). Nunca com páginas a mais ou a menos: os dois lados recusam.
 - **Ligação direta** (v2.96.0, pedido: "quase instantânea"): `js/vivo.js` ↔ `~/leitor-estudos/vivo.py`, WebTransport na rede da casa; formato no topo dos dois. O dia (trocas, encerrados, adiados, cronômetro) quem calcula é só o Traço; o Leitor mostra. O Drive é a reserva, com os mesmos dados. Testado e recusado pelo Android: `http://` e `ws://` da página.
+- **Recorte para o caderno** (v2.98.0): `{y:'img'}` pela ligação direta, `js/recorte.js` ↔ `recorte` em `leitor_dados.py`; o Leitor guarda e reenvia até o Traço confirmar.
 - **Onde parou** (v2.89.0) e **trecho de hoje** (v2.93.0): `leitura.json`, na pasta de dados do Drive. Traço = `js/leitura.js`; Leitor = `~/leitor-estudos/leitura.py`. Formato no topo dos dois; mudou num, mude no outro.
 
 ## Plano combinado (31/12/2026): "faça o que achar melhor"

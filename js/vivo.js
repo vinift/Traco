@@ -3,7 +3,7 @@
    O computador fica ouvindo na rede da casa por WebTransport (~/leitor-estudos/vivo.py), com certificado próprio de poucos dias, aceito pelo hash. O endereço, o hash e o segredo chegam
    pelo leitura.json, no Drive dele (Leitura.g.v = {u: [endereços], h: hash base64, s: segredo}). Sem a mesma rede, tudo continua pelo Drive, como antes.
    Uma linha JSON por mensagem: {y:'dia', d}  o dia pronto, já com trocas, encerrados, adiados e desfeitos (day); {y:'ler', a:{blobId: entrada}}  onde parou;
-   {y:'comb', d, r, o}  trecho de hoje, ritmo e ordem; {y:'oi'}. O dia sai também no leitura.json (campo h), para quando não há ligação direta. */
+   {y:'comb', d, r, o}  trecho de hoje, ritmo e ordem; {y:'oi'}; {y:'img', …} recorte da aula e, de volta, {y:'img', ok: id} (recorte.js). O dia sai também no leitura.json (campo h), para quando não há ligação direta. */
 const Vivo = {
   w: null, W: null, on: false, busy: false, n: 0, sent: '', seen: {}, _t: 0, _k: 0,
   init() {
@@ -33,7 +33,8 @@ const Vivo = {
   },
   async listen(w, R) { let b = ''; const D = new TextDecoder(); try { for (;;) { const { value, done } = await R.read(); if (done) break; this._t = Date.now(); b += D.decode(value, { stream: true }); let i; while ((i = b.indexOf('\n')) >= 0) { const l = b.slice(0, i); b = b.slice(i + 1); if (l) try { this.take(JSON.parse(l)); } catch (e) { logError(e, 'mensagem do Leitor'); } } if (b.length > 4e6) break; } } catch (_) {} if (this.w === w) this.off(); },
   take(o) {
-    if (o.y === 'ler') { let ch = false; for (const b in o.a || {}) { const j = Leitura.join(Leitura.m[b], o.a[b]), x = JSON.stringify(j); if (x !== JSON.stringify(Leitura.m[b])) { Leitura.m[b] = j; ch = true; } this.seen[b] = x; } if (ch) { Leitura.dirty = true; Leitura.save(); this.show(); clearTimeout(this._a); this._a = setTimeout(() => Guia.auto(), 1500); } }
+    if (o.y === 'img') { if (o.b) Recorte.got(o).catch((e) => logError(e, 'recorte do Leitor')); }
+    else if (o.y === 'ler') { let ch = false; for (const b in o.a || {}) { const j = Leitura.join(Leitura.m[b], o.a[b]), x = JSON.stringify(j); if (x !== JSON.stringify(Leitura.m[b])) { Leitura.m[b] = j; ch = true; } this.seen[b] = x; } if (ch) { Leitura.dirty = true; Leitura.save(); this.show(); clearTimeout(this._a); this._a = setTimeout(() => Guia.auto(), 1500); } }
     else if (o.y === 'comb' && o.d) { const d = Leitura.joinDay(Leitura.g.d, o.d); if (JSON.stringify(d) !== JSON.stringify(Leitura.g.d)) { Leitura.g.d = d; this._c = JSON.stringify([d, Leitura.rates(), Leitura.orders()]); Leitura.dirty = true; Leitura.save(); this.show(); } }
   },
   show() { if (!Editor.note && Today.on()) Today.refresh(); },

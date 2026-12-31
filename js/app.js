@@ -3,7 +3,7 @@
 /* liga eventos sem quebrar o app se um botão não existir (ex.: arquivos de versões diferentes em cache) */
 function on(ids, fn) { for (const id of ids) { const n = document.getElementById(id); if (n) n.onclick = fn; else console.warn('Botão ausente: #' + id); } }
 const App = {
-  version: '2.97.0',
+  version: '2.98.0',
   async init() {
     hydrateIcons();
     let wasUsed = false; try { wasUsed = !!(localStorage.getItem('traco-lib-place') || localStorage.getItem('traco-theme')); } catch (_) {} /* lido ANTES do 1º render (que grava o lugar) */
@@ -14,7 +14,7 @@ const App = {
     Store.purgeOldTrash().catch((e) => console.warn('lixeira', e)); // apaga de vez o que está na lixeira há mais de 30 dias
     this.applyTheme(); applyUiScale();
     StableVH.init(); SafeArea.init(); SystemBar.init(); Editor.init(); Editor.initScroll(); Nav.init(); Palm.init(); ZoomGuard.init(); NoteClock.start(); const tmr = StudyTimer._initP = StudyTimer.init().catch((e) => console.warn('cronômetro', e));
-    Plugins.init(); await Leitura.init().catch((e) => console.warn('leitura', e)); /* v2.89.0: onde parou, antes de desenhar as pastas e reabrir a nota */ await Guia.init().catch((e) => console.warn('guia', e)); try { Vivo.init(); } catch (e) { console.warn('vivo', e); }
+    Plugins.init(); await Leitura.init().catch((e) => console.warn('leitura', e)); /* v2.89.0: onde parou, antes de desenhar as pastas e reabrir a nota */ await Guia.init().catch((e) => console.warn('guia', e)); await Recorte.init().catch((e) => console.warn('recorte', e)); try { Vivo.init(); } catch (e) { console.warn('vivo', e); }
     setTimeout(() => Fonts.prewarm(), 4000); // baixa as fontes para funcionarem sem internet
     this.wire();
     try { Drive.checkCrash(); } catch (e) { console.warn(e); } // o app fechou sozinho na última vez? registra e deixa o backup mais leve

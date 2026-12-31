@@ -574,6 +574,7 @@ const Editor = {
     if (this.readOnly && e.pointerType !== 'touch') { rec.type = 'touch'; this.startGesture(); return; } // modo leitura: caneta só navega
     if (e.pointerType === 'pen' && this._hyArm && (e.buttons & 1) && !this.penClickHeld(e)) { const arm = this._hyArm; this._hyArm = null; if ((arm.panel || performance.now() - arm.t < 8000) && !this.readOnly) { rec.ignored = true; if (arm.panel) this.placeQuick(p); else if (arm.kind === 'bullet') this.placeBullet(p); else this.placeHyphen(p); return; } } /* v0.41: hífen (v0.44: ou tópico) armado pelo botão da caneta */
     if (e.pointerType === 'pen' && (!(e.buttons & 1) || this.penClickHeld(e))) { rec.ignored = true; return; } // sem encostar (só botão) ou botão com atalho de clique: não desenha
+    if (e.pointerType === 'pen' && typeof Recorte !== 'undefined' && Recorte.arm) { rec.ignored = true; Recorte.put(p); return; } /* v2.98.0: recorte do Leitor escolhido: a caneta diz onde ele entra */
     if (this.crop && this.cropDown(e, p, rec)) return; // recorte na página: alças e moldura
     if (!this.action && !this.gesture && (e.pointerType === 'pen' || !(Store.settings.palmGuard && this.penDown)) && this.tableGripDown(p)) { rec.ignored = true; return; } /* v2.6: botãozinho do canto da tabela */
     if (e.pointerType === 'touch') {

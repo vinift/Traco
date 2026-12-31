@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.98.0
+
+- **Recorte da aula direto no caderno:** no Leitor, toque em "Recortar para o caderno" (ou na tecla R) e arraste uma caixa em volta do exemplo. Ele aparece como miniatura no alto da nota aberta no tablet: toque nela e depois na folha, ou arraste até o lugar. Sem print e sem abrir o PDF no tablet.
+- Dá para juntar vários. Se o tablet não estiver ligado, o recorte espera e chega quando ligar.
+
 ## Novidades da v2.97.0
 
 - **Muito mais cores para as matérias** (Cores e títulos): 60 combinações, em vez de 12, com filtro por cor. A que outra matéria já usa aparece com o nome dela, no fim da lista.

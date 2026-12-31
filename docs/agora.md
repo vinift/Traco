@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **`main` = v2.97.0** (31/12/2026). Cores e títulos ampliados para as 6 matérias novas da PF (`js/groups.js`): quem cria os grupos é ele, em ⋮ › Cores e títulos. Se relatar cor errada: `Groups.C`, `twos`, `styles`. **Nada pela metade: ele está usando e testando; comece pelo que ele pedir.** APK 1.0.56 no tablet (nada novo em `android/`).
+- **`main` = v2.98.0** (31/12/2026). Recorte do Leitor no caderno: não chegou → `Vivo.on` e `recortes/` nos dados do Leitor; não coloca → `Recorte.put` (`js/recorte.js`). Não visto no tablet daqui. Cores e títulos ampliados para as 6 matérias novas da PF (`js/groups.js`): quem cria os grupos é ele, em ⋮ › Cores e títulos. Se relatar cor errada: `Groups.C`, `twos`, `styles`. **Nada pela metade: ele está usando e testando; comece pelo que ele pedir.** APK 1.0.56 no tablet (nada novo em `android/`).
 - **Em outra conta:** ligar o GitHub (`vinift/Traco`) e, para mexer no Leitor ou no tablet, o notebook pelo Remote Control (pasta `~/traco-ponte`; tablet no cabo, `docs/ponte.md`). O Leitor fica no notebook, `~/leitor-estudos` (`LEIA-ME.md`, histórico em git local), com cópia diária no Drive dele.
 
 ## O que foi montado em 31/12 (o sistema de estudo)

@@ -3457,3 +3457,14 @@ button.ia-sb{cursor:pointer}
 @media (max-width:820px){.rl-am>b{flex-basis:182px}}
 @media (prefers-reduced-motion:reduce){.rl-am,.rl-ring *,.rl-line *,.rl-at i,.rl-mix i,.rl-db>i,.ia-pt i,.ia-ck button,.ia-m{transition:none!important}}
 .np-goto.on{background:var(--td-b)}.np-grid.bm .np-pg:not(.bkm){display:none}
+/* v2.98.0: recortes do Leitor de estudos (js/recorte.js). No alto, à direita: longe da mão que escreve */
+.rcp{position:absolute;z-index:13;top:72px;right:18px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.rcp-i{position:relative}.rcp-i.in{animation:rcpin .28s cubic-bezier(.2,.9,.3,1)}@keyframes rcpin{from{opacity:0;transform:translateX(28px)}}
+.rcp-t{display:block;width:136px;padding:6px;border:0;border-radius:16px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 6px 22px rgba(0,0,0,.16);touch-action:none;cursor:pointer;transition:transform .15s,opacity .15s}
+.rcp-t img{display:block;width:100%;height:auto;max-height:96px;object-fit:contain;border-radius:10px;pointer-events:none}
+.rcp-t:active{transform:scale(.96)}.rcp-t.go{opacity:.35}.rcp-t[aria-pressed=true]{box-shadow:0 0 0 3px var(--accent),0 6px 22px rgba(0,0,0,.16)}
+.rcp-x{position:absolute;top:-17px;left:-24px;width:44px;height:44px;padding:0;border:0;background:transparent;display:grid;place-items:center;cursor:pointer}
+.rcp-x svg{width:26px;height:26px;padding:6px;box-sizing:border-box;border-radius:50%;background:var(--panel);color:var(--text);box-shadow:0 0 0 1px rgba(0,0,0,.08),0 2px 6px rgba(0,0,0,.16);stroke-width:3}
+.rcp-n{padding:4px 12px;border-radius:12px;background:var(--panel);color:var(--muted);font-size:14px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.rcp-g{position:fixed;left:0;top:0;z-index:9999;pointer-events:none;border-radius:10px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.28);opacity:.92}
+.rcp-on{cursor:copy}
