@@ -1,0 +1,40 @@
+'use strict';
+/* ===== v2.96.0 — ligação direta com o Leitor de estudos (pedido de 31/12/2026: "quase instantânea") =====
+   O computador fica ouvindo na rede da casa por WebTransport (~/leitor-estudos/vivo.py), com certificado próprio de poucos dias, aceito pelo hash. O endereço, o hash e o segredo chegam
+   pelo leitura.json, no Drive dele (Leitura.g.v = {u: [endereços], h: hash base64, s: segredo}). Sem a mesma rede, tudo continua pelo Drive, como antes.
+   Uma linha JSON por mensagem: {y:'dia', d}  o dia pronto, já com trocas, encerrados, adiados e desfeitos (day); {y:'ler', a:{blobId: entrada}}  onde parou;
+   {y:'comb', d, r, o}  trecho de hoje, ritmo e ordem; {y:'oi'}. O dia sai também no leitura.json (campo h), para quando não há ligação direta. */
+const Vivo = {
+  w: null, W: null, on: false, busy: false, n: 0, sent: '', seen: {}, _t: 0, _k: 0,
+  init() {
+    if (typeof WebTransport === 'undefined') return; setTimeout(() => this.go(), 4000); setInterval(() => { this.go(); const P = typeof Palm !== 'undefined' && Palm.pen; if (Editor.note ? this.on && ++this._k % 3 === 0 && !(P && (P.down || performance.now() - P.t < 1500)) : true) this.day(); }, 5000); /* escrevendo: não disputa com a caneta */
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.n = 0; this.go(); } });
+    const s = StudyTimer.saveLog; StudyTimer.saveLog = function (...a) { const r = s.apply(this, a); Vivo.soon(); return r; }; const v = Leitura.save; Leitura.save = function (...a) { const r = v.apply(this, a); Vivo.read(); return r; };
+  },
+  soon() { clearTimeout(this._s); this._s = setTimeout(() => { const P = typeof Palm !== 'undefined' && Palm.pen; if (Editor.note && P && P.down) return this.soon(); this.day(); }, 120); },
+  /* o dia como o Hoje mostra: [{t: 'e' estudo | 'q' questões | 'v' revisão da matéria | 'c' cartões | 'r' erros | 'l' reler, n: matéria, m: meta (min), j: já feito, ok}] */
+  model() {
+    if (!StudyTimer.log || !StudyPlan.data()) return null; const M = Today.model(); if (!M.its) return { k: StudyTimer.dayKey(Date.now()), l: [], fal: 0 }; const r1 = (ms) => Math.round(ms / 6000) / 10, nm = (f) => (Store.folders.find((x) => x.id === f) || {}).name || '', l = [];
+    for (const o of M.its) { if (o.def || ((o.gv || o.k === 'r') && M.rec)) continue; l.push({ t: o.k, n: o.gv || o.k === 'r' ? '' : nm(o.f), m: r1(o.goal), j: r1(o.real), ok: !!(o.hit || o.end), ...(o.dfr ? { ad: 1 } : {}) }); }
+    if (M.rec) for (const p of RevDay.parts(M.rec)) if (p.g > 0 && (p.f === '*' || !p.f)) l.push({ t: { c: 'c', e: 'r', l: 'l' }[p.k] || 'v', n: '', m: r1(p.g), j: r1(p.d), ok: !!p.hit });
+    return { k: StudyTimer.dayKey(Date.now()), l, fal: r1(M.left), run: StudyTimer.st.running ? 1 : 0 };
+  },
+  day() { let d; try { d = this.model(); } catch (e) { return logError(e, 'dia para o Leitor'); } if (!d) return; const x = JSON.stringify(d), g = JSON.stringify(d.l.map((i) => [i.t, i.n, i.m, i.ok])) + d.k; if (g !== this._g) { this._g = g; Leitura.g.h = { ...d, t: Date.now() }; Leitura.dirty = true; } if (!this.on || x === this.sent) return; if (this.send({ y: 'dia', d })) this.sent = x; },
+  read(all) { if (!this.on) return; const a = {}; let k = 0; for (const b in Leitura.m) { const x = JSON.stringify(Leitura.m[b]); if (all || this.seen[b] !== x) { a[b] = Leitura.m[b]; k++; } this.seen[b] = x; } if (k) this.send({ y: 'ler', a }); const c = JSON.stringify([Leitura.g.d, Leitura.rates(), Leitura.orders()]); if (all || c !== this._c) { this._c = c; this.send({ y: 'comb', d: Leitura.g.d, r: Leitura.rates(), o: Leitura.orders() }); } },
+  send(o) { if (!this.W) return false; this.W.write(new TextEncoder().encode(JSON.stringify(o) + '\n')).catch(() => this.off()); return true; },
+  off() { const w = this.w; this.w = this.W = null; this.on = false; this.sent = ''; try { w && w.close(); } catch (_) {} },
+  async go() {
+    const v = Leitura.g && Leitura.g.v; if (this.on) { if (Date.now() - this._t > 25000) this.off(); else this.send({ y: 'oi' }); return; } if (this.busy || document.hidden || !v || !v.u || !v.h || Date.now() < (this.next || 0)) return; this.busy = true;
+    try {
+      for (const u of v.u.slice(0, 3)) { let w; try { w = new WebTransport(`${u}/${v.s}`, { serverCertificateHashes: [{ algorithm: 'sha-256', value: Uint8Array.from(atob(v.h), (c) => c.charCodeAt(0)) }] }); w.closed.catch(() => {}).then(() => { if (this.w === w) this.off(); }); await Promise.race([w.ready, new Promise((_, r) => setTimeout(() => r(new Error('demorou')), 2500))]); }
+        catch (_) { try { w && w.close(); } catch (_) {} continue; }
+        const s = await w.createBidirectionalStream(); this.w = w; this.W = s.writable.getWriter(); this.on = true; this.n = 0; this._t = Date.now(); this.listen(w, s.readable.getReader()); this.sent = ''; this.day(); this.read(true); break; }
+    } catch (e) { console.warn('ligação direta', e); this.off(); } finally { this.busy = false; if (!this.on) { this.n++; this.next = Date.now() + Math.min(60000, 4000 * this.n); if (this.n === 2) Leitura.sync(true); } } /* endereço pode ter mudado */
+  },
+  async listen(w, R) { let b = ''; const D = new TextDecoder(); try { for (;;) { const { value, done } = await R.read(); if (done) break; this._t = Date.now(); b += D.decode(value, { stream: true }); let i; while ((i = b.indexOf('\n')) >= 0) { const l = b.slice(0, i); b = b.slice(i + 1); if (l) try { this.take(JSON.parse(l)); } catch (e) { logError(e, 'mensagem do Leitor'); } } if (b.length > 4e6) break; } } catch (_) {} if (this.w === w) this.off(); },
+  take(o) {
+    if (o.y === 'ler') { let ch = false; for (const b in o.a || {}) { const j = Leitura.join(Leitura.m[b], o.a[b]), x = JSON.stringify(j); if (x !== JSON.stringify(Leitura.m[b])) { Leitura.m[b] = j; ch = true; } this.seen[b] = x; } if (ch) { Leitura.dirty = true; Leitura.save(); this.show(); clearTimeout(this._a); this._a = setTimeout(() => Guia.auto(), 1500); } }
+    else if (o.y === 'comb' && o.d) { const d = Leitura.joinDay(Leitura.g.d, o.d); if (JSON.stringify(d) !== JSON.stringify(Leitura.g.d)) { Leitura.g.d = d; this._c = JSON.stringify([d, Leitura.rates(), Leitura.orders()]); Leitura.dirty = true; Leitura.save(); this.show(); } }
+  },
+  show() { if (!Editor.note && Today.on()) Today.refresh(); },
+};
