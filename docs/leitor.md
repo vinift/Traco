@@ -14,10 +14,10 @@ Registrado a pedido dele em 31/12/2026 ("para ele saber que eu estou fazendo iss
 | `biblioteca.json`: `folders` (nome, `parentId`, `color`, `ord`), `heads` (`title`, `folderId`, `qb`), `groups[].colors.highlighter` | matérias, cores, marca-textos; `qb` = caderno de questões, fica de fora |
 | `estudo.json`: plano, períodos, ciclo e semanas | "Hoje no plano"; a conta do `StudyPlan.week` está copiada lá |
 | PDF das notas, em Pasta/Título/Título.pdf | notas, só leitura |
-| Nomes das pastas principais (PF, Direito, Outros) e número no começo do título ("05 …", "Aula 05 …") | setor e o que é aula |
+| Nomes das pastas principais (PF, Direito, Outros) e número no começo do título ("05 …", "Aula 05 …") | setor e o que é aula (aqui, a mesma regra está em `Shelf.num`, v2.87.0) |
 
 ## O que volta
 O que ele marca entra no próprio PDF, sobe por cima do mesmo arquivo do Drive e o Traço busca (`js/pdfext.js`, v2.75.0). Nunca com páginas a mais ou a menos: os dois lados recusam. O progresso de leitura fica só no notebook; o Traço não o vê.
 
 ## Aula nova
-Hoje o caminho completo é importar no Traço (daí ela chega ao Leitor sozinha). Aula posta direto na pasta do notebook aparece só no Leitor; fazê-la chegar ao Traço está na lista de lá. Ele quer pôr todas as aulas do curso: quem faz é a outra sessão. Baixar do Estratégia é sempre ele (os termos proíbem robô).
+Hoje o caminho completo é importar no Traço (daí ela chega ao Leitor sozinha). Aula posta direto na pasta do notebook aparece só no Leitor; fazê-la chegar ao Traço está na lista de lá. Ele quer pôr todas as aulas do curso, nos dois apps (31/12/2026): quem faz é a outra sessão. Baixar do Estratégia é sempre ele (os termos proíbem robô).

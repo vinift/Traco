@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.87.0
+
+- **Pasta da matéria separada:** o caderno (a nota com o nome da matéria) e as Questões ficam à esquerda. À direita, as Aulas em ordem de número, os Outros materiais e as Notas avulsas. Nada mudou de pasta, é só o jeito de mostrar.
+- **O que conta como aula:** PDF com o número no começo do nome, como "05 Contabilidade" ou "Aula 05". Para um PDF virar aula, basta renomear. O segurar para selecionar, mover e renomear continua igual.
+
 ## Novidades da v2.86.0
 
 - **Atalhos: copiar das notas.** O botão agora procura em todas as suas notas, não só na aberta, e mostra primeiro o que você mais usa. A cor do título de outra disciplina vira a desta.

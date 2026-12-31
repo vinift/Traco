@@ -85,6 +85,7 @@ const Shelf = {
   },
   fill(B, c) {
     if (c && c.disc) return Disc.page(B, c); if (c && !c.parentId && Disc.sec(c) === 'f') { Disc.inside(B, c, 'f'); return Disc.stored(B, c); }
+    if (c && c.subject) return this.subject(B, c);
     const fs = c ? this.kids(c) : [], ns = this.notes(c);
     if (!c) { const n = Tidy.loose().length; if (n) B.append(el('div', { class: 'shf-tidy' }, el('p', { class: 'shf-info' }, n === 1 ? '1 nota daqui parece cópia de outra ou perdeu a pasta.' : `${n} notas daqui parecem cópias de outras ou perderam a pasta.`), el('button', { class: 'shf-btn td-p', onclick: () => Tidy.open(), html: tdSvg('cards') + '<span>Conferir repetidas</span>' }))); } /* v2.32 */
     if (fs.length) B.append(this.grid(fs.map((f) => this.folder(f)))); if (ns.length) B.append(this.grid(ns.map((h) => this.note(h, { c }))));
@@ -96,6 +97,30 @@ const Shelf = {
     const ns = L.sortItems(Object.values(Store.heads).filter((h) => { if (L.hid(h)) return false; if (norm(h.title).includes(nq)) return true; const t = (h.texts || []).find((x) => norm(x[2]).includes(nq)); if (t) hits[h.id] = t; return !!t; }), (x) => x.title, (x) => x.updated);
     if (fs.length) B.append(this.grid(fs.map((f) => this.folder(f)))); if (ns.length) B.append(this.grid(ns.map((h) => this.note(h, { where: 1, hit: hits[h.id], q }))));
     if (!fs.length && !ns.length) B.append(el('p', { class: 'shf-none' }, `Nada encontrado para "${q}".`));
+  },
+  /* ---------- v2.87.0: a matéria do concurso, separada (pedido de 31/12: "o que é aula, o que é nota, que no caso é o caderno que tem o mesmo nome da matéria"; desenho A,
+     escolhido por imagem, na mesma forma da disciplina). Só a tela: nenhuma nota muda de pasta. O número segue a regra do Leitor de estudos (docs/leitor.md) ---------- */
+  /* número da aula pelo título ("05 Contabilidade", "Aula 05: …", "curso-1234-aula-05-…"); data, "20 questões…" e lista não são aula */
+  num(t) { t = String(t || '').trim(); if (/^\d{1,2}\s*[-/_.]\s*\d{1,2}\s*[-/_.]\s*\d/.test(t) || /^\d{1,2}\s*(quest|exerc|quiz|simulad|de\s)/i.test(t)) return null; const m = t.match(/^(?:aula[\s_-]*)?(\d{1,2})(?!\d)/i) || t.match(/\baula[\s_-]*(\d{1,2})(?!\d)/i); return m ? m[1].padStart(2, '0') : null; },
+  /* mesmo nome, com folga para erro de digitação ("Consitucional", "Racicínio") */
+  alike(a, b) {
+    const k = (s) => Disc.nm(s).replace(/[^a-z0-9]/g, ''); a = k(a); b = k(b); if (a === b) return true; if (!a || !b || Math.abs(a.length - b.length) > 2 || b.length < 6) return false;
+    let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } return p[b.length] <= 2;
+  },
+  /* o nome da aula sem o número; vazio quando só repete a matéria */
+  name(t, c) { const r = /^curso-\d+/i.test(t) ? '' : String(t).replace(/^\s*(?:aula[\s_-]*)?\d{1,2}\s*[:.\-–—_]*\s*/i, '').trim(); return this.alike(r, c.name) ? '' : r; },
+  parts(c) {
+    const o = { cad: [], qs: [], au: [], mat: [], av: [] }; for (const h of this.notes(c)) { const pdf = h.hasPdf && !h.img; (h.qb ? o.qs : pdf ? (this.num(h.title) ? o.au : o.mat) : !h.hasPdf && this.alike(h.title, c.name) ? o.cad : o.av).push(h); }
+    o.au = o.au.map((h, i) => [h, i]).sort((a, b) => this.num(a[0].title).localeCompare(this.num(b[0].title)) || String(a[0].title).localeCompare(String(b[0].title), 'pt', { numeric: true }) || a[1] - b[1]).map((x) => x[0]); return o;
+  },
+  subject(B, c) {
+    const P = this.parts(c), fs = this.kids(c), pg = (n) => (n === 1 ? '1 página' : `${n} páginas`);
+    const sec = (n, L, x) => (L.length ? el('section', { class: 'dsc-s' }, el('header', {}, el('h2', {}, n), el('small', {}, String(L.length))), x) : null);
+    const row = (h) => { const k = P.au.includes(h) ? this.num(h.title) : null, nm = k ? this.name(h.title, c) : h.title || 'Sem título', b = el('button', { class: 'sbj-a td-p' }, el('span', { class: 'sbj-n' }, k || iconEl('file'), el('span', { class: 'shf-ck', html: tdSvg('check') })), el('span', { class: 'dsc-n' }, el('b', {}, nm || 'Aula ' + k), el('small', {}, k && nm ? `Aula ${k}, ${pg(h.pages)}` : pg(h.pages)))); this.hold(b, 'n:' + h.id, () => App.openNote(h.id)); return b; };
+    const list = (L) => el('div', { class: 'sbj-g' }, ...L.map(row)), left = el('div', { class: 'dsc-c' }, el('h2', {}, P.cad.length > 1 ? 'Cadernos' : 'Caderno'));
+    for (const h of P.cad) { const b = this.note(h, { c }); b.classList.add('dsc-big'); left.append(b); } if (!P.cad.length) left.append(el('button', { class: 'dsc-new td-p', onclick: () => Disc.book(c) }, iconEl('plus'), 'Criar caderno')); for (const h of P.qs) { const b = this.note(h, { c }); b.classList.add('sbj-q'); left.append(b); }
+    const right = el('div', { class: 'dsc-d' }, sec('Aulas', P.au, list(P.au)) || el('p', { class: 'shf-none' }, 'Nenhuma aula ainda. Um PDF com o número no começo do nome, como "05 Contabilidade", aparece aqui.'), sec('Outros materiais', P.mat, list(P.mat)), sec('Notas avulsas', P.av, this.grid(P.av.map((h) => this.note(h, { c })))), sec('Pastas', fs, this.grid(fs.map((f) => this.folder(f)))));
+    const w = el('div', { class: 'dsc-p' }, left, right); w.style.setProperty('--c', c.color || FOLDER_COLORS[0]); B.append(w);
   },
   marked(B) { const L = Library, ns = L.sortItems(Object.values(Store.heads).filter((h) => h.bm && !L.hid(h)), (x) => x.title, (x) => x.updated); if (ns.length) B.append(this.grid(ns.map((h) => this.note(h, { where: 1, bm: 1 })))); else B.append(el('p', { class: 'shf-none' }, 'Nenhuma nota com página marcada.')); },
   trash(B) {
