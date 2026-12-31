@@ -73,6 +73,7 @@ const Estr = {
   START3: /^(\d{1,3})\s*\.[\s\u200b]*\(\s*((?:19|20)\d{2})\s*\/\s*([^()]{4,110})\)\s*/, /* v2.90.0: "32. (2022/CESPE/DPE-PA /Defensor Público) …" */
   startOf(t) {
     const s = t.replace(/^[\s\u200b]+/, ''); let m = s.match(this.START), mix = false;
+    { const z = s.match(/^(\d{1,3})\s*\.[\s\u200b]*\(\s*(?:quest[ãa]o\s+)?in[ée]dita[^()]{0,60}\)\s*/i); if (z) return { no: z[1], banca: 'Inédita', rest: s.slice(z[0].length), nlen: s.indexOf(z[1]) + z[1].length + 1, lead: t.length - s.length }; } /* v2.90.0 */
     { const z = s.match(this.START3); if (z) { const P = z[3].split('/').map((x) => x.trim()).filter(Boolean); return { no: z[1], banca: `${P[0]}${P[1] ? ' - ' + P.slice(1).join('/') : ''}/${z[2]}`, rest: s.slice(z[0].length), nlen: s.indexOf(z[1]) + z[1].length + 1, lead: t.length - s.length }; } }
     if (!m) { m = s.match(this.START2); mix = !!m; } /* v1.81.1: banca com minúsculas ("6. (Avança SP / …)") só com número + "(" + ano */
     if (!m || (!m[1] && !m[2])) return null;
@@ -80,7 +81,7 @@ const Estr = {
     if (mix && !y) return null;
     if (y) endY = i0 + head.indexOf(y[0]) + 4; else { const cp = m[2] ? head.indexOf(')') : -1; if (cp < 4 || !/\//.test(head.slice(0, cp))) return null; endY = i0 + cp; } /* v1.80.1: lista sem o ano ("(CEBRASPE/PC DF/Contador)") */
     /* v2.90.0: ano no meio ("(CEBRASPE/2025/MPE CE/Analista Ministerial/Direito)"): a banca vai até o parêntese; open = ele fecha na linha de baixo */
-    let open = false, mid = null; if (y && m[2] && /^\s*\//.test(s.slice(endY))) { const cp = s.indexOf(')', endY); if (cp < 0) open = true; else if (cp - i0 < 170) { mid = y[0]; endY = cp; } }
+    let open = false, mid = null; if (y && m[2] && /^\s*\/(?!\s*ADAPTAD)/i.test(s.slice(endY))) { const cp = s.indexOf(')', endY); if (cp < 0) open = true; else if (cp - i0 < 170) { mid = y[0]; endY = cp; } }
     const ban = s.slice(i0, endY).replace(/\)\s*$/, ''), rest = s.slice(endY).replace(/^\s*\)?\s*/, '');
     const parts = (mid ? ban.replace(new RegExp('/\\s*' + mid + '\\s*/'), '/') + '/' + mid : mix ? ban.replace(/\s*–\s*/g, ' - ').replace(/^cebraspe\b/i, 'CEBRASPE') : ban).split(/\s*\/\s*|\s+[-–]\s*/).map((x) => x.trim()).filter(Boolean), banca = parts.length > 1 ? `${parts[0]} - ${parts.slice(1).join('/')}` : parts[0] || '';
     return { no: m[1] || null, banca, rest, nlen: m[1] ? s.indexOf(m[1]) + m[1].length + 1 : 0, lead: t.length - s.length, ...(open ? { open } : {}) };
@@ -96,7 +97,8 @@ const Estr = {
   said(ct, ae) {
     const t = this.N((ct || []).join(' ')).replace(/([A-Z])(E?STA)(IN)?(CORRET|CERT|ERRAD)/g, '$1 $2 $3$4').replace(/\s+/g, ' ');
     if (ae) { const S = new Set([...t.matchAll(/ALTERNATIVA\s*["“']?([A-E])["”']?\s*,?\s*(?:E|ESTA)\s*(?:A\s*)?(?:CORRETA|CERTA|(?:A|O)?\s*(?:GABARITO|RESPOSTA))|(?:GABARITO|RESPOSTA|CORRETA)[^.]{0,30}(?:ALTERNATIVA|LETRA)\s*["“']?([A-E])\b/g)].map((m) => m[1] || m[2])); return S.size === 1 ? [...S][0].toLowerCase() : null; }
-    const S = new Set([...t.matchAll(/(?:ASSERTIVA|AFIRMATIVA|AFIRMACAO|ITEM|QUESTAO)(?: [IVX]+)?,?\s*(?:PORTANTO,?\s*)?(?:ESTA|E|ESTA,? PORTANTO,?)?\s*(INCORRET|CORRET|CERT|ERRAD|FALS|VERDADEIR)[AO]/g)].map((m) => (/^(CORRET|CERT|VERD)/.test(m[1]) ? 'C' : 'E'))); return S.size === 1 ? [...S][0] : null;
+    const V = '(INCORRET|CORRET|CERT|ERRAD|FALS|VERDADEIR)[AO]', C = '(?:ASSERTIVA|AFIRMATIVA|AFIRMACAO|ITEM|QUESTAO)', R = new RegExp(`${C},?\\s*(?:PORTANTO,?\\s*)?(?:ESTA|E)?(?:,[^,.]{2,30},)?\\s*${V}|(?:ESTA|CONSIDERA-SE|E)\\s*(?:,[^,.]{2,30},)?\\s*${V}\\s+[AO]\\s+${C}`, 'g');
+    const L = [...t.matchAll(R)].map((m) => [m.index, /^(CORRET|CERT|VERD)/.test(m[1] || m[2]) ? 'C' : 'E']); let S = new Set(L.map((x) => x[1])); if (S.size > 1) S = new Set(L.filter((x) => x[0] > t.length - 160).map((x) => x[1])); /* contraditório: vale a conclusão, no fim */ return S.size === 1 ? [...S][0] : null;
   },
   /* solta (v2.90.0): aula sem o título "Questões comentadas": questões numeradas em ordem, com comentário e gabarito, no meio da teoria (Português 11) ou
      no fim (Administrativo). Só é usada quando a leitura normal não acha nenhum bloco de comentadas */
@@ -124,7 +126,7 @@ const Estr = {
           if (!B || B.k === 'gab') { M.hx = L[1] + L[2]; topic = ''; B = null; continue; } /* capítulo de teoria */
         } /* letra grande dentro das questões (tabela no comentário): texto comum */
         if (!B) continue;
-        if (L[2] >= 21 && L[2] < 25) { M.hx = L[1] + L[2]; if (solta) continue; topic = t; if (B.k === 'gab') B.rows.push({ sub: t }); B.pre = null; continue; } /* subtítulo do tema */
+        if (L[2] >= 21 && L[2] < 25) { M.hx = L[1] + L[2]; if (solta) continue; if (B.k === 'list' && /^GABARITO$/.test(this.N(t).replace(/[^A-Z]/g, ''))) { B = { k: 'gab', qs: [], pre: null, rows: [], pg }; blocks.gab.push(B); topic = ''; continue; } /* v2.90.0 */ topic = t; if (B.k === 'gab') B.rows.push({ sub: t }); B.pre = null; continue; } /* subtítulo do tema */
         if (B.k === 'gab') { B.rows.push({ pg, L }); continue; }
         const cur = B.qs[B.qs.length - 1], nx = lines[li + 1]; let st = this.startOf(t);
         if (!st && nx && /^\d{1,3}\s*\.[\s\u200b]*\(/.test(t) && !/\)/.test(t) && nx[1] - L[1] < 2.2 * L[2]) { st = this.startOf(t + ' ' + nx[0].trim()); if (st) skip = true; } /* v1.80.1: banca quebrada em 2 linhas ("…Suprimento de Ben" / "Serviços/2024) A …") */
@@ -184,8 +186,11 @@ const Estr = {
     /* gabarito da tabela do fim: numerado ("12. LETRA B") ou em colunas sem número (lidas coluna por coluna) */
     const tab = (G) => { if (!G) return null; const num = {}, seq = []; let cols = null;
       const flush = () => { if (!cols) return; cols.sort((a, b) => a.x - b.x); for (const c of cols) seq.push(...c.v); cols = null; };
+      let hz = null;
       for (const r of G.rows) { if (r.sub) { flush(); continue; } const [t, , , segs] = r.L; let hit = 0;
-        for (const m of t.matchAll(/(\d{1,3})\s*\.[\s​]*(LETRA\s+[A-E]|CERT[OA]|CORRET[OA]|ERRAD[OA]|ANULADA|DESATUALIZADA)/gi)) { num[m[1]] = this.ans(m[2]); hit++; }
+        /* v2.90.0: deitada: uma linha de números e, embaixo, a das respostas ("01 02 03" / "C E C") */
+        if (/^\s*\d{1,3}(\s+\d{1,3})+\s*$/.test(t)) { hz = t.trim().split(/\s+/).map((x) => String(+x)); continue; } if (hz) { const A = t.trim().split(/\s+/), H = hz; hz = null; if (A.length === H.length && A.every((x) => /^[A-EX]$/i.test(x))) { A.forEach((x, k) => { num[H[k]] = this.ans(x); }); continue; } }
+        for (const m of t.matchAll(/(\d{1,3})\s*\.[\s​]*(LETRA\s+[A-E]|CERT[OA]|(?:IN)?CORRET[OA]|ERRAD[OA]|ANULADA|DESATUALIZADA|[A-E](?=\s|$))/gi)) { num[m[1]] = this.ans(m[2]); hit++; }
         if (!hit) { const AW = '(LETRA\\s+[A-E]|CERT[OA]|CORRET[OA]|ERRAD[OA]|ANULADA|DESATUALIZADA|[A-E])'; if (new RegExp('^(\\s*\\d{1,3}\\s*[.)–-]?\\s+' + AW + '(?=\\s|$))+\\s*$', 'i').test(t)) for (const m of t.matchAll(new RegExp('(\\d{1,3})\\s*[.)–-]?\\s+' + AW + '(?=\\s|$)', 'gi'))) { num[m[1]] = this.ans(m[2]); hit++; } } /* v1.80.1: "1 CERTO", "7 C" */
         if (hit) continue;
         for (const m of t.matchAll(/LETRA\s+[A-E]|CERT[OA]|CORRET[OA]|ERRAD[OA]|ANULADA/gi)) { let sg = segs[0]; for (const s of segs) if (s[0] <= m.index) sg = s; const f = Math.min(1, Math.max(0, (m.index - sg[0]) / Math.max(1, sg[3]))), x = sg[1] + sg[2] * f;
@@ -204,7 +209,9 @@ const Estr = {
     /* v2.90.0: comentadas sem lista correspondente (a aula não repetiu aquele bloco sem os comentários): entram pela própria comentada, na ordem das páginas */
     const all = blocks.com.flatMap((b) => b.qs), used = new Set(), KC = new Map(); for (const y of all) { const k = kOf(y), e = kE(y); for (const z of [k, e]) if (z) (KC.get(z) || KC.set(z, []).get(z)).push(y); }
     const far = (x) => { for (const z of [kOf(x), kE(x)]) if (z) for (const y of KC.get(z) || []) if (!used.has(y)) return y; return null; };
-    const LS = blocks.list.map((b, i) => ({ b, T: tab(blocks.gab[i]), CB: blocks.com[i] })), hit = new Set(); for (const { b } of LS) for (const x of b.qs) { const y = far(x); if (y) hit.add(y); }
+    /* quantidades iguais: pela ordem, como sempre. Diferentes: a tabela que vem entre esta lista e a próxima, ou a única com o mesmo tanto de respostas; sem certeza, nenhuma */
+    const nL = blocks.list.length, tabOf = (b, i) => { if (blocks.gab.length === nL) return tab(blocks.gab[i]); const nx = blocks.list[i + 1], A = blocks.gab.filter((g) => g.pg >= b.pg && (!nx || g.pg < nx.pg)); if (A.length === 1) return tab(A[0]); const S = blocks.gab.map(tab).filter((x) => (Object.keys(x.num).length || x.seq.length) === b.qs.length); return S.length === 1 ? S[0] : null; };
+    const LS = blocks.list.map((b, i) => ({ b, T: tabOf(b, i), CB: blocks.com[i] })), hit = new Set(); for (const { b } of LS) for (const x of b.qs) { const y = far(x); if (y) hit.add(y); }
     for (const b of blocks.com) { const Q = b.qs.filter((x) => x.gt && x.g && x.ln.length); if (Q.length && !b.qs.some((x) => hit.has(x))) LS.push({ b: { k: 'list', pg: b.pg, qs: Q }, T: null, CB: { qs: Q } }); } LS.sort((x, y) => (x.b.pg || 0) - (y.b.pg || 0));
     LS.forEach(({ b: LB, T, CB }) => {
       LB.qs.forEach((x, i) => {
