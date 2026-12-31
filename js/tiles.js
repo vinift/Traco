@@ -408,7 +408,7 @@ Object.assign(Editor, {
           this.putTile(lv, nt); if (this.domMode()) this.placeTile(nt, i); n++;
         }
       });
-      if (this.natInkOn()) { NatInk.sprTrim(near); if (NatInk.pend || NatInk.more) n++;
+      if (this.natInkOn()) { NatInk.sprTrim(near); if (NatInk.pend || NatInk.more || NatInk.verify()) n++;
         if (!n) for (let i = 0; i < this.note.pages.length; i++) { const pg = this.note.pages[i]; if (!NatInk.sent.has(pg.id) && NatInk.pageOk(this.note, pg)) { NatInk.sync(this.note, pg, i); n++; break; } } } /* v2.20: no ocioso, manda os pontos das outras páginas (uma por vez) — rolar até elas não empacota na hora */
       if (!n) n += this.refreshStale(t0); /* v2.3.14 */
       if (!n) n += this.prefetchOverview(t0); // v0.23.2: camada afastada (metade do zoom, área 2×) para tirar o zoom sem desfoque

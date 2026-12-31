@@ -73,6 +73,7 @@ class PageView(ctx: Context) : View(ctx) {
         inkL.setView(if (s == null) null else InkLayer.View(s.z, s.d, s.sl, s.st, s.sw, s.sh, s.tx, s.ty), fs.filter { it.ink >= 0 }.map { InkLayer.F(it.ink, it.x, it.y, it.w, it.h) })
     }
     fun inkReady(seq: Int): Boolean = inkL.ready(seq)
+    fun sprHas(): String = inkL.sprHas()
 
     /* ---- v2.19: PDF nativo (PdfLayer) — fica entre o papel e a miniatura/blocos (a página deixa a área do PDF transparente) ---- */
     private val pimgs = HashMap<String, PdfLayer.Img>()

@@ -318,6 +318,7 @@ const NatInk = {
     for (const [e, id] of todo) {
       if (s == null) { this.pend = true; continue; } /* sem nenhuma ainda e o zoom andando: falta */
       const wait = () => { if (low) this.more = true; else this.pend = true; }; if (performance.now() > budgetEnd) return wait();
+      { const B = this._bad.get(id); if (B && performance.now() < B.t) { this.more = true; continue; } }
       if (e.type === 'image' && !ImgCache.get(e.blobId)) { wait(); continue; } /* imagem ainda carregando: espera (não manda o cinza provisório) */
       const bb = this.sprBox(e), key = this.sprKey(e), S = this.sprScale(e, low ? Math.min(s, Editor.dpr) : s);
       let J = this.jobs.get(id);
@@ -339,18 +340,32 @@ const NatInk = {
         try { NatPage.port.postMessage(buf, [buf]); } catch (err) { console.warn('natink spr', err); }
         J.i++;
       }
-      J.cv.width = J.cv.height = 0; this.jobs.delete(id); if (!ok && this.sprFail(id)) continue; if (ok) this._bad.delete(id); this.spr.set(id, { S: J.S, k: J.k, pnum, pid: page.id });
+      J.cv.width = J.cv.height = 0; this.jobs.delete(id); if (!ok && this.sprFail(id)) continue; if (ok && !this.hasSprs()) this._bad.delete(id); this.spr.set(id, { S: J.S, k: J.k, pnum, pid: page.id, q: this.seq, t: performance.now() }); this._chk = true;
     }
   },
-  /* v2.85.2: sem memória para desenhar ou ler a figurinha: antes contava como enviada e o item ficava em branco. Tenta de novo no ocioso, até 5 vezes (true = vai tentar) */
+  /* v2.85.2: sem memória para desenhar ou ler a figurinha: antes contava como enviada e o item ficava em branco. Tenta de novo no ocioso, até 5 vezes,
+     esperando cada vez mais (o Android leva ~0,7 s para devolver a memória que soltou). true = vai tentar */
   _bad: new Map(),
-  sprFail(id) { const n = (this._bad.get(id) || 0) + 1; this._bad.set(id, n); if (n > 5) return false; this.more = true; return true; },
+  sprFail(id) { const n = ((this._bad.get(id) || {}).n || 0) + 1; this._bad.set(id, { n, t: performance.now() + n * 400 }); if (n > 5) return false; this.more = true; return true; },
+  /* v2.86.0 (APK com pgSprs): o que mandei chegou mesmo? O Android diz as figurinhas que tem; a que ele já devia ter aplicado (ou que passou de 2 s) e não tem é mandada
+     de novo. Uma pergunta só depois de cada leva, no ocioso. Devolve true = ainda há o que esperar ou refazer */
+  _chk: false,
+  verify() {
+    if (!this._chk || typeof TracoNative === 'undefined' || !this.hasSprs()) return false;
+    let r; try { r = String(TracoNative.pgSprs()); } catch (_) { this._chk = false; return false; }
+    const i = r.indexOf('|'), done = parseInt(r, 10); if (i < 0 || !Number.isFinite(done)) { this._chk = false; return false; }
+    const has = new Set(r.slice(i + 1).split(',').map(Number)), now = performance.now(); let again = false;
+    for (const [id, x] of this.spr) { if (has.has(id)) { this._bad.delete(id); continue; } if (x.q > done && now - x.t < 2000) { again = true; continue; } if (x.off) continue; if (this.sprFail(id)) { this.spr.delete(id); again = true; } else x.off = 1; }
+    this._chk = again; return again;
+  },
+  hasSprs() { return !!(Native.info && Native.info.sprs); },
   /* figurinhas de páginas longe da tela saem (memória do Android); voltam quando a página voltar.
      v2.85.2 (relatos de 31/12, "Imagem sumindo"): o envio pela metade sai junto. O Android joga fora os pedaços que já tinha; a página continuava do pedaço
      seguinte ao voltar, a figurinha nunca ficava completa lá e aqui constava como enviada: imagem em branco até reabrir a nota. Sai também o de item que já não existe */
   sprTrim(near) {
     const by = new Map(), put = (id, x) => { let a = by.get(x.pnum); if (!a) by.set(x.pnum, (a = new Set())); a.add(id); }; for (const [id, x] of this.spr) if (!near.has(x.pid)) put(id, x);
     if (this.jobs) for (const [id, J] of this.jobs) { const st = this.sent.get(J.pid); if (near.has(J.pid) && st && st.map.has(id)) continue; J.cv.width = J.cv.height = 0; this.jobs.delete(id); put(id, J); }
+    for (const set of by.values()) for (const id of set) this._bad.delete(id);
     for (const [pnum, set] of by) { const ids = [...set], a = new Int32Array(4 + ids.length); a[0] = pnum; a[1] = ids.length; a[2] = (++this.seq) << 8; a[3] = 21; a.set(ids, 4); try { NatPage.port.postMessage(a.buffer); } catch (_) {} for (const id of ids) this.spr.delete(id); }
   },
   /* a tela nativa já mostra tudo o que foi mandado? (a tinta ao vivo só sai depois disso) */

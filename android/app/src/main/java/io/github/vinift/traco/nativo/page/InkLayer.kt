@@ -116,6 +116,21 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
     private val sprs = HashMap<Int, Spr>()
     private val sprNew = HashMap<Int, Spr>()
     private var sprBytes = 0L
+    /* v2.86.0 (relatos de 31/12, "Imagem sumindo"): as figurinhas completas que estão aqui. A página confere (pgSprs) depois de mandar e reenvia o que se perdeu
+       por falta de memória: antes a mensagem falhava calada e a imagem ficava em branco. applied vai primeiro: o que ele diz já está na lista */
+    private val sprIds: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    fun sprHas(): String { val a = applied; return "$a|" + sprIds.joinToString(",") }
+    /** falta de memória: solta os blocos de reserva (outro zoom) e as miniaturas de folhas fora da tela; voltam sozinhos quando a memória der */
+    private fun lighten() {
+        val olds = ArrayList<Bitmap>()
+        synchronized(lk) {
+            for (k in tiles.keys.filter { it.L != curL }) tiles.remove(k)?.let { bytes -= it.bmp.allocationByteCount; olds.add(it.bmp) }
+            val vis = frames.map { it.num }.toSet()
+            for (k in prevs.keys.filter { it !in vis }) prevs.remove(k)?.let { bytes -= it.bmp.allocationByteCount; olds.add(it.bmp) }
+        }
+        for (b in olds) retire(b)
+        if (olds.isNotEmpty()) h.postDelayed({ retire(null) }, 700)
+    }
     private val pSpr = Paint(Paint.FILTER_BITMAP_FLAG)
     private fun sprFree(sp: Spr?) { if (sp == null) return; for (q in sp.p) q?.bmp?.recycle(); sprBytes -= sp.bytes }
     private fun sprite(b: ByteArray, bb: ByteBuffer) {
@@ -124,24 +139,24 @@ class InkLayer(private val retire: (Bitmap?) -> Unit, private val invalidate: ()
         if (w <= 0 || hh <= 0 || n <= 0 || k !in 0 until n || b.size < 44 + w * hh * 4) return
         var i = 44; val end = 44 + w * hh * 4
         while (i < end) { val a = b[i + 3].toInt() and 255; if (a != 255) { if (a == 0) { b[i] = 0; b[i + 1] = 0; b[i + 2] = 0 } else { b[i] = ((b[i].toInt() and 255) * a / 255).toByte(); b[i + 1] = ((b[i + 1].toInt() and 255) * a / 255).toByte(); b[i + 2] = ((b[i + 2].toInt() and 255) * a / 255).toByte() } }; i += 4 }
-        val bmp = try { Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888) } catch (_: Throwable) { return }
+        val bmp = try { Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888) } catch (_: Throwable) { sprFree(sprNew.remove(sid)); lighten(); return } // fica fora de sprIds: a página manda de novo
         bmp.copyPixelsFromBuffer(ByteBuffer.wrap(b, 44, w * hh * 4))
         var sp = sprNew[sid]; if (sp == null || sp.s != s || sp.n != n) { sprFree(sp); sp = Spr(s, n, pnum); sprNew[sid] = sp }
         sp.p[k]?.bmp?.recycle(); if (sp.p[k] == null) sp.got++
         sp.p[k] = Piece(bmp, x, y); sp.bytes += bmp.allocationByteCount; sprBytes += bmp.allocationByteCount
         if (sp.got < n) return
-        sprNew.remove(sid); sprFree(sprs.put(sid, sp))
+        sprNew.remove(sid); sprFree(sprs.put(sid, sp)); sprIds.add(sid)
         var u: RectF? = null; for (q in sp.p) { if (q == null) continue; val r = RectF(q.x, q.y, q.x + q.bmp.width / s, q.y + q.bmp.height / s); if (u == null) u = r else u.union(r) }
         markStale(pnum, u)
     }
     private fun sprDrop(bb: ByteBuffer, size: Int) {
         val n = bb.getInt(4); var o = 16
-        for (k in 0 until n) { if (o + 4 > size) break; val sid = bb.getInt(o); o += 4; sprFree(sprs.remove(sid)); sprFree(sprNew.remove(sid)) }
+        for (k in 0 until n) { if (o + 4 > size) break; val sid = bb.getInt(o); o += 4; sprIds.remove(sid); sprFree(sprs.remove(sid)); sprFree(sprNew.remove(sid)) }
     }
 
     private fun forgetAll() {
         pages.clear()
-        for (sp in sprs.values) sprFree(sp); for (sp in sprNew.values) sprFree(sp); sprs.clear(); sprNew.clear(); sprBytes = 0
+        for (sp in sprs.values) sprFree(sp); for (sp in sprNew.values) sprFree(sp); sprs.clear(); sprNew.clear(); sprIds.clear(); sprBytes = 0
         val olds = synchronized(lk) { val l = tiles.values.map { it.bmp } + prevs.values.map { it.bmp }; tiles.clear(); prevs.clear(); bytes = 0; l }
         for (b in olds) retire(b)
         invalidate()

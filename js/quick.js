@@ -1,9 +1,9 @@
 'use strict';
 /* ===== v2.36.0 — atalhos rápidos (protótipo Z) =====
    QuickUI = a telinha aberta pelo botão da caneta (Editor.openQuick / closeQuick / placeQuick no crop.js, onde ficam os sinais e o
-   estilo). Em cima os sete sinais e a prévia, em que se arrasta (lados = tamanho, cima/baixo = altura; no Colchete: ponta e altura);
+   estilo). Em cima os sete sinais e a prévia (v2.86.0: só mostra; arrastar nela mudava tamanho e altura sem querer);
    embaixo Tamanho, Estilo e Colchete (S.quickTab 'size' | 'look' | 'br'). O cabeçalho arrasta a telinha de um lado para o outro (S.quickSide).
-   As mesmas chaves de sempre (QK_KEYS, por grupo de caneta); "Voltar ao padrão" vale para a aba aberta e tem Desfazer. */
+   As mesmas chaves de sempre (QK_KEYS, por grupo de caneta). "Meu padrão" (S.qkDef, v2.86.0) vale para todos os grupos. */
 const QuickUI = {
   KINDS: [['hyphen', 'Hífen', '<path d="M11 20h18"/>'], ['bullet', 'Tópico', '<circle cx="20" cy="20" r="6"/>'],
     ['roman', 'Romano', '<path d="M10 11h15M10 29h15M13 11v18M17.500 11v18M22 11v18"/><circle cx="29.500" cy="28" r="1" fill="currentColor"/>'], ['num', 'Número', '', '1.'], ['alpha', 'Letra', '', 'a)'],
@@ -24,12 +24,12 @@ const QuickUI = {
     this.title = el('h2', {}); this.pin = Pane.btn('pin', 'Manter aberta depois de colocar', () => { E._qkPin = !E._qkPin; this.pin.setAttribute('aria-pressed', String(E._qkPin)); if (E._qkPin) hint('qkpin', 'Cada toque da caneta coloca um; feche no × para voltar a escrever'); }); this.pin.setAttribute('aria-pressed', 'false');
     const hd = el('header', { class: 'qu-hd' }, this.title, grp ? el('small', { title: 'Os ajustes são guardados por grupo de caneta' }, grp.name) : null, el('span', { class: 'td-sp' }), this.pin, Pane.btn('x', 'Fechar', () => E.closeQuick()));
     this.kinds = el('div', { class: 'qu-ks', role: 'tablist', 'aria-label': 'Qual atalho' }, el('i', { 'aria-hidden': 'true' }), ...this.KINDS.map(([k, n, d, t]) => el('button', { class: 'td-p', role: 'tab', 'aria-label': n, title: n, onclick: () => this.pick(k) }, d ? el('span', { html: `<svg viewBox="0 0 40 40" aria-hidden="true">${d}</svg>` }) : el('b', {}, t))));
-    this.cv = el('canvas', {}); this.read = el('span', { class: 'qu-rd', 'aria-live': 'polite' }); this.tip = el('small', {});
-    this.pv = el('div', { class: 'qu-pv', role: 'img' }, this.cv, this.read, this.tip); this.dragPv();
+    this.cv = el('canvas', {});
+    this.pv = el('div', { class: 'qu-pv', role: 'img', 'aria-label': 'Prévia' }, this.cv);
     this.next = el('div', { class: 'qu-nx' });
     this.tabs = el('div', { class: 'qu-tabs', role: 'tablist', 'aria-label': 'O que ajustar' }, ...[['size', 'Tamanho'], ['look', 'Estilo'], ['br', 'Colchete']].map(([v, n]) => el('button', { class: 'td-p', role: 'tab', 'data-v': v, onclick: () => { this.S().quickTab = v; Store.saveSettings(); this.render(); } }, n)));
     this.body = el('div', { class: 'qu-bd np-sc' });
-    const ft = el('footer', { class: 'np-links qu-ft' }, el('button', { class: 'td-p', title: 'Lê os atalhos deste tipo já colocados nesta nota e usa o padrão deles', onclick: () => E.qkLearnAsk(this.k(), () => this.render()) }, iconEl('fromNote'), 'Copiar desta nota'), el('span', { class: 'td-sp' }), el('button', { class: 'td-p qu-rs', onclick: () => this.reset() }, 'Voltar ao padrão'));
+    const ft = el('footer', { class: 'np-links qu-ft' }, el('button', { class: 'td-p', title: 'Procura nas suas notas e mostra primeiro o que você mais usa', onclick: () => E.qkLearnAsk(this.k(), () => this.render()) }, iconEl('fromNote'), 'Copiar das notas'), el('span', { class: 'td-sp' }), (this.mine = el('button', { class: 'td-p qu-my', onclick: () => this.myMenu() }, iconEl('star'), 'Meu padrão')));
     const box = el('section', { class: 'np qu in', 'aria-label': 'Atalhos rápidos' }, hd, this.kinds, this.pv, this.next, this.tabs, this.body, ft);
     this.box = box; $('#editor').append(box); E._qk = box; E._qkDraw = () => this.placed(); E._hyArm = { t: performance.now(), panel: true }; this.dragHd(hd); this.side(); this.render();
   },
@@ -52,19 +52,6 @@ const QuickUI = {
   },
 
   /* ----- prévia ----- */
-  dragPv() {
-    let g = null; const p = this.pv, S = () => this.S();
-    p.addEventListener('pointerdown', (e) => { e.preventDefault(); const z = this.SZ[this.k()], B = Editor.brOpt(); g = { id: e.pointerId, x: e.clientX, y: e.clientY, z, size: S()[z[0]] ?? z[3], up: -(S()[z[4]] ?? S().hyphenDrop ?? 10), tip: Math.round(B.tip * 100), ln: B.lines }; try { p.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ } });
-    p.addEventListener('pointermove', (e) => {
-      if (!g || g.id !== e.pointerId) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.ax) { if (Math.hypot(dx, dy) < 7) return; g.ax = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; p.classList.add('on'); }
-      let t; if (this.tab() === 'br') { if (g.ax === 'y') { S().brLines = clamp(Math.round(g.ln + dy / 34), 1, 8); t = this.lin(S().brLines); } else { S().brTip = clamp(Math.round(g.tip + dx), 20, 400); t = 'Ponta ' + S().brTip + '%'; } }
-      else if (g.ax === 'x') { S()[g.z[0]] = clamp(Math.round(g.size + dx * 0.45), g.z[1], g.z[2]); t = 'Tamanho ' + S()[g.z[0]] + '%'; }
-      else { let u = clamp(Math.round(g.up - dy * 0.45), -40, 40); if (Math.abs(u) < 3) u = 0; if (u === 0 && g.last !== 0) { try { navigator.vibrate && navigator.vibrate(6); } catch (_) { /* sem vibração */ } } g.last = u; S()[g.z[4]] = -u || 0; t = u ? `${Math.abs(u)}% ${u > 0 ? 'acima' : 'abaixo'}` : 'No centro'; }
-      this.read.textContent = t; this.draw(); (this.rows || []).forEach((r) => r.sync());
-    });
-    const up = (e) => { if (!g || g.id !== e.pointerId) return; const on = g.ax; g = null; p.classList.remove('on'); if (on) { Store.saveSettings(); this.marks(); } }; p.addEventListener('pointerup', up); p.addEventListener('pointercancel', up);
-  },
-  lin(n) { return `${n} ${n === 1 ? 'linha' : 'linhas'}`; },
   /* desenha na medida da pauta da nota (mesma proporção da folha) e amplia */
   draw() {
     if (!this.live()) return; const E = Editor, S = this.S(), W = this.pv.clientWidth, H = this.pv.clientHeight, z = (this.pv.getBoundingClientRect().width / (W || 1)) * Math.min(3, devicePixelRatio || 1), cv = this.cv; if (!W) return;
@@ -111,7 +98,7 @@ const QuickUI = {
     const row = this.seg(label, [...L().map((p) => { const b = this.chip(nm(p), is(p), () => { if (is(p)) return edit(b, p); Object.assign(S, p.v); Store.saveSettings(); this.rows.forEach((r) => r.sync()); this.draw(); this.marks(); hint('qkpre', 'Toque de novo para renomear, mover ou apagar'); }); b._is = () => is(p); return b; }),
       Pane.btn('plus', 'Guardar os ajustes de agora', async () => { const t = await askText('Nome', ''); if (!t) return; const v = {}; for (const [k, d] of keys) v[k] = S[k] ?? d; put([...L(), { name: t.slice(0, 18), v }].slice(-12)); }, 'qu-add'), L().length ? null : el('span', { class: 'qu-gd' }, id === 'br' ? 'Guardar esta forma' : 'Guardar este tamanho')].filter(Boolean), 'qu-pre'); const g = row.querySelector('.qu-gd'); if (g) g.onclick = () => row.querySelector('.qu-add').click(); return row;
   },
-  marks() { if (this.body) this.body.querySelectorAll('.qu-pre button').forEach((b) => { if (b._is) b.setAttribute('aria-pressed', String(b._is())); }); },
+  marks() { if (this.mine) this.mine.setAttribute('aria-pressed', String(this.isDef(this.k()))); if (this.body) this.body.querySelectorAll('.qu-pre button').forEach((b) => { if (b._is) b.setAttribute('aria-pressed', String(b._is())); }); },
   /* cores e grossuras de uma parte (a = atalho, s = sinal, d = escrita depois, b = colchete); alt = opções além das fixas */
   look(pk, cur, altC, altW) {
     const E = Editor, k = this.k(), set = (p, v) => { E.setQkPart(k, pk, p, v); this.render(true); }, cols = (UI.groupColors ? UI.groupColors() : []).slice(), cc = cur.c && cur.c !== 'atalho' ? cur.c.toLowerCase() : null; if (cc && !cols.some((c) => c.toLowerCase() === cc)) cols.unshift(cur.c);
@@ -130,7 +117,7 @@ const QuickUI = {
   render(keep) {
     if (!this.live()) return; const E = Editor, S = this.S(), k = this.k(), tab = this.tab(), seq = !!E.SEQ[k], b = this.body, sc = b.scrollTop, sx = keep ? [...b.querySelectorAll('.qu-cl,.qu-ws,.qu-sg')].map((x) => x.scrollLeft) : null, kd = S.hyphenDrop ?? 10; this.rows = []; this.keys = [];
     this.title.textContent = this.name(k); const i = this.KINDS.findIndex((x) => x[0] === k); this.kinds.firstChild.style.transform = `translateX(${i * 100}%)`; this.kinds.querySelectorAll('button').forEach((x, j) => x.setAttribute('aria-selected', String(i === j)));
-    this.tabs.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.v === tab))); this.tip.textContent = tab === 'br' ? 'Arraste para esticar o colchete' : 'Arraste para mudar o tamanho e a altura'; this.pv.classList.toggle('br', tab === 'br'); this.pv.setAttribute('aria-label', 'Prévia: ' + this.tip.textContent.toLowerCase()); this.nextRow(); b.innerHTML = '';
+    this.tabs.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.v === tab))); this.nextRow(); b.innerHTML = '';
     if (tab === 'size') {
       const z = this.SZ[k]; b.append(this.key('Tamanho', z[0], z[1], z[2], z[3]), this.up('Altura', z[4], z[4] === 'hyphenDrop' ? 10 : kd)); if (k === 'roman') b.append(this.key('Espaço', 'romanGap', 5, 80, 30)); if (k === 'arrow') b.append(this.key('Ponta', 'arrowHead', 4, 80, 18)); if (seq) this.keys.push(['romanSufSize', 100]);
       b.append(this.presets(k, [['P', 5], ['M', 6], ['G', 7]].map(([n, j]) => ({ name: n, v: { [z[0]]: z[j] } })), 'Tamanhos guardados'));
@@ -149,14 +136,53 @@ const QuickUI = {
       b.append(...this.look('b', st.b, [[null, 'Cor da caneta'], ['atalho', 'Cor do atalho']], [[null, 'Grossura da caneta'], ['atalho', 'Grossura do atalho']]), this.scope(), this.key('Começo', 'brTop', 0, 90, 22), this.up('Fim', 'bracketDrop', kd), this.presets('br', null, 'Formas guardadas'));
     }
     b.scrollTop = keep ? sc : 0; b.querySelectorAll('.qu-cl,.qu-ws,.qu-sg').forEach((x, j) => { if (sx && sx[j]) x.scrollLeft = sx[j]; else { const o = x.querySelector('[aria-pressed=true]'); if (o && o.offsetLeft + o.offsetWidth > x.clientWidth) x.scrollLeft = o.offsetLeft - x.clientWidth / 2; } });
-    this.draw();
+    this.draw(); this.marks();
   },
-  /* volta ao padrão o que está na aba aberta */
+  /* ----- v2.86.0: "Meu padrão" (pedido de 31/12: "definir uns atalhos padrões… às vezes tem que ficar configurando, eu posso acabar errando") -----
+     S.qkDef = {tipo: {v: {chave: valor} (tamanho, altura, sinal, forma do colchete), a/d/b: [cor, grossura], s: cor do sinal, f: a caneta acompanha, t: {t1, t2} do grupo de onde veio}}.
+     Vale para todos os grupos; as cores de título viram as do grupo em que é usado. Disciplina nova já começa com ele (Editor.qkSync → seed). */
+  def(k) { return (this.S().qkDef || {})[k] || null; },
+  defKeys(k) {
+    const S = this.S(), z = this.SZ[k], q = Editor.SEQ[k], hd = S.hyphenDrop ?? 10; return [[z[0], z[3]], [z[4], hd], ...(k === 'roman' ? [['romanGap', 30], ['romanStyle', 'hand']] : []), ...(k === 'arrow' ? [['arrowHead', 18]] : []), ...(q ? [[q[2], q[3]], ['romanSufSize', 100], ['romanSufGap', 100], ['seqAlign', 'center']] : []),
+      ['brCurve', BR_CURVE], ['brTop', 22], ['brLines', 2], ['bracketDrop', hd], ['brTip', 100]];
+  },
+  cap(k) { const S = this.S(), st = Editor.qkStyle(k), g = Store.activeGroup(Editor.note), l = g && g.ttl && Groups.look(g); return { v: Object.fromEntries(this.defKeys(k).map(([x, d]) => [x, S[x] ?? d])), a: [st.a.c, st.a.w], d: [st.d.c, st.d.w], b: [st.b.c, st.b.w], s: st.s.c, f: st.follow, t: l ? { t1: l.t1, t2: l.t2 } : null }; },
+  setDef(k, D = this.cap(k)) { const S = this.S(), m = { ...(S.qkDef || {}) }; if (D) m[k] = D; else delete m[k]; S.qkDef = m; Store.saveSettings(); },
+  /* o padrão nas cores do grupo g */
+  defIn(D, g) { const l = D.t && g && g.ttl && Groups.look(g); return l ? { ...Groups.swap(D, D.t, l), t: { t1: l.t1, t2: l.t2 } } : D; },
+  /* escreve o padrão em `to` (as chaves em uso ou as guardadas de outro grupo) */
+  put(k, to, g) { const D = this.def(k); if (!D) return; const r = this.defIn(D, g), m = (key, v) => { to[key] = { ...(to[key] || {}), [k]: v }; }; Object.assign(to, r.v); m('quickColors', r.a[0]); m('quickWidths', r.a[1]); m('quickSufColors', r.s); m('quickAfter', { c: r.d[0], w: r.d[1] }); m('quickBrC', r.b[0]); m('quickBrW', r.b[1]); m('quickFollow', r.f); },
+  seed(to, g) { for (const [k] of this.KINDS) this.put(k, to, g); },
+  isDef(k) { const D = this.def(k); if (!D) return false; const n = ({ t, ...x }) => JSON.stringify(x).toLowerCase(); return n(this.defIn(D, Store.activeGroup(Editor.note))) === n(this.cap(k)); },
+  useDef(k, all) {
+    const S = this.S(), u = this.snap(), by = S.quickByGroup || {}, was = all ? JSON.parse(JSON.stringify(by)) : null; if (Editor.qkStyle(k).scope === 'note') Editor.setQkScope(k, false); this.put(k, S, Store.activeGroup(Editor.note));
+    if (all) for (const id in by) if (id !== S.quickGroupCur) this.put(k, by[id], Groups.get(id)); Store.saveSettings(); this.render(true);
+    Today.snack(all ? `${this.name(k)}: seu padrão em todas as disciplinas` : `${this.name(k)} no seu padrão`, () => { if (was) S.quickByGroup = was; u(); });
+  },
+  myMenu() {
+    const k = this.k(), D = this.def(k), is = this.isDef(k), tab = { size: 'Tamanho', look: 'Estilo', br: 'Colchete' }[this.tab()];
+    menu(this.mine, [D && !is ? { label: 'Usar meu padrão', icon: 'star', run: () => this.useDef(k) } : null, is ? null : { label: 'Guardar este como meu padrão', icon: 'check', run: () => { this.setDef(k); this.marks(); Today.snack(`${this.name(k)}: guardado como seu padrão`, () => { this.setDef(k, D); this.marks(); }); } },
+      D ? { label: 'Usar em todas as disciplinas', icon: 'layers', run: () => this.useDef(k, true) } : { label: 'Achar o que eu mais uso', icon: 'fromNote', run: () => Editor.qkLearnAsk(k, () => this.render()) }, '-', { label: `${tab} como veio no app`, icon: 'undo', run: () => this.reset() }].filter(Boolean));
+  },
+  /* v2.86.0: lê as outras notas, da mais recente para a mais antiga, uma folha por vez e só as peças de atalho (não grava nada); o que leu fica na memória.
+     fn(nota leve, quantas, total); go() falso = para. Devolve true se leu todas */
+  _sc: new Map(),
+  async scan(fn, go) {
+    const L = Object.values(Store.heads).filter((h) => h && !h.qb && !Library.hid(h) && !(Editor.note && h.id === Editor.note.id)).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    for (let i = 0; i < L.length; i++) { const h = L[i]; let c = this._sc.get(h.id); if (!c || c.u !== h.updated) { let n; try { n = await this.light(h.id, go); } catch (e) { console.warn('atalhos: nota', e); n = null; } if (n === undefined) return false; c = { u: h.updated, n }; this._sc.set(h.id, c); await sleep(0); } if (!go()) return false; fn(c.n, i + 1, L.length); }
+    return true;
+  },
+  async light(id, go) {
+    const n = await DB.get('notes', id); if (!n) return null; const out = { id, template: n.template, groupId: n.groupId, folderId: n.folderId, pages: [] };
+    for (const p of n.pages) { if (!go()) return undefined; const E = ((n.split ? await DB.get('pages', id + '/' + p.id) : p.elements) || []).filter((e) => e && e.qk && e.qg); if (!E.length) continue; for (const e of E) toPts32(e); out.pages.push({ id: p.id, w: p.w, h: p.h, template: p.template, elements: E }); }
+    return out;
+  },
+  /* volta ao que veio no app o que está na aba aberta */
   reset() {
     const E = Editor, S = this.S(), k = this.k(), tab = this.tab(), u = this.snap(), what = { size: 'Tamanho', look: 'Estilo', br: 'Colchete' }[tab];
     if (tab === 'size') { for (const [x] of this.keys) delete S[x]; if (E.SEQ[k]) delete S.seqAlign; }
     else if (tab === 'look') { const ps = E.SEQ[k] ? ['a', 's', 'd'] : ['a', 'd']; for (const p of ps) { E.setQkPart(k, p, 'c', null); if (p !== 's') E.setQkPart(k, p, 'w', null); } E.setQkFollow(k, false); if (E.SEQ[k]) for (const x of [E.SEQ[k][2], 'romanSufSize', 'romanSufGap']) delete S[x]; if (k === 'roman') delete S.romanStyle; }
     else { for (const x of this.BRK) delete S[x]; E.setQkPart(k, 'b', 'c', null); E.setQkPart(k, 'b', 'w', null); }
-    Store.saveSettings(); this.render(true); Today.snack(`${what} no padrão`, u);
+    Store.saveSettings(); this.render(true); Today.snack(`${what} como veio no app`, u);
   },
 };

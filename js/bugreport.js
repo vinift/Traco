@@ -91,7 +91,7 @@ const BugRec = {
       const E = Editor, v = E.cam, vis = { x: v.x, y: v.y, w: E.W / v.z, h: E.H / v.z }, out = [], nat = E.natInkOn && E.natInkOn();
       E.note.pages.forEach((p, i) => { const o = E.layout[i]; if (!o || out.length > 11) return; for (const e of p.elements) { if (e.type !== 'image' || out.length > 11) continue; const b = elBBox(e); if (!rectsHit({ x: o.x + b.x, y: o.y + b.y, w: b.w, h: b.h }, vis)) continue;
         const bm = ImgCache.map.get(e.blobId) || null, id = oid(e), sp = nat && NatInk.spr.get(id), J = nat && NatInk.jobs && NatInk.jobs.get(id);
-        out.push({ pag: i + 1, caixa: [b.x, b.y, b.w, b.h].map(Math.round), arquivo: bm && bm !== 'loading' ? bm.width + 'x' + bm.height : bm, enviada: nat ? (sp ? +sp.S.toFixed(2) : 0) : undefined, enviando: J ? J.i + '/' + J.P.length : undefined, falhas: (nat && NatInk._bad.get(id)) || undefined }); } });
+        out.push({ pag: i + 1, caixa: [b.x, b.y, b.w, b.h].map(Math.round), arquivo: bm && bm !== 'loading' ? bm.width + 'x' + bm.height : bm, enviada: nat ? (sp ? +sp.S.toFixed(2) : 0) : undefined, enviando: J ? J.i + '/' + J.P.length : undefined, falhas: ((nat && NatInk._bad.get(id)) || {}).n }); } });
       return out.length ? out : undefined;
     } catch (e) { return { erro: String(e.message || e) }; }
   },

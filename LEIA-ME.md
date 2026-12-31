@@ -154,6 +154,13 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.86.0
+
+- **Atalhos: copiar das notas.** O botão agora procura em todas as suas notas, não só na aberta, e mostra primeiro o que você mais usa. A cor do título de outra disciplina vira a desta.
+- **Atalhos: meu padrão.** Guarde o hífen, o tópico, o número ou outro do seu jeito e volte a ele quando quiser, em qualquer nota. Dá para usar em todas as disciplinas de uma vez, com Desfazer, e disciplina nova já começa com ele. O colchete vai junto.
+- **Atalhos: a prévia só mostra.** Arrastar nela não muda mais o tamanho nem a altura. Os ajustes ficam nas faixas e nos botões − e +.
+- **Imagens da nota (precisa do APK novo):** o app confere se cada imagem chegou à tela e manda de novo a que faltar.
+
 ## Novidades da v2.85.2
 
 - **Imagem que sumia da nota:** se você saía da folha enquanto a imagem ainda estava sendo preparada, ela podia voltar em branco e só reaparecia ao reabrir a nota. A imagem nunca foi apagada, só não era desenhada. Com pouca memória livre, o app agora tenta de novo em vez de deixar em branco.

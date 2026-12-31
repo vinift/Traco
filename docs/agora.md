@@ -2,8 +2,9 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **`main` = v2.85.2** (31/12/2026), no ar. **Nada pela metade: comece pelo que ele pedir.** A v2.84.2 chegou ao tablet (ele confirmou em 31/12); dela em diante ele atualiza sozinho e ele já escolheu Direito na Faculdade. Relatórios atendidos até o de 31/12, 11h24. APK mais novo **1.0.55** (27/12): ele ainda não disse se instalou; a correção da escrita piscando (v2.63.1) só vale com ele.
+- **`main` = v2.86.0** (31/12/2026), no ar. **Nada pela metade: comece pelo que ele pedir.** A v2.84.2 chegou ao tablet (ele confirmou em 31/12); dela em diante ele atualiza sozinho e ele já escolheu Direito na Faculdade. Relatórios atendidos até o de 31/12, 11h24. APK 1.0.55 no tablet (conferido em 31/12); a v2.86.0 gerou um novo, com a conferência das imagens (`pgSprs`): falta instalar.
 - **Se ele relatar algo de versão recente:** `achar.sh -v X.Y.Z` traz as funções. Da v2.72.0 em diante, quase tudo foi testado só no navegador; sem reclamação = resolvido. As últimas:
+  - v2.86.0 atalhos → `QuickUI.scan`/`S.qkDef`, `Editor.qkMerge`; imagens conferidas no Android → `NatInk.verify`.
   - v2.85.2 imagem em branco na nota → `NatInk.sprTrim`/`sprFail`. Se voltar: `estado.imagens` no relatório (`arquivo: 'loading'` = o arquivo não abre ou não está no aparelho; `enviada` > 0 e em branco = perdeu no Android, `InkLayer.sprite`, APK).
   - v2.85.1 cronômetro na disciplina → `StudyTimer.fac`/`kd`/`segOf` (o tempo já gravado como Revisão geral quem troca é ele, em Relatório › Dias).
   - v2.85.0 gráficos → `Report.scrub`, `split`/`pile`, `toWeek`, `ring`, `lineEl`; Cartões → `AIHub.vCar` (`upd`), `flow`.

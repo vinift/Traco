@@ -48,7 +48,7 @@ class Bridge(private val a: MainActivity) {
 
     @JavascriptInterface fun info(): String = JSONObject()
         .put("app", "nativo").put("ver", BuildConfigLite.version(a)).put("sdk", Build.VERSION.SDK_INT)
-        .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).put("pgInk", a.pageOk).put("pdfIdx", true).put("rec", true).put("lm", 1).put("clip", true).toString() /* v2.20: escrita nativa */
+        .put("ink", a.ink.supported()).put("page", a.pageOk).put("page2", a.pageOk).put("pgInk", a.pageOk).put("sprs", a.pageOk).put("pdfIdx", true).put("rec", true).put("lm", 1).put("clip", true).toString() /* v2.20: escrita nativa */
 
     /* v1.88: cor do fundo da abertura (próxima vez que o app abrir) */
     @JavascriptInterface fun bootBg(c: String) { try { val k = Color.parseColor(c); a.getSharedPreferences("traco", android.content.Context.MODE_PRIVATE).edit().putString("bootBg", c).apply()
@@ -89,6 +89,7 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun pgPdfReady(): Boolean = a.page.pdfReady()
     /** v2.20: escrita nativa pronta na tela (blocos visíveis desenhados) e com os dados até a sequência seq já aplicados */
     @JavascriptInterface fun pgInkReady(seq: Int): Boolean = a.page.inkReady(seq)
+    @JavascriptInterface fun pgSprs(): String = a.page.sprHas() // v2.86.0: "último número aplicado|figurinhas que estão aqui"
     /* v1.46.1: print da janela inteira (WebView + página nativa; a tinta ao vivo, que é outra superfície, não entra) para o relatório de bug.
        Responde {jpg: base64} (escala 0,1–1, JPEG 72) ou {error} */
     @JavascriptInterface fun screenshot(id: Int, scale: Double) {
