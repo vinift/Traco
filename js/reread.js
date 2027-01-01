@@ -8,7 +8,10 @@
      Relido depois do esquecimento (S.revRead) sai da lista até errar de novo.
    • Tempo do tema = palavras em volta do trecho ÷ ritmo de leitura medido (S.rrWpm), entre 1 e 5 min.
    • days(): hoje usa a parte "reler" do RevDay; os outros dias, 20% da revisão do plano. Dia com revisão de uma matéria só recebe temas dela.
-   • Feito em StudyTimer.log.rr[dia] = {d: [{k, sk, n, s, t}], skip: [k]}. */
+   • Feito em StudyTimer.log.rr[dia] = {d: [{k, sk, n, s, t}], skip: [k]}.
+   • v2.106.0 (pedido de 01/01/2027: "fazer uma telinha específica só pro dia de hoje, pra eu ler esse conteúdo da aula"): rr[dia].x = [{id, sk, note, n, min,
+     tx: o essencial, qa: [[pergunta, resposta]], s: [[idDaPágina, y1, y2]]}] = trechos de aula para ler SÓ naquele dia, antes do resto, emendados numa folha
+     (y em partes da altura da página). Quem põe é o Claude, direto no tablet; no dia seguinte some sozinho. */
 const Reread = {
   WIN: 10, MAXD: 6, _u: new Map(), _sig: '', _busy: null, prog: '', run: null, sel: null,
   dk(t = Date.now()) { return StudyTimer.dayKey(t); },
@@ -17,8 +20,10 @@ const Reread = {
   readAt(key) { return (Store.settings.revRead || {})[key] || 0; },
   /* quando este cartão escapou pela última vez (0 = não conta). Cartões de antes da v2.52 não têm a hora: vale a última vez visto, com peso menor */
   miss(c) { if (c.sus || !c.l) return null; if (c.lt) return { t: c.lt, w: 1 }; if (!c.u) return null; if (!c.iv) return { t: c.u, w: 1 }; return (c.fs || 99) < 8 && c.l / (c.l + c.r) >= 0.34 ? { t: c.u, w: 0.5 } : null; },
-  sig() { const D = Cards.D; return this.dk() + '|' + (D ? D.list.reduce((n, c) => n + (c.l || 0), D.list.length) : -1) + '|' + ((StudyTimer.log.qa || []).length) + '|' + Object.keys(Store.settings.revRead || {}).length; },
+  sig() { const D = Cards.D; return this.dk() + '|' + (D ? D.list.reduce((n, c) => n + (c.l || 0), D.list.length) : -1) + '|' + ((StudyTimer.log.qa || []).length) + '|' + Object.keys(Store.settings.revRead || {}).length + '|' + (this.day().x || []).length; },
   subs() { return Store.folders.filter((f) => f.subject); },
+  /* os trechos de hoje entram como temas, na ordem em que foram postos */
+  extras() { const X = this.day().x || []; return X.filter((x) => Store.heads[x.note] && x.s && x.s.length).map((x, i) => { const key = 'x:' + x.id; return { key, x, sk: x.sk, note: x.note, pid: x.s[0][0], pi: x.pi || 0, P: { pid: x.s[0][0], lines: [] }, tier: -1, score: 1000 - i, cards: [], qs: [], rects: [], n: x.n, min: x.min || 2, words: 0 }; }); },
 
   /* ---------- juntar os temas: uma matéria por vez; cb a cada uma pronta ---------- */
   gather(cb) {
@@ -26,7 +31,7 @@ const Reread = {
     this._busy = this._gather().catch((e) => logError(e, 'releitura')).finally(() => { this._busy = null; this.prog = ''; this._sig = this.sig(); if (this._cb) this._cb(); }); return this._busy;
   },
   async _gather() {
-    await Cards.load(); const now = Date.now(), from = now - this.WIN * 864e5, d0 = new Date(); d0.setHours(0, 0, 0, 0); const y0 = d0.getTime() - 864e5, U = new Map(), by = new Map(), F = this.subs(), get = (k) => by.get(k) || by.set(k, { cards: [], act: [], nw: 0 }).get(k);
+    await Cards.load(); const X = new Map(this.extras().map((u) => [u.key, u])); if (X.size) this._u = X; const now = Date.now(), from = now - this.WIN * 864e5, d0 = new Date(); d0.setHours(0, 0, 0, 0); const y0 = d0.getTime() - 864e5, U = new Map(X), by = new Map(), F = this.subs(), get = (k) => by.get(k) || by.set(k, { cards: [], act: [], nw: 0 }).get(k);
     for (const c of Cards.D.list) { const m = this.miss(c); if (!m || m.t < from) continue; const s = c.src || {}, k = c.sb || (s.n && Store.heads[s.n] ? subjectOfNote(s.n).key : null); if (k && F.some((f) => f.id === k)) get(k).cards.push([c, m]); }
     if (typeof Tec !== 'undefined') { await RevPlan.loadQ(); for (const x of Tec.rev().values()) if (!x.out && x.subj && F.some((f) => f.id === x.subj.key)) get(x.subj.key).act.push(x); }
     for (const f of F) if (RevPlan.materialIds(f.id).some((id) => (Store.heads[id].updated || 0) >= y0)) get(f.id).nw = 1;
@@ -63,7 +68,7 @@ const Reread = {
     const C = L.filter((l) => ok(l) && l.x <= x0 + 60), up = C.filter((l) => l.y <= yy), l = (u.rects.length ? up[up.length - 1] : C[0]) || C[0] || L.find(ok); if (!l) return 'Página ' + (u.pi + 1);
     const t = l.t.replace(/^[\s\-–—•*·.o°]+(?=\S{2})/, '').replace(/\s+/g, ' ').replace(/[\s:;,–-]+$/, '').trim(); return t ? t[0].toUpperCase() + t.slice(1) : 'Página ' + (u.pi + 1);
   },
-  why(u) { const a = u.cards.length, b = u.qs.length, p = (n, x, y) => `${n} ${n === 1 ? x : y}`; return [a ? p(a, 'cartão esquecido', 'cartões esquecidos') : '', b ? p(b, 'questão errada', 'questões erradas') : '', !a && !b ? 'escrito ' + (u.nw && this.dk(u.nw) === this.dk() ? 'hoje' : 'ontem') : ''].filter(Boolean).join(', '); },
+  why(u) { if (u.x) return 'aula, só hoje'; const a = u.cards.length, b = u.qs.length, p = (n, x, y) => `${n} ${n === 1 ? x : y}`; return [a ? p(a, 'cartão esquecido', 'cartões esquecidos') : '', b ? p(b, 'questão errada', 'questões erradas') : '', !a && !b ? 'escrito ' + (u.nw && this.dk(u.nw) === this.dk() ? 'hoje' : 'ontem') : ''].filter(Boolean).join(', '); },
   queue() { const sk = new Set(this.day().skip); return [...this._u.values()].filter((u) => this.live(u) && !sk.has(u.key)).sort((a, b) => a.tier - b.tier || b.score - a.score); },
   live(u) { if (!u.q && !Store.heads[u.note]) return false; const r = this.readAt(u.key); return !r || r <= Math.max(u.nw || 0, ...u.cards.map((c) => { const m = this.miss(c); return m ? m.t : 0; }), ...u.qs.map((x) => x.t || 0)); },
 
@@ -77,8 +82,8 @@ const Reread = {
   /* temas da mesma matéria ficam juntos; a matéria com o tema mais urgente vem primeiro */
   group(L) { const o = [...new Set(L.map((u) => u.sk))]; return L.slice().sort((a, b) => o.indexOf(a.sk) - o.indexOf(b.sk)); },
   days() {
-    const Q = this.queue(), out = [], R = StudyReport, t0 = R.dayStart(Date.now()); for (let i = 0; i < 15 && out.length < this.MAXD; i++) { const t = R.addDays(t0, i) + 432e5; let b = null; try { b = this.budget(t); } catch (e) { logError(e, 'releitura: dia'); } const done = i ? [] : this.day().d;
-      if (!b && !(i === 0)) continue; let L = []; if (b) for (const s of b.S.slice().sort((x, y) => (x.f === '*') - (y.f === '*'))) L.push(...this.take(Q, s.f, s.left)); if (i && !L.length) continue; out.push({ t, i, g: b ? b.g : 0, off: !b, done, L: this.group(L) }); }
+    let Q = this.queue(); const out = [], R = StudyReport, t0 = R.dayStart(Date.now()); for (let i = 0; i < 15 && out.length < this.MAXD; i++) { const t = R.addDays(t0, i) + 432e5; let b = null; try { b = this.budget(t); } catch (e) { logError(e, 'releitura: dia'); } const done = i ? [] : this.day().d, X = i ? [] : Q.filter((u) => u.x), xm = X.reduce((n, u) => n + u.min, 0); if (!i) Q = Q.filter((u) => !u.x); /* os trechos de hoje aparecem até serem lidos, mesmo com o tempo já feito */
+      if (!b && !(i === 0)) continue; let L = X; if (b) for (const s of b.S.slice().sort((x, y) => (x.f === '*') - (y.f === '*'))) L.push(...this.take(Q, s.f, s.left - xm)); if (i && !L.length) continue; out.push({ t, i, g: b ? b.g : 0, off: !b, done, L: this.group(L) }); }
     out.rest = Q.length; return out;
   },
   dayName(d) { const x = new Date(d.t); return d.i === 0 ? 'Hoje' : d.i === 1 ? 'Amanhã' : RL_WL[(x.getDay() + 6) % 7] + ', ' + x.getDate(); },
@@ -106,7 +111,9 @@ const Reread = {
   /* matéria, título e o que ele esqueceu (tocar no cartão mostra a resposta) */
   head(u) {
     const sb = subjectOfNote('f:' + u.sk), box = el('div', { class: 'rr-hd' }, el('p', { class: 'rr-sb' }, el('i', { class: 'td-dot', style: { background: sb.color } }), sb.name, u.q ? '' : el('small', {}, `página ${u.pi + 1}`)), el('h2', { class: 'rr-t' }, u.n));
-    if (u.cards.length) box.append(el('p', { class: 'rr-l' }, u.cards.length === 1 ? 'Você não lembrou' : `Você não lembrou destes ${u.cards.length}`), ...u.cards.slice(0, 5).map((c) => { const b = el('button', { class: 'rr-c td-p', 'aria-expanded': 'false', onclick: () => { const on = b.classList.toggle('open'); b.setAttribute('aria-expanded', String(on)); } }, el('b', {}, c.f), el('span', {}, el('span', {}, c.b))); b.style.setProperty('--sc', sb.color); return b; }));
+    const ask = (f, b) => { const q = el('button', { class: 'rr-c td-p', 'aria-expanded': 'false', onclick: () => { const on = q.classList.toggle('open'); q.setAttribute('aria-expanded', String(on)); } }, el('b', {}, f), el('span', {}, el('span', {}, b))); q.style.setProperty('--sc', sb.color); return q; };
+    if (u.x) { box.querySelector('small').textContent = (Store.heads[u.note] || {}).title || ''; if (u.x.tx) box.append(el('p', { class: 'rr-x' }, u.x.tx)); if ((u.x.qa || []).length) box.append(el('p', { class: 'rr-l' }, 'Depois de ler, responda sem olhar'), ...u.x.qa.map(([f, b]) => ask(f, b))); return box; }
+    if (u.cards.length) box.append(el('p', { class: 'rr-l' }, u.cards.length === 1 ? 'Você não lembrou' : `Você não lembrou destes ${u.cards.length}`), ...u.cards.slice(0, 5).map((c) => ask(c.f, c.b)));
     if (u.qs.length) box.append(el('p', { class: 'rr-l' }, `Errou ${u.qs.length} ${u.qs.length === 1 ? 'questão' : 'questões'} deste tema`)); if (!u.cards.length && !u.qs.length) box.append(el('p', { class: 'rr-l' }, 'Matéria nova: a primeira volta é quando mais ajuda')); return box;
   },
   /* a página do caderno, com o trecho marcado, já rolada até ele */
@@ -118,6 +125,7 @@ const Reread = {
     (async () => {
       if (u.q) { const cv = await RevPlan.qImg(u.q, 1400); if (!cv) return fail('Sem imagem desta questão.'); box.innerHTML = ''; box.append(el('div', { class: 'rr-in' }, cv)); this.pinch(box); return; }
       const n = await this.note(u.note), p = n && n.pages.find((x) => x.id === u.pid); if (!p) return fail('Esta página não existe mais.');
+      if (u.x) { const inn = el('div', { class: 'rr-in rr-xs' }); for (const [pid, a, b] of u.x.s) { const q = n.pages.find((x) => x.id === pid); if (!q) continue; inn.append(await renderPageCanvas(n, q, 1, { maxW: small ? 1100 : Math.min(2000, Math.round(900 * Math.max(1.5, devicePixelRatio || 1))), area: { x: 0, y: a * q.h, w: q.w, h: (b - a) * q.h } })); } box.innerHTML = ''; box.append(inn); this.pinch(box); return; }
       let area = null; const top = u.rects.length ? Math.min(...u.rects.map((r) => r.y)) : 0; if (n.mode !== 'infinite' && p.h > p.w * 2.4) { const h = p.w * 2.2, y = clamp(top - h * 0.3, 0, p.h - h); area = { x: 0, y, w: p.w, h }; } /* folha muito comprida: só a parte em volta do trecho */
       const cv = await renderPageCanvas(n, p, 1, { maxW: small ? 1100 : Math.min(2000, Math.round(760 * Math.max(1.5, devicePixelRatio || 1))), ...(area ? { area } : {}) }), A = area || { x: 0, y: 0, w: p.w, h: p.h }; if (!u.P.lines.length && n.mode === 'infinite') u.rects = [];
       const inn = el('div', { class: 'rr-in' }, cv, ...(n.mode === 'infinite' ? [] : u.rects.map((r) => el('i', { style: { left: ((r.x - A.x) / A.w) * 100 + '%', top: ((r.y - A.y) / A.h) * 100 + '%', width: (r.w / A.w) * 100 + '%', height: (r.h / A.h) * 100 + '%' } })))); box.innerHTML = ''; box.append(inn); this.pinch(box, n, p, A); box._y = u.rects.length && n.mode !== 'infinite' ? (top - A.y) / A.h : 0; requestAnimationFrame(box._go);

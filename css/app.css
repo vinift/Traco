@@ -2933,6 +2933,7 @@ button.ia-sb{cursor:pointer}
 .rr-pg.sm{height:min(52vh,460px);margin-top:16px}
 .rr-w{display:block;padding:60px 20px;text-align:center;font-size:15px;color:#5b6871}
 .rr-in{position:relative}.rr-hi{position:absolute;pointer-events:none}.rr-in canvas{display:block;width:100%;height:auto}.rr-in canvas.rr-hi{position:absolute}
+.rr-x{margin:12px 0 0;font-size:17px;line-height:1.45}.rr-in.rr-xs canvas+canvas{margin-top:-1px}
 .rr-in i{position:absolute;border-radius:6px;background:#ffd84d;opacity:.34;mix-blend-mode:multiply;box-shadow:0 0 0 5px #ffd84d}
 .rr{display:flex;flex-direction:column;overflow:hidden;background:var(--home)}
 .rr button{border:0;color:inherit;font:inherit;cursor:pointer}

@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.106.0
+
+- **Leitura só de hoje.** A releitura aceita trechos de uma aula para reforçar um ponto fraco: só a teoria, sem as questões do meio, com o essencial ao lado e perguntas para responder sem olhar. Peça ao Claude dizendo o assunto. No dia seguinte some sozinha.
+
 ## Novidades da v2.105.0
 
 - **Mudar o arranjo de um recorte.** Se a imagem tem partes separadas por espaço em branco, aparece um botão novo na barra da seleção (três quadradinhos com uma seta). Cada toque muda: o que estava lado a lado fica em cima e embaixo (ou o contrário) → peças soltas, para arrastar uma a uma → de volta como no PDF.
