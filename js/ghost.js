@@ -56,16 +56,42 @@ Object.assign(Spell, {
     const v = this.ghVis(); if (!v) return; const S = this.sbar, E = Editor, pi = E.note.pages.findIndex((p) => p.id === S.pg); if (pi < 0 || !E.layout[pi]) return;
     ctx.save(); E.pageTf(ctx, pi); this.ghPaint(ctx, S.g, S.st.fd && this.ghCfg().col !== 'petroleo' ? Fades.across(ctx, S.g.sy.els, S.g.box) : this.ghCol(S, E.note.pages[pi]), (v * this.ghCfg().al) / 100); ctx.restore(); if (v < 1) E.requestRender();
   },
-  /* a caneta está andando (Editor.moveAction): passou do tamanho de um toque, é escrita. Sai da frente na hora */
-  tapMax() { const S = this.sbar; return S ? clamp(0.35 * S.est.xh * Editor.cam.z, 4, 10) / Editor.cam.z : 0; },
-  ghPen(a) { const g = this.sbar && this.sbar.g; if (!g || !g.on || a.pts.length < 6) return; const n = a.pts.length, L = this.tapMax(); if (Math.hypot(a.pts[n - 3] - a.pts[0], a.pts[n - 2] - a.pts[1]) > L) this.ghOff(); },
-  /* toque em cima: completa. size = tamanho do toque da caneta (unidades da página). O cantinho de baixo, colado na última letra, é do ponto final e da vírgula */
-  ghTap(page, x, y, pen, size) {
-    const now = performance.now(), E = this._ghE; if (pen && E && now - E.t < 450 && E.pg === page.id && x > E.x1 && x < E.x2 && y > E.y1 && y < E.y2) return true; /* 2º toque sem querer: não vira ponto em cima da palavra */
-    const S = this.sbar, g = S && S.g; if (!g || S.pg !== page.id || !this.ghVis()) return false; const by = this.ghCfg().by; if ((pen && by === 'dedo') || (!pen && by === 'caneta')) return false;
-    const h = S.est.xh, z = Editor.cam.z, b = S.est.base, m = (pen ? 6 : 14) / z, x1 = g.box.x - (g.nx ? 0.3 * h : 0), x2 = g.box.x + g.box.w + Math.max(0.3 * h, m), y1 = b - Math.max(1.5 * h, h + m), y2 = b + Math.max(0.7 * h, m);
-    if (x < x1 || x > x2 || y < y1 || y > y2) return false; if (pen && (size > this.tapMax() || (!g.nx && x < S.x2 + 0.5 * h && y > b - 0.35 * h))) return false;
-    this._ghE = { t: now, pg: page.id, x1, x2, y1, y2 }; Editor._ghAt = now; this.accept(g.k); return true;
+  /* quanto a caneta pode escorregar num toque (unidades da página); mais do que isso é escrita */
+  tapMax() { const S = this.sbar; return S ? clamp(0.45 * S.est.xh * Editor.cam.z, 6, 14) / Editor.cam.z : 0; },
+  /* a caneta está andando (Editor.moveAction) num traço que começou fora da palavra: sai da frente na hora */
+  ghPen(a) { const g = this.sbar && this.sbar.g; if (a.gh || !g || !g.on || a.pts.length < 6) return; const n = a.pts.length, L = this.tapMax(); if (Math.hypot(a.pts[n - 3] - a.pts[0], a.pts[n - 2] - a.pts[1]) > L) this.ghOff(); },
+  /* (x, y) está em cima da palavra apagadinha? O cantinho de baixo, colado na última letra, é do ponto final e da vírgula. Acabou de sumir sozinha
+     (S.gh.off): ainda vale por um instante, a caneta já estava descendo */
+  ghHit(page, x, y, pen) {
+    const S = this.sbar, g = S && S.g; if (!g || S.pg !== page.id || !(this.ghVis() || (g.gone && !S.old && this.inPage() && performance.now() - g.t < 900))) return null; const by = this.ghCfg().by; if ((pen && by === 'dedo') || (!pen && by === 'caneta')) return null;
+    const h = S.est.xh, z = Editor.cam.z, b = S.est.base, m = (pen ? 6 : 14) / z, x1 = g.box.x - (g.nx ? 0.3 * h : 0), x2 = g.box.x + g.box.w + Math.max(0.3 * h, m), y1 = b - Math.max(1.5 * h, h + m), y2 = Math.max(b + Math.max(0.7 * h, m), g.box.y + g.box.h);
+    if (x < x1 || x > x2 || y > y2 || y < (x > S.x2 + 0.5 * h ? Math.min(y1, g.box.y - m) : y1)) return null; /* letra alta (b, l, t): até o topo dela, menos em cima da última letra escrita (pingo e acento) */
+    if (pen && !g.nx && x < S.x2 + 0.4 * h && y > b - 0.25 * h) return null;
+    return { S, g, k: g.k, box: { x1, x2, y1: Math.min(y1, g.box.y - m), y2 } };
+  },
+  ghTake(page, H) { const now = performance.now(); this._ghE = { t: now, pg: page.id, ...H.box }; Editor._ghAt = now; this.accept(H.k); },
+  /* toque do dedo em cima: completa */
+  ghTap(page, x, y) { const H = this.ghHit(page, x, y, false); if (!H) return false; this.ghTake(page, H); return true; },
+
+  /* ---------- toque da caneta numa sugestão (v2.103.3, relato de 01/01/2027: "clico com a caneta e acaba virando um pontinho") ----------
+     Quem decide é onde a caneta ENCOSTOU (tapArm, no startDraw): enquanto ela não anda mais que tapMax a tinta espera (a.gh), e ao levantar entra a palavra
+     (tapDone). Andou mais: é escrita, e a tinta sai desde o começo (tapMove). Assim o ponto não aparece nem fica na folha. */
+  tapArm(page, a, e) {
+    const now = performance.now(), E = this._ghE, x = a.pts[0], y = a.pts[1]; if (!page) return null;
+    if (E && now - E.t < 450 && E.pg === page.id && x > E.x1 && x < E.x2 && y > E.y1 && y < E.y2) return { eat: 1, L: 6 / Editor.cam.z }; /* 2º toque sem querer: não vira ponto em cima da palavra */
+    const H = this.ghHit(page, x, y, true) || this.barHit(page, x, y, e); if (H) H.L = this.tapMax(); return H;
+  },
+  /* logo depois de um traço a caneta escreve através da barra (.wr): se ela pousou numa palavra da barra longe do que acabou de escrever, é toque na palavra */
+  barHit(page, x, y, e) {
+    const d = this._bar, S = this.sbar; if (!d || !S || !d.classList.contains('wr') || d.classList.contains('idle')) return null;
+    const c = [...d.querySelectorAll('.spl-chip')].find((b) => { const q = b.getBoundingClientRect(); return e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom; }), o = c && S.C[c._k]; if (!o || o.w !== c.title) return null;
+    const pg = this.page(S.pg), l = pg === page && pg.elements.find((q) => q.id === this._lastId), b = l && elBBox(l), m = 3 * S.est.xh; if (b && x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m) return null;
+    return { S, k: c._k, w: o.w };
+  },
+  tapMove(a) { if (!a.raw || Math.hypot(a.raw.x - a.pts[0], a.raw.y - a.pts[1]) <= a.gh.L) return; a.gh = null; this.ghOff(); Editor.inkNative(a); },
+  tapDone(a, page) {
+    const H = a.gh; a.gh = null; if (a.raw && Math.hypot(a.raw.x - a.pts[0], a.raw.y - a.pts[1]) > H.L) { this.ghOff(); return false; } /* risco tão rápido que só chegaram o começo e o fim */ if (H.eat) return true; if (this.sbar !== H.S) return false; /* as sugestões mudaram com a caneta encostada */
+    if (H.g) this.ghTake(page, H); else { Editor._ghAt = performance.now(); this.accept(H.k); } return true;
   },
 
   /* ---------- ajustes: Configurações › Leitura da escrita e ao segurar o botão das sugestões ---------- */

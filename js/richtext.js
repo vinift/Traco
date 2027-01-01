@@ -300,7 +300,6 @@ Object.assign(Editor, {
   penTap(a, page) {
     if (a.tool !== 'pen' || a.shape || a.snap) return false;
     const b = bboxUnion([{ type: 'stroke', tool: 'pen', width: 0, pts: a.pts }]), x = a.pts[0], y = a.pts[1];
-    if (b && typeof Spell !== 'undefined' && Spell.ghTap(page, x, y, true, Math.max(b.w, b.h))) return true; /* v2.49: completar a palavra apagadinha (o toque pode escorregar um pouco mais) */
     if (!b || Math.max(b.w, b.h) * this.cam.z > 4) return false;
     if (typeof Spell !== 'undefined' && Spell.tap(page, x, y, true)) return true; /* v2.15: aceitar o completar palavra / sugestões do corretor */
     if (this.tapFolded(page, x, y)) return true; /* v1.8: toque da caneta abre o post-it recolhido (sem deixar ponto) */

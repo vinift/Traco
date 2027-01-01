@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.103.3
+
+- **Tocar na sugestão com a caneta não deixa mais pontinho.** Ao encostar na palavra apagadinha, a tinta espera: levantou, entra a palavra; andou, é escrita normal.
+- O toque também vale quando a caneta escorrega um pouco, no topo das letras altas, logo depois de a palavra sumir sozinha e na barra logo depois de escrever.
+- Colado embaixo da última letra continua sendo ponto final ou vírgula.
+
 ## Novidades da v2.103.2
 
 - **Meu padrão dos atalhos leva tudo.** Além do tamanho, da cor e da grossura do sinal, agora entram o colchete e a escrita que vem depois, com cor e grossura. O app olha nas suas notas o que você mais usa junto de cada atalho. Vale em "Copiar das notas" e em "Guardar este como meu padrão".

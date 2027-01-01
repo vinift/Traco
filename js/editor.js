@@ -756,7 +756,7 @@ const Editor = {
   },
   moveAction(evs, e) {
     const a = this.action; if (!a) return;
-    if (a.kind === 'draw') { for (const ev of evs) this.addDrawPoint(ev); this.drawLiveStroke(); if (typeof Spell !== 'undefined') Spell.ghPen(a); return; }
+    if (a.kind === 'draw') { for (const ev of evs) this.addDrawPoint(ev); if (a.gh) Spell.tapMove(a); this.drawLiveStroke(); if (typeof Spell !== 'undefined') Spell.ghPen(a); return; }
     const p = this.pt(e), w = this.toWorld(p.x, p.y);
     if (a.kind === 'erase') { this.eraseAt(a.last, w); a.last = w; this.drawEraserCursor(p); return; }
     if (a.kind === 'crop') return this.cropMove(p);
@@ -821,9 +821,12 @@ const Editor = {
       const q = a.pts; a.straight = true; a.ls = LineSnap.prep(this, pi, { only: a.tool === 'highlighter' }); const [x0, y0] = LineSnap.start(a.ls, q[0], q[1]); a.sx = x0; a.sy = y0;
       a.shape = { id: uid(), type: 'shape', kind: 'line', x1: x0, y1: y0, x2: x0, y2: y0, color: a.color, width: a.width, fill: null, dash: a.dash };
     }
-    if (a.tool === 'pen' && e.pointerType === 'pen' && a.inc && !a.fade && !a.snap && !a.straight && Native.inkOk()) { if (this.pxSnap) this.pxSnap(pi); a.nat = Native.inkGo(this, a); } /* v1.0: app nativo — a tinta ao vivo é desenhada pelo Android */
+    if (a.tool === 'pen' && !a.snap && typeof Spell !== 'undefined') a.gh = Spell.tapArm(this.note.pages[pi], a, e); /* v2.103.3: encostou numa sugestão — a tinta espera até saber se é toque ou escrita */
+    if (!a.gh) this.inkNative(a);
     this.drawLiveStroke();
   },
+  /* v1.0: app nativo — a tinta ao vivo é desenhada pelo Android (ele guarda os pontos desde que a caneta encostou: chamar mais tarde não perde o começo) */
+  inkNative(a) { if (a.tool === 'pen' && a.ptype === 'pen' && a.inc && !a.fade && !a.snap && !a.straight && Native.inkOk()) { if (this.pxSnap) this.pxSnap(a.pi); a.nat = Native.inkGo(this, a); } },
   addDrawPoint(ev) {
     const a = this.action; let p = this.pt(ev);
     if (a.snap) p = Instruments.project(a.snap, p);
@@ -852,7 +855,7 @@ const Editor = {
     } else if (a.shape) { this.updateHeldShape(l); this.connectHeld(); }
   },
   tryRecognize(onlyBracket = false) {
-    const a = this.action; if (!a || a.kind !== 'draw' || a.pts.length < 9 /* 3 pontos */ || a.shape) return;
+    const a = this.action; if (!a || a.kind !== 'draw' || a.pts.length < 9 /* 3 pontos */ || a.shape || a.gh) return;
     if (onlyBracket && a.tool !== 'pen') return;
     if (a.tool === 'pen' && Store.settings.scribbleErase && a.rawPts) { const pg = this.note.pages[a.pi]; if (pg && scribbleCross(pg.elements.filter((e) => !uiTag(e)), a.rawPts, this.cam.z).length) return; } /* v2.41.1: parou a caneta no fim do rabisco: não vira forma */
     let r = recognizeShape(a.pts, this.cam.z, onlyBracket); if (r && r.arc) { const { arc, ...q } = r; r = q; }
@@ -925,7 +928,7 @@ const Editor = {
     a.shape = { ...s, x2, y2 };
   },
   drawLiveStroke() {
-    this.liveOn(); const a = this.action, c = this.lctx;
+    this.liveOn(); const a = this.action, c = this.lctx; if (a.gh) return; /* toque numa sugestão: nada de pontinho */
     if (a.shape) { this.clearLive(); this.pageTf(c, a.pi); drawElement(c, a.tool === 'highlighter' ? this.hlLine(a) : (a.fade ? { ...a.shape, fade: { c: a.fade.c, p: a.fade.p, o: a.fade.o } } : a.shape)); if (a.ls && a.shape.kind === 'line') LineSnap.draw(c, a.ls, a.shape); return; }
     this.pageTf(c, a.pi);
     if (a.fade) { this.clearLive(); this.pageTf(c, a.pi); drawElement(c, { type: 'stroke', tool: 'pen', pen: a.pen, nib: a.nib, color: a.color, width: a.width, dash: a.dash !== 'solid' ? a.dash : undefined, pts: a.pts, fade: a.fade }); return; } /* v0.38: degradê */
@@ -955,6 +958,7 @@ const Editor = {
     if (this.inkOn) { this._inkHide = true; this.requestRender(); } // some depois que os blocos já mostram o traço (sem piscar)
     if (a.nat) { (this._natPend || (this._natPend = [])).push(a.nat); this.requestRender(); } /* v1.0: tinta nativa sai junto, sem piscar */
     const page = this.note.pages[a.pi];
+    if (a.gh && Spell.tapDone(a, page)) return; /* v2.103.3: foi toque na sugestão: entra a palavra, nunca um ponto */
     if (a.shape && a.shape.bk) { const st = bracketStyleOf(a.shape); if (st) { Store.settings.bracketStyle = st; Store.saveSettings(); } const { bk, ...rest } = a.shape; a.shape = rest; } /* v0.31: lembra o estilo do colchete; a marca bk não fica salva */
     if (a.shape && !(a.straight && Math.hypot(a.shape.x2 - a.shape.x1, a.shape.y2 - a.shape.y1) < 2)) { this.recAdd(page, a.tool === 'highlighter' ? this.hlLine(a) : (a.fade && typeof Fades !== 'undefined' ? Fades.endShape(a, a.shape) : a.shape)); this.opCommit(); return; } /* v1.42.15: forma com degradê */
     if (a.nat && !a.shape && typeof Native !== 'undefined' && Native.inkAdopt) Native.inkAdopt(this, a); /* v1.43.2: grava os pontos que o Android desenhou */
