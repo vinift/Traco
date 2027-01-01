@@ -82,8 +82,10 @@ const LocalBak = {
       }
       for (const id of Object.keys(st.n)) if (!Store.heads[id] && !(Store.trash && Store.trash.notes && Store.trash.notes[id])) { await this.del(nName(id)); delete st.n[id]; delete st.nf[id]; } /* apagada de vez (fora da lixeira) */
       /* lista de pastas/notas, histórico de estudo e configurações */
-      if (this.pk()) for (const [k, f] of [['lib', 'biblioteca.json'], ['study', 'estudo.json'], ['set', 'configuracoes.json'], ['ink', 'rascunhos-erros.json']]) { if (stop()) { this.again = true; break; } n += await this.putPack(k, f, have); }
-      else {
+      let pk = this.pk();
+      if (pk) try { for (const [k, f] of [['lib', 'biblioteca.json'], ['study', 'estudo.json'], ['set', 'configuracoes.json'], ['ink', 'rascunhos-erros.json']]) { if (stop()) { this.again = true; break; } n += await this.putPack(k, f, have); } }
+        catch (e) { if (this.pk()) throw e; pk = false; } /* v2.99.2 (TRACO-A): o worker não abriu (falha de rede ao buscar os arquivos dele) → listas pelo caminho antigo, como já era com as notas; antes a cópia parava aqui */
+      if (!pk) {
       if (Store.folders.length || Object.keys(Store.heads).length) {
         const heads = {}; for (const [k, v] of Object.entries(Store.heads)) heads[k] = { ...v, thumb: undefined, texts: undefined };
         n += await this.putJson('lib', 'biblioteca.json', { have, stop, data: () => ({ folders: Store.folders, heads, groups: Store.settings.presetGroups, fades: Store.settings.fades || {}, trash: Store.trash }) });

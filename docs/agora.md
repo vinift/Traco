@@ -3,6 +3,7 @@
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
 - **`main` = v2.99.1**. O Leitor só conta com o cronômetro em Estudo (`Vivo.clock` → `le`; lá, `corre`) e se atualiza sozinho (não mandar fechar e abrir, salvo mudança no arquivo `leitor`). Recorte do Leitor no caderno: não chegou → `Vivo.on` e `recortes/` nos dados do Leitor; não coloca → `Recorte.put` (`js/recorte.js`). Não visto no tablet daqui. Cores e títulos ampliados para as 6 matérias novas da PF (`js/groups.js`): quem cria os grupos é ele, em ⋮ › Cores e títulos. Se relatar cor errada: `Groups.C`, `twos`, `styles`. **Nada pela metade: ele está usando e testando; comece pelo que ele pedir.** APK 1.0.57 (Bluetooth) instalado no tablet.
+- **v2.99.2 pronta no branch `claude/sentry-2026-12-31`, falta ele autorizar** (Sentry: TRACO-A, TRACO-2, TRACO-7 e TRACO-9; só web). Substitui os branches `claude/sentry-2026-12-24` a `-30`, que nunca foram publicados.
 - **Em outra conta:** ligar o GitHub (`vinift/Traco`) e, para mexer no Leitor ou no tablet, o notebook pelo Remote Control (pasta `~/traco-ponte`; tablet no cabo, `docs/ponte.md`). O Leitor fica no notebook, `~/leitor-estudos` (`LEIA-ME.md`, histórico em git local), com cópia diária no Drive dele.
 
 ## O que foi montado em 31/12 (o sistema de estudo)
