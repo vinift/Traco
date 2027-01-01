@@ -103,7 +103,7 @@ const Editor = {
     if (note) this.thumbAfter(note); /* v2.65.0: a miniatura é feita fora da linha da tela; fechar não espera por ela */
     try { Instruments.hideAll(); } catch (e) { logError(e, 'fechar: instrumentos'); }
     if (this.crop) this.cancelCrop();
-    this.note = null; this.sel = null; this.selTf = null; this.action = null; this.gesture = null; this.stopInertia();
+    this.note = null; this.sel = null; this.selTf = null; this.action = null; this.gesture = null; Topics.unpill(); this.stopInertia();
     this.resetTiles(); PdfCache.clear(); ImgCache.clear(); PathLRU.clear(); // libera a memória dos blocos, do PDF e das imagens
     for (const c of [this.cMain, this.cLive, this.cInk]) if (c) { c.width = 1; c.height = 1; } this._inkKey = null; clearTimeout(this._mainT); clearTimeout(this._liveIdleT); this._mainT = this._liveIdleT = null; this._mainOff = this._liveOff = false; /* v0.34: as 3 telas do editor (~50 MB no Pad 7) não ficam ocupando memória com a nota fechada; open() → resize() refaz */
     if (note) OCR.scheduleNote(note);
@@ -118,7 +118,7 @@ const Editor = {
     const note = this.note; if (!note) return null;
     this.saveNow().catch((e) => logError(e, 'trocar lado: salvar')); /* lê nota e título agora, grava depois */
     { const pk = this._peek && !this.undoStack.length, cur = pk ? null : this.viewNow(), end = pk ? this.viewNow(null) : null; DB.get('meta', 'views').then((v) => { v = v || {}; const x = cur || (end ? { ...end, ...(v[note.id] ? { x: v[note.id].x } : {}) } : v[note.id]); if (!x) return; v[note.id] = x; return DB.put('meta', v, 'views'); }).catch(() => {}); }
-    this.sel = null; this.selTf = null; this.action = null; this.gesture = null; this.stopInertia(); this.pointers.clear(); this.vEdit = false; this.tEdit = false; this.tsel = null; this.tPreview = null; this.guides = null;
+    this.sel = null; this.selTf = null; this.action = null; this.gesture = null; Topics.unpill(); this.stopInertia(); this.pointers.clear(); this.vEdit = false; this.tEdit = false; this.tsel = null; this.tPreview = null; this.guides = null;
     if (this.inkOn) this.inkHide(); this.clearLive();
     const w = this.world; this.world = null; this.wFrames = null; this.wLevels = new Map(); this._frDivs = new Map(); this._frSig = null;
     this.tiles = new Map(); this.pcache = new Map(); this._curLvl = null; this._fbLvl = null; this._ovLvl = null; this._ovNext = null; this.imgEpoch = (this.imgEpoch || 0) + 1;

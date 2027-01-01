@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.104.4
+
+- **Dá para fechar a barrinha "Linhas entre tópicos":** no ✕, tocando na folha ou começando a escrever. O ajuste fica. Rolar a folha não fecha, para você conferir antes.
+
 ## Novidades da v2.104.3
 
 - **A palavra da sugestão não pisca mais ao ser tocada.** Ela passa direto de apagadinha para escrita, sem sumir no meio. Vale na folha e na barra, para completar, trocar e próxima palavra.

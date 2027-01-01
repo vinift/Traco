@@ -192,11 +192,13 @@ const Topics = {
     const r = go(null); if (!r) return toast('Não achei tópicos nesta folha', 1800); this.pill(r, go);
   },
   pageInView() { const E = Editor, w = E.toWorld(E.W / 2, E.H * 0.45); return Math.max(0, E.pageIndexAt(w.x, w.y, true)); },
-  /* barrinha: quantas linhas vazias entre os tópicos. Some ao escrever, ao mudar de nota ou depois de 8 s */
+  /* barrinha: quantas linhas vazias entre os tópicos. Fecha no ✕, ao escrever, num toque na folha (rolar não fecha, para dar para conferir), ao trocar de ferramenta ou de nota, ou depois de 8 s */
   pill(r, go) {
     this.unpill(); const E = Editor, nt = E.note, top = () => E.undoStack[E.undoStack.length - 1]; let cur = r.gap, mark = top(); const d = el('div', { id: 'tpPill', class: 'msel-bar tp-pill' }), T = el('span', {}), B = [0, 1, 2, 3].map((n) => el('button', { class: 'cbtn', title: n === 1 ? '1 linha vazia entre os tópicos' : `${n} linhas vazias entre os tópicos`, onclick: () => { if (E.note !== nt || top() !== mark) return this.unpill(); const q = go(n); if (!q || q.full) { toast(`Com ${n} ${n === 1 ? 'linha' : 'linhas'} não cabe nesta folha`, 2000); go(cur); } else cur = n; mark = top(); set(); arm(); } }, String(n)));
     const set = () => { T.textContent = r.full ? 'Não coube com este espaço' : 'Linhas entre tópicos'; B.forEach((b, n) => b.classList.toggle('on', n === cur && !r.full)); r.full = 0; }, arm = () => { clearTimeout(this._pt); this._pt = setTimeout(() => this.unpill(), 8000); };
-    d.append(T, ...B, el('button', { class: 'cbtn', title: 'Voltar como estava', onclick: () => { if (E.note === nt && top() === mark && mark && mark.tpTidy) E.undo(); this.unpill(); } }, 'Desfazer')); $('#editor').append(d); set(); arm();
+    d.append(T, ...B, el('button', { class: 'cbtn', title: 'Voltar como estava', onclick: () => { if (E.note === nt && top() === mark && mark && mark.tpTidy) E.undo(); this.unpill(); } }, 'Desfazer'), el('button', { class: 'cbtn tp-x', title: 'Fechar', 'aria-label': 'Fechar', onclick: () => this.unpill() }, '✕')); $('#editor').append(d); set(); arm();
+    let p0 = null; const st = E.stage, dn = (e) => { if (e.pointerType === 'pen') return this.unpill(); p0 = { id: e.pointerId, x: e.clientX, y: e.clientY }; }, up = (e) => { if (p0 && e.pointerId === p0.id && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) < 10) this.unpill(); p0 = null; };
+    st.addEventListener('pointerdown', dn, true); st.addEventListener('pointerup', up, true); this._poff = () => { st.removeEventListener('pointerdown', dn, true); st.removeEventListener('pointerup', up, true); };
   },
-  unpill() { clearTimeout(this._pt); const d = document.getElementById('tpPill'); if (d) d.remove(); },
+  unpill() { clearTimeout(this._pt); if (this._poff) { this._poff(); this._poff = null; } const d = document.getElementById('tpPill'); if (d) d.remove(); },
 };

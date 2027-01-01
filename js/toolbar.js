@@ -91,6 +91,7 @@ const UI = {
   /* ---------- ferramenta ativa ---------- */
   setTool(t, keepSel = false) {
     setTimeout(() => { if (typeof AdvBtn !== 'undefined') AdvBtn.sync(); }, 0); /* v1.84 */
+    Topics.unpill();
     if (Editor.crop) Editor.applyCrop(); // trocou de ferramenta no meio do recorte: aplica
     Editor.commitText();
     if (Editor.readOnly) Editor.setReadOnly(false);

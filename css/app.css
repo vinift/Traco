@@ -1212,7 +1212,7 @@ html.natpage:has(#editor:not(.hidden)),html.natpage:has(#editor:not(.hidden)) bo
 .msel-bar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sab,0px) + 86px);z-index:30;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;border-radius:999px;background:color-mix(in srgb,var(--panel) 92%,transparent);box-shadow:0 6px 20px rgba(0,0,0,.14);font-size:13px;color:var(--text);backdrop-filter:blur(8px)}
 .msel-bar .cbtn{height:30px;padding:0 12px;border-radius:999px}
 #selBar .sb-move{touch-action:none}#selBar .sb-move.on{background:var(--accent-soft);color:var(--accent);border-radius:12px}
-.tp-pill .cbtn{width:auto;flex:none}.tp-pill .cbtn:not(:last-child){min-width:38px;font-weight:600}.tp-pill .cbtn.on{background:var(--chacc);color:var(--splon)}
+.tp-pill .cbtn{width:auto;flex:none}.tp-pill .cbtn:not(.tp-x){min-width:38px;font-weight:600}.tp-pill .tp-x{width:34px;padding:0}.tp-pill .cbtn.on{background:var(--chacc);color:var(--splon)}
 /* v1.77.2: painel do cronômetro — botões do item numa linha própria embaixo da matéria (antes caíam na coluna do nome e empilhavam) */
 
 /* painel do cronômetro: nome numa linha inteira, tempos embaixo com a largura toda */
