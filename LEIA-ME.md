@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.101.1
+
+- **Questões conforme a leitura em todas as matérias do plano.** Antes só 6 aulas tinham isso; agora são 62 (3.960 questões, lidas uma a uma). Conforme você lê no Leitor, entram no caderno as questões do que já foi lido. Aula curta continua esperando o fim.
+- **Leitor:** em Português, a teoria que vem depois de uma questão comentada voltou a contar como teoria (a aula 11 contava 22 páginas, são 101).
+
 ## Novidades da v2.101.0
 
 - **Questões conforme a leitura:** cada questão entra no caderno quando você passa da página da aula que ela cobra, sem esperar a aula inteira. As que cobram o que falta ler saem da frente e voltam sozinhas.
