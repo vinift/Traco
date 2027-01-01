@@ -356,7 +356,7 @@ const Spell = {
       const B = more.length ? bboxUnion([...S.w.ids.map((id) => page.elements.find((e) => e.id === id)), ...more]) : null, box = B ? { x: S.w.box.x, y: Math.min(S.w.box.y, B.y), w: Math.max(S.w.box.w, B.x + B.w - S.w.box.x), h: Math.max(S.w.box.y + S.w.box.h, B.y + B.h) - Math.min(S.w.box.y, B.y) } : S.w.box;
       const r = this.replace(page, { ids: [...S.w.ids, ...more.map((e) => e.id)], box, xh: S.est.xh, base: more.length ? S.est.base : null, cap: S.est.cap, word: S.r0 }, c.w, S.fit); if (!r) return fail(); x2 = r.x2; fd = r.fd; ids = r.els.map((e) => e.id); }
     if (fd) { Fades.resume(fd); S.st = { ...S.st, fd }; } /* a escrita dele e a próxima palavra seguem dali */
-    Editor.inkAt(page, ids); /* v2.69: a palavra do app conta como a última escrita (botão de avançar) */ this.feedback(word, 2); Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10);
+    this.land(page, Editor.undoStack[Editor.undoStack.length - 1]); Editor.inkAt(page, ids); /* v2.69: a palavra do app conta como a última escrita (botão de avançar) */ this.feedback(word, 2); Editor.requestRender(); if (navigator.vibrate) navigator.vibrate(10);
     /* como no teclado: depois de escolher, já mostra a próxima palavra (se as suas notas tiverem pares com esta) */
     const ctx = S.ctx == null ? null : c.k === 'next' ? (S.ctx + ' ' + S.r0).trim() : S.ctx, tk = (this._nxT = (this._nxT || 0) + 1), last = this._lastId;
     this.nextWords(ctx, word).then((nw) => { if (tk !== this._nxT || this.sbar || !nw.length || Editor.action || this._lastId !== last) return; this.showStrip({ ...S, C: nw, aft: 1, ctx, r0: word, x2, w: { ...S.w, ids, box: { ...S.w.box, x: Math.max(S.w.box.x, x2 - 2 * S.est.xh) } }, el: null, raf: 0 }); }).catch(() => {}); /* a faixa vai para o fim do que já está escrito */
@@ -603,9 +603,9 @@ const Spell = {
   },
 
   /* ---------- desenho (Editor.draw) ---------- */
-  need() { if (this.ghVis()) return true; for (const M of this.marks.values()) if (M.length) return true; return false; },
+  need() { if (this._land || this.ghVis()) return true; for (const M of this.marks.values()) if (M.length) return true; return false; },
   draw(ctx) {
-    const E = Editor; if (!E.note) return; this.ghDraw(ctx); if (!this.marks.size) return; const z = E.cam.z, px = 1 / z;
+    const E = Editor; if (!E.note) return; this.landDraw(ctx); this.ghDraw(ctx); if (!this.marks.size) return; const z = E.cam.z, px = 1 / z;
     E.note.pages.forEach((pg, pi) => {
       const M = this.marks.get(pg.id); if (!M || !M.length) return; if (!E.layout[pi]) return;
       ctx.save(); E.pageTf(ctx, pi);

@@ -311,7 +311,7 @@ const Editor = {
     if (dom) {
       skipPages = new Set(); if (skip.size) for (const p of note.pages) if (p.elements.some((e) => skip.has(e.id))) skipPages.add(p.id);
       const mh = this._mvHold; if (mh && ((this.action && this.action.kind === 'draw') || now - mh.t > 1500)) this._mvHold = null; else if (mh) for (const id of mh.pids) skipPages.add(id); /* v2.28.3: seleção solta, Android ainda sem a página nova */
-      allDone = this.drawDom(vis, st, skipPages);
+      allDone = this.drawDom(vis, st, skipPages); if (allDone && Spell._land) Spell.landed(); /* v2.104.3 */
       /* a camada de cima só sai quando os blocos novos estão NA TELA do Android (fence), não só enviados */
       if (mh && this._mvHold && allDone) { if (!mh.f) { mh.f = 1; const go = () => { if (this._mvHold === mh) { this._mvHold = null; this.requestRender(); } }; if (typeof NatPage !== 'undefined' && NatPage.on()) NatPage.fence().then(go, go); else requestAnimationFrame(go); } } else if (this._mvHold && !this._mvHold.f) setTimeout(() => this.requestRender(), 30);
       const needOv = skipPages.size || this.sel || (this.gesture && this.gesture.tp) || this.msel || this.flash || this.guides || pv || this._tg || (typeof Spell !== 'undefined' && Spell.need()); /* v2.15: ondinha do corretor / completar palavra */

@@ -95,6 +95,24 @@ Object.assign(Spell, {
     if (H.g) this.ghTake(page, H); else { Editor._ghAt = performance.now(); this.accept(H.k); } return true;
   },
 
+  /* ---------- a palavra aceita não pisca (v2.104.3, relato de 01/01/2027) ----------
+     A apagadinha some no toque e a palavra só aparece quando os blocos (no app nativo, o Android) mostram a folha nova: sobravam quadros sem nada. Agora a
+     camada de cima já mostra a palavra pronta e só sai quando ela está na tela por baixo (Editor.draw → landed). Trocou ou empurrou escrita: a folha toda
+     fica segura por cima (holdPage, a mesma trava do mover), para a antiga e a nova não aparecerem juntas */
+  _land: null,
+  land(page, op) {
+    if (!op) return; if (op.changes.some((c) => c.k !== 'add')) return Editor.holdPage(page, true);
+    const L = (this._land = { pg: page.id, els: op.changes.map((c) => c.el), t: performance.now() }); setTimeout(() => { if (this._land === L) { this._land = null; Editor.requestRender(); } }, 1500);
+  },
+  landDraw(ctx) {
+    const L = this._land, E = Editor; if (!L || !E.note) return; const pi = E.note.pages.findIndex((p) => p.id === L.pg), pg = E.note.pages[pi]; if (!pg || !E.layout[pi]) { this._land = null; return; }
+    ctx.save(); E.pageTf(ctx, pi); const on = new Set(pg.elements); for (const e of L.els) if (on.has(e)) drawElement(ctx, e); ctx.restore();
+  },
+  landed() {
+    const L = this._land; if (!L || L.f) return; L.f = 1; const go = () => requestAnimationFrame(() => { if (this._land === L) { this._land = null; Editor.requestRender(); } });
+    if (typeof NatPage !== 'undefined' && NatPage.on()) NatPage.fence().then(go, go); else requestAnimationFrame(go);
+  },
+
   /* ---------- ajustes: Configurações › Leitura da escrita e ao segurar o botão das sugestões ---------- */
   IN: [['barra', 'Na barra'], ['folha', 'Na folha'], ['ambos', 'Nas duas']],
   setIn(v) { this.S.sugIn = v; Store.saveSettings(); this.barSync(); this.ghSync(); },
