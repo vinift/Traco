@@ -303,21 +303,21 @@ const Estr = {
       for (const u of U) { const c = u.S.find((x) => t.includes(x)); if (!c) continue; const k = t.indexOf(c), y0 = at[k], y1 = Math.min(...qs.filter((y) => y > at[k + c.length - 1] + 2), 1e9); if (ys.some((y) => y >= y0 - 4 && y < y1 - 2)) out.add(u.q.id); } }
     return out;
   },
-  async add(note, ids, f, withDone, now, tag = '') {
+  async add(note, ids, f, withDone, now, tag = '', again = false) { /* tag = veio sozinha (Guia.auto); again = só rever o que já pode entrar das aulas que estão no caderno */
     const T = note.tec; Tec._mounting = true; const H = Tec._H = Progress.open('Trazendo questões das aulas', { mini: true, unit: 'passos', phase: 'Lendo as aulas' }); /* v2.7.0 */
     try {
       const at = Date.now(), add = [], none = [], lessonDone = new Set();
-      for (const id of ids) { const h = Store.heads[id], blobId = await this.blobOf(id); if (!blobId) continue; const S0 = { name: (h && h.title) || 'Aula', blobId, kind: 'estr', mat: f ? f.name : '', note: id, at };
+      for (const id of ids) { const h = Store.heads[id], blobId = await this.blobOf(id); if (!blobId) continue; const S0 = { name: (h && h.title) || 'Aula', blobId, kind: 'estr', mat: f ? f.name : '', note: id, at, ...(tag ? {} : { hand: 1 }) }; /* hand = trazida por ele: entra inteira, lida ou não */
         const R = await this.read(S0, H.say); if (!Object.keys(R.q).length) { none.push(S0.name); continue; } add.push(S0);
         if (!withDone) try { for (const x of await this.doneIn(id, blobId, R)) lessonDone.add(x); } catch (e) { logError(e, 'feitas na aula'); } }
-      if (!add.length) { H.close(); toast(`Não achei a lista de questões ${none.length > 1 ? 'nessas aulas' : 'nessa aula'} (procuro "Lista de questões" e "Gabarito" no fim do PDF)`, 5000); return; }
+      if (!add.length && !again) { H.close(); toast(`Não achei a lista de questões ${none.length > 1 ? 'nessas aulas' : 'nessa aula'} (procuro "Lista de questões" e "Gabarito" no fim do PDF)`, 5000); return; }
       const done = new Set([...Object.keys(T.ans).map((n) => T.q[n] && T.q[n].id).filter(Boolean), ...(note.tecDrop || [])]);
       const have = new Set(Object.values(T.q || {}).map((q) => q.id)), fora = [...lessonDone].filter((x) => !have.has(x) && !done.has(x)).length;
       for (const x of lessonDone) if (!have.has(x)) done.add(x); /* feita na aula: não entra (a que já está no caderno fica) */
       if (!withDone) for (const x of Tec.seen().keys()) if (!have.has(x)) done.add(x); /* v1.81: só as que ainda não fiz — respondidas em qualquer caderno ficam de fora */
       const r = await Tec.remount(note, [...(T.srcs || []), ...add], { skip: done, hold: (T.srcs || []).length, order: Tec.ordOf(T), ...(now ? { first: { note: add[0].note, name: add[0].name } } : {}), ex: withDone ? null : await this.doneAll(note, H.say) }, withDone ? (T2) => { T2.hd = 1; } : null);
-      if (r.empty) { H.close(); toast(Tec.addMsg(r, fora), 4000); return; }
-      H.ok(tag + Tec.addMsg(r, fora) + (none.length ? `. Sem lista de questões: ${none.join(', ')}` : ''));
+      if (r.empty) { H.close(); if (!tag) toast(Tec.addMsg(r, fora), 4000); return; }
+      const w = r.R.held, wt = w ? `${w} ${w === 1 ? 'espera' : 'esperam'} a leitura` : ''; H.ok(tag + (again ? [r.novas ? `${r.novas} ${r.novas === 1 ? 'questão entrou' : 'questões entraram'}` : '', wt].filter(Boolean).join(', ') || 'caderno em dia' : Tec.addMsg(r, fora) + (wt ? `. ${wt}` : '')) + (none.length ? `. Sem lista de questões: ${none.join(', ')}` : ''));
       if (now) { if (!Editor.note || Editor.note.id !== note.id) await App.openNote(note.id); if (Editor.note && Editor.note.id === note.id) TecUI.go(TecUI.nums(note.tec)[0]); } /* v2.76.0 */
     } catch (e) { logError(e, 'questões das aulas'); H.fail('Não deu para trazer as questões. ' + whyMsg(e)); }
     finally { Tec._mounting = false; Tec._H = null; }
@@ -331,6 +331,7 @@ const Estr = {
     if (inn(lesson)) {
       const T = note.tec, r = await openModal({ title: 'Questões desta aula', body: el('p', {}, `Elas já estão em "${note.title}". Fazer agora põe as desta aula na frente das outras.`), buttons: [{ label: 'Só abrir', value: 'o' }, { label: 'Fazer agora', cls: 'primary', value: 'n' }] });
       if (r === 'o') return App.openNote(id); if (r !== 'n' || Tec._mounting) return;
+      const sx = note.tec.srcs.find((s) => s.kind === 'estr' && s.note === lesson.id); if (sx && !sx.hand) { const w = Guia.wait([sx]).size; sx.hand = 1; if (w) await this.add(note, [], f, false, false, '', true); } /* v2.101.0: pediu agora = as que esperavam a leitura entram também */
       await Tec._reorder(note, Tec.ordOf(T), false, null, false, { first: { note: lesson.id, name: lesson.title }, msg: 'Pondo a aula na frente…', done: () => '' });
       const L = Tec.fstLeft(note.tec); if (!L.length) return toast('Você já fez as questões desta aula', 3000); return TecUI.go(L[0]); }
     const r = await openModal({ title: 'Questões desta aula', body: el('p', {}, `As questões do fim da aula vão para "${note.title}". Fazer agora põe as desta aula na frente das outras e abre o caderno.`), buttons: [{ label: 'Cancelar' }, { label: 'Só misturar', value: 'm' }, { label: 'Fazer agora', cls: 'primary', value: 'n' }] });

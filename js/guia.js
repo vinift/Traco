@@ -12,12 +12,24 @@
       Lida = "Leitura concluída" no Leitor, "Terminei a aula" no ⋮ do Hoje, ou 90% das páginas de teoria lidas. As já lidas quando isto chegou ficam como estavam (Q).
    Q = nota da aula → 1 (já tratada) | -n (n tentativas sem conseguir). T = nota → {n: páginas do PDF, s: [[de,até]] teoria}, lido uma vez em segundo plano. */
 const Guia = {
+  /* v2.101.0 (pedido de 01/01/2027: "acompanhar o que eu já li"; "não sei se seria interessante uma regra automática… scripts cegos"): as questões entram conforme a leitura.
+     qpag.json = {"Matéria/aula": {código da questão sem "e:": página da aula que ela exige}}, atribuída POR LEITURA das questões (Claude), nunca por palavra-chave.
+     Questão liberada = ele já leu até essa página. Aula sem mapa: a regra de antes, só depois da aula inteira. H = nota → quantas estavam liberadas na última vez. */
+  M: {}, H: {},
+  async loadM() { try { const r = await fetch('qpag.json'); if (r.ok) this.M = await r.json(); } catch (e) { console.warn('mapa das questões', e); } },
+  map(h) { const f = h && Store.folders.find((x) => x.id === h.folderId); return (f && !Estr.simp(h.title) && this.M[f.name + '/' + Shelf.num(h.title)]) || null; },
+  /* leu até a página p: ao menos 80% da teoria antes dela (página só de figura não conta contra) e já passou por ela */
+  upTo(e, s, p) { if (!e || !s || !(e.l || []).length) return false; return Math.max(...e.l.map((x) => x[1])) >= p && this.seen(e.l, s.filter(([a]) => a <= p).map(([a, b]) => [a, Math.min(b, p)])) >= 0.8; },
+  /* códigos que esperam, das aulas em srcs (as que vieram sozinhas ou já estavam; trazida à mão entra inteira) */
+  wait(srcs) { const W = new Set(); if (!this.ok || !Leitura.ok || Store.settings.autoQ === false) return W; for (const S0 of srcs || []) { const h = S0.kind === 'estr' && !S0.hand && Store.heads[S0.note], m = this.map(h); if (!m || this.fin(h)) continue; const e = Leitura.of(h.id), s = this.segs(h); for (const k in m) if (!this.upTo(e, s, m[k])) W.add('e:' + k); } return W; },
+  /* aula terminada, por ela ou pela simplificada do mesmo número */
+  fin(h) { if (this.done(h)) return true; const k = Shelf.num(h.title); return Object.values(Store.heads).some((x) => x.id !== h.id && x.folderId === h.folderId && Estr.simp(x.title) && Shelf.num(x.title) === k && this.done(x)); },
   T: {}, D: {}, R: {}, Q: null, ok: false, _q: 0, busy: null,
-  async init() { const m = (await DB.get('meta', 'guia')) || {}; this.T = m.T || {}; this.D = m.D || {}; this.R = m.R || {}; this.Q = m.Q || null; this.ok = true;
+  async init() { const m = (await DB.get('meta', 'guia')) || {}; this.T = m.T || {}; this.D = m.D || {}; this.R = m.R || {}; this.Q = m.Q || null; this.H = m.H || {}; await this.loadM(); this.ok = true;
     /* o caderno que está recebendo questões só abre depois de pronto (senão uma resposta dada no meio se perderia) */
     const o = App.openNote; App.openNote = async function (id, ...a) { while (Guia.busy && Guia.busy.id === id) await Guia.busy.p; return o.call(this, id, ...a); };
     setInterval(() => this.auto(), 60000); setTimeout(() => this.auto(), 20000); if (Today.on()) Today.refresh(); },
-  save() { return DB.put('meta', { T: this.T, D: this.D, R: this.R, Q: this.Q }, 'guia').catch((e) => console.warn('guia', e)); },
+  save() { return DB.put('meta', { T: this.T, D: this.D, R: this.R, Q: this.Q, H: this.H }, 'guia').catch((e) => console.warn('guia', e)); },
   /* aulas de leitura da matéria, em ordem; com simplificada e completa do mesmo número, a simplificada */
   list(f) { const by = new Map(); for (const h of Estr.lessons({ id: f })) { const k = h.folderId === f && !Estr.onlyQ(h.title) && Shelf.num(h.title); if (k && (!by.has(k) || Estr.simp(h.title))) by.set(k, h); } return [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([k, h]) => ({ k, h })); },
   segs(h) { const t = this.T[h.id]; return t && t.n === h.pages ? t.s : null; },
@@ -64,6 +76,16 @@ const Guia = {
       const n = f.qNote && (await DB.get('notes', f.qNote)), have = new Set((((n && n.tec) || {}).srcs || []).map((x) => x.note)), A = []; for (const h of L) { const c = Estr.simp(h.title) ? Estr.fullOf(h) : h; if (!c || have.has(c.id)) this.Q[h.id] = 1; else A.push([h, c]); } if (A.length) out.push([f, A]); }
     return out;
   },
+  /* matérias com o caderno a acertar pela leitura: [[pasta, nota da aula a trazer | null, liberadas]]. Junta ao menos 5 novas, para não refazer o caderno a toda hora */
+  async part(only) {
+    const out = []; if (!this.ok || !Leitura.ok || Store.settings.autoQ === false) return out;
+    for (const f of StudyPlan.subjects().filter((x) => !only || x.id === only)) for (const { h: h0 } of this.list(f.id)) { const h = Estr.simp(h0.title) ? Estr.fullOf(h0) : h0, m = this.map(h); if (!m) continue; const fin = this.fin(h), e = Leitura.of(h.id), s = this.segs(h); if (!fin && !(e && s)) continue;
+      const n = fin ? Object.keys(m).length : Object.values(m).filter((p) => this.upTo(e, s, p)).length, was = this.H[h.id]; if (was !== undefined && !(n - was >= 5 || (fin && n > was))) continue;
+      const c = f.qNote && (await DB.get('notes', f.qNote)), t = c && c.tec, src = t && (t.srcs || []).find((x) => x.kind === 'estr' && x.note === h.id); if (!src && fin) { if (was !== undefined) out.push([f, h.id, n, h.id]); continue; } /* terminada e fora do caderno: quem trata é o due */
+      if (!src) { if (n >= 5) out.push([f, h.id, n, h.id]); continue; }
+      const inn = new Set(Object.values(t.q || {}).map((q) => q.id)), W = this.wait([src]); if (was === undefined && ![...W].some((x) => inn.has(x))) { this.H[h.id] = n; await this.save(); continue; } out.push([f, null, n, h.id]); }
+    return out;
+  },
   /* traz as questões. Com o app na tela inicial e nenhuma nota aberta; ou na hora, antes de abrir o caderno (only) */
   async auto(only) {
     if (this.busy) return this.busy.p; if (!only && (Editor.note || document.hidden || Tec._mounting || $('.modal') || App._busy)) return; let L; try { L = await this.due(only); } catch (e) { return console.warn('guia', e); }
@@ -73,9 +95,16 @@ const Guia = {
       catch (e) { logError(e, 'questões da aula lida'); for (const [h] of A) this.Q[h.id] = (this.Q[h.id] || 0) - 1; await this.save(); } finally { this.busy = null; ok(); }
       if (Today.on()) Today.refresh();
     }
+    let P = []; try { P = await this.part(only); } catch (e) { console.warn('guia', e); }
+    for (const f of new Set(P.map((x) => x[0]))) { /* v2.101.0: um caderno por vez, tudo o que mudou nele junto */
+      if (Tec._mounting || this.busy || Editor.note) return; const L2 = P.filter((x) => x[0] === f), id = await Tec.qbook(f); let ok; this.busy = { id, p: new Promise((r) => (ok = r)) };
+      try { const n = await Store.getNote(id); if (!n || !n.tec || n.bank) continue; const nv = L2.map((x) => x[1]).filter(Boolean); await Estr.add(n, nv, f, false, false, f.name + ': ', !nv.length); for (const x of L2) this.H[x[3]] = x[2]; await this.save(); }
+      catch (e) { logError(e, 'questões conforme a leitura'); for (const x of L2) this.H[x[3]] = x[2]; await this.save(); } finally { this.busy = null; ok(); }
+      if (Today.on()) Today.refresh();
+    }
   },
   /* tocou em Questões: o que acabou de ler no computador entra antes de abrir */
-  async before(f) { try { const x = this.at(f), s = x && this.segs(x.h), e = x && Leitura.of(x.h.id); if (s && e && this.seen(e.l, s) > 0.6) await Promise.race([Leitura.sync(true), new Promise((r) => setTimeout(r, 2500))]); /* só perto do fim da aula, para não atrasar o toque */ await this.auto(f); } catch (e) { console.warn('guia', e); } },
+  async before(f) { try { const x = this.at(f), s = x && this.segs(x.h), e = x && Leitura.of(x.h.id); if (s && e && (this.map(x.h) || this.seen(e.l, s) > 0.6)) await Promise.race([Leitura.sync(true), new Promise((r) => setTimeout(r, 2500))]); /* só perto do fim da aula, para não atrasar o toque */ await this.auto(f); } catch (e) { console.warn('guia', e); } },
   async open(g) { const e = Leitura.of(g.h.id); await App.openNote(g.h.id); const p = e && e.p >= g.a && e.p <= g.b ? e.p : g.a, n = Editor.note; if (!n || n.id !== g.h.id) return; const i = n.pages.findIndex((x) => x.pdf && x.pdf.index === p - 1); if (i >= 0 && i !== Editor.currentPageIndex()) Editor.goToPage(i); },
   /* onde está a teoria: lê os títulos em segundo plano, com o app parado e nenhuma nota aberta */
   want(h) { this._w = this._w || new Set(); if (this._w.has(h.id)) return; this._w.add(h.id); this._q = Promise.resolve(this._q).then(() => this.scan(h)).catch((e) => console.warn('guia', e)); },

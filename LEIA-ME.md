@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.101.0
+
+- **Questões conforme a leitura:** cada questão entra no caderno quando você passa da página da aula que ela cobra, sem esperar a aula inteira. As que cobram o que falta ler saem da frente e voltam sozinhas.
+- **A página de cada questão foi definida lendo a questão**, não por palavra-chave. Já vale em Informática 10 e 11, Constitucional 02, Contabilidade 05, Português 04 e Estatística 00. Nas outras aulas, as questões entram quando a aula termina, como antes.
+- Questão respondida, com escrita sua ou que você trouxer à mão nunca sai.
+
 ## Novidades da v2.100.2
 
 - **Copiar das notas, rápido:** a busca começa quando você abre os atalhos e fica guardada no tablet. Só relê as notas que mudaram e pula as folhas de PDF.
