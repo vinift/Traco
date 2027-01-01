@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.101.2
+
+- **Questões das aulas com o texto inteiro.** Quando o caso tinha vários parágrafos ("Paulo recebeu a seguinte mensagem…"), só o último ia para a questão certa; o resto ficava colado na de cima.
+- **Figura e tabela na questão certa.** "A figura a seguir" vinha sem a figura, que aparecia na questão seguinte. Acertou 57 questões em 5 matérias.
+- Ao abrir, cada caderno se atualiza uma vez. As respostas e a escrita ficam.
+
 ## Novidades da v2.101.1
 
 - **Questões conforme a leitura em todas as matérias do plano.** Antes só 6 aulas tinham isso; agora são 62 (3.960 questões, lidas uma a uma). Conforme você lê no Leitor, entram no caderno as questões do que já foi lido. Aula curta continua esperando o fim.
