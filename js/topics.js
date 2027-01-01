@@ -5,7 +5,8 @@
    • Botão "Arrumar tópicos" (laço e seleção do tópico): todos na mesma coluna e altura da grade, com o mesmo espaço entre eles.
    • O espaço é o que ELE usa (std): o mais comum entre os tópicos que estão na grade, nesta folha e nas duas de cada lado. Tópico fora do lugar não vota.
    • Tudo é conta sobre listas de elementos (F = {page, els}); só o commit mexe na nota. Folga = linhas vazias entre a última linha de um e o hífen do outro.
-   • O que fica parado: imagem ou esquema ao lado que pega mais de um tópico, título de seção, itens bloqueados e as peças do app.
+   • O que fica parado: imagem ao lado (sempre, com o que está escrito nela; pedido de 01/01/2027: "prefiro que seja só um tópico mesmo"), esquema e tabela
+     ao lado, título de seção, itens bloqueados e as peças do app. Imagem embaixo do texto, na coluna do tópico, é do tópico.
    • Número, letra e romano do atalho ficam no lugar (1, 2, 3 continuam em ordem); quem troca é o conteúdo. */
 const Topics = {
   SEQ: { num: 1, alpha: 1, roman: 1 },
@@ -45,12 +46,17 @@ const Topics = {
     const par = R.M.B.filter((b) => b.x < h.x - 0.3 * u && b.x > h.x - 6 * u && !mine.has(b.e) && b.y > B[0].y - 0.6 * u && b.top < B[B.length - 1].y + B[B.length - 1].last * u + u); /* colchetes do tópico de cima, que apontam para estes */
     const A = { R, B, u, x: h.x, par, seq: B.length > 1 && B.every((b) => this.SEQ[b.h.kind] && b.h.kind === h.kind && !b.h.hand) }; B.forEach((b) => (b.run = A)); return A;
   },
+  /* imagens ao lado da coluna de h e o que está em cima delas: nunca andam */
+  pins(R, x) {
+    const C = R.pin || (R.pin = new Map()), k = Math.round(x); if (C.has(k)) return C.get(k); const I = R.its.filter((o) => o.e.type === 'image' && o.x > x + 3 * R.u), S = new Set(I.map((o) => o.e));
+    if (I.length) for (const o of R.its) if (!S.has(o.e) && I.some((i) => o.x > i.x - 2 && o.x2 < i.x2 + 2 && o.y > i.y - 2 && o.y2 < i.y2 + 2)) S.add(o.e); C.set(k, S); return S;
+  },
   /* o que é do tópico h, até o próximo (nx) */
   block(R, h, nx) {
-    const { u, its, M } = R, END = nx ? nx.y - 0.5 * u : Infinity, xl = h.x - 0.5 * u, hs = new Set(h.hi.map((o) => o.e)), T = Editor.qkTitles ? Editor.qkTitles() : {};
+    const { u, its, M } = R, END = nx ? nx.y - 0.5 * u : Infinity, xl = h.x - 0.5 * u, hs = new Set(h.hi.map((o) => o.e)), pin = this.pins(R, h.x), T = Editor.qkTitles ? Editor.qkTitles() : {};
     const inY = (o) => { let c = o.cy; if (o.h < 0.5 * u && o.e.type === 'stroke') { /* acento, cedilha, vírgula e pingo vão com a letra mais perto */
       for (const y of [h.y, nx && nx.y]) if (y != null && c > y - 1.05 * u && c < y - 0.35 * u) { let d = Infinity, n = null; for (const q of its) { if (q === o || q.h < 0.3 * u || q.h > 1.6 * u || q.e.type !== 'stroke' || q.x > o.x2 + 0.5 * u || q.x2 < o.x - 0.5 * u) continue; const v = Math.max(0, q.y - o.y2, o.y - q.y2) + Math.max(0, q.x - o.x2, o.x - q.x2); if (v < d) { d = v; n = q; } } if (n && d < 0.6 * u) c = n.cy; } } return c >= h.y - 0.5 * u && c < END; };
-    const C = its.filter((o) => inY(o) && o.x2 > xl && !(o.x < xl && o.h > 1.6 * u)), rows = new Map(), tall = []; for (const o of C) { if (o.h > 1.7 * u || o.e.type === 'image' || o.e.type === 'table' || o.e.type === 'text') tall.push(o); else { const r = Math.round((o.cy - h.y) / u); (rows.get(r) || rows.set(r, []).get(r)).push(o); } }
+    const C = its.filter((o) => !pin.has(o.e) && inY(o) && o.x2 > xl && !(o.x < xl && o.h > 1.6 * u)), rows = new Map(), tall = []; for (const o of C) { if (o.h > 1.7 * u || o.e.type === 'image' || o.e.type === 'table' || o.e.type === 'text') tall.push(o); else { const r = Math.round((o.cy - h.y) / u); (rows.get(r) || rows.set(r, []).get(r)).push(o); } }
     const main = [...h.hi], colr = (L) => { const m = new Map(); for (const o of L) if (o.e.type === 'stroke') m.set(o.e.color, (m.get(o.e.color) || 0) + o.w); return [...m].sort((a, b) => b[1] - a[1]).map((a) => String(a[0]).toLowerCase())[0]; }; let last = 0, cut = null, c0 = null;
     const par = M.B.filter((b) => b.x < h.x - 0.3 * u && b.x > h.x - 6 * u), low = (o) => Math.ceil((o.y2 - h.y) / u - 0.45);
     const grab = (r) => { for (const o of tall) { const s0 = Math.round((o.y - h.y) / u); if (o.done || o.x > h.x + 8 * u || s0 > r || s0 - last > 5) continue; o.done = 1; main.push(o); if (!Spell.brk(o.e)) last = Math.max(last, low(o)); else last = Math.max(last, Math.round((Spell.brk(o.e).y - h.y) / u)); } }; for (const o of tall) o.done = 0; grab(0);
@@ -63,12 +69,12 @@ const Topics = {
     if (cut == null) for (const o of tall.sort((a, b) => a.y - b.y)) grab(Math.round((o.y - h.y) / u));
     return { h, y: h.y, last, cut: cut != null, main: [...new Set(main)].filter((o) => !o.e.lock), side: [], end: cut != null ? cut : END };
   },
-  /* esquemas e imagens ao lado: vão junto só se couberem inteiros na altura de um tópico e não tiverem tópicos dentro */
+  /* anotação escrita mais à direita, na altura do tópico: vai junto. Esquema, tabela e imagem ao lado ficam */
   sides(R, B, mine) {
-    const { u, its, H } = R, a = B[0], z = B[B.length - 1], y1 = a.y - u, y2 = Math.min(z.end, z.y + (z.last + 3) * u), L = its.filter((o) => !mine.has(o.e) && o.x > a.h.x + 3 * u), P = L.map((_, i) => i), f = (i) => (P[i] === i ? i : (P[i] = f(P[i]))), g = 0.8 * u;
+    const { u, its, H } = R, pin = this.pins(R, B[0].h.x), a = B[0], z = B[B.length - 1], y1 = a.y - u, y2 = Math.min(z.end, z.y + (z.last + 3) * u), L = its.filter((o) => !mine.has(o.e) && !pin.has(o.e) && o.x > a.h.x + 3 * u), P = L.map((_, i) => i), f = (i) => (P[i] === i ? i : (P[i] = f(P[i]))), g = 0.8 * u;
     L.sort((p, q) => p.y - q.y); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length && L[j].y < L[i].y2 + g; j++) if (L[j].x < L[i].x2 + g && L[j].x2 > L[i].x - g) P[f(j)] = f(i);
     const C = new Map(); L.forEach((o, i) => { const k = f(i), c = C.get(k) || C.set(k, { y: Infinity, y2: -Infinity, L: [] }).get(k); c.L.push(o); c.y = Math.min(c.y, o.y); c.y2 = Math.max(c.y2, o.y2); });
-    const hd = new Set(H.flatMap((h) => h.hi.map((o) => o.e))); for (const c of C.values()) { if (c.y2 < y1 || c.y > y2 || c.L.some((o) => hd.has(o.e) || o.e.lock)) continue;
+    const hd = new Set(H.flatMap((h) => h.hi.map((o) => o.e))); for (const c of C.values()) { if (c.y2 < y1 || c.y > y2 || c.y2 - c.y > 1.7 * u || c.L.some((o) => o.e.type === 'image' || o.e.type === 'table') || c.L.some((o) => hd.has(o.e) || o.e.lock)) continue;
       B.forEach((b, i) => { const n = B[i + 1], e = n ? n.y - 0.3 * u : z.end === Infinity ? b.y + (b.last + 1.2) * u : Math.min(z.end, b.y + (b.last + 1.2) * u); if (c.y > b.y - 0.9 * u && c.y2 < e) { b.side.push(...c.L); b.last = Math.max(b.last, Math.ceil((c.y2 - b.y) / u - 0.45)); } }); }
   },
   els(b) { return [...b.main, ...b.side].map((o) => o.e); },
@@ -98,8 +104,8 @@ const Topics = {
     const same = order.every((b) => B.includes(b)) && order.length === B.length, L = slots[slots.length - 1], end = L ? L.y + L.b.last * u : old[0], dl = L ? Math.round((end - oldEnd) / u) * u : 0;
     slots.forEach((s, i) => { const hs = new Set(s.b.h.hi.map((o) => o.e)), dy = s.y - s.b.y; for (const o of [...s.b.main, ...s.b.side]) if (!(A.seq && same && hs.has(o.e))) put(o, s.dx, dy);
       if (A.seq && same) { const q = B[i], sn = this.snap(R, D, q.h, s.y); for (const o of q.h.hi) put(o, sn.dx, s.y - q.y); } });
-    const own = new Set([...B, ...order].flatMap((b) => this.els(b))), bot = Math.max(oldEnd + 0.6 * u, ...B.flatMap((b) => b.main.map((o) => o.y2)));
-    if (Math.abs(dl) > 0.5) for (const o of R.its) if (!own.has(o.e) && !o.e.lock && o.y >= bot - 0.3 * u && !A.par.some((p) => p.e === o.e)) put(o, 0, dl); /* o que vem depois acompanha */
+    const pin = this.pins(R, A.x), own = new Set([...B, ...order].flatMap((b) => this.els(b))), bot = Math.max(oldEnd + 0.6 * u, ...B.flatMap((b) => b.main.map((o) => o.y2)));
+    if (Math.abs(dl) > 0.5) for (const o of R.its) if (!own.has(o.e) && !pin.has(o.e) && !o.e.lock && o.y >= bot - 0.3 * u && !A.par.some((p) => p.e === o.e)) put(o, 0, dl); /* o que vem depois acompanha */
     const rep = new Map(); if (Math.abs(dl) > 0.01 || same) { const f = (v) => { for (let i = 0; i < old.length; i++) if (slots[i] && Math.abs(v - old[i]) < 0.6 * u) return v - old[i] + slots[i].y; return v > oldEnd ? v + dl : v; }; for (const b of A.par) { const t = f(b.top), q = f(b.y); if (Math.abs(t - b.top) > 0.01 || Math.abs(q - b.y) > 0.01) rep.set(b.e, this.stretch(b, t, q)); } }
     const gone = new Set(B.filter((b) => !order.includes(b)).flatMap((b) => this.els(b))), out = []; let max = 0;
     const go = (e, m) => { const n = rep.get(e) || (m && (Math.abs(m[0]) > 0.005 || Math.abs(m[1]) > 0.005) ? transformEl(clone(e), { ox: 0, oy: 0, sx: 1, sy: 1, dx: m[0], dy: m[1] }) : e); if (n !== e) { const b = elBBox(n); max = Math.max(max, b.y + b.h); } return n; };

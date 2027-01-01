@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.104.2
+
+- **Mover ou arrumar tópicos não mexe mais nas imagens ao lado.** Vai só o tópico. Imagem, esquema e tabela ao lado ficam onde estão. Imagem colocada embaixo do texto, na coluna do tópico, continua sendo parte dele.
+
 ## Novidades da v2.104.1
 
 - **Mover tópicos vale para todo tipo de marca:** hífen, bolinha, número, letra, romano, seta e caixinha, até misturados. Agora também para número, letra e bolinha feitos à mão, se tiverem um colchete embaixo.
