@@ -551,13 +551,13 @@ const Spell = {
       /* v2.21.2: fora as amostras de largura estranha (letra mal separada na leitura: encavalava na palavra trocada) e mais chance para as recentes */
       if (P.length >= 3) { const ws = P.map((x) => x.w).sort((a, b) => a - b), md = ws[ws.length >> 1], ok = P.filter((x) => Math.abs(Math.log(x.w / md)) < 0.3); if (ok.length) P = ok; }
       let tot = 0; const wt = P.map((_, i) => (tot += i + 1, i + 1)); let r = Math.random() * tot, s = P[P.length - 1]; for (let i = 0; i < P.length; i++) { r -= wt[i]; if (r <= 0) { s = P[i]; break; } }
-      return (c === 'i' || c === 'j') && !s.s.some((q) => this.tiny(q)) ? { w: s.w, s: [...s.s, this.dotOf(s.s)] } : { w: s.w, s: s.s }; } /* v2.45: amostra aprendida sem o pingo ganha um */
+      return this.dotted(c, s); }
     const f = this.fontGlyph(c); if (f) return f;
     const d = c.normalize('NFD'), b = d[0], mk = d.slice(1); if (!mk || b === c) return null;
     let g = this.glyph(b, sw); if (!g) return null; g = { w: g.w, s: g.s.slice() };
     if (mk.includes('̧')) g.s.push([g.w * 0.55, -0.08, 0.5, g.w * 0.54, 0.06, 0.5, g.w * 0.5, 0.2, 0.5]); /* cedilha */
     const M = [...mk].map((m) => this.MARKS[m]).filter(Boolean); if (!M.length) return g;
-    if (b === 'i' || b === 'j') g.s = g.s.filter((st) => !this.tiny(st)); /* tira o pingo */
+    if (b === 'i' || b === 'j') { const k = this.dotIdx(g.s); g.s = g.s.filter((st, i) => i !== k); } /* tira o pingo */
     let top = 0; for (const st of g.s) for (let i = 1; i < st.length; i += 3) top = Math.min(top, st[i]); const yb = Math.min(-1.2, top - 0.15), cx = g.w / 2;
     for (const m of M) for (const seg of m) { const o = []; for (let i = 0; i < seg.length; i += 2) o.push(cx + seg[i], yb + seg[i + 1], 0.5); g.s.push(o); }
     return g;
@@ -565,6 +565,18 @@ const Spell = {
   wordGap() { const H = this.hand; return (H && H.wg) || Math.max(1.15, (this.S.spellGap ?? 0.6) * 2); },
   tiny(q) { let x1 = 9, x2 = -9, y1 = 9, y2 = -9; for (let i = 0; i < q.length; i += 3) { x1 = Math.min(x1, q[i]); x2 = Math.max(x2, q[i]); y1 = Math.min(y1, q[i + 1]); y2 = Math.max(y2, q[i + 1]); } return x2 - x1 < 0.16 && y2 - y1 < 0.16; },
   dotOf(S) { let y = 9, x = 0; for (const q of S) for (let i = 0; i < q.length; i += 3) if (q[i + 1] < y) { y = q[i + 1]; x = q[i]; } return [x + 0.02, y - 0.3, 0.5, x + 0.04, y - 0.28, 0.5]; },
+  /* v2.103.1 (relato de 01/01/2027: "a bolinha tá meio torta"): o pingo que o app escreve é sempre redondo, no lugar de costume dele. Antes o risquinho da amostra ia
+     como estava e, com mais de 0,16 de altura de x, nem era reconhecido: o dotOf punha um segundo pingo por cima dele */
+  dotIdx(S) { let k = -1, y = 9; if (S.length > 1) S.forEach((q, i) => { const b = this.sbox(q); if (b.w < 0.4 && b.h < 0.35 && b.y2 < -0.6 && b.y1 < y) { k = i; y = b.y1; } }); return k; },
+  /* pingo em relação ao alto da haste: [para o lado, para cima, tamanho] */
+  dotRel(S) { const k = this.dotIdx(S); if (k < 0) return null; let y = 9, x = 0; S.forEach((q, j) => { if (j !== k) for (let i = 0; i < q.length; i += 3) if (q[i + 1] < y) { y = q[i + 1]; x = q[i]; } }); const b = this.sbox(S[k]); return [(b.x1 + b.x2) / 2 - x, (b.y1 + b.y2) / 2 - y, Math.max(b.w, b.h), x, y]; },
+  dotted(c, s) {
+    if (c !== 'i' && c !== 'j') return { w: s.w, s: s.s }; const S = s.s, k = this.dotIdx(S), body = S.filter((_, i) => i !== k); if (!body.length) return { w: s.w, s: S };
+    const R = (this.hand.g[c] || []).map((m) => this.dotRel(m.s)).filter(Boolean), md = (i, v) => { const a = R.map((q) => q[i]).sort((p, q) => p - q); return a.length ? a[(a.length - 1) >> 1] : v; }, mx = md(0, 0.03), my = md(1, -0.29), few = R.length < 3;
+    const top = this.dotRel(k < 0 ? [...body, this.dotOf(body)] : S) || [0.03, -0.29, 0, 0, -1], near = (v, m, t) => (few && k >= 0 ? v : clamp(v, m - t, m + t)), x = top[3] + near(top[0], mx, 0.06), y = top[4] + Math.min(-0.16, near(top[1], my, 0.1)), q = clamp(md(2, 0.06) / 4, 0.01, 0.028), dot = []; for (let i = 0; i <= 8; i++) dot.push(x + q * Math.cos((i * Math.PI) / 4), y + q * Math.sin((i * Math.PI) / 4), 0.5);
+    const ext = (A) => { const B = A.map((t) => this.sbox(t)), a = Math.min(...B.map((b) => b.x1)), b = Math.max(...B.map((t) => t.x2)); return [a, b - a]; }, o = ext(S), N = [...body, dot], n = ext(N), d = o[0] - n[0]; /* pingo que passava do lado já não empurra a letra vizinha */
+    return { w: s.w + n[1] - o[1], s: Math.abs(d) < 0.001 ? N : N.map((t) => t.map((v, i) => (i % 3 ? v : v + d))) };
+  },
   /* v2.22.3 (print de 17/12: a escrita gerada saía ~30% mais larga e espaçada que a sua): quanto a palavra escrita é mais estreita/larga do que
      as suas letras aprendidas + o espaço médio. A palavra gerada usa esse fator nas letras E nos espaços (antes, gapOf da v2.21.2 ajustava só
      o espaço, que não ia abaixo de −0,05: com letras coladas como as suas, a palavra ficava larga). */
@@ -647,12 +659,11 @@ const Spell = {
     return el('div', { class: 'spl-diag' }, el('small', {}, st), ...(this.diag.length ? this.diag.slice(0, 5).map((d) => el('small', {}, `${hm(d.at)}: ` + (d.err ? 'erro: ' + d.err : d.sug ? `sugestões para “${d.t}”: ${d.sug.join(', ')}` : `leu “${d.t}” (${d.n} ${d.n === 1 ? 'palavra' : 'palavras'})` + (d.bad.length ? ' → marcou: ' + d.bad.join(', ') : '') + (d.fix && d.fix.length ? ' → leitura conferida nos traços: ' + d.fix.join(', ') : '') + (!d.bad.length && !(d.fix && d.fix.length) ? ' → nada errado' : '')))) : [el('small', {}, 'nenhuma leitura ainda nesta sessão')]));
   },
   syncBtn() { for (const [id, on] of [['#btnSpell', this.spellOn()], ['#btnSug', this.compOn()]]) { const b = $(id); if (b) { b.classList.toggle('soft-on', on); b.setAttribute('aria-pressed', String(on)); } } }, /* v2.45: um botão para cada um */
-  /* desenho de uma letra ou palavra; o pingo é desenhado como bolinha (v2.46: de um ponto só o canvas não desenha NADA: a tela mostrava o i sem pingo com o
-     pingo guardado, e ele apagou letras boas por isso) */
-  inkCv(S, w, W, H, k, cls) {
+  /* desenho de uma letra ou palavra, com a mesma caneta da folha (v2.103.1: antes eram linhas finas e todo pingo virava bolinha: a tela não mostrava o que ia para a folha) */
+  inkCv(S, w, W, H, k, cls, sw) {
     const cv = el('canvas', { width: W * 2, height: H * 2, class: cls, style: { width: W + 'px', height: H + 'px' } }), c = cv.getContext('2d'), y0 = H * 1.3; k *= 2; c.strokeStyle = 'rgba(28,107,128,.35)'; c.beginPath(); c.moveTo(0, y0); c.lineTo(W * 2, y0); c.stroke();
-    c.strokeStyle = getComputedStyle(document.body).color || '#222'; c.lineWidth = Math.max(2.4, k * 0.085); c.lineCap = c.lineJoin = 'round'; const ox = w == null ? 24 : (W * 2 - w * k) / 2;
-    for (const st of S) { c.beginPath(); for (let i = 0; i < st.length; i += 3) { const x = ox + st[i] * k, y = y0 + st[i + 1] * k; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); if (this.tiny(st)) { const b = this.sbox(st); c.beginPath(); c.arc(ox + ((b.x1 + b.x2) / 2) * k, y0 + ((b.y1 + b.y2) / 2) * k, c.lineWidth * 0.95, 0, 7); c.fillStyle = c.strokeStyle; c.fill(); } } return cv;
+    const color = getComputedStyle(document.body).color || '#222', ox = w == null ? 24 : (W * 2 - w * k) / 2, pm = this.presOf(S), dp = pm == null ? 0 : 0.5 - pm, width = Math.max(2.6, k * clamp(sw || 0.1, 0.06, 0.16));
+    for (const st of S) { const pts = []; for (let i = 0; i < st.length; i += 3) pts.push(ox + st[i] * k, y0 + st[i + 1] * k, clamp((st[i + 2] ?? 0.5) + dp, 0.01, 1)); if (pts.length === 3) pts.push(pts[0] + 0.1, pts[1], pts[2]); drawElement(c, { id: uid(), type: 'stroke', tool: 'pen', color, width, pts, syn: 1 }); } return cv;
   },
   /* os modelos que o app escolheu: tocar num troca por outro da reserva (e ele não volta) */
   async handPage() {
@@ -665,7 +676,7 @@ const Spell = {
       const sy = keys.length > 12 ? this.synth('A questão exige atenção, juiz', { x: 0, base: 0, xh: 1, width: 0.1, color: '#000' }).els.map((e) => e.pts) : null, go = el('button', { class: 'cf-go td-p', onclick: (e) => redo(e.currentTarget) }, 'Refazer com as minhas notas');
       body.replaceChildren(el('p', { class: 'tm-hint' }, keys.length ? 'O app passa pelas suas notas e escolhe, de cada letra, os exemplares mais bem feitos do jeito que você mais escreve. Refaz sozinho toda semana. Não gostou de um? Toque nele e entra outro no lugar.' : 'Ainda não há letras escolhidas. Toque em "Refazer com as minhas notas".'),
         ...(sy ? [el('div', { class: 'spl-demo' }, this.inkCv(sy, null, 560, 74, 17, ''))] : []), el('div', { class: 'spl-hbt' }, go, prev && prev.h ? el('button', { class: 'cf-go td-p', onclick: back }, 'Voltar às de antes') : null),
-        el('div', { class: 'spl-hgrid' }, ...keys.map((c) => el('div', { class: 'spl-hrow' }, el('b', {}, c), ...H.g[c].map((s) => { const b = el('button', { class: 'spl-hb', title: 'Trocar este', 'aria-label': `Trocar este ${c}`, onclick: () => swap(c, s) }, this.inkCv(s.s, s.w, 50, 62, 17, 'spl-cv')); return b; })))),
+        el('div', { class: 'spl-hgrid' }, ...keys.map((c) => el('div', { class: 'spl-hrow' }, el('b', {}, c), ...H.g[c].map((s) => { const b = el('button', { class: 'spl-hb', title: 'Trocar este', 'aria-label': `Trocar este ${c}`, onclick: () => swap(c, s) }, ((g) => this.inkCv(g.s, g.w, 58, 76, 22, 'spl-cv', s.sw))(this.dotted(c, s))); return b; })))),
         ...(miss.length ? [el('p', { class: 'tm-hint' }, 'Ainda com a letra de reserva: ' + miss.join(' '))] : [])); if (body.parentNode) body.parentNode.scrollTop = y;
     };
     await draw(); return openModal({ title: 'Minha letra', body, wide: true, buttons: [{ label: 'Fechar', value: null }] });

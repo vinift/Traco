@@ -1573,7 +1573,7 @@ html.booting,html.booting body{background:var(--home)}
 .spl-sug { border: 0; border-radius: 999px; padding: 7px 14px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; }
 .spl-row { display: flex; gap: 6px; justify-content: flex-end; }
 .spl-menu .chk { margin: 6px 0; align-items: flex-start; }
-.spl-hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:2px 18px}
+.spl-hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(384px,100%),1fr));gap:2px 18px}
 .spl-hand .spl-hrow{display:flex;align-items:center;gap:2px;padding:3px 0}
 .spl-hand .spl-hrow>b{width:24px;font-size:19px;text-align:center;font-weight:600;opacity:.75}
 .spl-hb{border:0;padding:0;background:transparent;border-radius:10px;line-height:0;transition:transform .12s ease,background-color .15s ease}

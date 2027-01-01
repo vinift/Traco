@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.103.1
+
+- **Pingo do i e do j no lugar.** Nas palavras que o app escreve com a sua letra, o pingo sai sempre redondo, na altura em que você costuma pôr. Antes alguns saíam como risquinho torto, ou com dois pingos.
+- **Minha letra mostra a letra de verdade.** As letras aparecem maiores e com a mesma caneta da folha: o que você vê ali é o que o app escreve.
+
 ## Novidades da v2.103.0
 
 - **Tabela: dividir a célula em duas.** Toque na célula e em **Dividir**: só ela vira duas colunas (nome e valor), sem mexer no resto da tabela. Escolhendo várias células da mesma coluna, divide todas de uma vez. Se o nome e o valor já estiverem escritos, a divisão entra no espaço entre eles.
