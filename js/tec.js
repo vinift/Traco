@@ -77,6 +77,12 @@ const Tec = {
     for (const e of els) Editor.recAdd(page, e); Editor.opCommit();
   },
   near(r, x, y, pad) { return r && x >= r[1] - pad && x <= r[1] + r[3] + pad && y >= r[2] - pad * 0.6 && y <= r[2] + r[4] + pad * 0.6; },
+  /* v2.103.4: tem botão ou alternativa neste ponto? Só olha (Editor.tapHint): a tinta espera para não mostrar um pontinho */
+  hot(note, page, x, y) {
+    const T = note && note.tec; if (!T || !page.pdf || page.pdf.blobId !== T.blob) return false; if (T.roll && T.built && TecUI.hit(page, x, y)) return true;
+    const idx = page.pdf.index, pad = Math.max(3, 7 / Editor.cam.z), on = (r) => r && r[0] === idx && this.near(r, x, y, pad);
+    return Object.values(T.q).some((q) => on(q.c) || on(q.e) || on(q.nr) || (q.alts && Object.values(q.alts).some(on)));
+  },
   /* toque da caneta (Editor.penTap) — true = tratado (não vira ponto) */
   tap(note, page, x, y) {
     const T = note && note.tec; if (!T || !page.pdf || page.pdf.blobId !== T.blob) return false;

@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.103.4
+
+- **Sem pontinho também no colchete e no tópico.** Tocar com a caneta num colchete ou num atalho (tópico, hífen, número, letra, romano, seta) cria o colchete novo sem mostrar o ponto antes. Vale também se a caneta escorregar um pouco em cima do desenho.
+- O mesmo na caixinha ☐ de texto, no post-it recolhido, na palavra com ondinha e nos botões das questões do TEC.
+
 ## Novidades da v2.103.3
 
 - **Tocar na sugestão com a caneta não deixa mais pontinho.** Ao encostar na palavra apagadinha, a tinta espera: levantou, entra a palavra; andou, é escrita normal.

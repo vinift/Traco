@@ -90,7 +90,8 @@ Object.assign(Spell, {
   },
   tapMove(a) { if (!a.raw || Math.hypot(a.raw.x - a.pts[0], a.raw.y - a.pts[1]) <= a.gh.L) return; a.gh = null; this.ghOff(); Editor.inkNative(a); },
   tapDone(a, page) {
-    const H = a.gh; a.gh = null; if (a.raw && Math.hypot(a.raw.x - a.pts[0], a.raw.y - a.pts[1]) > H.L) { this.ghOff(); return false; } /* risco tão rápido que só chegaram o começo e o fim */ if (H.eat) return true; if (this.sbar !== H.S) return false; /* as sugestões mudaram com a caneta encostada */
+    const H = a.gh; a.gh = null; if (a.raw && Math.hypot(a.raw.x - a.pts[0], a.raw.y - a.pts[1]) > H.L) { this.ghOff(); return false; } /* risco tão rápido que só chegaram o começo e o fim */
+    if (H.hold) { a.tapOk = 1; if (a.straight) a.shape = null; return false; } /* colchete, atalho, caixinha… (Editor.tapHint): quem trata é o penTap */ if (H.eat) return true; if (this.sbar !== H.S) return false; /* as sugestões mudaram com a caneta encostada */
     if (H.g) this.ghTake(page, H); else { Editor._ghAt = performance.now(); this.accept(H.k); } return true;
   },
 

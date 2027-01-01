@@ -821,7 +821,7 @@ const Editor = {
       const q = a.pts; a.straight = true; a.ls = LineSnap.prep(this, pi, { only: a.tool === 'highlighter' }); const [x0, y0] = LineSnap.start(a.ls, q[0], q[1]); a.sx = x0; a.sy = y0;
       a.shape = { id: uid(), type: 'shape', kind: 'line', x1: x0, y1: y0, x2: x0, y2: y0, color: a.color, width: a.width, fill: null, dash: a.dash };
     }
-    if (a.tool === 'pen' && !a.snap && typeof Spell !== 'undefined') a.gh = Spell.tapArm(this.note.pages[pi], a, e); /* v2.103.3: encostou numa sugestão — a tinta espera até saber se é toque ou escrita */
+    if (a.tool === 'pen' && !a.snap && typeof Spell !== 'undefined') a.gh = Spell.tapArm(this.note.pages[pi], a, e) || this.tapHint(this.note.pages[pi], a.pts[0], a.pts[1]); /* v2.103.3: encostou numa sugestão (v2.103.4: ou em algo que responde ao toque) — a tinta espera até saber se é toque ou escrita */
     if (!a.gh) this.inkNative(a);
     this.drawLiveStroke();
   },

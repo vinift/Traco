@@ -396,9 +396,11 @@ const Spell = {
   /* ---------- toques ---------- */
   tap(page, x, y, pen) {
     if (!pen && this.ghTap(page, x, y)) return true; /* v2.49: a palavra apagadinha (com a caneta: tapArm, no startDraw) */
-    const M = this.marks.get(page.id); if (!M || !M.length) return false;
-    const m = M.find((m) => { const b = m.box, k = m.xh; return x >= b.x - k * 0.15 && x <= b.x + b.w + k * 0.15 && (pen ? y >= b.y + b.h - k * 0.1 && y <= b.y + b.h + k * 0.7 : y >= b.y - k * 0.2 && y <= b.y + b.h + k * 0.7); });
-    if (!m) return false; this.pop(page, m); return true;
+    const m = this.markAt(page, x, y, pen); if (!m) return false; this.pop(page, m); return true;
+  },
+  /* palavra com ondinha neste ponto */
+  markAt(page, x, y, pen) {
+    const M = this.marks.get(page.id); return (M && M.find((m) => { const b = m.box, k = m.xh; return x >= b.x - k * 0.15 && x <= b.x + b.w + k * 0.15 && (pen ? y >= b.y + b.h - k * 0.1 && y <= b.y + b.h + k * 0.7 : y >= b.y - k * 0.2 && y <= b.y + b.h + k * 0.7); })) || null;
   },
   screen(page, x, y) { const E = Editor, pi = E.note.pages.indexOf(page), o = E.layout[pi], r = E.stage.getBoundingClientRect(), z = E.cam.z; return { x: r.left + (o.x + x - E.cam.x) * z, y: r.top + (o.y + y - E.cam.y) * z }; },
   pop(page, m) {

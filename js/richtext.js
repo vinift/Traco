@@ -296,11 +296,21 @@ Object.assign(Editor, {
     if (els.length === 1 && els[0].type === 'text' && !els[0].lock && (a.ptype === 'touch' || (this._lastTap && this._lastTap.id === els[0].id && now - this._lastTap.t < 450))) { this._lastTap = null; const e = els[0]; this.sel = null; return this.openTextEditor(page, e, false); }
     if (els.length === 1) this._lastTap = { id: els[0].id, t: now };
   },
+  /* v2.103.4 (pedido de 01/01/2027: "fazer a mesma coisa ao clicar num tópico ou colchete… também aparece esse pontinho"): a caneta encostou em algo que
+     responde ao toque? Só olha, não faz nada: a tinta espera (a.gh, ver Spell.tapArm) e, ao levantar, o penTap decide como sempre; se ele não quiser o
+     toque, o ponto entra normal. L = quanto pode escorregar: em cima do desenho, 8 px; perto dele, 4 (ali pode ser um ponto ou uma vírgula dele) */
+  tapHint(page, x, y) {
+    if (!page) return null; const z = this.cam.z, H = (px) => ({ hold: 1, L: px / z }); let near = null;
+    for (let i = page.elements.length - 1; i >= 0; i--) { const e = page.elements[i]; if (e.lock || !(e.qg || (e.type === 'shape' && e.kind === 'path')) || !hitElement(e, x, y, 8 / z) || !(e.qg || bracketBottom(e))) continue; if (hitElement(e, x, y, 3 / z)) return H(8); near = H(4); }
+    if (near) return near; if (page.elements.some((e) => e.folded && x >= e.x - 4 && x <= e.x + STICKY_FOLD + 4 && y >= e.y - 4 && y <= e.y + STICKY_FOLD + 4) || this.checkAt(page, { x, y })) return H(8);
+    if (typeof Spell !== 'undefined' && Spell.markAt(page, x, y, true)) return H(4);
+    return this.note.tec && typeof Tec !== 'undefined' && Tec.hot(this.note, page, x, y) ? H(4) : null;
+  },
   /* toque curto da caneta: alterna ☐, ou toque duplo num texto abre a edição (o pontinho só entra se não for toque duplo) */
   penTap(a, page) {
     if (a.tool !== 'pen' || a.shape || a.snap) return false;
     const b = bboxUnion([{ type: 'stroke', tool: 'pen', width: 0, pts: a.pts }]), x = a.pts[0], y = a.pts[1];
-    if (!b || Math.max(b.w, b.h) * this.cam.z > 4) return false;
+    if (!b || (!a.tapOk && Math.max(b.w, b.h) * this.cam.z > 4)) return false; /* tapOk: Spell.tapDone já conferiu o tamanho */
     if (typeof Spell !== 'undefined' && Spell.tap(page, x, y, true)) return true; /* v2.15: aceitar o completar palavra / sugestões do corretor */
     if (this.tapFolded(page, x, y)) return true; /* v1.8: toque da caneta abre o post-it recolhido (sem deixar ponto) */
     if (this.note && this.note.tec && typeof Tec !== 'undefined' && Tec.tap(this.note, page, x, y)) return true; /* v1.21: Certo/Errado do caderno do TEC */
