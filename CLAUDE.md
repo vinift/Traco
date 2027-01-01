@@ -54,7 +54,7 @@ Estado do trabalho agora (carregado junto): @docs/agora.md
 | Testar no tablet de verdade (adb pelo notebook) | `docs/ponte.md` |
 | Sistema de estudo: aula nova, questões que entram sozinhas, o que é com ele e com o Claude | `docs/leitor.md` |
 | Pastas, nomes, PDFs, plano ou backup (o Leitor de estudos do notebook lê tudo isso) | `docs/leitor.md` |
-| Flashcards/orientação/IA direto no tablet | skill `tablet` |
+| Flashcards/orientação/IA direto no tablet; **assunto que ele esqueceu** (leitura só de hoje + cartões espalhados) | skill `tablet` (seção 5b) |
 | Escolher, imprimir ou conferir questões do TEC | skill `tec` |
 | Relatório de problema do app; erros do Sentry | `docs/relatorios.md` |
 | Reel ou post do Instagram que ele mandou (AgentDood) | `docs/reels.md` |

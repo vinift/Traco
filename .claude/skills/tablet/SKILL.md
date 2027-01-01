@@ -1,6 +1,6 @@
 ---
 name: tablet
-description: Flashcards, orientação de revisão e ferramentas de IA do Traço feitos DIRETO no tablet (adb + depurador do WebView do Traço Nativo), sem API, sem Drive e sem copiar e colar. Use na sessão que roda no notebook do usuário (com adb) quando ele pedir flashcards, orientação, resumo, leitura das notas ou "faça pelo tablet".
+description: Flashcards, orientação de revisão e ferramentas de IA do Traço feitos DIRETO no tablet (adb + depurador do WebView do Traço Nativo), sem API, sem Drive e sem copiar e colar. Use na sessão que roda no notebook do usuário (com adb) quando ele pedir flashcards, orientação, resumo, leitura das notas, "faça pelo tablet" ou disser que esqueceu um assunto e quer reforçar (seção 5b).
 ---
 
 # IA pelo tablet (sessão do notebook)
@@ -74,6 +74,17 @@ Quando faltam questões do que ele já estudou, escreva no estilo CEBRASPE (Cert
 const n = await Store.getNote(id); return n.pages.map((p, i) => `--- página ${i + 1}\n` + Cards.pageText(p)).join('\n');
 ```
 `Cards.pageText` usa a leitura corrigida pela IA quando existe. Ache a nota por título: `Object.entries(Store.heads).filter(([, h]) => /termo/i.test(h.title))`. Escrita ainda não lida (sem `page.ocr`) não aparece: avise.
+
+## 5b. Reforço de um assunto que ele esqueceu (01/01/2027, camadas do OSI; "funcionou bem")
+Quando ele disser que não lembra de um tema. A leitura vem ANTES dos cartões: a 1ª tentativa foi só cartão e releitura do caderno, e ele respondeu que não lembrava quase nada. Ele pediu para mudar só o dia de hoje, nunca o plano. **Cartões do assunto não entram no mesmo dia** (ele, 01/01/2027: "eu acabei de ver tudo isso… se eu rever os cartões eu vou acertar, mas é bom deixar eles espalhados no futuro"): voltam em 1, 2 e 3 dias, e hoje ele faz os cartões normais. No dia, quem testa são as perguntas ao lado de cada trecho.
+1. **Ver o dia:** o que já foi feito e quanto sobra de revisão (`RevDay.today()`, `StudyPlan.dayItems(Date.now())`); cartões do assunto; se ele está com algo aberto.
+2. **Achar o trecho na aula** (PDF em `~/PDFs de aula do Traço`, no notebook): `trechos.py aula.pdf achar 'termo|termo'`, ler as páginas e escolher só a teoria. Começar pelo que conta uma história ou mostra o todo, depois as partes, e fechar com a comparação ou o resumo. Pular as questões do meio.
+3. **Cortar:** `trechos.py aula.pdf linhas 22 23` (alturas) e `trechos.py aula.pdf ver previa.png 22:.485-.925,23:.08-.71 …`; olhar a prévia antes (figura cortada, sobra em branco).
+4. **Montar:** copiar `reforco.js` para uma pasta temporária e preencher `C`: uns 7 trechos de 2 a 5 min, cada um com o essencial em 2 frases e 1 ou 2 perguntas; uns 10 cartões novos sobre a confusão que ele contou. Tudo conferido na aula, nada de memória. Guardar antes a cópia dos cartões em `~/traco-ponte/planos-antes/`.
+5. **Rodar** com `ver: true`, conferir, depois `false`. Ele deixa a Releitura aberta no tablet; tirar um print para ver.
+6. **Dizer a ele** em poucas linhas: por onde começar, o que saiu do dia para caber (foram os erros) e que some amanhã. Uma tabela curta do assunto ajuda.
+7. **Depois de uns dias:** ver quais cartões do assunto ele errou e oferecer as questões do assunto no caderno.
+O texto da aula fica só no tablet: o repositório é público. Tela: `Reread.extras` (v2.106.0).
 
 ## 6. No fim
 `adb forward --remove tcp:9222`. Se alterou algo além de cartões/orientação, diga exatamente o quê.
