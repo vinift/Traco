@@ -40,3 +40,9 @@ Conferido nas aulas (termos de uma dentro da outra, `~/traco-ponte/analise/base.
 - **Revisão:** uns 20% da semana, com um pouco em cada dia que tem leitura. Na Recuperação, só revisão e mais erros, sem matéria nova.
 - **Conta:** simulado com 85% do plano cumprido, a teoria lida a mais até julho cobre 56 itens de uma prova média, contra 43 nos planos antigos. É cobertura, não previsão de nota.
 - Administrativo, Penal, Processo Penal, Direitos Humanos e Legislação: ainda fora (rendem menos por hora); entrar quando Contabilidade e o miolo de Informática acabarem.
+
+## Anotar ou só marcar, por assunto (01/01/2027)
+- **Base:** 8 cadernos oficiais (Agente 2012, 2014, 2018, 2021, 2025; Escrivão 2013, 2018; Papiloscopista 2018), lidos item a item e ligados ao assunto da aula. Em 2021, Agente, Escrivão e Papiloscopista fizeram quase a mesma prova básica: conta uma vez.
+- **Teste honesto:** escondendo uma prova de cada vez, os assuntos cobrados nela já estariam em "anote": Português 79%, Processo Penal 74%, Contabilidade 76%, Estatística 72%, Legislação 71%, Constitucional 67%, Penal 40%. Ou seja, 1 em cada 4 assuntos cobrados é novo. Por isso as questões da aula são feitas sempre, e errar em assunto "só marcado" = anotar.
+- **Nunca caiu em 8 provas:** concordância com casos especiais, lista de regências, orações substantivas; habeas corpus, habeas data e mandado de segurança; partidos políticos; geometria; reservas de lucros e dividendos; redução ao valor recuperável; moda, assimetria, regressão múltipla, ANOVA.
+- **De fora:** Administrativo e Direitos Humanos. Prova nova: `LEIA-ME.md` do Leitor.

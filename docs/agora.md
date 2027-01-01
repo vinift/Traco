@@ -14,11 +14,12 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
   - Dia errado no Leitor → `Vivo.model` (Traço) e `prontos` (`app.js`). Páginas do dia erradas → `Guia.today`/`theory`, `S.pgh` (ritmo, `Guia.learn`), `S.ordA` (ordem).
   - Questões da aula não entraram → `Guia.auto`/`done`/`Q`. Questão sem gabarito ou comentário trocado → `Estr.parse` (conferir com os scripts de `~/traco-ponte/analise/`, `LEIA-ME.md` lá).
   - Cartão estranho na frente → `CAIU_PF` e `PFoco.cardW` (`js/pfoco.js`).
-  - "Anote" ou "só marque" errado → `incidencia.py` e `faixa` (`app.js`); só em Informática.
+  - "Anote" ou "só marque" errado → Informática: `incidencia.py`; outras: `caiu.json`, feito de `~/traco-ponte/analise/caiu/mapa.txt` (assunto × provas). Tela: `faixa`, `tarjas` (`app.js`).
+  - Marca-texto torto ou faltando letra → `alinha`, `encaixa` (`app.js`) e `palavras` (`leitor_dados.py`).
   - Voltar o Leitor atrás: `git log --oneline` em `~/leitor-estudos`.
 - **A fazer quando chegar a hora:** nos planos novos RL só tem questões e revisão: a aula 09 (geometria, zero nas provas) ficou sem tempo de leitura, pôr no fim; Administrativo 00, 02, 05 e 06 contam questão como teoria (`Guia.theory`): corrigir antes de entrarem no plano; ao montar plano, conferir quantas questões sobram em cada caderno. Contagem e probabilidade (uns 9 dos 30 itens de RL) só estão nas aulas 06 e 07 de Estatística.
 - **Leitor no notebook da empresa, para 11/01/2027:** teste de Bluetooth pronto (v2.99.0); falta ele rodar lá e mandar o resultado (passos na agenda dele, dia 11/01; dá para ensaiar antes no Mint). Não cobrar antes. Só então construir. Plano em `docs/leitor.md`, passo 4.
-- **Próximo do plano, só se ele pedir:** imagem do cronograma a partir do plano; "anote ou só marque" nas outras matérias (falta fonte real por assunto; o Raio-X do curso veio vazio).
+- **Próximo do plano, só se ele pedir:** imagem do cronograma a partir do plano; "anote ou marque" em Administrativo e Direitos Humanos, quando entrarem no plano.
 
 - **Vigia das aulas baixadas:** desligado, ele já baixou tudo (31/12); não religar sem ele pedir.
 

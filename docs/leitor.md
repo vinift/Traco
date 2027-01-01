@@ -31,7 +31,8 @@ Passos 1 (onde parou), 2 (leitura das questões) e 3 (guia) feitos; falta só o 
 - **Nada é pulado.** Pular assunto por teste curto foi medido e descartado: quem acerta 70% seria mandado pular em 33% das vezes (6 de 7). Ele acerta de 78% a 88% no que estuda: o método funciona, o risco é a cobertura.
 - **Ordem das aulas** pelo que caiu nas provas, só onde não falta base; Estatística e Contabilidade no passo a passo (`docs/prova.md`).
 - **Fonte do que cai:** só provas de verdade, nunca plataforma de questões. Deduzir pelas questões da aula erra 37%: descartado.
-- **Anotar ou só marcar** (Informática, pela marca do professor): bem evidente, na faixa fixa do Leitor.
+- **Anotar ou só marcar**: bem evidente, na faixa fixa do Leitor; ele gostou muito. Informática, pela marca do professor; as outras, desde 01/01/2027, pelo que já caiu nos cadernos oficiais da PF (`caiu.json`; como foi feito e o teste: `docs/prova.md`). Onde há poucas questões por prova, "Anote só o essencial", nunca "só marque".
+- **Marca-texto na palavra inteira** (relato de 01/01/2027: "fica faltando só uma letrinha"): a camada de texto do PDF é alinhada à posição real de cada palavra e a marca encaixa na palavra. Ctrl = letra por letra.
 - **Início do Leitor:** uma coisa só, o que fazer agora ("sem eu ter que pensar muito para estudar"). Não voltar a encher.
 - **O dia quem calcula é o Traço** (trocas, encerrados, adiados); o Leitor só mostra. Questões ficam fora do Leitor e o PDF aparece sempre inteiro.
 - **Plano:** vale o do app, não as imagens de cronograma dele. Horários e rotina são pessoais: não registrar aqui (repositório público).
