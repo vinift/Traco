@@ -93,7 +93,7 @@ const Estr = {
   figBefore(L) { return new RegExp(this.FIG + '[^.;:]{0,60}\\b(ACIMA|PRECEDENTES?|ANTERIOR(?:ES)?|APRESENTAD[AO]S?|MOSTRAD[AO]S?)\\b|\\b(PRECEDENTES?|ACIMA)\\b').test(this.N(L.filter(Boolean).join(' '))); },
   /* onde termina a questão de cima, em linhas de Y (null = não dá para dizer com segurança) */
   ownEnd(c, Y, j, gapAt) {
-    let a = -1; for (let i = 1; i < j; i++) if (/^[a-eA-E]\s?\)\s/.test(Y[i][3])) a = i; let s = Math.max(1, a + 1); while (s < j && !gapAt(s)) s++; if (s >= j || j - s > 60) return null;
+    let a = -1; for (let i = 1; i < j; i++) if (/^[a-eA-E]\s?\)\s/.test(Y[i][3]) || (/^[B-D]\s+\S/.test(Y[i][3]) || (/^E\s+\S/.test(Y[i][3]) && a >= 0 && /^D\s/.test(Y[a][3])))) a = i; /* alternativa sem parêntese ("D I, II e V."); "A" e "E" sozinhas são palavras */ let s = Math.max(1, a + 1); while (s < j && !gapAt(s)) s++; if (s >= j || j - s > 60) return null;
     const own = this.N(c.ln.slice(0, c.ln.length - (Y.length - s)).join(' ')).trim(); if (!own || /\b(JULGUE|A SEGUIR|ABAIXO|SEGUINTES?)\b/.test(a < 0 ? own : '')) return null; return a >= 0 || /[.!?”"')]$/.test(own) ? s : null;
   },
   kind(t) { const n = this.N(t).replace(/[^A-Z]/g, ''); if (/^(QUESTOESCOMENTADASNAAULA|EXERCICIOSDAAULA|LISTADEEXERCICIOS|(QUESTOES|EXERCICIOS)SEMCOMENTARIOS)/.test(n)) return 'list'; if (/^(QUESTOESCOMENTADAS|(LISTADE)?QUESTOESCOMCOMENTARIOS|EXERCICIOSCOMENTADOS|QUESTOESPARAFIXACAO)/.test(n)) return 'com'; /* v2.90.0: títulos de Administrativo, Penal e Direitos Humanos */ if (/^LISTADEQUESTOES/.test(n)) return 'list'; if (/^GABARITO/.test(n)) return 'gab'; return null; },
