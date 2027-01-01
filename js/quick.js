@@ -154,6 +154,28 @@ const QuickUI = {
   },
   cap(k) { const S = this.S(), st = Editor.qkRaw(k), c = (x) => Editor.qkRole(x); return { v: Object.fromEntries(this.defKeys(k).map(([x, d]) => [x, S[x] ?? d])), a: [c(st.a.c), st.a.w], d: [c(st.d.c), st.d.w], b: [c(st.b.c), st.b.w], s: c(st.s.c), f: st.follow }; },
   setDef(k, D = this.cap(k)) { const S = this.S(), m = { ...(S.qkDef || {}) }; if (D) m[k] = D; else delete m[k]; S.qkDef = m; Store.saveSettings(); },
+  /* v2.103.2: colchete e escrita que ele costuma usar com este atalho, lidos das notas (Editor.qkNear) */
+  async usual(k, lw) {
+    const E = Editor, T = [], add = (L) => T.push(...L.map((p) => ({ p, r: [0, 0], id: 1 }))); try { if (E.note) add(E.qkLearn(k)); } catch (e) { console.warn('atalhos da nota', e); }
+    await this.scan((n, i, t, c) => { if (!n || !n.pages.length) return; try { const F = (c.F = c.F || {}); add(F[k] || (F[k] = E.qkLearn(k, n))); } catch (e) { console.warn('atalhos da nota', e); } }, () => true);
+    const L = T.map((t) => t.p), M = lw > 0 ? L.filter((p) => Math.abs(p.lw - lw) < 0.11) : L; return E.qkTop(M.length ? M : L);
+  },
+  open0(D) { return !!D && (!D.b[0] || !D.b[1] || !D.d[0] || !D.d[1]); }, /* alguma parte ainda "igual à caneta" */
+  fillDef(D, near) { const g = (v, n) => (n ? [v[0] || n[0], v[1] || n[1]] : v), r = { ...D, b: g(D.b, near.b), d: g(D.d, near.d) }; if (JSON.stringify(r) !== JSON.stringify(D)) r.f = true; return r; },
+  /* "Guardar este como meu padrão": o que estava igual à caneta entra com o que ele usa nas notas, no atalho de agora e no padrão */
+  async keepDef(k, D0) {
+    const u = this.snap(); let all = false; if (this.open0(this.cap(k))) all = Editor.qkSetNear(k, await this.usual(k, Editor.qkRaw(k).a.w), true); this.setDef(k); if (this.live()) this.render(true);
+    Today.snack(`${this.name(k)}: guardado como seu padrão` + (all ? ', com o colchete e a escrita que você usa' : ''), () => { this.setDef(k, D0); u(); });
+  },
+  /* uma vez: completa os padrões guardados antes, e as disciplinas que começaram com eles */
+  async heal() {
+    const S = this.S(); if (S.qkDefV >= 2 || DB.mem) return; if (Spell.calm) await Spell.calm(6000); const M = S.qkDef || {};
+    for (const k of Object.keys(M)) { const D = this.def(k); if (!this.open0(D)) continue; const N = this.fillDef(D, await this.usual(k, D.a[1])), nul = (o, q) => !((o[q] || {})[k]);
+      for (const o of [S, ...Object.entries(S.quickByGroup || {}).filter(([id]) => id !== S.quickGroupCur).map((x) => x[1])]) { const a = ((o.quickWidths || {})[k] || null) === D.a[1] && ((o.quickColors || {})[k] || null) === D.a[0], af = (o.quickAfter || {})[k] || {}; if (!a || !nul(o, 'quickBrW') || !nul(o, 'quickBrC') || af.c || af.w) continue;
+        const m = (key, v) => { o[key] = { ...(o[key] || {}), [k]: v }; }; m('quickBrC', N.b[0]); m('quickBrW', N.b[1]); m('quickAfter', { c: N.d[0], w: N.d[1] }); m('quickFollow', N.f); }
+      this.setDef(k, N); }
+    S.qkDefV = 2; Store.saveSettings(); if (this.live()) this.render(true);
+  },
   /* escreve o padrão em `to` (as chaves em uso ou as guardadas de outro grupo) */
   put(k, to) { const r = this.def(k); if (!r) return; const m = (key, v) => { to[key] = { ...(to[key] || {}), [k]: v }; }; Object.assign(to, r.v); m('quickColors', r.a[0]); m('quickWidths', r.a[1]); m('quickSufColors', r.s); m('quickAfter', { c: r.d[0], w: r.d[1] }); m('quickBrC', r.b[0]); m('quickBrW', r.b[1]); m('quickFollow', r.f); },
   seed(to) { for (const [k] of this.KINDS) this.put(k, to); },
@@ -165,23 +187,23 @@ const QuickUI = {
   },
   myMenu() {
     const k = this.k(), D = this.def(k), is = this.isDef(k), tab = { size: 'Tamanho', look: 'Estilo', br: 'Colchete' }[this.tab()];
-    menu(this.mine, [D && !is ? { label: 'Usar meu padrão', icon: 'star', run: () => this.useDef(k) } : null, is ? null : { label: 'Guardar este como meu padrão', icon: 'check', run: () => { this.setDef(k); this.marks(); Today.snack(`${this.name(k)}: guardado como seu padrão`, () => { this.setDef(k, D); this.marks(); }); } },
+    menu(this.mine, [D && !is ? { label: 'Usar meu padrão', icon: 'star', run: () => this.useDef(k) } : null, is ? null : { label: 'Guardar este como meu padrão', icon: 'check', run: () => this.keepDef(k, D).catch((e) => { logError(e, 'meu padrão'); this.setDef(k); this.marks(); }) },
       D ? { label: 'Usar em todas as disciplinas', icon: 'layers', run: () => this.useDef(k, true) } : { label: 'Achar o que eu mais uso', icon: 'fromNote', run: () => Editor.qkLearnAsk(k, () => this.render()) }, '-', { label: `${tab} como veio no app`, icon: 'undo', run: () => this.reset() }].filter(Boolean));
   },
   /* v2.86.0: lê as outras notas e só as peças de atalho (não grava nada nelas). v2.100.2 (relato de 01/01/2027: "demorando muito para achar"): o que leu fica guardado
      no aparelho (meta 'qkIdx'), só se lê de novo a nota que mudou; primeiro as escritas, e as folhas de PDF ficam de fora (em 12 mil delas não havia nenhum atalho).
      fn(nota leve, quantas, total, guardado); go() falso = para. Devolve true se leu todas */
   _sc: null,
-  async cache() { if (!this._sc) this._sc = DB.get('meta', 'qkIdx').catch(() => null).then((j) => new Map(Object.entries((j && j.v === 1 && j.n) || {}))); return this._sc; },
+  async cache() { if (!this._sc) this._sc = DB.get('meta', 'qkIdx').catch(() => null).then((j) => new Map(Object.entries((j && j.v === 2 && j.n) || {}))); return this._sc; },
   async scan(fn, go) {
     const C = await this.cache(), L = Object.values(Store.heads).filter((h) => h && !h.qb && !Library.hid(h) && !(Editor.note && h.id === Editor.note.id)).sort((a, b) => !!a.hasPdf - !!b.hasPdf || (b.updated || 0) - (a.updated || 0)); let i = 0;
     try { for (; i < L.length; i++) { if (!go()) return false; const h = L[i]; let c = C.get(h.id); if (!c || c.u !== h.updated) { c = { u: h.updated, n: this.light(h.id).catch((e) => { console.warn('atalhos: nota', e); return null; }) }; C.set(h.id, c); this._new = true; } if (c.n && c.n.then) { c.n = await c.n; await sleep(0); } fn(c.n && { ...c.n, folderId: h.folderId }, i + 1, L.length, c); } return true; }
-    finally { if (this._new) { this._new = false; const n = {}; for (const [id, c] of C) if (Store.heads[id] && c.n && !c.n.then) n[id] = { u: c.u, n: c.n }; DB.put('meta', { v: 1, n }, 'qkIdx').catch(() => {}); } }
+    finally { if (this._new) { this._new = false; const n = {}; for (const [id, c] of C) if (Store.heads[id] && c.n && !c.n.then) n[id] = { u: c.u, n: c.n }; DB.put('meta', { v: 2, n }, 'qkIdx').catch(() => {}); } }
   },
   async light(id) {
     const n = await DB.get('notes', id); if (!n) return null; const out = { id, template: n.template, groupId: n.groupId, folderId: n.folderId, titleStyles: n.titleStyles, pages: [] }, P = n.pages.filter((p) => !p.pdf);
     for (let i = 0; i < P.length; i += 8) { const S = P.slice(i, i + 8), M = n.split ? await DB.getMany('pages', S.map((p) => id + '/' + p.id)) : S.map((p) => p.elements);
-      S.forEach((p, j) => { const E = (M[j] || []).filter((e) => e && e.qk && e.qg); if (!E.length) return; for (const e of E) toPts32(e); out.pages.push({ id: p.id, w: p.w, h: p.h, template: p.template, elements: E }); }); await sleep(0); }
+      S.forEach((p, j) => { const E = (M[j] || []).filter((e) => e && e.qk && e.qg); if (!E.length) return; for (const e of M[j]) if (e && (e.qg || e.type === 'stroke')) toPts32(e); const g = { id: p.id, w: p.w, h: p.h, template: p.template, elements: M[j].filter(Boolean) }; let nr = {}; try { nr = Editor.qkNear(g, out); } catch (e) { console.warn('atalhos: colchete', e); } out.pages.push({ ...g, elements: E, nr }); }); await sleep(0); }
     return out;
   },
   /* volta ao que veio no app o que está na aba aberta */
@@ -193,3 +215,4 @@ const QuickUI = {
     Store.saveSettings(); this.render(true); Today.snack(`${what} como veio no app`, u);
   },
 };
+setTimeout(() => { const go = () => (typeof Store !== 'undefined' && Store.settings && Store.settings.qkDef && !document.hidden ? QuickUI.heal().catch((e) => logError(e, 'meu padrão: completar')) : 0); go(); }, 15000); /* v2.103.2 */

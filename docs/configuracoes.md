@@ -17,7 +17,7 @@ Sem uso desde a v2.30 (a estante não tem lista nem barra lateral): `libView`, `
 
 Cadernos de questões (v2.35): `tecPin` (enunciado preso no alto enquanto escreve no rascunho; padrão ligado; alfinete na linha dos botões com o rascunho aberto, X no cartão preso; `TecUI.setPin`), `tecPinH` (altura do cartão preso em px, puxando a barrinha; padrão 92).
 
-Atalhos rápidos (v2.36; v2.86: `qkDef` = {tipo: meu padrão, para todos os grupos}; v2.100.2: cor 't1'/'t2' = a do título da nota aberta, leia sempre por `Editor.qkStyle`): `quickSide` ('l' = telinha à esquerda; padrão à direita). `quickTab` agora é `size`/`look`/`br` (o antigo `sign` abre em Estilo).
+Atalhos rápidos (v2.36; v2.86: `qkDef` = {tipo: meu padrão, para todos os grupos}, `qkDefV` 2 = já completado com colchete e escrita (v2.103.2); v2.100.2: cor 't1'/'t2' = a do título da nota aberta, leia sempre por `Editor.qkStyle`): `quickSide` ('l' = telinha à esquerda; padrão à direita). `quickTab` agora é `size`/`look`/`br` (o antigo `sign` abre em Estilo).
 
 Cores e títulos (v2.54): em `presetGroups[]`, `ttl` (estilos T1/T2 do grupo), `was` (estilos antigos, ainda no sumário), `fd` (id do degradê do grupo), `cv: false` (a capa não acompanha o T1); `groupGone` ({id excluído: grupo que ficou no lugar}); a pasta aponta para o grupo em `folder.groupId`. Mesa das Pastas (v2.54): `mesa` ({n: colunas, w: coluna larga ou −1, c: [[ids]]}, '~' = Sem pasta) com `libSort.by = 'man'`; a ordem das de dentro é `folder.ord` (negativo = "Colocar em primeiro", vale também por nome).
 

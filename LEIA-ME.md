@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.103.2
+
+- **Meu padrão dos atalhos leva tudo.** Além do tamanho, da cor e da grossura do sinal, agora entram o colchete e a escrita que vem depois, com cor e grossura. O app olha nas suas notas o que você mais usa junto de cada atalho. Vale em "Copiar das notas" e em "Guardar este como meu padrão".
+- O padrão que você já tinha guardado se completa sozinho, uma vez.
+
 ## Novidades da v2.103.1
 
 - **Pingo do i e do j no lugar.** Nas palavras que o app escreve com a sua letra, o pingo sai sempre redondo, na altura em que você costuma pôr. Antes alguns saíam como risquinho torto, ou com dois pingos.
