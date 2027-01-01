@@ -52,6 +52,7 @@ Estado do trabalho agora (carregado junto): @docs/agora.md
 | Uma chave de `Store.settings` | `achar.sh chave` → `docs/configuracoes.md` |
 | App nativo (`android/`, ponte `TracoNative`, `tiles.js`/`natpage.js`), APK | `docs/nativo.md` |
 | Testar no tablet de verdade (adb pelo notebook) | `docs/ponte.md` |
+| Sistema de estudo: aula nova, questões que entram sozinhas, o que é com ele e com o Claude | `docs/leitor.md` |
 | Pastas, nomes, PDFs, plano ou backup (o Leitor de estudos do notebook lê tudo isso) | `docs/leitor.md` |
 | Flashcards/orientação/IA direto no tablet | skill `tablet` |
 | Escolher, imprimir ou conferir questões do TEC | skill `tec` |

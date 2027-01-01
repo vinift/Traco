@@ -1,28 +1,22 @@
 # Agora (estado do trabalho)
 
-Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
+Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Curto: o que é de uma área só vai para o `docs/` dela.
 
-- **`main` = v2.102.0** (questões conforme a leitura: `Guia.part`/`wait`, `T.wt`, `qpag.json`, todas as matérias mapeadas; aula completa à frente da simplificada, menos Contabilidade 12: `docs/leitor.md`). Símbolo de ligação: `Vivo.mark` (Traço), `sinal` e `Vivo.n` (Leitor). O Leitor só conta com o cronômetro em Estudo (`Vivo.clock` → `le`; lá, `corre`) e se atualiza sozinho (não mandar fechar e abrir, salvo mudança no arquivo `leitor`). Recorte do Leitor no caderno: não chegou → `Vivo.on` e `recortes/` nos dados do Leitor; não coloca → `Recorte.put` (`js/recorte.js`). Não visto no tablet daqui. Cores e títulos ampliados para as 6 matérias novas da PF (`js/groups.js`): quem cria os grupos é ele, em ⋮ › Cores e títulos. Se relatar cor errada: `Groups.C`, `twos`, `styles`. **Nada pela metade: ele está usando e testando; comece pelo que ele pedir.** APK 1.0.57 (Bluetooth) instalado no tablet.
-- **Em outra conta:** ligar o GitHub (`vinift/Traco`) e, para mexer no Leitor ou no tablet, o notebook pelo Remote Control (pasta `~/traco-ponte`; tablet no cabo, `docs/ponte.md`). O Leitor fica no notebook, `~/leitor-estudos` (`LEIA-ME.md`, histórico em git local), com cópia diária no Drive dele.
+- **`main` = v2.102.0, tudo publicado, nada pela metade.** Ele está usando: comece pelo que ele pedir. APK 1.0.57 no tablet.
+- **Sistema de estudo** (Traço no tablet + Leitor no computador): como funciona, o que é com ele, o que é com o Claude e onde olhar se algo falhar → `docs/leitor.md`. O que caiu nas provas, ordem e tempo das matérias → `docs/prova.md`.
+- **Em outra conta:** passo a passo no começo de `docs/ponte.md`. O Leitor e as leituras das questões ficam no notebook (`~/leitor-estudos` e `~/traco-ponte/analise`, cada um com `LEIA-ME.md`), com cópia diária no Drive dele.
+- **Planos no tablet:** "Férias totais" (1 a 10/01), depois Férias e, no fim delas, Foco, sozinhos. Férias, Foco e Recuperação refeitos em 01/01/2027, com autorização dele (critério em `docs/prova.md`). Cópias dos anteriores: `~/traco-ponte/planos-antes/` no notebook.
 
-## O que foi montado em 31/12 (o sistema de estudo)
-- **Como funciona:** o Traço (tablet) manda no dia; o Leitor (computador) mostra o que fazer agora e abre na página. Ele lê no Leitor e escreve o resumo no caderno; terminou a aula, as questões entram sozinhas; na revisão, primeiro os cartões do que mais cai. O porquê de cada escolha: `docs/leitor.md`; o que caiu nas provas: `docs/prova.md`.
-- **Plano "Férias totais"** (1 a 10/01) no tablet, montado por plano pronto (`traco_ia: agenda`, `js/guia.js`); depois volta sozinho o de férias, e o Foco quando as férias acabarem. Cópia do anterior: `~/traco-ponte/tmp-claude/plano-antes-*.json`.
-- **Férias, Foco e Recuperação refeitos em 01/01/2027** (ele autorizou: "pode tomar as decisões"), mesmo tempo por dia: critério em `docs/prova.md`; números e simulação só no notebook. Cópia do anterior: `~/traco-ponte/tmp-claude/plano-novo/antes-2027-01-01.json`. **Rever quando acabar a teoria de Contabilidade** (previsto para abril): o tempo dela vai para Estatística e Informática.
-- **Se ele relatar algo, onde olhar:**
-  - Leitor e tablet não se falam na hora → `js/vivo.js` (`Vivo.on`, `Leitura.g.v`) e `vivo.py` (porta 8796; os dois na mesma rede e abertos). Reserva: Drive, `js/leitura.js`.
-  - Dia errado no Leitor → `Vivo.model` (Traço) e `prontos` (`app.js`). Páginas do dia erradas → `Guia.today`/`theory`, `S.pgh` (ritmo, `Guia.learn`), `S.ordA` (ordem).
-  - Questões da aula não entraram → `Guia.auto`/`done`/`Q`; aula com mapa → `Guia.part`/`H` e `T.wt`. Questão sem gabarito ou comentário trocado → `Estr.parse` (conferir com os scripts de `~/traco-ponte/analise/`, `LEIA-ME.md` lá).
-  - Cartão estranho na frente → `CAIU_PF` e `PFoco.cardW` (`js/pfoco.js`).
-  - "Anote" ou "só marque" errado → Informática: `incidencia.py`; outras: `caiu.json`, feito de `~/traco-ponte/analise/caiu/mapa.txt` (assunto × provas). Tela: `faixa`, `tarjas` (`app.js`).
-  - Marca-texto torto ou faltando letra → `alinha`, `encaixa` (`app.js`) e `palavras` (`leitor_dados.py`).
-  - Voltar o Leitor atrás: `git log --oneline` em `~/leitor-estudos`.
-- **A fazer quando chegar a hora:** nos planos novos RL só tem questões e revisão: a aula 09 (geometria, zero nas provas) ficou sem tempo de leitura, pôr no fim; ao montar plano, conferir quantas questões sobram em cada caderno. Contagem e probabilidade (uns 9 dos 30 itens de RL) só estão nas aulas 06 e 07 de Estatística.
-- **Leitor no notebook da empresa, para 11/01/2027:** teste de Bluetooth pronto (v2.99.0); falta ele rodar lá e mandar o resultado (passos na agenda dele, dia 11/01; dá para ensaiar antes no Mint). Não cobrar antes. Só então construir. Plano em `docs/leitor.md`, passo 4.
-- **Drive do notebook caindo 1 h depois de ligar** (01/01): o relógio liga 3 h adiantado (`RTC in local TZ`); passado a ele `sudo timedatectl set-local-rtc 0`. Se repetir, conferir `timedatectl`.
-- **Próximo do plano, só se ele pedir:** imagem do cronograma a partir do plano; "anote ou marque" em Administrativo e Direitos Humanos, quando entrarem no plano.
+## Com data
+- **11/01/2027, Leitor no notebook da empresa:** falta ele rodar lá o teste de Bluetooth (v2.99.0; passos na agenda dele) e mandar o resultado. Não cobrar antes; só então construir (`docs/leitor.md`, passo 4).
+- **Abril, fim da teoria de Contabilidade:** rever o plano; o tempo dela vai para Estatística e Informática.
 
-- **Vigia das aulas baixadas:** desligado, ele já baixou tudo (31/12); não religar sem ele pedir.
+## A fazer quando chegar a hora
+- RL só tem questões e revisão nos planos: a aula 09 (geometria, zero nas provas) ficou sem tempo de leitura, pôr no fim. Contagem e probabilidade (uns 9 dos 30 itens de RL) só estão nas aulas 06 e 07 de Estatística.
+- Ao montar plano, conferir quantas questões sobram em cada caderno.
+- No Leitor, a 12 de Português (só questões) ainda conta como teoria.
+- Só se ele pedir: imagem do cronograma; "anote ou marque" em Administrativo e Direitos Humanos, quando entrarem no plano; cores das matérias novas (ele cria os grupos em ⋮ › Cores e títulos; cor errada: `Groups.C`, `twos`, `styles`).
+- **Drive do notebook caindo 1 h depois de ligar:** o relógio ligava 3 h adiantado; passado a ele `sudo timedatectl set-local-rtc 0`. Se repetir, conferir `timedatectl`.
 
 ## Mais antigo, sem reclamação = resolvido (`achar.sh -v X.Y.Z` traz as funções)
 - **Imagem em branco na nota** (v2.85.2): se voltar, `estado.imagens` no relatório (`'loading'` = o arquivo não abre; `enviada` > 0 e em branco = perdeu no Android, `InkLayer.sprite`).
