@@ -8,6 +8,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
 ## O que foi montado em 31/12 (o sistema de estudo)
 - **Como funciona:** o Traço (tablet) manda no dia; o Leitor (computador) mostra o que fazer agora e abre na página. Ele lê no Leitor e escreve o resumo no caderno; terminou a aula, as questões entram sozinhas; na revisão, primeiro os cartões do que mais cai. O porquê de cada escolha: `docs/leitor.md`; o que caiu nas provas: `docs/prova.md`.
 - **Plano "Férias totais"** (1 a 10/01) no tablet, montado por plano pronto (`traco_ia: agenda`, `js/guia.js`); depois volta sozinho o de férias, e o Foco quando as férias acabarem. Cópia do anterior: `~/traco-ponte/tmp-claude/plano-antes-*.json`.
+- **Férias, Foco e Recuperação refeitos em 01/01/2027** (ele autorizou: "pode tomar as decisões"), mesmo tempo por dia: critério em `docs/prova.md`; números e simulação só no notebook. Cópia do anterior: `~/traco-ponte/tmp-claude/plano-novo/antes-2027-01-01.json`. **Rever quando acabar a teoria de Contabilidade** (previsto para abril): o tempo dela vai para Estatística e Informática.
 - **Se ele relatar algo, onde olhar:**
   - Leitor e tablet não se falam na hora → `js/vivo.js` (`Vivo.on`, `Leitura.g.v`) e `vivo.py` (porta 8796; os dois na mesma rede e abertos). Reserva: Drive, `js/leitura.js`.
   - Dia errado no Leitor → `Vivo.model` (Traço) e `prontos` (`app.js`). Páginas do dia erradas → `Guia.today`/`theory`, `S.pgh` (ritmo, `Guia.learn`), `S.ordA` (ordem).
@@ -15,7 +16,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
   - Cartão estranho na frente → `CAIU_PF` e `PFoco.cardW` (`js/pfoco.js`).
   - "Anote" ou "só marque" errado → `incidencia.py` e `faixa` (`app.js`); só em Informática.
   - Voltar o Leitor atrás: `git log --oneline` em `~/leitor-estudos`.
-- **A fazer quando chegar a hora:** acabou a teoria de RL → pôr Estatística no lugar, no plano; Administrativo 00, 02, 05 e 06 contam questão como teoria (`Guia.theory`): corrigir antes de entrarem no plano; ao montar plano, conferir quantas questões sobram em cada caderno. Contagem e probabilidade (uns 9 dos 30 itens de RL) só estão nas aulas 06 e 07 de Estatística.
+- **A fazer quando chegar a hora:** nos planos novos RL só tem questões e revisão: a aula 09 (geometria, zero nas provas) ficou sem tempo de leitura, pôr no fim; Administrativo 00, 02, 05 e 06 contam questão como teoria (`Guia.theory`): corrigir antes de entrarem no plano; ao montar plano, conferir quantas questões sobram em cada caderno. Contagem e probabilidade (uns 9 dos 30 itens de RL) só estão nas aulas 06 e 07 de Estatística.
 - **Leitor no notebook da empresa, para 11/01/2027:** teste de Bluetooth pronto (v2.99.0); falta ele rodar lá e mandar o resultado (passos na agenda dele, dia 11/01; dá para ensaiar antes no Mint). Não cobrar antes. Só então construir. Plano em `docs/leitor.md`, passo 4.
 - **Próximo do plano, só se ele pedir:** imagem do cronograma a partir do plano; "anote ou só marque" nas outras matérias (falta fonte real por assunto; o Raio-X do curso veio vazio).
 

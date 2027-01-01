@@ -33,3 +33,10 @@ Conferido nas aulas (termos de uma dentro da outra, `~/traco-ponte/analise/base.
 - **Estatística e Contabilidade: ordem do curso.** Em Estatística tudo é degrau (regressão usa variância em 34 de 94 páginas, normal e teste de hipótese) e ele só tem a base do ensino médio. Em Contabilidade, DRE e estrutura conceitual citam reservas e dividendos (11 e 12).
 - **Informática:** 10, 11, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31, 33, 35, 19, 34, 28, 32, 18, 12, 14, 16, 13, 15, 17, 20. (28 antes da 32: Big Data usa data warehouse em 15 páginas.)
 - **Raciocínio Lógico:** 10, 09. **Português:** 04, 11, 05 a 10. **Constitucional:** 02, 08, 09, 04, 07, 05, 03, 06.
+
+## Quanto tempo dar a cada matéria (01/01/2027, decisão minha com autorização dele)
+- **Critério:** itens que a teoria que falta ainda pode render por hora de leitura, no ritmo medido dele. Ordem: redação oficial (Português 11) e segurança pública (Constitucional 08) disparadas; depois Português e Contabilidade; depois o miolo de Informática; Estatística rende menos por hora, mas é degrau e longa, então entra todo dia desde já.
+- **Questões:** o tempo segue o que existe. As aulas dão uns 10 a 20 min de questões por hora de leitura; acima disso vira sobra. Questão sempre em dia diferente da leitura da mesma matéria, quando dá.
+- **Revisão:** uns 20% da semana, com um pouco em cada dia que tem leitura. Na Recuperação, só revisão e mais erros, sem matéria nova.
+- **Conta:** simulado com 85% do plano cumprido, a teoria lida a mais até julho cobre 56 itens de uma prova média, contra 43 nos planos antigos. É cobertura, não previsão de nota.
+- Administrativo, Penal, Processo Penal, Direitos Humanos e Legislação: ainda fora (rendem menos por hora); entrar quando Contabilidade e o miolo de Informática acabarem.
