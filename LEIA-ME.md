@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.100.2
+
+- **Copiar das notas, rápido:** a busca começa quando você abre os atalhos e fica guardada no tablet. Só relê as notas que mudaram e pula as folhas de PDF.
+- **Copiar sem trazer a cor da outra nota:** a cor do atalho vira a do Título 1 ou do Título 2 da nota em que você está. Na janela dá para trocar: Título 1, Título 2, A de agora ou A copiada.
+- **Meu padrão acompanha o título:** guarda "a cor do Título 1", e não o amarelo ou o azul da matéria de onde veio. Os que você já tinha foram convertidos.
+
 ## Novidades da v2.100.1
 
 - **Símbolo de ligação quase na hora:** fechou um dos dois ou apagou a tela do tablet, apaga em até 1 segundo; rede que some sem aviso, uns 4 segundos (antes, até 25). Também religa mais rápido.

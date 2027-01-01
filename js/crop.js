@@ -292,6 +292,11 @@ Object.assign(Editor, {
       rH: pc(S.romanSize, 50, 0.15, 0.95), rD: pc(S.romanDrop, hd, -0.45, 0.45), rSuf: S.romanSuffix ?? '.', rSS: pc(S.romanSufSize, 100, 0.1, 2.5), rSG: pc(S.romanSufGap, 100, 0, 4) /* v1.83.1: distância do sinal (× a de antes) */, rGap: pc(S.romanGap, 30, 0.05, 0.8), rSty: S.romanStyle || 'hand',
       aL: pc(S.arrowLen, 70, 0.2, 1.6), aH: pc(S.arrowHead, 18, 0.04, 0.8), aD: pc(S.arrowDrop, hd, -0.45, 0.45), xS: pc(S.boxSize, 55, 0.15, 0.95), xD: pc(S.boxDrop, hd, -0.45, 0.45) };
   },
+  /* v2.100.2 (pedido de 01/01/2027: "geralmente eu uso uma das cores do título da nota em si"): a cor de um atalho pode ser 't1' ou 't2' = o Título 1 ou 2
+     da nota aberta. Guardada assim ela acompanha a nota; a cor fixa do padrão levava, por exemplo, o amarelo de uma matéria para as outras */
+  qkTitles(n = this.note) { const r = Tables.roles(n), l = Groups.look(r.g); return { t1: r.t1 || l.t1, t2: r.t2 || l.t2 }; },
+  qkInk(v) { return v === 't1' || v === 't2' ? this.qkTitles()[v] : v; },
+  qkRole(c, n = this.note) { if (typeof c !== 'string' || c[0] !== '#' || !Tables.ink(c)) return c; const t = this.qkTitles(n), x = c.toLowerCase(), is = (k) => String(t[k] || '').toLowerCase() === x; return is('t1') ? 't1' : is('t2') ? 't2' : c; },
   /* v0.53: cor salva POR TIPO de atalho (S.quickColors / S.quickSufColors = {tipo: cor|null}); tipo sem entrada usa a cor geral antiga (S.quickColor / S.quickSufColor) */
   qkColor(kind, suf) { const S = Store.settings, m = S[suf ? 'quickSufColors' : 'quickColors'] || {}; return (kind in m ? m[kind] : S[suf ? 'quickSufColor' : 'quickColor']) || null; },
   setQkColor(kind, c, suf) { const S = Store.settings, key = suf ? 'quickSufColors' : 'quickColors'; S[key] = { ...(S[key] || {}), [kind]: c || null }; Store.saveSettings(); },
@@ -305,12 +310,14 @@ Object.assign(Editor, {
     return { pts: [cx, top, cx, end, cx + tip, end], rr: [0, r, 0] };
   },
   /* espessura/cor do colchete por tipo de atalho: S.quickBrW / S.quickBrC = {tipo: 'atalho'} (sem entrada = da caneta) */
-  brStyle(kind) { const S = Store.settings, w = (S.quickBrW || {})[kind], c = (S.quickBrC || {})[kind]; return { w: w === 'atalho', wn: +w > 0 ? +w : 0, c: c === 'atalho', cc: typeof c === 'string' && c[0] === '#' ? c : null }; }, /* v1.47: wn = espessura fixa; v1.91: cc = cor fixa */
-  setBrStyle(kind, which, v) { const S = Store.settings, key = which === 'w' ? 'quickBrW' : 'quickBrC'; S[key] = { ...(S[key] || {}), [kind]: typeof v === 'number' && v > 0 ? v : typeof v === 'string' && v[0] === '#' ? v : v ? 'atalho' : null }; Store.saveSettings(); },
+  brStyle(kind) { const S = Store.settings, w = (S.quickBrW || {})[kind], c = (S.quickBrC || {})[kind]; return { w: w === 'atalho', wn: +w > 0 ? +w : 0, c: c === 'atalho', cc: typeof c === 'string' && (c[0] === '#' || c === 't1' || c === 't2') ? c : null }; }, /* v1.47: wn = espessura fixa; v1.91: cc = cor fixa */
+  setBrStyle(kind, which, v) { const S = Store.settings, key = which === 'w' ? 'quickBrW' : 'quickBrC'; S[key] = { ...(S[key] || {}), [kind]: typeof v === 'number' && v > 0 ? v : typeof v === 'string' && (v[0] === '#' || v === 't1' || v === 't2') ? v : v ? 'atalho' : null }; Store.saveSettings(); },
   /* v1.91: estilo de um atalho em 3 partes — a = o atalho, d = a escrita depois dele, b = o colchete (toque duplo) — cada uma com cor e
      espessura (null = a da caneta; no colchete 'atalho' = igual ao atalho), e se a caneta acompanha. Escopo: todas as notas (Store.settings,
      por grupo de caneta) ou "só nesta nota" (note.qkPen: espessuras nas chaves do QKP, cores em qkPen.c[tipo] = {a, d, b}). */
-  qkStyle(kind) {
+  qkStyle(kind) { const s = this.qkRaw(kind); for (const p of ['a', 'd', 'b', 's']) s[p].c = this.qkInk(s[p].c); return s; },
+  /* como está guardado: a cor pode ser 't1' ou 't2' */
+  qkRaw(kind) {
     const S = Store.settings, bs = this.brStyle(kind), af = (S.quickAfter || {})[kind] || {};
     const all = { scope: 'all', a: { c: this.qkColor(kind), w: this.qkWidth(kind) }, d: { c: af.c || null, w: +af.w > 0 ? +af.w : null }, b: { c: bs.cc || (bs.c ? 'atalho' : null), w: bs.wn || (bs.w ? 'atalho' : null) }, follow: !!(S.quickFollow || {})[kind], s: { c: this.qkColor(kind, true) } }; /* v2.3.13: s = sinal (ponto/hífen/parêntese do número/letra/romano) */
     const np = this.qkPen(kind); if (!np) return all;
@@ -318,7 +325,7 @@ Object.assign(Editor, {
     return { scope: 'note', a: { c: pick(nc.a, all.a.c), w: np.w > 0 ? np.w : all.a.w }, d: { c: pick(nc.d, all.d.c), w: np.after > 0 ? np.after : all.d.w }, b: { c: pick(nc.b, all.b.c), w: np.br > 0 ? np.br : all.b.w }, follow: np.pen !== false, s: { c: pick(nc.s, all.s.c) } };
   },
   setQkPart(kind, part, prop, v) {
-    const st = this.qkStyle(kind), S = Store.settings;
+    const st = this.qkStyle(kind), S = Store.settings; if (prop === 'c') v = this.qkRole(v); /* tocou na cor de um título = acompanha o título */
     if (st.scope === 'note') {
       if (prop === 'c') { const q = this.note.qkPen || {}, c = { ...(q.c || {}) }; c[kind] = { ...(c[kind] || {}), [part]: v }; this.setQkPen({ c }); return; }
       const K = this.QKP[kind]; this.setQkPen({ [K[{ a: 1, b: 2, d: 3 }[part]]]: typeof v === 'number' ? v : null }); return;
@@ -333,7 +340,7 @@ Object.assign(Editor, {
   setQkScope(kind, note) {
     if (!this.note || !this.QKP[kind]) return; const K = this.QKP[kind];
     if (!note) return this.setQkPen({ [K[0]]: false });
-    const g = this.qkStyle(kind), q = this.note.qkPen || {}, c = { ...(q.c || {}) }; if (!c[kind]) c[kind] = { a: g.a.c, d: g.d.c, b: g.b.c, s: g.s.c };
+    const g = this.qkRaw(kind), q = this.note.qkPen || {}, c = { ...(q.c || {}) }; if (!c[kind]) c[kind] = { a: g.a.c, d: g.d.c, b: g.b.c, s: g.s.c };
     this.setQkPen({ [K[0]]: true, [K[1]]: q[K[1]] || (typeof g.a.w === 'number' ? g.a.w : null), [K[2]]: q[K[2]] || (typeof g.b.w === 'number' ? g.b.w : null), [K[3]]: q[K[3]] || g.d.w || null, c, pen: q.pen !== undefined ? q.pen : true }); /* como antes: na nota, a caneta acompanha por padrão */
   },
   /* a caneta passa a escrever com {c, w} (cor sem degradê) */
@@ -406,8 +413,8 @@ Object.assign(Editor, {
       if (cur) { const o = {}; for (const k of QK_KEYS) if (S[k] !== undefined) o[k] = snap(S[k]); by[cur] = o; }
       const nw = by[gid];
       if (nw) for (const k of QK_KEYS) { if (nw[k] === undefined) delete S[k]; else S[k] = snap(nw[k]); }
-      else if (cur && g.ttl && typeof Groups !== 'undefined') { const o = {}; for (const k of QK_KEYS) if (S[k] !== undefined) o[k] = S[k]; const c = Groups.recolor(o, Groups.get(cur), g); for (const k in c) S[k] = c[k]; } /* v2.54: grupo novo → mesmos atalhos, nas cores dele */
-      if (!nw && typeof QuickUI !== 'undefined') QuickUI.seed(S, g); /* v2.86.0: grupo novo já começa com "meu padrão" */
+      else if (cur && Groups.get(cur)) { const o = {}; for (const k of QK_KEYS) if (S[k] !== undefined) o[k] = S[k]; const c = Groups.swap(o, Groups.look(Groups.get(cur)), { t1: 't1', t2: 't2' }); for (const k in c) S[k] = c[k]; } /* v2.54: grupo novo → mesmos atalhos, nas cores dele */
+      if (!nw && typeof QuickUI !== 'undefined') QuickUI.seed(S); /* v2.86.0: grupo novo já começa com "meu padrão" */
       S.quickGroupCur = gid; Store.saveSettings();
     } catch (e) { console.warn('atalhos por grupo', e); }
   },
@@ -583,36 +590,39 @@ Object.assign(Editor, {
     Store.saveSettings(); this.setQkPart(k, 'a', 'c', p.color || null); this.setQkPart(k, 'a', 'w', p.lw > 0 ? p.lw : null); if (k === 'num' || k === 'alpha') this.setQkPart(k, 's', 'c', p.sc && p.sc !== p.color ? p.sc : null);
   },
   /* v2.86.0 (pedido de 31/12: "copiar o hífen que eu uso no geral"; "muitos modelos repetidos geralmente é o meu padrão"): junta os iguais desta nota e das outras.
-     T = [{p (de qkLearn), here, g (grupo da nota)}]; a cor de título de outra disciplina vira a desta. Devolve do mais repetido para o menos: {p, n, notes, here} */
+     T = [{p (de qkLearn), here, r: [cor, cor do sinal] já como 't1'/'t2' se for de título}]. v2.100.2: a cor não separa mais (o mesmo hífen em duas matérias é um só);
+     a mais repetida fica em `role`. Devolve do mais repetido para o menos: {p, n, notes, here, role: [cor, sinal]} */
   qkMerge(T) {
-    const to = Store.activeGroup(this.note), lo = (c) => String(c || '').toLowerCase(), val = (p) => (p.kind === 'roman' ? { size: p.size, drop: p.drop, suf: p.suf, sty: p.sty, gap: p.gap } : p.v), near = (a, b, d) => (a == null || b == null ? a == b : Math.abs(a - b) <= d), out = [];
+    const val = (p) => (p.kind === 'roman' ? { size: p.size, drop: p.drop, suf: p.suf, sty: p.sty, gap: p.gap } : p.v), near = (a, b, d) => (a == null || b == null ? a == b : Math.abs(a - b) <= d), out = [];
     for (const t of T.slice().sort((a, b) => b.p.n - a.p.n)) {
-      const [color, sc] = t.here || !t.g || !to ? [t.p.color, t.p.sc] : Groups.recolor([t.p.color, t.p.sc || null], t.g, to), v = val(t.p);
-      const f = out.find((x) => { const w = val(x.p); return lo(x.p.color) === lo(color) && lo(x.p.sc || x.p.color) === lo(sc || color) && near(x.p.lw, t.p.lw, 0.11) && (w.suf || '') === (v.suf || '') && w.sty === v.sty && near(w.size, v.size, 3) && near(w.drop, v.drop, 3) && near(w.head, v.head, 4); });
-      if (f) { f.n += t.p.n; f.notes++; if (t.here) f.here += t.p.n; } else out.push({ p: { ...t.p, color, sc: sc || t.p.sc, c0: t.p.color }, n: t.p.n, notes: 1, here: t.here ? t.p.n : 0 });
+      const v = val(t.p), c = JSON.stringify(t.r), f = out.find((x) => { const w = val(x.p); return near(x.p.lw, t.p.lw, 0.11) && (w.suf || '') === (v.suf || '') && w.sty === v.sty && near(w.size, v.size, 3) && near(w.drop, v.drop, 3) && near(w.head, v.head, 4); });
+      if (f) { f.n += t.p.n; f.ids.add(t.id); if (t.here) f.here += t.p.n; f.cs.set(c, (f.cs.get(c) || 0) + t.p.n); } else out.push({ p: t.p, n: t.p.n, ids: new Set([t.id]), here: t.here ? t.p.n : 0, cs: new Map([[c, t.p.n]]) });
     }
-    return out.sort((a, b) => b.n - a.n);
+    return out.map((x) => ({ ...x, notes: x.ids.size, role: JSON.parse([...x.cs].sort((a, b) => b[1] - a[1])[0][0]) })).sort((a, b) => b.n - a.n);
   },
   async qkLearnAsk(kind, after) {
-    const nm = (this.QKN[kind] || ['Atalho'])[0], N = (n) => n.toLocaleString('pt-BR'), st = { on: true }, T = this.qkLearn(kind).map((p) => ({ p, here: true })), t0 = performance.now(); let L = [], cur = null, seen = 0;
+    const nm = (this.QKN[kind] || ['Atalho'])[0], N = (n) => n.toLocaleString('pt-BR'), st = { on: true, c: null }, id0 = this.note.id, tag = (p, n) => { const a = this.qkRole(p.color, n); return [a, p.sc && p.sc !== p.color ? this.qkRole(p.sc, n) : null]; }, T = this.qkLearn(kind).map((p) => ({ p, here: true, id: id0, r: tag(p, this.note) })), t0 = performance.now(); let L = [], cur = null, seen = 0;
+    /* a cor: a de título vem como o título desta nota; preto e cinza vêm como são; outra cor de outra nota não vem (fica a de agora). st.c = o que ele tocou */
+    const now = this.qkRaw(kind), pen = (Store.settings.tools.pen || {}).color || '#111827', pick = (x) => st.c || (x.role[0] === 't1' || x.role[0] === 't2' ? x.role[0] : Tables.ink(x.role[0]) && !x.here ? 'now' : 'src'), src = (x) => (x.role[0][0] === '#' ? x.role : [x.p.color, x.p.sc && x.p.sc !== x.p.color ? x.p.sc : null]), cols = (x) => { const k = pick(x); return k === 'src' ? src(x) : k === 'now' ? [now.a.c, now.s.c] : [k, x.role[1] === k ? null : x.role[1] && Tables.ink(this.qkInk(x.role[1])) && x.role[1][0] === '#' ? null : x.role[1]]; };
     const sfn = { '': 'sem sinal', '.': 'ponto', '-': 'hífen', ')': 'parêntese' }, rn = { hand: 'Serifa única', serif: 'Serifado', sans: 'Sem serifa' }, pc = (x) => (x == null ? null : x + '%'), sg = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x) + '%'; /* como no painel: + = para cima */
     const wait = el('p', { class: 'muted', role: 'status' }, 'Procurando nas suas notas…'), list = el('div', { class: 'stamp-rec' }), sw = el('button', { class: 'cf-sw', role: 'switch', 'aria-label': 'Guardar como meu padrão', 'aria-checked': String(!QuickUI.def(kind)), onclick: () => sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true')) }, el('i', {}, el('i'))), keep = el('div', { class: 'qu-sw hidden' }, el('span', {}, 'Guardar como meu padrão'), sw);
-    const row = (x, i) => { const p = x.p;
+    const colr = el('div', { class: 'np-seg qu-sg np-sc', role: 'group', 'aria-label': 'Cor' }), paint = () => { const x = cur; if (!x) return; const k = pick(x), seen = new Set(); colr.innerHTML = ''; for (const [v, n, c] of [['t1', 'Título 1', this.qkInk('t1')], ['t2', 'Título 2', this.qkInk('t2')], ['now', 'A de agora', this.qkInk(now.a.c) || pen], ['src', 'A copiada', src(x)[0]]]) if (k === v || !seen.has(String(c).toLowerCase())) seen.add(String(c).toLowerCase()) && colr.append(el('button', { class: 'td-p rl-c', 'aria-pressed': String(k === v), onclick: () => { st.c = v; paint(); for (const f of st.draw) f(); } }, el('i', { style: { background: c } }), n)); };
+    st.draw = []; const row = (x, i) => { const p = x.p;
       const smp = p.smp || [], bb = smp.map(elBBox), x1 = Math.min(...bb.map((b) => b.x)), y1 = Math.min(...bb.map((b) => b.y)), w = Math.max(...bb.map((b) => b.x + b.w)) - x1, h = Math.max(...bb.map((b) => b.y + b.h)) - y1;
-      const z = (p.v || {}).size, sc = Math.min(34 / Math.max(1, h), 120 / Math.max(1, w), z && kind !== 'num' && kind !== 'alpha' ? (z * 0.7) / Math.max(1, w) : 6) /* todos na mesma medida, para comparar */, W = Math.ceil(w * sc + 20), dpr = window.devicePixelRatio || 1, cv = el('canvas', { class: 'rl-cv' }), tint = (c) => (String(c).toLowerCase() === String(p.c0).toLowerCase() ? p.color : p.sc || c);
-      cv.width = W * dpr; cv.height = 50 * dpr; cv.style.width = W + 'px'; cv.style.height = '50px'; const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 50);
-      ctx.translate(10, 25 - h * sc / 2); ctx.scale(sc, sc); ctx.translate(-x1, -y1); for (const e of smp) { try { drawElement(ctx, { ...e, color: tint(e.color), fill: e.fill ? tint(e.fill) : e.fill }); } catch (er) { /* prévia */ } }
+      const z = (p.v || {}).size, sc = Math.min(34 / Math.max(1, h), 120 / Math.max(1, w), z && kind !== 'num' && kind !== 'alpha' ? (z * 0.7) / Math.max(1, w) : 6) /* todos na mesma medida, para comparar */, W = Math.ceil(w * sc + 20), dpr = window.devicePixelRatio || 1, cv = el('canvas', { class: 'rl-cv' }), lo = (c) => String(c || '').toLowerCase();
+      cv.width = W * dpr; cv.height = 50 * dpr; cv.style.width = W + 'px'; cv.style.height = '50px'; const ctx = cv.getContext('2d'), draw = () => { const [a, s] = cols(x).map((c) => this.qkInk(c)), tint = (c) => (lo(c) === lo(p.color) ? a || pen : p.sc && lo(c) === lo(p.sc) ? s || a || pen : c); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 50);
+      ctx.translate(10, 25 - h * sc / 2); ctx.scale(sc, sc); ctx.translate(-x1, -y1); for (const e of smp) { try { drawElement(ctx, { ...e, color: tint(e.color), fill: e.fill ? tint(e.fill) : e.fill }); } catch (er) { /* prévia */ } } }; draw(); st.draw.push(draw);
       const v = p.v || {}, info = (kind === 'roman' ? [rn[p.sty], pc(p.size) && 'tamanho ' + pc(p.size), p.drop != null && 'altura ' + sg(-p.drop), p.gap != null && 'espaço ' + p.gap + '%', sfn[p.suf] + (p.suf ? ' ' + p.sufK + '%' : '')]
         : [v.size != null && ({ hyphen: 'comprimento ', arrow: 'comprimento ' }[kind] || 'tamanho ') + v.size + '%', v.drop != null && 'altura ' + sg(-v.drop), v.head != null && 'ponta ' + v.head + '%', v.suf != null && sfn[v.suf] + (v.suf && v.sufK != null ? ' ' + v.sufK + '%' : '')]).concat(['espessura ' + String(p.lw).replace('.', ',')]).filter(Boolean).join(', ');
-      const rb = el('input', { type: 'radio', name: 'rlpick' }); rb.checked = i === 0; rb.onchange = () => { if (rb.checked) cur = p; };
+      const rb = el('input', { type: 'radio', name: 'rlpick' }); rb.checked = i === 0; rb.onchange = () => { if (rb.checked) { cur = x; paint(); } };
       return el('label', { class: 'stamp-rec-row' }, rb, el('div', {}, cv, el('b', {}, `${i === 0 && L.length > 1 ? 'O que você mais usa: ' : ''}${N(x.n)} ${x.n === 1 ? 'vez' : 'vezes'}, ${x.notes === 1 && x.here ? 'só nesta nota' : `em ${x.notes} ${x.notes === 1 ? 'nota' : 'notas'}`}`), el('small', {}, info))); };
-    const done = openModal({ title: `Copiar das notas: ${nm}`, body: el('div', {}, wait, list, keep), onClose: () => { st.on = false; },
+    const done = openModal({ title: `Copiar das notas: ${nm}`, body: el('div', {}, wait, list, colr, keep), onClose: () => { st.on = false; },
       buttons: [{ label: 'Cancelar', value: false }, { label: 'Usar este', cls: 'primary', action: () => (cur ? true : false) }] });
-    /* a lista só aparece pronta: chegando aos poucos, mudaria de lugar debaixo do dedo. Até 6 s, das notas mais recentes para as antigas; o que foi lido fica guardado */
-    const all = await QuickUI.scan((n, k, tot) => { seen = k; wait.textContent = `Procurando nas suas notas… ${k} de ${tot}`; if (!n) return; const g = Store.activeGroup(n); try { const F = this.qkMerge(this.qkLearn(kind, n).map((p) => ({ p, here: true }))); /* os quase iguais da mesma nota contam como uma nota só */ for (const f of F) T.push({ p: { ...f.p, n: f.n }, g }); } catch (e) { console.warn('atalhos da nota', e); } }, () => st.on && performance.now() - t0 < 6000);
-    if (st.on) { const H = T.filter((x) => x.here), h = this.qkMerge(H).map((f) => ({ p: { ...f.p, n: f.n }, here: true })); L = this.qkMerge([...h, ...T.filter((x) => !x.here)]);
-      if (!L.length) wait.textContent = `Nenhum atalho "${nm}" nas suas notas.`; else { cur = L[0].p; L.slice(0, 6).forEach((x, i) => list.append(row(x, i))); keep.classList.remove('hidden'); if (all) wait.remove(); else wait.textContent = `Procurei nas ${seen} notas mais recentes.`; } }
-    if (!(await done) || !cur) return; const undo = QuickUI.snap(), d0 = QuickUI.def(kind), mine = sw.getAttribute('aria-checked') === 'true'; this.qkLearnApply(cur); if (mine) QuickUI.setDef(kind);
+    /* a lista só aparece pronta: chegando aos poucos, mudaria de lugar debaixo do dedo. Até 6 s (só na primeira vez; depois vem do que ficou guardado, QuickUI.light) */
+    const all = await QuickUI.scan((n, k, tot, c) => { seen = k; if (k % 8 === 0 || k === tot) wait.textContent = `Procurando nas suas notas… ${k} de ${tot}`; if (!n || !n.pages.length) return; try { const F = (c.F = c.F || {}); for (const p of F[kind] || (F[kind] = this.qkLearn(kind, n))) T.push({ p, id: n.id, r: tag(p, n) }); } catch (e) { console.warn('atalhos da nota', e); } }, () => st.on && performance.now() - t0 < 6000);
+    if (st.on) { L = this.qkMerge(T);
+      if (!L.length) wait.textContent = `Nenhum atalho "${nm}" nas suas notas.`; else { cur = L[0]; paint(); L.slice(0, 6).forEach((x, i) => list.append(row(x, i))); keep.classList.remove('hidden'); if (all) wait.remove(); else wait.textContent = `Procurei nas ${seen} notas mais recentes.`; } }
+    if (!(await done) || !cur) return; const undo = QuickUI.snap(), d0 = QuickUI.def(kind), mine = sw.getAttribute('aria-checked') === 'true'; { const [color, sc] = cols(cur); this.qkLearnApply({ ...cur.p, kind, color, sc }); } if (mine) QuickUI.setDef(kind);
     if (after) after(); Today.snack(mine ? `${nm}: agora é o seu padrão` : `${nm}: ajustes copiados`, () => { if (mine) QuickUI.setDef(kind, d0 || null); undo(); });
   },
   /* v0.41 hífen rápido / v0.44 tópico rápido (chamados também pelo toque duplo) */

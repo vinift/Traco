@@ -130,7 +130,6 @@ const Groups = {
       const F = Store.folders.filter((f) => { const k = this.nrm(f.name), n = this.nrm(g.name), ac = k.split(' ').filter((w) => w.length > 2).map((w) => w[0]).join(''); return k === n || (ac.length > 2 && ac === n); }); return F.length > 0 && !F.some((f) => P.has(f.parentId)); });
   },
   /* atalhos rápidos (marcadores, algarismos…): grupo novo começa com os do anterior, nas cores dele (Editor.qkSync) */
-  recolor(o, from, to) { const a = from && this.look(from), b = to && to.ttl && this.look(to); return a && b ? this.swap(o, a, b) : o; },
   swap(o, a, b) { let s = JSON.stringify(o); s = s.replace(/#[0-9a-f]{6}\b/gi, (h) => { const x = h.toLowerCase(); return x === a.t1.toLowerCase() ? b.t1 : x === a.t2.toLowerCase() ? b.t2 : h; }); return JSON.parse(s); },
 
   /* ---------- tela ---------- */

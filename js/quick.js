@@ -32,6 +32,7 @@ const QuickUI = {
     const ft = el('footer', { class: 'np-links qu-ft' }, el('button', { class: 'td-p', title: 'Procura nas suas notas e mostra primeiro o que você mais usa', onclick: () => E.qkLearnAsk(this.k(), () => this.render()) }, iconEl('fromNote'), 'Copiar das notas'), el('span', { class: 'td-sp' }), (this.mine = el('button', { class: 'td-p qu-my', onclick: () => this.myMenu() }, iconEl('star'), 'Meu padrão')));
     const box = el('section', { class: 'np qu in', 'aria-label': 'Atalhos rápidos' }, hd, this.kinds, this.pv, this.next, this.tabs, this.body, ft);
     this.box = box; $('#editor').append(box); E._qk = box; E._qkDraw = () => this.placed(); E._hyArm = { t: performance.now(), panel: true }; this.dragHd(hd); this.side(); this.render();
+    setTimeout(() => { if (this.box === box) this.scan(() => {}, () => this.live()).catch(() => {}); }, 700); /* v2.100.2: a busca do "Copiar das notas" já adianta */
   },
   close() { const b = this.box; if (!b) return; this.box = null; clearInterval(this._iv); clearTimeout(this._to); b.classList.add('out'); setTimeout(() => b.remove(), 200); },
   /* depois de colocar um com a telinha fixada: só o "Próximo" e a prévia mudam */
@@ -139,24 +140,27 @@ const QuickUI = {
     this.draw(); this.marks();
   },
   /* ----- v2.86.0: "Meu padrão" (pedido de 31/12: "definir uns atalhos padrões… às vezes tem que ficar configurando, eu posso acabar errando") -----
-     S.qkDef = {tipo: {v: {chave: valor} (tamanho, altura, sinal, forma do colchete), a/d/b: [cor, grossura], s: cor do sinal, f: a caneta acompanha, t: {t1, t2} do grupo de onde veio}}.
-     Vale para todos os grupos; as cores de título viram as do grupo em que é usado. Disciplina nova já começa com ele (Editor.qkSync → seed). */
-  def(k) { return (this.S().qkDef || {})[k] || null; },
+     S.qkDef = {tipo: {v: {chave: valor} (tamanho, altura, sinal, forma do colchete), a/d/b: [cor, grossura], s: cor do sinal, f: a caneta acompanha}}.
+     Vale para todos os grupos; a cor de título fica como 't1'/'t2' e é a da nota em que é usado. Disciplina nova já começa com ele (Editor.qkSync → seed). */
+  def(k) { const D = (this.S().qkDef || {})[k] || null; return D && 't' in D ? this.byRole(k, D) : D; },
+  /* v2.100.2: padrão guardado antes, com a cor fixa → 't1'/'t2'. Sem saber de que nota veio, vale a cor de título de qualquer grupo */
+  byRole(k, D) {
+    const to = { t1: 't1', t2: 't2' }, G = Groups.G().filter((g) => g.id !== 'default').map((g) => Groups.look(g)), lo = (c) => String(c || '').toLowerCase(), has = (t) => G.some((l) => lo(l[t]) === lo(D.a[0])); let { t, ...r } = D;
+    if (t) r = Groups.swap(r, t, to); else if (D.a[0] && Tables.ink(D.a[0])) { const x = has('t1') ? 't1' : has('t2') ? 't2' : null; if (x) r.a = [x, D.a[1]]; } this.setDef(k, r); return r;
+  },
   defKeys(k) {
     const S = this.S(), z = this.SZ[k], q = Editor.SEQ[k], hd = S.hyphenDrop ?? 10; return [[z[0], z[3]], [z[4], hd], ...(k === 'roman' ? [['romanGap', 30], ['romanStyle', 'hand']] : []), ...(k === 'arrow' ? [['arrowHead', 18]] : []), ...(q ? [[q[2], q[3]], ['romanSufSize', 100], ['romanSufGap', 100], ['seqAlign', 'center']] : []),
       ['brCurve', BR_CURVE], ['brTop', 22], ['brLines', 2], ['bracketDrop', hd], ['brTip', 100]];
   },
-  cap(k) { const S = this.S(), st = Editor.qkStyle(k), g = Store.activeGroup(Editor.note), l = g && g.ttl && Groups.look(g); return { v: Object.fromEntries(this.defKeys(k).map(([x, d]) => [x, S[x] ?? d])), a: [st.a.c, st.a.w], d: [st.d.c, st.d.w], b: [st.b.c, st.b.w], s: st.s.c, f: st.follow, t: l ? { t1: l.t1, t2: l.t2 } : null }; },
+  cap(k) { const S = this.S(), st = Editor.qkRaw(k), c = (x) => Editor.qkRole(x); return { v: Object.fromEntries(this.defKeys(k).map(([x, d]) => [x, S[x] ?? d])), a: [c(st.a.c), st.a.w], d: [c(st.d.c), st.d.w], b: [c(st.b.c), st.b.w], s: c(st.s.c), f: st.follow }; },
   setDef(k, D = this.cap(k)) { const S = this.S(), m = { ...(S.qkDef || {}) }; if (D) m[k] = D; else delete m[k]; S.qkDef = m; Store.saveSettings(); },
-  /* o padrão nas cores do grupo g */
-  defIn(D, g) { const l = D.t && g && g.ttl && Groups.look(g); return l ? { ...Groups.swap(D, D.t, l), t: { t1: l.t1, t2: l.t2 } } : D; },
   /* escreve o padrão em `to` (as chaves em uso ou as guardadas de outro grupo) */
-  put(k, to, g) { const D = this.def(k); if (!D) return; const r = this.defIn(D, g), m = (key, v) => { to[key] = { ...(to[key] || {}), [k]: v }; }; Object.assign(to, r.v); m('quickColors', r.a[0]); m('quickWidths', r.a[1]); m('quickSufColors', r.s); m('quickAfter', { c: r.d[0], w: r.d[1] }); m('quickBrC', r.b[0]); m('quickBrW', r.b[1]); m('quickFollow', r.f); },
-  seed(to, g) { for (const [k] of this.KINDS) this.put(k, to, g); },
-  isDef(k) { const D = this.def(k); if (!D) return false; const n = ({ t, ...x }) => JSON.stringify(x).toLowerCase(); return n(this.defIn(D, Store.activeGroup(Editor.note))) === n(this.cap(k)); },
+  put(k, to) { const r = this.def(k); if (!r) return; const m = (key, v) => { to[key] = { ...(to[key] || {}), [k]: v }; }; Object.assign(to, r.v); m('quickColors', r.a[0]); m('quickWidths', r.a[1]); m('quickSufColors', r.s); m('quickAfter', { c: r.d[0], w: r.d[1] }); m('quickBrC', r.b[0]); m('quickBrW', r.b[1]); m('quickFollow', r.f); },
+  seed(to) { for (const [k] of this.KINDS) this.put(k, to); },
+  isDef(k) { const D = this.def(k); return !!D && JSON.stringify(D).toLowerCase() === JSON.stringify(this.cap(k)).toLowerCase(); },
   useDef(k, all) {
-    const S = this.S(), u = this.snap(), by = S.quickByGroup || {}, was = all ? JSON.parse(JSON.stringify(by)) : null; if (Editor.qkStyle(k).scope === 'note') Editor.setQkScope(k, false); this.put(k, S, Store.activeGroup(Editor.note));
-    if (all) for (const id in by) if (id !== S.quickGroupCur) this.put(k, by[id], Groups.get(id)); Store.saveSettings(); this.render(true);
+    const S = this.S(), u = this.snap(), by = S.quickByGroup || {}, was = all ? JSON.parse(JSON.stringify(by)) : null; if (Editor.qkStyle(k).scope === 'note') Editor.setQkScope(k, false); this.put(k, S);
+    if (all) for (const id in by) if (id !== S.quickGroupCur) this.put(k, by[id]); Store.saveSettings(); this.render(true);
     Today.snack(all ? `${this.name(k)}: seu padrão em todas as disciplinas` : `${this.name(k)} no seu padrão`, () => { if (was) S.quickByGroup = was; u(); });
   },
   myMenu() {
@@ -164,17 +168,20 @@ const QuickUI = {
     menu(this.mine, [D && !is ? { label: 'Usar meu padrão', icon: 'star', run: () => this.useDef(k) } : null, is ? null : { label: 'Guardar este como meu padrão', icon: 'check', run: () => { this.setDef(k); this.marks(); Today.snack(`${this.name(k)}: guardado como seu padrão`, () => { this.setDef(k, D); this.marks(); }); } },
       D ? { label: 'Usar em todas as disciplinas', icon: 'layers', run: () => this.useDef(k, true) } : { label: 'Achar o que eu mais uso', icon: 'fromNote', run: () => Editor.qkLearnAsk(k, () => this.render()) }, '-', { label: `${tab} como veio no app`, icon: 'undo', run: () => this.reset() }].filter(Boolean));
   },
-  /* v2.86.0: lê as outras notas, da mais recente para a mais antiga, uma folha por vez e só as peças de atalho (não grava nada); o que leu fica na memória.
-     fn(nota leve, quantas, total); go() falso = para. Devolve true se leu todas */
-  _sc: new Map(),
+  /* v2.86.0: lê as outras notas e só as peças de atalho (não grava nada nelas). v2.100.2 (relato de 01/01/2027: "demorando muito para achar"): o que leu fica guardado
+     no aparelho (meta 'qkIdx'), só se lê de novo a nota que mudou; primeiro as escritas, e as folhas de PDF ficam de fora (em 12 mil delas não havia nenhum atalho).
+     fn(nota leve, quantas, total, guardado); go() falso = para. Devolve true se leu todas */
+  _sc: null,
+  async cache() { if (!this._sc) this._sc = DB.get('meta', 'qkIdx').catch(() => null).then((j) => new Map(Object.entries((j && j.v === 1 && j.n) || {}))); return this._sc; },
   async scan(fn, go) {
-    const L = Object.values(Store.heads).filter((h) => h && !h.qb && !Library.hid(h) && !(Editor.note && h.id === Editor.note.id)).sort((a, b) => (b.updated || 0) - (a.updated || 0));
-    for (let i = 0; i < L.length; i++) { const h = L[i]; let c = this._sc.get(h.id); if (!c || c.u !== h.updated) { let n; try { n = await this.light(h.id, go); } catch (e) { console.warn('atalhos: nota', e); n = null; } if (n === undefined) return false; c = { u: h.updated, n }; this._sc.set(h.id, c); await sleep(0); } if (!go()) return false; fn(c.n, i + 1, L.length); }
-    return true;
+    const C = await this.cache(), L = Object.values(Store.heads).filter((h) => h && !h.qb && !Library.hid(h) && !(Editor.note && h.id === Editor.note.id)).sort((a, b) => !!a.hasPdf - !!b.hasPdf || (b.updated || 0) - (a.updated || 0)); let i = 0;
+    try { for (; i < L.length; i++) { if (!go()) return false; const h = L[i]; let c = C.get(h.id); if (!c || c.u !== h.updated) { c = { u: h.updated, n: this.light(h.id).catch((e) => { console.warn('atalhos: nota', e); return null; }) }; C.set(h.id, c); this._new = true; } if (c.n && c.n.then) { c.n = await c.n; await sleep(0); } fn(c.n && { ...c.n, folderId: h.folderId }, i + 1, L.length, c); } return true; }
+    finally { if (this._new) { this._new = false; const n = {}; for (const [id, c] of C) if (Store.heads[id] && c.n && !c.n.then) n[id] = { u: c.u, n: c.n }; DB.put('meta', { v: 1, n }, 'qkIdx').catch(() => {}); } }
   },
-  async light(id, go) {
-    const n = await DB.get('notes', id); if (!n) return null; const out = { id, template: n.template, groupId: n.groupId, folderId: n.folderId, pages: [] };
-    for (const p of n.pages) { if (!go()) return undefined; const E = ((n.split ? await DB.get('pages', id + '/' + p.id) : p.elements) || []).filter((e) => e && e.qk && e.qg); if (!E.length) continue; for (const e of E) toPts32(e); out.pages.push({ id: p.id, w: p.w, h: p.h, template: p.template, elements: E }); }
+  async light(id) {
+    const n = await DB.get('notes', id); if (!n) return null; const out = { id, template: n.template, groupId: n.groupId, folderId: n.folderId, titleStyles: n.titleStyles, pages: [] }, P = n.pages.filter((p) => !p.pdf);
+    for (let i = 0; i < P.length; i += 8) { const S = P.slice(i, i + 8), M = n.split ? await DB.getMany('pages', S.map((p) => id + '/' + p.id)) : S.map((p) => p.elements);
+      S.forEach((p, j) => { const E = (M[j] || []).filter((e) => e && e.qk && e.qg); if (!E.length) return; for (const e of E) toPts32(e); out.pages.push({ id: p.id, w: p.w, h: p.h, template: p.template, elements: E }); }); await sleep(0); }
     return out;
   },
   /* volta ao que veio no app o que está na aba aberta */
