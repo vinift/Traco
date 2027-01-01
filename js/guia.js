@@ -38,8 +38,8 @@ const Guia = {
   seen(l, s) { let n = 0, k = 0; for (const [a, b] of s) for (let p = Math.max(a, 4); p <= b; p++) { n++; if ((l || []).some(([x, y]) => p >= x && p <= y)) k++; } return n ? k / n : 0; },
   /* aula de agora e a página em que ele está */
   at(f) {
-    const L = this.list(f), O = (Store.settings.ordA || {})[f]; if (O) for (const k of O) { const x = L.find((y) => y.k === k); if (x && !this.done(x.h)) return { ...x, p: (Leitura.of(x.h.id) || {}).p || 1 }; }
-    let i = -1; L.forEach((x, j) => { const e = Leitura.of(x.h.id); if (e && (e.fim || e.p > 2)) i = j; }); if (i < 0) i = 0; while (L[i] && this.done(L[i].h)) i++;
+    const L = this.list(f), O = (Store.settings.ordA || {})[f]; if (O) for (const k of O) { const x = L.find((y) => y.k === k); if (x && !this.fin(x.h)) return { ...x, p: (Leitura.of(x.h.id) || {}).p || 1 }; }
+    let i = -1; L.forEach((x, j) => { const e = Leitura.of(x.h.id); if (e && (e.fim || e.p > 2)) i = j; }); if (i < 0) i = 0; while (L[i] && this.fin(L[i].h)) i++;
     const x = L[i]; if (!x) return null; const e = Leitura.of(x.h.id); return { ...x, p: (e && e.p) || 1 };
   },
   /* páginas lidas na matéria (as faixas do Leitor) */
@@ -58,11 +58,11 @@ const Guia = {
     if (!this.ok || typeof Leitura === 'undefined' || !Leitura.ok) return null; const k = StudyTimer.dayKey(Date.now()); if (this.D.k !== k) { this.D = { k, f: {} }; try { this.learn(k); } catch (e) { logError(e, 'ritmo de leitura'); } }
     const now = this.at(f); if (!now) return null; let d = this.D.f[f];
     /* v2.93.0: o trecho combinado com o Leitor (quem abriu primeiro hoje) vale mais que o daqui */
-    const nome = (Store.folders.find((x) => x.id === f) || {}).name, G = Leitura.g.d && Leitura.g.d.k === k ? Leitura.g.d : null, c = G && G.f[nome], ch = c && this.list(f).find((x) => Leitura.nb[x.h.id] === c.b); if (ch && (!d || d.h !== ch.h.id || d.p !== c.a)) { d = this.D.f[f] = { h: ch.h.id, p: c.a }; this.save(); } if (!d || !Store.heads[d.h] || (d.h !== now.h.id && !this.done(Store.heads[d.h]))) { d = this.D.f[f] = { h: now.h.id, p: now.p }; this.save(); }
+    const nome = (Store.folders.find((x) => x.id === f) || {}).name, G = Leitura.g.d && Leitura.g.d.k === k ? Leitura.g.d : null, c = G && G.f[nome], ch = c && this.list(f).find((x) => Leitura.nb[x.h.id] === c.b); if (ch && (!d || d.h !== ch.h.id || d.p !== c.a)) { d = this.D.f[f] = { h: ch.h.id, p: c.a }; this.save(); } if (!d || !Store.heads[d.h] || (d.h !== now.h.id && !this.fin(Store.heads[d.h]))) { d = this.D.f[f] = { h: now.h.id, p: now.p }; this.save(); }
     if (d.h !== now.h.id) { if (!this.segs(now.h)) this.want(now.h); const k = now.k === 'EX' ? 'Aula extra' : 'Aula ' + now.k; return { h: now.h, a: now.p, b: now.p, ok: false, t: now.p > 2 ? `${k}, da p. ${now.p}` : k }; } /* acabou a aula do dia e sobrou tempo: a próxima, do começo */
     const h = Store.heads[d.h], s = this.segs(h), r = +(Store.settings.pgh || {})[f] || 0; if (!s) this.want(h); const g = r && s && s.length ? this.span(s, Math.min(d.p, s[s.length - 1][1]), Math.max(1, Math.round((r * min) / 60))) : [d.p, d.p]; if (!g) return null;
     { const b = Leitura.nb[h.id], z = r && s ? g[1] : 0; if (b && nome && (r ? s : 1)) { const same = ch && ch.h.id === h.id; /* v2.95.1: mudou a ordem das aulas no meio do dia: vale a de agora, e o combinado se corrige */ if (same && c.m === min && c.z) { g[0] = c.a; g[1] = c.z; } else if (!same || c.m !== min || (z && !c.z)) { if (!Leitura.g.d || Leitura.g.d.k !== k) Leitura.g.d = { k, f: {} }; Leitura.g.d.f[nome] = { b, a: g[0], ...(z ? { z } : {}), m: min, t: ch ? c.t : Math.round(Date.now() / 1000) }; Leitura.dirty = true; Leitura.save(); } } }
-    const n = Shelf.num(h.title), nm = n === 'EX' ? 'Aula extra' : 'Aula ' + n; return { h, a: g[0], b: g[1], ok: this.done(h) || (r && s && now.h.id === d.h && now.p > g[1]), t: r && s ? (g[1] > g[0] ? `${nm}, p. ${g[0]} a ${g[1]}` : `${nm}, p. ${g[0]}`) : g[0] > 2 ? `${nm}, da p. ${g[0]}` : nm };
+    const n = Shelf.num(h.title), nm = n === 'EX' ? 'Aula extra' : 'Aula ' + n; return { h, a: g[0], b: g[1], ok: this.fin(h) || (r && s && now.h.id === d.h && now.p > g[1]), t: r && s ? (g[1] > g[0] ? `${nm}, p. ${g[0]} a ${g[1]}` : `${nm}, p. ${g[0]}`) : g[0] > 2 ? `${nm}, da p. ${g[0]}` : nm };
   },
   /* "Terminei a aula" (⋮ do Hoje): para quem leu no tablet; vai para o Leitor também. Devolve o desfazer */
   finish(h) {
@@ -71,8 +71,8 @@ const Guia = {
   },
   /* aulas lidas cujas questões ainda não entraram, por matéria: [[pasta, [notas]]] */
   async due(only) {
-    if (!this.ok || !Leitura.ok || Store.settings.autoQ === false) return []; const F = StudyPlan.subjects().filter((f) => !only || f.id === only), first = !this.Q, out = []; if (first) { if (!Object.keys(Leitura.nb).length) return []; this.Q = {}; for (const f of StudyPlan.subjects()) for (const { h } of this.list(f.id)) if (this.done(h)) this.Q[h.id] = 1; await this.save(); return []; }
-    for (const f of F) { const L = this.list(f.id).map((x) => x.h).filter((h) => { const q = this.Q[h.id] || 0; return q <= 0 && q > -3 && this.done(h); }); if (!L.length) continue;
+    if (!this.ok || !Leitura.ok || Store.settings.autoQ === false) return []; const F = StudyPlan.subjects().filter((f) => !only || f.id === only), first = !this.Q, out = []; if (first) { if (!Object.keys(Leitura.nb).length) return []; this.Q = {}; for (const f of StudyPlan.subjects()) for (const { h } of this.list(f.id)) if (this.fin(h)) this.Q[h.id] = 1; await this.save(); return []; }
+    for (const f of F) { const L = this.list(f.id).map((x) => x.h).filter((h) => { const q = this.Q[h.id] || 0; return q <= 0 && q > -3 && this.fin(h); }); if (!L.length) continue;
       const n = f.qNote && (await DB.get('notes', f.qNote)), have = new Set((((n && n.tec) || {}).srcs || []).map((x) => x.note)), A = []; for (const h of L) { const c = Estr.simp(h.title) ? Estr.fullOf(h) : h; if (!c || have.has(c.id)) this.Q[h.id] = 1; else A.push([h, c]); } if (A.length) out.push([f, A]); }
     return out;
   },

@@ -154,6 +154,12 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.102.0
+
+- **Contabilidade: aula completa à frente.** Na 07, na 11 e na 13 o plano manda ler a completa; só a 12 fica na simplificada, porque quase não caiu. O botão ao lado da aula abre a outra versão. As questões continuam vindo sempre da completa.
+- **Questões conforme a leitura em todas as matérias.** Entraram Administrativo, Penal, Processo Penal, Direitos Humanos e Legislação: agora são 106 aulas e 6.301 questões.
+- **Páginas do dia certas** em Administrativo e em algumas aulas de Legislação, Penal e Processo Penal, que contavam questão como teoria.
+
 ## Novidades da v2.101.2
 
 - **Questões das aulas com o texto inteiro.** Quando o caso tinha vários parágrafos ("Paulo recebeu a seguinte mensagem…"), só o último ia para a questão certa; o resto ficava colado na de cima.
