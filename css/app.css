@@ -3472,3 +3472,6 @@ button.ia-sb{cursor:pointer}
 .rcp-on{cursor:copy}
 /* v2.99.0: teste de Bluetooth (js/bt.js) */
 .bt-in{max-width:640px;padding:6px 0 40px}.bt-st{margin:6px 0 0;padding-left:24px;font-size:17px;line-height:1.5}.bt-st li{margin-bottom:8px}.bt-r{white-space:pre-wrap;font-size:16px;line-height:1.5}
+/* v2.100.0: ligado ao Leitor de estudos (Vivo.mark) */
+.lk svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.lk{color:var(--muted);opacity:.6}.lk.lit{color:var(--accent);opacity:1}.lk.lit .sl{display:none}.lk[hidden]{display:none}
+.cpill .lk svg{width:19px;height:19px}

@@ -154,6 +154,10 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.100.0
+
+- **Símbolo de ligação com o Leitor:** um computador no topo da tela inicial e das notas. Aceso = ligado agora; apagado e riscado = caiu. Tocar nele explica. No Leitor, o mesmo com um tablet, na barra lateral e no topo da aula.
+
 ## Novidades da v2.99.1
 
 - **Porcentagem de acerto no cronômetro:** no tempo de questões, aparece ao lado do tempo; tocando nele, quantas certas e erradas hoje na matéria.
