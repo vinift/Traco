@@ -87,6 +87,15 @@ const Estr = {
     return { no: m[1] || null, banca, rest, nlen: m[1] ? s.indexOf(m[1]) + m[1].length + 1 : 0, lead: t.length - s.length, ...(open ? { open } : {}) };
   },
   isHdr(L) { return L[2] >= 25; },
+  /* v2.101.2: o enunciado anuncia uma figura que vem depois dele / a questão seguinte fala de uma que veio antes */
+  FIG: '(?:FIGURAS?|IMAGE(?:M|NS)|TABELAS?|GRAFICOS?|QUADROS?|DIAGRAMAS?|PLANILHAS?|ESQUEMAS?|ILUSTRAC(?:AO|OES)|TELAS?|CODIGOS?|TRECHOS?|SCRIPTS?|COMANDOS?|CONSULTAS?|MODELOS?|MAPAS?)',
+  figAfter(q) { const t = this.N((q.ln || []).slice(q.cmd || 0).join(' ')); return new RegExp(this.FIG + '[^.;:]{0,60}\\b(A SEGUIR|ABAIXO|SEGUINTES?)\\b|\\b(A SEGUIR|SEGUINTES?|PROXIM[AO]S?)\\b,?[^.;:]{0,40}' + this.FIG).test(t) && !q.al.length; },
+  figBefore(L) { return new RegExp(this.FIG + '[^.;:]{0,60}\\b(ACIMA|PRECEDENTES?|ANTERIOR(?:ES)?|APRESENTAD[AO]S?|MOSTRAD[AO]S?)\\b|\\b(PRECEDENTES?|ACIMA)\\b').test(this.N(L.filter(Boolean).join(' '))); },
+  /* onde termina a questão de cima, em linhas de Y (null = não dá para dizer com segurança) */
+  ownEnd(c, Y, j, gapAt) {
+    let a = -1; for (let i = 1; i < j; i++) if (/^[a-eA-E]\s?\)\s/.test(Y[i][3])) a = i; let s = Math.max(1, a + 1); while (s < j && !gapAt(s)) s++; if (s >= j || j - s > 60) return null;
+    const own = this.N(c.ln.slice(0, c.ln.length - (Y.length - s)).join(' ')).trim(); if (!own || /\b(JULGUE|A SEGUIR|ABAIXO|SEGUINTES?)\b/.test(a < 0 ? own : '')) return null; return a >= 0 || /[.!?”"')]$/.test(own) ? s : null;
+  },
   kind(t) { const n = this.N(t).replace(/[^A-Z]/g, ''); if (/^(QUESTOESCOMENTADASNAAULA|EXERCICIOSDAAULA|LISTADEEXERCICIOS|(QUESTOES|EXERCICIOS)SEMCOMENTARIOS)/.test(n)) return 'list'; if (/^(QUESTOESCOMENTADAS|(LISTADE)?QUESTOESCOMCOMENTARIOS|EXERCICIOSCOMENTADOS|QUESTOESPARAFIXACAO)/.test(n)) return 'com'; /* v2.90.0: títulos de Administrativo, Penal e Direitos Humanos */ if (/^LISTADEQUESTOES/.test(n)) return 'list'; if (/^GABARITO/.test(n)) return 'gab'; return null; },
   /* pages = [{pg, lines}] → {q, gab, pm, n}; mat/name = nome da matéria/aula para o assunto quando não há subtítulo */
   /* v1.80.2: fim da linha (x + largura do último pedaço) */
@@ -159,12 +168,18 @@ const Estr = {
               let ctx = false; if (!cmd && !cas && refs && j >= 1 && gapAt(j)) { const noAlt = (a) => !Y.slice(a).some((v) => /^[a-eA-E]\s?\)\s/.test(v[3])), numy = Y.slice(j).filter((v) => /\d[\d.,]*\s*$/.test(v[3])).length;
                 ctx = n <= 40 && noAlt(j) && (/\b(A SEGUIR|ABAIXO)\b/.test(first) || numy >= Math.max(1, Math.ceil(n * 0.5)));
                 if (ctx && j > 1) { let j2 = j - 1; while (j2 > 1 && !gapAt(j2)) j2--; if (j - j2 <= 2 && gapAt(j2) && /\b(A SEGUIR|ABAIXO|SEGUINTES?)\b/.test(this.N(Y[j2][3]))) { j = j2; n = Y.length - j; first = this.N(Y[j][3]); } } } /* o título da tabela, separado dela por um vão */
+              /* v2.101.2 (relato de 01/01/2027: "4, 5 e 6 vieram erradas"): caso de vários parágrafos ("Paulo recebeu a seguinte mensagem… Assunto… Oi!…"): só o último ia
+                 para a questão nova, o resto ficava colado na de cima. Agora volta até onde a de cima termina: depois da última alternativa ou do item já completo */
+              if (j > 1 && gapAt(j) && (cas || (cmd && /\b(SITUACAO|CASO|TEXTO|MENSAGEM|PRECEDENTE)\b/.test(first)))) { const s0 = this.ownEnd(cur, Y, j, gapAt); if (s0 && s0 < j) { cur.ox = Y.slice(s0, j).map((v) => v[3]); j = s0; n = Y.length - j; } }
               if (j >= 1 && gapAt(j) && (cmd || cas || ctx)) { const prv = Y[j - 1], mv = Y.splice(j); cur.ln.splice(cur.ln.length - mv.length); if (cur.lp) cur.lp.splice(Math.max(0, cur.lp.length - mv.length)); cur.end = [prv[0], prv[1] + prv[2]]; q.ln.unshift(...mv.map((v) => v[3])); q.lp.unshift(...mv.map((v) => [v[0], v[1], v[2], v[3]])); q.cmd = mv.length; q.start = [mv[0][0], mv[0][1]]; q.x = Math.min(q.x, ...mv.map((v) => v[4])); q.rx = Math.max(q.rx, ...mv.map((v) => v[5] || 0));
                 if (ctx) { q.ctxAt = q.start; q.ctxB = st.banca; } if (/\bITENS\b/.test(last)) B.pre = { at: q.start, banca: null }; }
               else if (cur.ctxAt && cur.ctxB === st.banca && refs && /^(NESSA|NESSE|NESTA|NESTE|COM BASE|CONSIDERANDO|DE ACORDO|A PARTIR|AINDA|EM RELACAO)/.test(nq)) { cur.pre = cur.pre || cur.ctxAt; q.pre = cur.ctxAt; q.ctxAt = cur.ctxAt; q.ctxB = st.banca; } } } /* v1.84: a seguinte que também fala "nessa situação" usa a mesma tabela (vira grupo) */ /* "julgue os itens": vale também para as seguintes da mesma prova */
           q.nr = st.no ? rect(pg, L, 0, st.lead + st.nlen) : (() => { const x = L[3][0][1], x0 = Math.max(x - 34, Math.min(x - 15, ...lines.filter((l) => l[2] >= 2 && l[1] >= M.hb && l[1] < M.ft && l[3][0]).map((l) => l[3][0][1] - 2))); return [pg, Math.round(x0 * 10) / 10, Math.round(L[1] * 10) / 10, Math.round((x - 0.5 - x0) * 10) / 10, Math.round(L[2] * 10) / 10]; })(); /* sem número no texto: o número desenhado à esquerda é coberto (v1.82: da margem até o texto — "10." tem 2 algarismos) */ /* sem número no texto: o número desenhado à esquerda é coberto */
           if (skip) { q.end = [pg, nx[1] + nx[2]]; q.ly.push([pg, nx[1], nx[2], '', nx[3][0][1], this.rx(nx)]); q.rx = Math.max(q.rx, this.rx(nx)); }
-          { const pv = B.qs[B.qs.length - 1], gap = pv && pv.end[0] === pg ? q.start[1] - pv.end[1] : L[1] - Math.max(M.hb, M.hx || 0); if (B.k === 'list' && gap > 110) { q.pre = [pg, Math.round((pv && pv.end[0] === pg ? pv.end[1] + 4 : Math.max(M.hb, M.hx || 0) + (M.hx ? 10 : 2)) * 10) / 10]; /* v1.84: começa depois do título "LISTA DE QUESTÕES" (+10: o fundo da faixa passa do texto) */
+          { const pv = B.qs[B.qs.length - 1]; let gap = pv && pv.end[0] === pg ? q.start[1] - pv.end[1] : L[1] - Math.max(M.hb, M.hx || 0);
+            /* v2.101.2: "A rede mostrada na figura a seguir…": a figura vem depois do enunciado e é dele; ia para a questão seguinte */
+            if (pv && B.k === 'list' && !B.pre && this.figAfter(pv) && !this.figBefore([st.rest, ...lines.slice(li + 1, li + 8).map((l) => l[0])])) { if (pv.end[0] === pg) { if (gap > 45) { pv.end = [pg, q.start[1] - 10]; pv.fg = 1; gap = 0; } } else if (pv.end[0] === pg - 1 && q.start[0] === pg) { const hb = Math.max(M.hb, M.hx || 0), P0 = pm[pg - 1]; if (q.start[1] - hb > 60) { pv.end = [pg, q.start[1] - 10]; pv.fg = 1; gap = 0; } else if (P0 && P0.ft - pv.end[1] > 90) { pv.end = [pg - 1, P0.ft - 4]; pv.fg = 1; } } }
+            if (B.k === 'list' && gap > 110) { q.pre = [pg, Math.round((pv && pv.end[0] === pg ? pv.end[1] + 4 : Math.max(M.hb, M.hx || 0) + (M.hx ? 10 : 2)) * 10) / 10]; /* v1.84: começa depois do título "LISTA DE QUESTÕES" (+10: o fundo da faixa passa do texto) */
             if (!B.pre && /\bITENS\b|PROXIMAS QUESTOES|QUESTOES SEGUINTES|PROXIMOS/.test(this.N((B.orph || []).join(' ')))) B.pre = { at: q.pre, banca: null }; } } /* v1.84: "julgue os próximos itens" antes da 1ª questão do bloco: o texto vale para as seguintes da mesma prova */ B.orph = []; /* figura antes do enunciado ("figura precedente") */
           if (B.pre) { if (B.pre.banca == null) B.pre.banca = st.banca; if (B.pre.banca === st.banca) { q.pre = B.pre.at; if (B.pre.x < q.x) q.x = B.pre.x; } else B.pre = null; }
           B.qs.push(q); continue;
@@ -175,7 +190,7 @@ const Estr = {
         if (cur.gt) continue;
         { const A = cur.all || (cur.all = [[cur.start[0], cur.start[1] - 2, cur.end[1]]]), sa = A[A.length - 1]; if (sa[0] === pg) sa[2] = L[1] + L[2]; else A.push([pg, L[1] - 2, L[1] + L[2]]); cur.al0 = Math.min(cur.al0 || 1e9, L[3][0][1], cur.x); } /* sem "Comentários:", mostra a questão comentada inteira */
         if (cur.cm) (cur.ct = cur.ct || []).push(t);
-        if (!cur.cm && /^COMENTARIOS?(\s+COMPLETOS?)?\s*:?/.test(this.N(t))) { cur.cm = [[pg, L[1] - 2, L[1] + L[2]]]; cur.cl = L[3][0][1]; cur.ct = [t.replace(/^\s*coment[áa]rios?\s*:?/i, '')]; continue; }
+        if (!cur.cm && /^COMENTARIOS?(\s+COMPLETOS?)?\s*:?/.test(this.N(t))) { if (cur.end[0] === pg && L[1] - cur.end[1] > 45 && this.figAfter(cur)) { cur.end = [pg, L[1] - 8]; cur.fg = 1; } cur.cm = [[pg, L[1] - 2, L[1] + L[2]]]; cur.cl = L[3][0][1]; cur.ct = [t.replace(/^\s*coment[áa]rios?\s*:?/i, '')]; continue; }
         if (!cur.cm) { cur.ln.push(t); cur.lp.push([pg, L[1], L[2], t]); cur.ly.push([pg, L[1], L[2], t, L[3][0][1], this.rx(L)]); if (cur.bOnly === 1) cur.bOnly = this.bo(cur, pg, L); cur.end = [pg, L[1] + L[2]]; cur.x = Math.min(cur.x, L[3][0][1]); cur.rx = Math.max(cur.rx || 0, this.rx(L)); const a = t.match(/^([a-eA-E])\s?\)\s/); if (a) cur.al.push(a[1].toUpperCase()); continue; } /* v2.40.6: posição do enunciado também na comentada (ver `full`) */
         const sp = cur.cm[cur.cm.length - 1]; if (sp[0] === pg) sp[2] = L[1] + L[2]; else cur.cm.push([pg, L[1] - 2, L[1] + L[2]]); cur.cl = Math.min(cur.cl, L[3][0][1]);
         const g = t.match(/^\s*Gabarito\s*:\s*(.+)$/i); if (g) { cur.gt = g[1]; cur.g = this.ans(g[1]); }
