@@ -154,6 +154,14 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.104.0
+
+- **Mudar um tópico de lugar.** Segure o dedo no hífen (ou na bolinha, no número…): o tópico inteiro é pego, com colchetes e itens. Arraste e uma linha mostra onde ele vai entrar. Ao soltar, ele encaixa na grade e na coluna, e os outros abrem e fecham o espaço. Vale também para outra folha.
+- **O espaço entre os tópicos é o seu:** o app copia o que você mais usa naquela parte da nota (1 linha, 2 linhas…).
+- **Arrumar tópicos:** botão novo nas opções do laço e na barra de um tópico selecionado. Põe os tópicos da folha na grade, na mesma coluna e com o mesmo espaço. Na hora dá para trocar entre 0, 1, 2 ou 3 linhas, ou desfazer.
+- **Seleção mais limpa:** as setinhas saíram da folha. No lugar, o botão de mover da barra: puxe, e a seleção anda de quadradinho em quadradinho.
+- **Uma alça só para mudar o tamanho,** no canto de baixo, sem deformar. Um toque no botão de mover mostra as setinhas e as alças de esticar.
+
 ## Novidades da v2.103.4
 
 - **Sem pontinho também no colchete e no tópico.** Tocar com a caneta num colchete ou num atalho (tópico, hífen, número, letra, romano, seta) cria o colchete novo sem mostrar o ponto antes. Vale também se a caneta escorregar um pouco em cima do desenho.

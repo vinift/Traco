@@ -764,7 +764,8 @@ Object.assign(Editor, {
   addShapeSel(s, e) { s.ids.add(e.id); if (e.qg) for (const o of s.page.elements) if (o.qg === e.qg && !o.lock) s.ids.add(o.id); },
   wordSelStart(g) {
     const W = this.toWorld(g.p0.x, g.p0.y), pi = this.pageIndexAt(W.x, W.y, true), page = this.note && this.note.pages[pi]; if (!page) return;
-    const l = this.local(pi, W.x, W.y), words = this.wordsOf(page), w = this.wordAt(words, l, 6 / this.cam.z), shapes = this.holdShapes(page), sh = w ? null : this.shapeAt(shapes, l, 8 / this.cam.z); if (!w && !sh) return; /* sem palavra nem forma embaixo: continua rolando como sempre */
+    const l = this.local(pi, W.x, W.y); if (Topics.start(g, pi, page, l)) return; /* v2.104.0: no hífen ou atalho = o tópico inteiro */
+    const words = this.wordsOf(page), w = this.wordAt(words, l, 6 / this.cam.z), shapes = this.holdShapes(page), sh = w ? null : this.shapeAt(shapes, l, 8 / this.cam.z); if (!w && !sh) return; /* sem palavra nem forma embaixo: continua rolando como sempre */
     g.held = true; g.wsel = { pi, page, words, shapes, ids: new Set(w ? w.ids : []), last: l }; if (sh) this.addShapeSel(g.wsel, sh);
     this.sel = { pageId: page.id, ids: g.wsel.ids }; this._wordSel = true; this._wordSelRef = this.sel; /* v1.42.11: só esta seleção tem o halo */
     if (navigator.vibrate) navigator.vibrate(15); this.requestRender();

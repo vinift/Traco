@@ -299,6 +299,7 @@ const UI = {
       for (const [m, ic, n] of [['free', 'lassoFree', 'Laço livre'], ['rect', 'lassoRect', 'Laço retangular'], ['shot', 'camera', 'Print da área (vai para a biblioteca)'], ['space', 'spaceIns', 'Abrir espaço: toque numa altura e arraste para baixo (ou para cima, para fechar); o que passar do fim vai para a próxima página']]) {
         const b = el('button', { class: 'cbtn' + (L.mode === m ? ' soft-on' : ''), title: n, onclick: () => { L.mode = m; this.save(); Editor.sel = null; Editor.requestRender(); this.renderOptions(); if (m === 'shot') hint('shot', 'Arraste sobre a área para tirar o print', 1800); } }); b.innerHTML = icon(ic); sr.append(b);
       }
+      if (Topics.ok()) { const b = el('button', { class: 'cbtn', title: 'Arrumar tópicos: mesma coluna, na grade e com o mesmo espaço entre eles', onclick: () => Topics.tidy() }); b.innerHTML = icon('topicsFix'); sr.append(b); } /* v2.104.0 */
       sep(); /* v0.58: o que o laço pega — por área (dentro do laço) ou passando por cima (o que o traço tocar) */
       for (const [m, n, tt] of [['area', 'Área', 'Escrita entra só se ficar (quase toda) dentro do laço'], ['touch', 'Tocar', 'Basta o laço encostar: entra o que tiver qualquer parte dentro ou que o contorno cruzar']]) sr.append(el('button', { class: 'wchip' + ((L.pick || 'area') === m ? ' sel' : ''), title: tt, onclick: () => { L.pick = m; this.save(); this.renderOptions(); toast(m === 'touch' ? 'Laço: basta encostar para selecionar' : 'Laço: só o que ficar dentro', 1400); } }, el('span', { class: 'n', style: { fontSize: '10px' } }, n)));
       sep();
@@ -796,6 +797,8 @@ const UI = {
       B('copy', 'Copiar', () => Editor.copySel());
       return;
     }
+    { const E = Editor.selElements(); if (!Editor.readOnly && !(E.length === 1 && E[0].type === 'table')) Editor.moveBtn(B('move', 'Mover pela grade: puxe para o lado que quiser. Um toque mostra as setinhas e as alças de esticar')); } /* v2.104.0 */
+    if (Editor.sel && Editor.sel === Topics._sel) B('topicsFix', 'Arrumar tópicos desta folha', () => Topics.tidy()); /* v2.104.0 */
     { const E = Editor.selElements(), T = E.length === 1 && E[0].type === 'table' ? E[0] : null; if (T) return this.buildTableBar(bar, T); } /* v2.58 */
     { const E = Editor.selElements(); if (E.length === 1 && E[0].type === 'text' && !E[0].folded && !E[0].tw) { /* v2.42.0: tamanho da letra sem abrir o teclado */
       const now = () => (Editor.selElements()[0] || E[0]).size, num = el('span', { class: 'sb-num', 'aria-live': 'polite' }, fmtW(now())), step = (d) => { Editor.txSel({ size: clamp(Math.round((now() + d) * 2) / 2, TX_MIN, TX_MAX) }); num.textContent = fmtW(now()); };
@@ -1007,7 +1010,7 @@ const UI = {
     const cb = N('palette', 'Cor', 'Cor da tabela (linhas e título)', () => colorPop(cb, e.bc || '#000000', (c, a) => Editor.recolorSel(c, a), Tables.ideas(), { sug: Tables.SUG, alpha: true, fade: Fades.selOpts() }));
     if (!e.rot) { const pb = N('tParts', 'Peças', 'Linhas, colunas, título, cabeçalhos e rodapé', () => this.tablePartsPop(pb)); const lb = N('cellLines', 'Escritas', 'Quantas linhas de escrita em cada célula da tabela', () => this.cellLinesPop(lb)); }
     this.tableAlignCtl(N, 'Alinhar a escrita da tabela toda', null);
-    N.sep(); N('copy', 'Copiar', 'Copiar', () => Editor.copySel()); N('dup', 'Duplicar', 'Duplicar', () => Editor.duplicateSel()); N.sep();
+    N.sep(); Editor.moveBtn(N('move', 'Mover', 'Mover pela grade: puxe para o lado que quiser. Um toque mostra as setinhas e as alças de esticar')); N('copy', 'Copiar', 'Copiar', () => Editor.copySel()); N('dup', 'Duplicar', 'Duplicar', () => Editor.duplicateSel()); N.sep();
     const mb = N('more', 'Mais', 'Mais opções', () => menu(mb, [
       { label: 'Borda, fundo e guia…', icon: 'tableSet', run: () => this.openTableEdit(e.id) }, { label: 'Salvar como modelo…', icon: 'save', run: async () => { const n = await askText('Nome do modelo', 'Minha tabela'); if (!n) return; Tables.saveModel(e, n); toast('Modelo salvo: está na barra da ferramenta Tabela'); } }, '-',
       { label: 'Recortar', icon: 'cut', run: () => Editor.cutSel() },

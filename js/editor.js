@@ -314,7 +314,7 @@ const Editor = {
       allDone = this.drawDom(vis, st, skipPages);
       /* a camada de cima só sai quando os blocos novos estão NA TELA do Android (fence), não só enviados */
       if (mh && this._mvHold && allDone) { if (!mh.f) { mh.f = 1; const go = () => { if (this._mvHold === mh) { this._mvHold = null; this.requestRender(); } }; if (typeof NatPage !== 'undefined' && NatPage.on()) NatPage.fence().then(go, go); else requestAnimationFrame(go); } } else if (this._mvHold && !this._mvHold.f) setTimeout(() => this.requestRender(), 30);
-      const needOv = skipPages.size || this.sel || this.msel || this.flash || this.guides || pv || this._tg || (typeof Spell !== 'undefined' && Spell.need()); /* v2.15: ondinha do corretor / completar palavra */
+      const needOv = skipPages.size || this.sel || (this.gesture && this.gesture.tp) || this.msel || this.flash || this.guides || pv || this._tg || (typeof Spell !== 'undefined' && Spell.need()); /* v2.15: ondinha do corretor / completar palavra */
       this._wantMain = !!(needOv || this.crop || this.textEl || this.action); if (this._wantMain) this.mainOn(); /* v0.58.3: a liberação é agendada no fim do draw */
       if (needOv || this._ovDirty) ctx.clearRect(0, 0, this.cMain.width, this.cMain.height);
       this._ovDirty = !!needOv;
@@ -372,7 +372,7 @@ const Editor = {
         else this.clearLive(); }
     }
     this.idleCanvases(this._wantMain); /* v0.58.3: agenda liberar as telas paradas (depois de limpar a prévia do traço) */
-    this.drawSelection(); if (this.msel) this.drawMsel(ctx); this.drawFlash(ctx); if (typeof Spell !== 'undefined') Spell.draw(ctx); this.drawGuides(); if (this._tg) this.drawTgHi(ctx); this.updateHud(); this.positionText(); this.placePull(); this.updateScroll();
+    this.drawSelection(); if (this.msel) this.drawMsel(ctx); this.drawFlash(ctx); if (typeof Spell !== 'undefined') Spell.draw(ctx); Topics.draw(ctx); this.drawGuides(); if (this._tg) this.drawTgHi(ctx); this.updateHud(); this.positionText(); this.placePull(); this.updateScroll();
     if (!allDone && !st.zooming) this.requestRender(); // ainda há blocos a desenhar: continua no próximo quadro
     this._drawnCam = { ...this.cam }; this._drawnComplete = allDone && !st.zooming;
     if (st.rendered && !this.inkOn) this._inkKey = null; /* blocos novos: o fundo da tela rápida precisa ser refeito */
@@ -438,8 +438,9 @@ const Editor = {
     if (this.selTf && this.selTf.rot != null) { ctx.fillStyle = UI_ACC; ctx.font = '600 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText(Math.round(this.selTf.rot * 180 / Math.PI) + '°', rx, ry - 18); }
     ctx.restore();
     }
+    if (this._mvBar && this.selTf) return; /* v2.104.0: puxando o botão Mover, a barra fica parada embaixo do dedo */
     if (this.selTf || this.tPreview) { bar.classList.add('hidden'); return; } /* v1.78: as setinhas também somem enquanto move */
-    const bn = this.sel.ids.size + '|' + [...this.sel.ids][0]; /* v2.42.0: outro item sozinho também refaz a barra (antes só quando a quantidade mudava) */
+    const bn = this.selKey(); /* v2.42.0: outro item sozinho também refaz a barra (antes só quando a quantidade mudava) */
     if (bar.classList.contains('hidden') || bar.dataset.n !== bn) { try { UI.buildSelBar(); } catch (err) { logError(err, 'barra da seleção'); this.tsel = null; } } /* v2.7.1: erro na barra não apaga mais o desenho da nota */
     bar.classList.remove('hidden'); bar.dataset.n = bn; { const num = bar.querySelector('.sb-num'); if (num) { const e = this.selElements()[0]; if (e && e.type === 'text') { const v = fmtW(e.size); if (num.textContent !== v) num.textContent = v; } } }
     const named = bar.classList.contains('named'), lo = this.barsLeft(); bar.style.maxWidth = named ? Math.max(220, this.W - lo - 6) + 'px' : ''; /* v2.58: barra da tabela cabe na tela (o resto rola) e não fica sob os botões de cima */
@@ -447,7 +448,7 @@ const Editor = {
     const pin = $('#tqPin:not(.out)'), top = pin ? pin.offsetTop + pin.offsetHeight + 6 : tl && tl.offsetHeight ? tl.offsetTop + tl.offsetHeight + 6 : 6; /* v2.48.1: nunca por baixo do enunciado preso */
     let y = box.y - bh - (named ? 48 : 52); if (y < top) y = box.y + box.h + (named ? 28 : 16); if (y + bh > this.H - 6) y = clamp(box.y + 10, top, Math.max(top, this.H - bh - 6));
     bar.style.left = Math.max(lo, Math.min(box.x + box.w / 2 - bw / 2, this.W - bw - 6)) + 'px'; bar.style.top = y + 'px'; /* v2.6.7: nunca por baixo das barras da esquerda */
-    if (pad && !this.readOnly && !this.selLocked() && !this.vEditEl() && !this.tableCells()) this.placePad(pad, box, { x: parseFloat(bar.style.left), y, w: bw, h: bh });
+    if (pad && this.selFull() && !this.readOnly && !this.selLocked() && !this.vEditEl() && !this.tableCells()) this.placePad(pad, box, { x: parseFloat(bar.style.left), y, w: bw, h: bh });
   },
   /* v1.78: setinhas (cruz) embaixo da seleção; sem espaço, à direita, à esquerda ou em cima — sem cobrir a barra da seleção */
   placePad(pad, box, sb) {
@@ -600,6 +601,7 @@ const Editor = {
       const drawingTouch = this.action && this.action.ptype === 'touch';
       if (!this.gesture && !drawingTouch && this.touchIds().length === 1 && this.sel && !this.readOnly) { // dedo também move, redimensiona e gira a seleção
         const k = this.tableFingerLock() && this.selElements().some((x) => x.type === 'table') ? null : this.selHit(p); /* v1.4.1: tabela travada para o dedo no zoom alto */
+        if (k === 'move' && Topics.again(p)) return; /* v2.104.0 */
         if (k) { rec.drawing = true; this.action = { pid: e.pointerId, ptype: 'touch', t0: performance.now(), tool: 'lasso', sx: p.x, sy: p.y, kind: k, hh: this._sh, start: p, box: this.selScreenBox() }; if (k === 'tableact') { this.action.th = this._thit; this.startTableAct(this.action); } return; }
       }
       if (Store.settings.fingerDraws && !this.readOnly && !this.gesture && !drawingTouch && this.touchIds().length === 1) { rec.drawing = true; this.startAction(e, p); return; }
@@ -639,6 +641,7 @@ const Editor = {
     if (!rec) return;
     if (rec.noSnap && this.action && this.action.noSnap) { this.action.noSnap--; const ap = this.pointers.get(this.action.pid); if (ap) this.moveAction([], { clientX: ap.x + this.rect.left, clientY: ap.y + this.rect.top }); }
     if (this.action && this.action.pid === e.pointerId) { if (cancel) this.cancelAction(); else this.endAction(e); return; }
+    if (cancel && this.gesture && this.gesture.tp) Topics.cancel(this.gesture);
     if (this.gesture) {
       this._upT = e.timeStamp || 0; /* v1.45.6: hora do evento (não a do processamento) */
       if (!this.touchIds().length) this.endGesture(); else this.rebaseGesture();
@@ -692,6 +695,7 @@ const Editor = {
   },
   moveGesture() {
     const g = this.gesture, ids = this.touchIds(); if (!ids.length) return;
+    if (g.tp) { const q = this.pointers.get(ids[0]); if (q) Topics.move(g, q); return; } /* v2.104.0: arrastando um tópico */
     if (g.wsel) { const q = this.pointers.get(ids[0]); if (q) this.wordSelMove(g, q); return; } /* v0.49: faixa de seleção de palavras */
     if (ids.length !== g.n) this.rebaseGesture();
     const P = ids.map((id) => this.pointers.get(id));
@@ -717,7 +721,7 @@ const Editor = {
     this.clampCam(); this._pinching = false; this.requestRender(); if (P.length >= 2) Instruments.redraw();
   },
   endGesture() {
-    const g = this.gesture; this.gesture = null; if (!g) return; clearTimeout(g.holdT); if (g.wsel) return this.wordSelEnd(g); if (g.held) return;
+    const g = this.gesture; this.gesture = null; if (!g) return; clearTimeout(g.holdT); if (g.tp) return Topics.end(g); if (g.wsel) return this.wordSelEnd(g); if (g.held) return;
     if (this.pull) this.releasePull();
     else if (!g.side && g.moved && g.max === 1 && g.vs && g.vs.length >= 2 && (this._upT || performance.now()) - g.vs[g.vs.length - 1][0] < 60) this.startInertia(g.vs, g.lock === 'v' || !this.hScrollable());
     if (typeof BugRec !== 'undefined' && g.vs && g.vs.length) { const v0 = g.vs[0], v1 = g.vs[g.vs.length - 1]; BugRec.push('gi', { inercia: this._inertia ? 1 : 0, gap: Math.round((this._upT || performance.now()) - v1[0]), atraso: Math.round(performance.now() - (this._upT || performance.now())), dx: Math.round((v1[1] - v0[1]) * this.cam.z), dy: Math.round((v1[2] - v0[2]) * this.cam.z) }); } /* v1.45.6: diagnóstico do arrasto */
@@ -1080,8 +1084,12 @@ const Editor = {
       if (box.h > 46) H.push(['e', x2, ym], ['w', x1, ym]); else if (onlyText) { H.splice(2, 2); H.push(['e', x2 + 4, ym], ['w', x1 - 4, ym]); } /* v2.42.0: texto de uma linha também muda a largura */
       if (box.w > 64 && !onlyText) H.push(['s', xm, y2], ['n', xm, y1]);
     }
-    return H;
+    /* v2.104.0 (pedido de 01/01/2027: as alças "principalmente fora de proporção, eu uso muito pouco"): fica uma, no canto de baixo, que muda o tamanho sem
+       deformar (canto fora da tela: o primeiro que aparecer). Um toque no botão Mover mostra todas. Texto e post-it ficam com todas: o lado é a largura da caixa */
+    if (this.selFull() || (els.length === 1 && els[0].type === 'text')) return H; const C = H.slice(0, 4); return [C.find(([, x, y]) => x > this.barsLeft() && x < this.W - 4 && y > 4 && y < this.H - 4) || C[0]];
   },
+  selKey() { return this.sel ? this.sel.ids.size + '|' + [...this.sel.ids][0] : null; },
+  selFull() { return !!this._padFor && this._padFor === this.selKey(); },
   selHit(p) {
     const box = this.selScreenBox(); if (!box) return null;
     if (this.selLocked()) return null; // bloqueados não se movem

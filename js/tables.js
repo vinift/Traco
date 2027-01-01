@@ -502,6 +502,20 @@ Object.assign(Editor, {
     if (tpl && tpl.type !== 'blank') { try { g = this.gridLines(tpl, page, axis) || (axis ? null : this.gridLines(tpl, page, 1)); } catch (_) { g = null; } }
     return g && g.s > 1 ? g.s : 20;
   },
+  /* v2.104.0 (pedido de 01/01/2027: as setinhas "é bem útil, só que ele é muito grande… fica meio sujo"): um botão só na barra da seleção. Puxar = a seleção
+     segue o dedo de quadradinho em quadradinho, para qualquer lado (um passo no desfazer); um toque mostra ou esconde as setinhas e as alças de esticar desta seleção */
+  moveBtn(b) {
+    let g = null; b.classList.add('sb-move'); b.onclick = null;
+    b.addEventListener('pointerdown', (e) => { if (g || !this.sel || this.readOnly || this.selLocked() || this.action) return; e.preventDefault(); e.stopPropagation(); g = { id: e.pointerId, x: e.clientX, y: e.clientY, ix: 0, iy: 0, a: null }; try { b.setPointerCapture(e.pointerId); } catch (_) {} });
+    b.addEventListener('pointermove', (e) => {
+      if (!g || e.pointerId !== g.id) return; const X = e.clientX - g.x, Y = e.clientY - g.y; if (!g.a) { if (Math.hypot(X, Y) < 8) return; const a = { kind: 'move', pid: null }; this.prepSel(a); if (!a.b0) { g = null; return; } g.a = this.action = a; g.sx = this.nudgeStep(a.page, 0); g.sy = this.nudgeStep(a.page, 1); this._mvBar = true; b.classList.add('on'); }
+      const z = this.cam.z, n = (d, s, o) => { const v = d / clamp(s * z, 16, 44); return Math.abs(v - o) > 0.6 ? Math.round(v) : o; } /* folga: a mão tremendo na divisa não fica indo e voltando */, ix = n(X, g.sx, g.ix), iy = n(Y, g.sy, g.iy); if (ix === g.ix && iy === g.iy && this.selTf) return;
+      if (navigator.vibrate && (ix !== g.ix || iy !== g.iy)) try { navigator.vibrate(5); } catch (_) {} g.ix = ix; g.iy = iy; this.selTf = { ox: g.a.b0.x, oy: g.a.b0.y, sx: 1, sy: 1, dx: ix * g.sx, dy: iy * g.sy }; this.requestRender(); });
+    const up = (e) => { if (!g || e.pointerId !== g.id) return; const G = g; g = null; this._mvBar = false; b.classList.remove('on');
+      if (!G.a) { if (e.type === 'pointerup') { this._padFor = this.selFull() ? null : this.selKey(); this.requestRender(); hint('selMove', 'Puxe este botão para a seleção andar de quadradinho em quadradinho. O toque mostra as setinhas e as alças de esticar', 4200); } return; }
+      if (this.action !== G.a) return this.requestRender(); if (e.type === 'pointerup' && (G.ix || G.iy)) { try { this.endMoveSel(); } finally { this.action = null; } } else this.cancelAction(); this.requestRender(); };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('click', (e) => e.stopPropagation()); return b;
+  },
   nudgeSel(ix, iy) {
     if (!this.sel || this.readOnly || this.selLocked() || this.action) return;
     const a = { kind: 'move' }; this.prepSel(a); if (!a.b0) return;
