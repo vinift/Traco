@@ -38,4 +38,4 @@ Regras do visual (dez/2026): pouca caixa e pouca cor de fundo, ícone com nome n
 - **Sumário** (v2.84.0): fora da seleção, dos pedidos e da folha de páginas. T1 e T2 ficam, por escolha dele.
 - **Mexer no tempo de uma sessão** sempre tem Desfazer (v2.84.0).
 - **Texto da tela** (v2.84.1, 30/12/2026): erro = o que houve + o que fazer, sempre com `whyMsg(e)`, nunca `e.message`; sem emendar informação com " · "; sem título em maiúsculas.
-- **Símbolo de ligação com o Leitor** (v2.100.0, pedido de 01/01/2027): computador no topo da inicial e da nota, "pequeno", em todas as telas; no Leitor, tablet. Tem de dizer a verdade (só aceso com resposta recente). Esconder quando o Leitor não é usado há 12 h foi ideia minha.
+- **Símbolo de ligação com o Leitor** (v2.100.0, pedido de 01/01/2027): computador no topo da inicial e da nota, "pequeno", em todas as telas; no Leitor, tablet. Tem de dizer a verdade e na hora (25 s foi "muita coisa": na v2.100.1, no máximo uns 4 s). Esconder quando o Leitor não é usado há 12 h foi ideia minha.
