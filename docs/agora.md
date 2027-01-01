@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Máximo de umas 25 linhas.
 
-- **`main` = v2.99.1**. O Leitor só conta com o cronômetro em Estudo (`Vivo.clock` → `le`; lá, `corre`) e se atualiza sozinho (não mandar fechar e abrir, salvo mudança no arquivo `leitor`). Recorte do Leitor no caderno: não chegou → `Vivo.on` e `recortes/` nos dados do Leitor; não coloca → `Recorte.put` (`js/recorte.js`). Não visto no tablet daqui. Cores e títulos ampliados para as 6 matérias novas da PF (`js/groups.js`): quem cria os grupos é ele, em ⋮ › Cores e títulos. Se relatar cor errada: `Groups.C`, `twos`, `styles`. **Nada pela metade: ele está usando e testando; comece pelo que ele pedir.** APK novo 1.0.57 (Bluetooth); no tablet ainda o 1.0.56.
+- **`main` = v2.99.1**. O Leitor só conta com o cronômetro em Estudo (`Vivo.clock` → `le`; lá, `corre`) e se atualiza sozinho (não mandar fechar e abrir, salvo mudança no arquivo `leitor`). Recorte do Leitor no caderno: não chegou → `Vivo.on` e `recortes/` nos dados do Leitor; não coloca → `Recorte.put` (`js/recorte.js`). Não visto no tablet daqui. Cores e títulos ampliados para as 6 matérias novas da PF (`js/groups.js`): quem cria os grupos é ele, em ⋮ › Cores e títulos. Se relatar cor errada: `Groups.C`, `twos`, `styles`. **Nada pela metade: ele está usando e testando; comece pelo que ele pedir.** APK 1.0.57 (Bluetooth) instalado no tablet.
 - **Em outra conta:** ligar o GitHub (`vinift/Traco`) e, para mexer no Leitor ou no tablet, o notebook pelo Remote Control (pasta `~/traco-ponte`; tablet no cabo, `docs/ponte.md`). O Leitor fica no notebook, `~/leitor-estudos` (`LEIA-ME.md`, histórico em git local), com cópia diária no Drive dele.
 
 ## O que foi montado em 31/12 (o sistema de estudo)
@@ -16,7 +16,7 @@ Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`)
   - "Anote" ou "só marque" errado → `incidencia.py` e `faixa` (`app.js`); só em Informática.
   - Voltar o Leitor atrás: `git log --oneline` em `~/leitor-estudos`.
 - **A fazer quando chegar a hora:** acabou a teoria de RL → pôr Estatística no lugar, no plano; Administrativo 00, 02, 05 e 06 contam questão como teoria (`Guia.theory`): corrigir antes de entrarem no plano; ao montar plano, conferir quantas questões sobram em cada caderno. Contagem e probabilidade (uns 9 dos 30 itens de RL) só estão nas aulas 06 e 07 de Estatística.
-- **Leitor no notebook da empresa, para 11/01/2027:** teste de Bluetooth pronto (v2.99.0); falta ele rodar (em casa, no Mint, e lá) e mandar o resultado. Só então construir. Plano em `docs/leitor.md`, passo 4.
+- **Leitor no notebook da empresa, para 11/01/2027:** teste de Bluetooth pronto (v2.99.0); falta ele rodar lá e mandar o resultado (passos na agenda dele, dia 11/01; dá para ensaiar antes no Mint). Não cobrar antes. Só então construir. Plano em `docs/leitor.md`, passo 4.
 - **Próximo do plano, só se ele pedir:** imagem do cronograma a partir do plano; "anote ou só marque" nas outras matérias (falta fonte real por assunto; o Raio-X do curso veio vazio).
 
 - **Vigia das aulas baixadas:** desligado, ele já baixou tudo (31/12); não religar sem ele pedir.
