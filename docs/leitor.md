@@ -54,6 +54,7 @@ Passos 1 (onde parou), 2 (leitura das questões) e 3 (guia) feitos; falta só o 
 
 **Decisões dele e o porquê (não desfazer sem perguntar)**
 - **Como ele estuda:** lê no Leitor, com o caderno do Traço aberto no tablet, e **transcreve um resumo**. O ritmo é o dos dois juntos: Informática 9 páginas por hora, RL 9,7, Português 8, Constitucional 5,7, Contabilidade 6 (`ritmo.py`, no notebook); o app ajusta sozinho (`Guia.learn`). Uma medida anterior, de 35 e 45, estava errada: contava aula pulada.
+- **Contabilidade** (01/01/2027, decisão dele depois da aula 05, que repete razonetes e balanço a cada fato): anotar só o lançamento (D e C) e uma frase, com tema separado para o que volta em outras aulas (Descontos); depois ir às questões e pesquisar o que faltar. Ao ajudar numa aula: dizer o que anotar, o que é só ler e o que já está na nota, pelo que caiu (`caiu.json`) e pelas questões da aula; não adiantar resposta de questão que ele ainda vai fazer.
 - **Nada é pulado.** Pular assunto por teste curto foi medido e descartado: quem acerta 70% seria mandado pular em 33% das vezes (6 de 7). Ele acerta de 78% a 88% no que estuda: o método funciona, o risco é a cobertura.
 - **Ordem das aulas** pelo que caiu nas provas, só onde não falta base; Estatística e Contabilidade no passo a passo (`docs/prova.md`).
 - **Fonte do que cai:** só provas de verdade, nunca plataforma de questões. Deduzir pelas questões da aula erra 37%: descartado.

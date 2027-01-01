@@ -75,6 +75,8 @@ A ponte (2c) foi montada numa conta; outra conta precisa da própria ligação. 
 - Tarefa longa (montar caderno): começar sem esperar, guardar o resultado em `window.__x` e consultar de tempos em tempos.
 - O `cdp.py` corta o que imprime em 20 mil letras: cópia de segurança grande vai inteira para arquivo com o 2º argumento (`cdp.py x.js saida.json`), não com `>`; confira se o fim chegou antes de mexer.
 - Ler notas com `Store.getNote` (em `DB.get('notes')` as páginas podem vir sem `elements`). Depois de abrir notas por código, devolver `S.recent` e a meta `views`; `HomeTop.openFor` abre sem ligar o cronômetro (`HomeTop.go` liga).
+- **Ler a nota dele sem mexer nela** (01/01/2027; para opinar ou conferir o que escreveu): o texto lido está em `n.pages[i].ocr.lines` (ordenar por `y`; erra números). Para ver de verdade, desenhar os elementos num canvas com `drawElement` (tabelas primeiro) e devolver `toDataURL`; gravar com o 2º argumento do `cdp.py` e abrir a imagem. Em conta de Contabilidade, conferir pela imagem, nunca pelo texto.
+- **Pasta temporária no notebook:** sair dela antes de apagar; apagando a pasta atual, o comando seguinte é recusado uma vez.
 - Caneta e voltar de verdade: `adb shell input stylus swipe x1 y1 x2 y2 ms` e `input keyevent 4`, só numa nota da pasta de testes.
 
 **Push recusado no branch da sessão** ("non-fast-forward", "no merge base", "unrelated histories"; 30/12/2026): a nuvem baixa uma cópia rasa e o git não vê a ligação entre os históricos. `git fetch --unshallow origin` e o push passa, sem forçar.
