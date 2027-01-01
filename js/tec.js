@@ -938,6 +938,7 @@ null);
   async rebuild(note) {
     const T = note && note.tec; if (!T || this._mounting || !this.needsRebuild(T)) return;
     const hd = !note.bank && (this.handOf(T) || this.lateHand(T)), dv = (T.dv || 0) < this.DV; if (note.bank && !T.hd && this.handOf(T)) T.hd = 1; if (dv && note.bank) { T.dv = this.DV; Editor.markChanged(); if (!this.needsRebuild(T)) return; }
+    if ((T.ev || 1) < 12 && typeof Estr !== 'undefined') Estr.rename(note);
     if (!Object.keys(T.q).length) { T.hv = this.HV; T.sp = this.spOf(T); Editor.markChanged(); return; }
     return this._reorder(note, this.ordOf(T), true, this.spOf(T), false, { post: (n) => this.fixCe(n), regroup: true, tw: dv && !note.bank, hd, ...((dv && !note.bank) || hd ? { msg: 'Conferindo questões repetidas…', done: (R) => (R.twIn.length ? this.twMsg(R.twIn.length) + `, ${R.n} no caderno` : 'Nenhuma questão repetida') } : {}) });
   },
