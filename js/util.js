@@ -178,6 +178,7 @@ const ICONS = {
   library: '<path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/>',
   rowAbove: '<rect x="3" y="11" width="18" height="9" rx="1.5"/><path d="M12 2.5v6M9 5.5h6"/>',
   rowBelow: '<rect x="3" y="4" width="18" height="9" rx="1.5"/><path d="M12 15.5v6M9 18.5h6"/>',
+  cellCut: '<rect x="2.5" y="6" width="19" height="12" rx="1.5"/><path d="M12 2.5v3M12 9v2M12 13v2M12 18.5v3"/>', /* v2.103: dividir a célula */
   sideAbove: '<rect x="12" y="11" width="9" height="9" rx="1.5"/><path d="M16.5 2.5v6M13.5 5.5h6"/><path d="M8.5 4H4.5A1.5 1.5 0 0 0 3 5.5v13A1.5 1.5 0 0 0 4.5 20h4" stroke-dasharray="2 2.4"/>', /* v2.77: só um lado da tabela */
   sideBelow: '<rect x="12" y="4" width="9" height="9" rx="1.5"/><path d="M16.5 15.5v6M13.5 18.5h6"/><path d="M8.5 4H4.5A1.5 1.5 0 0 0 3 5.5v13A1.5 1.5 0 0 0 4.5 20h4" stroke-dasharray="2 2.4"/>',
   sideDel: '<rect x="12" y="4" width="9" height="16" rx="1.5"/><path d="M14.6 9.9l3.8 4.2M18.4 9.9l-3.8 4.2"/><path d="M8.5 4H4.5A1.5 1.5 0 0 0 3 5.5v13A1.5 1.5 0 0 0 4.5 20h4" stroke-dasharray="2 2.4"/>',

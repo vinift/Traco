@@ -368,6 +368,25 @@ const Tables = {
     const ncw = cw.slice(); ncw.splice(at, 0, ...Array(count).fill(wNew));
     n.colW = ncw; n.rowH = rh; n.w = e.w + wNew * count; return { n, rowMap: null, colMap };
   },
+  /* v2.103.0 (pedido de 01/01/2027, demonstração do resultado: "a célula que está selecionada se dividir em duas colunas"): divide a coluna c só nas linhas r1–r2.
+     A tabela não muda de tamanho; nas outras linhas a célula continua uma só (fica juntada). A divisão vai no meio, ou depois do que já está escrito; se já houver
+     dois escritos com um vão entre eles (nome … valor), vai no vão e nada anda (stay) */
+  splitCol(page, e, r1, r2, c) {
+    e = this.up(e); const { cw, rh } = this.dims(e), g = tableGrid(e), W = cw[c], x0 = g.xs[c], colMap = this.ident(e.cols).map((i) => (i > c ? i + 1 : i)), old = this.info(e).cells;
+    if (W < 28) return { err: 'A célula está estreita demais para dividir' };
+    const ink = this.attached(page, e).filter((x) => { const b = elBBox(x), q = this.cellAt(e, b.x + b.w / 2, b.y + b.h / 2); return q && q.c === c && q.r >= r1 && q.r <= r2; });
+    let w = W / 2, stay = null;
+    if (ink.length) {
+      const B = ink.map((x) => elBBox(x)).sort((a, b) => a.x - b.x), min = Math.max(16, rh[r1]); let end = B[0].x + B[0].w, gap = null;
+      for (const b of B) { if (b.x - end > min && (!gap || b.x - end > gap[1] - gap[0])) gap = [end, b.x]; end = Math.max(end, b.x + b.w); }
+      if (gap) { w = (gap[0] + gap[1]) / 2 - x0; stay = new Set(ink.map((x) => x.id)); } else w = Math.max(w, end - B[0].x + 3 * this.INK_PAD);
+      w = clamp(w, W * 0.15, W * 0.85);
+    }
+    const n = this.remap(e, this.ident(e.rows), colMap, e.rows, e.cols + 1), inR = (r) => r >= r1 && r <= r2, has = new Set(), add = [];
+    for (const m of n.merges) { if (m.c > c || m.c + m.cs - 1 < c) continue; for (let r = m.r; r < m.r + m.rs; r++) has.add(r); if (m.c + m.cs - 1 === c) { if (m.c === c && inR(m.r)) add.push({ ...m, c: c + 1 }); else m.cs++; } }
+    for (let r = 0; r < e.rows; r++) { if (!has.has(r) && !inR(r)) add.push({ r, c, rs: 1, cs: 2 }); const o = old[r + ',' + c]; if (o && inR(r)) n.cells[r + ',' + (c + 1)] = { ...o }; }
+    n.merges.push(...add); n.colW = cw.slice(0, c).concat(w, W - w, cw.slice(c + 1)); n.rowH = rh; return { n, rowMap: null, colMap, stay };
+  },
   deleteRows(e, r1, r2) {
     if (r2 - r1 + 1 >= e.rows) return null;
     const { cw, rh } = this.dims(e); let k = 0; const rowMap = this.ident(e.rows).map((r) => (r >= r1 && r <= r2 ? -1 : k++));
@@ -851,7 +870,7 @@ Object.assign(Editor, {
   tableOp(fn) {
     const e0 = this.selTable(); if (!e0) return; const page = this.pageById(this.sel.pageId), e = Tables.up(e0);
     const res = fn(e); if (res && res.err) return toast(res.err, 2800); if (!res) return toast('A tabela precisa de pelo menos uma linha e uma coluna');
-    const mine = Tables.attached(page, e), n = { ...res.n, id: e.id }, pv = Tables.relayout(page, e, n, res.rowMap, res.colMap, mine);
+    const mine = Tables.attached(page, e), n = { ...res.n, id: e.id }, pv = Tables.relayout(page, e, n, res.rowMap, res.colMap, res.stay ? mine.filter((x) => !res.stay.has(x.id)) : mine);
     pv.map.set(n.id, Tables.keepOut(page.elements, pv.map.get(n.id), new Set(mine.map((x) => x.id)))); /* v2.77.1: linha ou coluna nova passou por cima do que está em volta */
     this.tPreview = pv; this.commitTablePreview();
     if (res.keepSel === false || !this.tsel) this.tsel = null; else if (res.tsel) this.tsel = { ...this.tsel, ...res.tsel };

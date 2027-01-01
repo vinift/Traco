@@ -2,7 +2,7 @@
 
 Atualize a cada etapa; apague o que acabou (o histórico fica no `HISTORICO.md`). Curto: o que é de uma área só vai para o `docs/` dela.
 
-- **`main` = v2.102.0, tudo publicado, nada pela metade.** Ele está usando: comece pelo que ele pedir. APK 1.0.57 no tablet.
+- **`main` = v2.103.0, tudo publicado, nada pela metade.** Ele está usando: comece pelo que ele pedir. APK 1.0.57 no tablet.
 - **Sistema de estudo** (Traço no tablet + Leitor no computador): como funciona, o que é com ele, o que é com o Claude e onde olhar se algo falhar → `docs/leitor.md`. O que caiu nas provas, ordem e tempo das matérias → `docs/prova.md`.
 - **Em outra conta:** passo a passo no começo de `docs/ponte.md`. O Leitor e as leituras das questões ficam no notebook (`~/leitor-estudos` e `~/traco-ponte/analise`, cada um com `LEIA-ME.md`), com cópia diária no Drive dele.
 - **Planos no tablet:** "Férias totais" (1 a 10/01), depois Férias e, no fim delas, Foco, sozinhos. Férias, Foco e Recuperação refeitos em 01/01/2027, com autorização dele (critério em `docs/prova.md`). Cópias dos anteriores: `~/traco-ponte/planos-antes/` no notebook.

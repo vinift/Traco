@@ -952,6 +952,7 @@ const UI = {
     this.tableAlignCtl(N, 'Alinhar a escrita destas células', { r1: t.r1, r2: t.r2, c1: t.c1, c2: t.c2 }); /* v2.66: sempre direto na barra, a um toque (pedido dele) */
     if (nCells > 1) N('merge', 'Juntar', 'Juntar as células escolhidas numa só', () => Editor.tableOp((e) => { const M = (e.merges || []).filter((m) => !(m.r >= t.r1 && m.r + m.rs - 1 <= t.r2 && m.c >= t.c1 && m.c + m.cs - 1 <= t.c2)); M.push({ r: t.r1, c: t.c1, rs: t.r2 - t.r1 + 1, cs: t.c2 - t.c1 + 1 }); return { n: { ...e, merges: M } }; }));
     if ((e.merges || []).some((m) => m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) N('split', 'Separar', 'Separar a célula juntada', () => Editor.tableOp((e) => ({ n: { ...e, merges: (e.merges || []).filter((m) => !(m.r <= t.r2 && m.r + m.rs - 1 >= t.r1 && m.c <= t.c2 && m.c + m.cs - 1 >= t.c1)) } })));
+    if (!K && t.mode !== 'row' && t.mode !== 'col' && !anyGone) N('cellCut', 'Dividir', R ? 'Dividir estas células em duas colunas' : 'Dividir a célula em duas colunas', () => Editor.tableOp((x) => Tables.splitCol(Editor.pageById(Editor.sel.pageId), x, t.r1, t.r2, t.c1))); /* v2.103.0 */
     N.sep();
     if (t.mode === 'row' || t.mode === 'col') hint('tdrag', 'Arraste a faixa selecionada para mudar a ' + (t.mode === 'row' ? 'linha' : 'coluna') + ' de lugar (a escrita vai junto)', 2600);
     const S1 = t.mode === 'row' || t.mode === 'col' ? null : Tables.flank(e, t.c1, t.c2), side = (fn) => Editor.tableOp((x) => fn(Editor.pageById(Editor.sel.pageId), x));
