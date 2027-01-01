@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.104.1
+
+- **Mover tópicos vale para todo tipo de marca:** hífen, bolinha, número, letra, romano, seta e caixinha, até misturados. Agora também para número, letra e bolinha feitos à mão, se tiverem um colchete embaixo.
+- Números, letras e romanos do atalho continuam em ordem (1, 2, 3); o que troca de lugar é o conteúdo. Os feitos à mão vão junto com o tópico.
+
 ## Novidades da v2.104.0
 
 - **Mudar um tópico de lugar.** Segure o dedo no hífen (ou na bolinha, no número…): o tópico inteiro é pego, com colchetes e itens. Arraste e uma linha mostra onde ele vai entrar. Ao soltar, ele encaixa na grade e na coluna, e os outros abrem e fecham o espaço. Vale também para outra folha.

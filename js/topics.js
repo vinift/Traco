@@ -28,6 +28,11 @@ const Topics = {
       if (ink.some((q) => q !== o && row(q, o.cy) && q.x < o.x + 1 && q.x2 > o.x - 2.5 * u) || !ink.some((q) => row(q, o.cy) && q.x > o.x2 + 0.1 * u && q.x < o.x2 + 1.6 * u)) continue;
       if (ink.some((q) => q !== o && q.x2 > o.x - 1 && q.x < o.x2 + 1 && q.y < o.cy + 0.35 * u && q.y2 > o.cy - 0.35 * u)) continue; /* risco de cima do T, corte de letra */
       if (M.B.some((b) => b.x > o.x - 0.3 * u && b.x < o.x2 + 0.3 * u && b.top > o.cy - 0.1 * u && b.top < o.cy + 1.6 * u) || H.some((h) => !h.hand && Math.abs(h.x - o.x) < 0.5 * u)) H.push({ e: o.e, hi: [o], x: o.x, x2: o.x2, y: o.cy, kind: 'hyphen', hand: 1 }); }
+    for (const b of M.B) { /* v2.104.1: número, letra, bolinha ou seta feitos à mão, com um colchete pendurado embaixo: o que começa a linha, até o 1º vão */
+      if (H.some((h) => b.x > h.x - 0.5 * u && b.x < h.x2 + 0.5 * u && h.y < b.top + 0.3 * u && b.top - h.y < 1.7 * u) || M.B.some((q) => q !== b && Math.abs(q.x - b.x) < 3 && Math.abs(q.y - b.top) < 0.35 * u && q.y < b.y - 4)) continue;
+      const near = ink.filter((o) => o.x < b.x + 0.7 * u && o.x2 > b.x - 0.9 * u && o.cy < b.top + 0.15 * u && o.cy > b.top - 1.6 * u && o.h < 1.4 * u && o.w < 1.3 * u && !M.B.some((q) => q.e === o.e)); if (!near.length) continue; const y0 = near.sort((p, q) => q.h - p.h)[0].cy, L = ink.filter((o) => row(o, y0) && o.x > b.x - 1.2 * u && o.x < b.x + 3 * u).sort((p, q) => p.x - q.x), g = []; let x2 = -Infinity, gap = 0;
+      for (const o of L) { if (g.length && o.x - x2 > 0.25 * u) { gap = 1; break; } g.push(o); x2 = Math.max(x2, o.x2); } if (!gap || !g.length || x2 - g[0].x > 1.4 * u || g.some((o) => o.e.lock) || ink.some((o) => row(o, y0) && o.x2 <= g[0].x + 1 && o.x2 > g[0].x - 2.5 * u)) continue;
+      const big = g.slice().sort((p, q) => q.h - p.h)[0]; H.push({ e: big.e, hi: g, x: g[0].x, x2, y: big.cy, kind: 'hyphen', mark: 1, hand: 1 }); }
     H.sort((a, b) => a.y - b.y || a.x - b.x); const G = E.ruledFor(F.page); return { F, M, H, its, ink, u, G: G && G.s > 0 ? G : null, cols: cols && cols.s > 0 ? cols : null };
   },
   /* a fila do tópico h: os vizinhos da mesma coluna, sem nada de fora no meio. Cada bloco: {h, main, side, last (linhas até a última), y, els} */
@@ -80,7 +85,7 @@ const Topics = {
     out.gap = this.mode(good.length ? good : all, 0, (g) => g); if (out.gap == null) out.gap = 1; out.gap = Math.round(out.gap); out.pos = ax; out.typ = typ; return out;
   },
   /* onde o hífen de h deve ficar perto de (x, y): na coluna e na altura da grade que ele usa. À mão, desvio pequeno é da letra dele: não mexe */
-  snap(R, D, h, y) { const k = D.typ(h), X = D.ax[k]; let dx = X == null ? 0 : X - D.pos(h); if (h.hand && Math.abs(dx) < 0.2 * D.u) dx = 0; if (!R.G || D.fy == null) return { dx, y }; const f = R.G.o + D.fy; let Y = f + Math.round((y - f) / D.u) * D.u; if (h.hand && Math.abs(Y - h.y) < 0.2 * D.u && Math.abs(y - h.y) < 0.2 * D.u) Y = h.y; return { dx, y: Y }; },
+  snap(R, D, h, y) { const k = D.typ(h), X = D.ax[k]; let dx = X == null ? 0 : X - D.pos(h); if (h.hand && Math.abs(dx) < (h.mark ? 0.35 : 0.2) * D.u) dx = 0; if (!R.G || D.fy == null) return { dx, y }; const f = R.G.o + D.fy; let Y = f + Math.round((y - f) / D.u) * D.u; if (h.hand) { const w = this.md(h.y - f + D.u / 2, D.u) - D.u / 2; if (Math.abs(w) < (h.mark ? 0.3 : 0.2) * D.u) { Y = f + w + Math.round((y - f - w) / D.u) * D.u; } } /* à mão: anda linhas inteiras e guarda a altura que ele deu */ return { dx, y: Y }; },
 
   /* ---------- refazer a fila ---------- */
   /* A = fila; order = blocos na ordem nova (podem vir de outra folha: b.from). gap = null: só as emendas novas usam o padrão. Devolve a lista nova ou {full} */
