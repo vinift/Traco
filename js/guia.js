@@ -120,9 +120,11 @@ const Guia = {
   theory(P) {
     /* v2.102.0: "QUESTÕES" sozinho, "EXERCÍCIOS PARA PRATICAR", e o resumo e as referências depois do gabarito não são teoria (Administrativo, Processo Penal, Legislação) */
     const s = [], tp = (t, k) => { const n = Estr.N(t).replace(/[^A-Z]/g, ''); return Estr.kind(t) || (n === 'QUESTOES' ? 'com' : /^EXERCICIOSPARA/.test(n) ? 'list' : k === 'gab' && /^(RESUMO|REFERENCIAS)/.test(n) ? 'gab' : null); };
+    /* título com o nome do assunto e, logo embaixo, a questão 1 com a banca ("LICITAÇÕES" + "1. (Cebraspe – … / 2026)", Administrativo 05) */
+    const one = (L, l) => { const x = L.slice(L.indexOf(l) + 1).find((y) => String(y[0]).trim()), q = x && x[2] < 21 && Estr.startOf(String(x[0]).trim()); return !!q && q.no === '1' && /(19|20)\d\d/.test(q.banca || ''); };
     /* aula sem título nenhum de questões (Administrativo 00 e 02): começam na página que abre com a questão 1, sem título grande depois dela */
     let cut = P.length; if (!P.some((L, i) => i > 4 && L.some((l) => Estr.isHdr(l) && tp(String(l[0]).trim())))) { const hl = P.reduce((m, L, i) => (i > 4 && L.some((l) => Estr.isHdr(l) && /[A-Za-zÀ-ú]{3}/.test(l[0])) ? i : m), 0), a = P.findIndex((L, i) => { if (i <= Math.max(4, hl)) return false; const x = L.find((l) => l[2] >= 15.5 && String(l[0]).trim()), q = x && Estr.startOf(String(x[0]).trim()); return !!q && q.no === '1'; }); if (a > 0) cut = a; }
-    let k = null; P.forEach((L, i) => { if (i >= cut) return; let th = !k, n = 0; for (const l of L) { const t = String(l[0]).trim(); if (!t) continue; n++; if (!Estr.isHdr(l) || (i && i < 5 && !k)) continue; /* índice */ const q = tp(t, k); if (q) { if (!k && n < 8) th = false; k = q; } else if (k === 'gab' && /[A-Za-zÀ-ú]{2}/.test(t)) { k = null; th = true; } }
+    let k = null; P.forEach((L, i) => { if (i >= cut) return; let th = !k, n = 0; for (const l of L) { const t = String(l[0]).trim(); if (!t) continue; n++; if (!Estr.isHdr(l) || (i && i < 5 && !k)) continue; /* índice */ const q = tp(t, k) || (!k && i > 4 && one(L, l) ? 'com' : null); if (q) { if (!k && n < 8) th = false; k = q; } else if (k === 'gab' && /[A-Za-zÀ-ú]{2}/.test(t)) { k = null; th = true; } }
       if (th) { const z = s[s.length - 1]; if (z && z[1] === i) z[1] = i + 1; else s.push([i + 1, i + 1]); } }); return s;
   },
 
