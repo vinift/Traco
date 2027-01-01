@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.105.0
+
+- **Mudar o arranjo de um recorte.** Se a imagem tem partes separadas por espaço em branco, aparece um botão novo na barra da seleção (três quadradinhos com uma seta). Cada toque muda: o que estava lado a lado fica em cima e embaixo (ou o contrário) → peças soltas, para arrastar uma a uma → de volta como no PDF.
+- Vale para qualquer imagem da nota, também as que já estavam lá, e não perde qualidade. O que está ligado por seta, linha ou moldura continua uma peça só.
+
 ## Novidades da v2.104.4
 
 - **Dá para fechar a barrinha "Linhas entre tópicos":** no ✕, tocando na folha ou começando a escrever. O ajuste fica. Rolar a folha não fecha, para você conferir antes.
