@@ -23,3 +23,5 @@ Cores e títulos (v2.54): em `presetGroups[]`, `ttl` (estilos T1/T2 do grupo), `
 
 
 Estudar pelas questões (v2.76.2, sem tela): `estNote` = {pasta-matéria: {n: caderno, to: subpasta escondida}}; some sozinho quando o caderno acaba (`Tec.estOf`/`estEnd`).
+
+`quizPad` (v2.99.1, padrão desligado): botões flutuantes de acertei e errei no tempo de questões.

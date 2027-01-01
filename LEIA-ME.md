@@ -154,6 +154,11 @@ Para mudar o código, substitua os arquivos no repositório do GitHub. O tablet 
 
 Para não esperar, toque em **Verificar atualização** (ao lado do número da versão, embaixo da barra lateral da tela inicial): o app confere o GitHub, salva a nota aberta e reinicia já na versão nova.
 
+## Novidades da v2.99.1
+
+- **Porcentagem de acerto no cronômetro:** no tempo de questões, aparece ao lado do tempo; tocando nele, quantas certas e erradas hoje na matéria.
+- O card de acertei e errei saiu da tela, porque os cadernos já registram sozinhos. Se fizer questões fora do Traço, dá para ligar em Configurações, "Botões de acertei e errei".
+
 ## Novidades da v2.99.0
 
 - **Teste de Bluetooth com um computador** (Configurações, Avançado; precisa do APK novo): mede se dá para usar o Leitor num computador sem instalar nada nele e com o tablet sem internet. No computador, abra vinift.github.io/Traco/teste-bluetooth.html no Chrome ou no Edge.

@@ -339,18 +339,23 @@ const StudyTimer = {
     const w = el('span', { class: 'tm-wid' + (live ? ' lv' : '') }, pill, pp); if (this.st) { pill._k = pp._k = null; setTimeout(() => this.paint(), 0); } return w;
   },
 
+  /* v2.99.1 (pedido de 31/12/2026: o card de acertei/errei saiu, a porcentagem fica no cronômetro): acertos de hoje na matéria de agora, só no tempo de questões */
+  score() {
+    if (!this.log || this.kd() !== true) return null; const A = this.log.qa || [], k = this.curSubj().key, d = new Date(); d.setHours(0, 0, 0, 0); const a = d.getTime(); let ok = 0, no = 0;
+    for (let i = A.length - 1; i >= 0 && A[i][0] >= a; i--) if (this.ansSubj(A[i]).key === k) { if (A[i][1]) ok++; else no++; } return ok + no ? { ok, no, pc: Math.round((ok / (ok + no)) * 100) } : null;
+  },
   paint() {
     this.sysSync(); this.armEnd();
-    const s = this.st, Q = this.kd(), show = !this.idle(), txt = this.display(), brk = s.mode === 'pomodoro' && s.phase !== 'focus', pg = show ? this.prog() : null, pf = pg ? Math.round(clamp(pg.d / Math.max(1, pg.g), 0, 1) * 500) / 500 : -1; /* v2.50: linha de progresso na pílula */
+    const s = this.st, Q = this.kd(), show = !this.idle(), txt = this.display(), brk = s.mode === 'pomodoro' && s.phase !== 'focus', pg = show ? this.prog() : null, pf = pg ? Math.round(clamp(pg.d / Math.max(1, pg.g), 0, 1) * 500) / 500 : -1, /* v2.50: linha de progresso na pílula */ sc = show && !brk ? this.score() : null;
     for (const n of [document.getElementById('noteTimer'), document.getElementById('libTimer'), ...document.querySelectorAll('.tm-dyn')]) {
       if (!n) continue; const dyn = n.classList.contains('tm-dyn');
       if (dyn && !show) { if (n._k !== 'idle') { n._k = 'idle'; n.className = 'timer-pill tm-dyn tm-click idle'; n.innerHTML = icon('timer') + '<b>Cronômetro</b>'; n.title = 'Toque para abrir o cronômetro'; } continue; }
       if (dyn) n.classList.remove('idle');
       n.classList.toggle('hidden', !show); if (!show) continue;
-      const gh = show && this.goalHit(), key = txt + '|' + s.running + '|' + brk + '|' + Q + '|' + gh + '|' + pf; if (n._k === key) continue; n._k = key; n.classList.toggle('goal', !!gh && !brk);
+      const gh = show && this.goalHit(), key = txt + '|' + s.running + '|' + brk + '|' + Q + '|' + gh + '|' + pf + '|' + (sc ? sc.ok + '/' + sc.no : ''); if (n._k === key) continue; n._k = key; n.classList.toggle('goal', !!gh && !brk);
       const eq = s.running && s.segQ === 'r' ? 'r' : Q; /* v1.29: no caderno de erros o chip mostra E */
-      n.innerHTML = icon('timer') + (eq ? '<i class="tm-qtag">' + (eq === 'r' ? 'E' : eq === 'v' ? 'R' : 'Q') + '</i>' : '') + '<b>' + txt + '</b>' + (pf >= 0 ? `<i class="tm-pb"><i style="transform:scaleX(${pf})"></i></i>` : ''); n.classList.toggle('paused', !s.running); n.classList.toggle('brk', brk); n.classList.toggle('qmode', !!Q);
-      n.title = `${this.phaseName()}${s.running ? '' : ' (pausado)'}${gh ? ', meta de hoje batida' : pg ? ', ' + this.progTx(pg).join(', ') : ''}. Toque para abrir`;
+      n.innerHTML = icon('timer') + (eq ? '<i class="tm-qtag">' + (eq === 'r' ? 'E' : eq === 'v' ? 'R' : 'Q') + '</i>' : '') + '<b>' + txt + '</b>' + (sc ? `<i class="tm-pc">${sc.pc}%</i>` : '') + (pf >= 0 ? `<i class="tm-pb"><i style="transform:scaleX(${pf})"></i></i>` : ''); n.classList.toggle('paused', !s.running); n.classList.toggle('brk', brk); n.classList.toggle('qmode', !!Q);
+      n.title = `${this.phaseName()}${s.running ? '' : ' (pausado)'}${gh ? ', meta de hoje batida' : pg ? ', ' + this.progTx(pg).join(', ') : ''}${sc ? `, ${sc.ok} certas e ${sc.no} erradas hoje` : ''}. Toque para abrir`;
     }
     for (const pp of [document.getElementById('noteTimerPP'), document.getElementById('libTimerPP'), ...document.querySelectorAll('.tm-pp')]) /* v1.39.1: pausar/continuar com um toque; v1.45.1: sempre na nota, embaixo do botão de tela cheia; v2.3.5: também na tela inicial e nos flashcards */
     if (pp) { const always = pp.classList.contains('tm-pp'); if (always && !show) { pp.classList.remove('hidden', 'goal'); if (pp._k !== 'i') { pp._k = 'i'; pp.classList.add('paused'); pp.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l10.6-6.8a1 1 0 0 0 0-1.72L9.5 4.34A1 1 0 0 0 8 5.2Z" fill="currentColor"/></svg>'; pp.title = 'Iniciar o cronômetro'; } continue; }
@@ -426,8 +431,8 @@ const StudyTimer = {
         : s.mode === 'countdown' ? (s.running ? 'termina às ' + left : idle ? 'arraste o tempo para ajustar' : 'pausado')
         : brk ? (s.running ? 'pausa até ' + left : 'pausa parada') : `foco ${cyc + 1} de ${P.every}, ` + (s.running ? 'pausa às ' + left : `depois ${cyc + 1 === P.every ? P.long : P.short} min de pausa`);
       K.push(el('div', { class: 'tmc-st' }, s.mode === 'pomodoro' ? el('span', { class: 'tmc-dots' }, ...Array.from({ length: P.every }, (_, i) => el('i', { class: i < cyc ? 'ok' : i === cyc && !brk ? 'now' : '' }))) : null, el('span', {}, when), s.mode === 'pomodoro' && !idle ? lk(brk ? 'Pular a pausa' : 'Pular', () => this.skip()) : null));
-      K.push(el('div', { class: 'tmc-kd', role: 'group', 'aria-label': 'O que estou fazendo' }, ...this.KIND.filter(([k]) => !fc || (k !== 'r' && k !== 'v')).map(([k, n, i]) => el('button', { class: 'td-p', 'aria-pressed': String((Q || false) === k), onclick: () => { if (k === 'r' || k === 'v') this.review(k, s.gen ? s.was : s.subj || this.autoSubj().key); else this.setQ(k); if (k === true) hint('tmQ', 'Com o cronômetro rodando, os botões de acerto e erro ficam na tela: toque a cada questão', 3500); } }, el('span', { html: tdSvg(i) }), n))));
-      if (!idle) K.push(this.actEl());
+      K.push(el('div', { class: 'tmc-kd', role: 'group', 'aria-label': 'O que estou fazendo' }, ...this.KIND.filter(([k]) => !fc || (k !== 'r' && k !== 'v')).map(([k, n, i]) => el('button', { class: 'td-p', 'aria-pressed': String((Q || false) === k), onclick: () => { if (k === 'r' || k === 'v') this.review(k, s.gen ? s.was : s.subj || this.autoSubj().key); else this.setQ(k); if (k === true && Store.settings.quizPad) hint('tmQ', 'Com o cronômetro rodando, os botões de acerto e erro ficam na tela: toque a cada questão', 3500); } }, el('span', { html: tdSvg(i) }), n))));
+      if (!idle) K.push(this.actEl()); { const c = this.score(); if (c) K.push(el('div', { class: 'tmc-sc' }, el('b', {}, c.pc + '%'), el('span', {}, `${c.ok} ${c.ok === 1 ? 'certa' : 'certas'}, ${c.no} ${c.no === 1 ? 'errada' : 'erradas'} hoje`))); }
       if (Q === 'r' && typeof StudyPlan !== 'undefined') { const n = StudyPlan.pending().length; K.push(el('div', { class: 'tmc-lks' }, lk(n ? `Ver os ${n} erros` : 'Ver os erros', go(() => StudyPlan.redoPop())))); }
       else if (Q === 'v' && typeof RevPlan !== 'undefined') K.push(el('div', { class: 'tmc-lks' }, s.subj && Store.folders.some((f) => f.id === s.subj) ? lk('O que revisar', go(() => RevPlan.open(s.subj))) : null, lk('Releitura por dia', go(() => RevPlan.recent())), typeof AIHub !== 'undefined' ? lk('Orientação', go(() => AIHub.open('ori'))) : null));
       if (Q !== 'r' && Q !== 'v' && '_~?'.includes(cs.key)) K.push(el('button', { class: 'tmc-no td-p', onclick: () => { this._subjOpen = true; this.renderPanel(); } }, cs.disc ? 'Faculdade: não conta na meta' : 'Sem matéria, este tempo não entra no relatório. Escolher'));
@@ -522,7 +527,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 
 /* ===== v1.13 — botões ✓ / ✗ na tela durante o tempo de questões =====
    Aparecem com o cronômetro rodando no modo "Questões" (até com a nota em tela cheia); tocar = acertei/errei, ↶ = desfaz a
-   última de hoje. Segurar e arrastar move (lugar em S.qzPos). Mostra os números de hoje da matéria em uso. */
+   última de hoje. v2.99.1: desligado por padrão (S.quizPad): as respostas dos cadernos já se registram sozinhas. Segurar e arrastar move (lugar em S.qzPos). Mostra os números de hoje da matéria em uso. */
 const QuizPad = {
   el: null, _k: '',
   build() {
@@ -555,7 +560,7 @@ const QuizPad = {
     else { b.style.left = ''; b.style.top = ''; b.style.bottom = ''; }
   },
   sync(force) {
-    const T = StudyTimer, on = T.st && T.qOn() && !document.querySelector('.settings-page');
+    const T = StudyTimer, on = Store.settings.quizPad === true && T.st && T.qOn() && !document.querySelector('.settings-page');
     if (!on) { if (this.el) this.el.classList.add('hidden'); return; }
     if (!this.el) { this.build(); addEventListener('resize', () => this.place()); }
     this.el.classList.remove('hidden');
