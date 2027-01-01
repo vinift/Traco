@@ -3468,3 +3468,5 @@ button.ia-sb{cursor:pointer}
 .rcp-n{padding:4px 12px;border-radius:12px;background:var(--panel);color:var(--muted);font-size:14px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .rcp-g{position:fixed;left:0;top:0;z-index:9999;pointer-events:none;border-radius:10px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.28);opacity:.92}
 .rcp-on{cursor:copy}
+/* v2.99.0: teste de Bluetooth (js/bt.js) */
+.bt-in{max-width:640px;padding:6px 0 40px}.bt-st{margin:6px 0 0;padding-left:24px;font-size:17px;line-height:1.5}.bt-st li{margin-bottom:8px}.bt-r{white-space:pre-wrap;font-size:16px;line-height:1.5}

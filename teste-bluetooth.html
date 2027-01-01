@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Teste de Bluetooth do Traço</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f4f2ec;--tx:#22262b;--mu:#68665f;--ac:#1c6b80;--ca:#fffefa;--li:#e2dfd6;--ok:#15803d;--er:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#191816;--tx:#ece9e1;--mu:#a5a198;--ac:#4aa5ba;--ca:#242320;--li:#393732;--ok:#4cba74;--er:#f0857b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:680px;margin:0 auto;padding:56px 24px 80px}h1{font-size:34px;line-height:1.15;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 16px;color:var(--mu)}ol.an{margin:0 0 26px;padding-left:22px}ol.an li{margin:0 0 6px}
+button{font:inherit;font-weight:650;border:0;border-radius:18px;padding:14px 26px;background:var(--ac);color:#fff;cursor:pointer}@media (prefers-color-scheme:dark){button{color:#101315}}
+button:disabled{opacity:.45;cursor:default}button.s{background:transparent;color:var(--ac);padding:14px 12px}button:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+ul{list-style:none;margin:30px 0 0;padding:0}ul li{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--li)}ul i{flex:none;width:24px;height:24px;margin-top:1px;border-radius:50%;border:2px solid var(--li);display:grid;place-items:center;font:700 14px/1 system-ui;color:var(--bg)}
+li.an i{border-color:var(--ac);border-top-color:transparent;animation:g .8s linear infinite}@keyframes g{to{transform:rotate(1turn)}}li.ok i{background:var(--ok);border-color:var(--ok)}li.er i{background:var(--er);border-color:var(--er)}
+ul b{display:block;font-weight:620}ul span{color:var(--mu);font-size:16px}li.er span{color:var(--er)}
+#fim{margin-top:30px;padding:22px 24px;border-radius:22px;background:var(--ca)}#fim h2{margin:0 0 8px;font-size:22px}#fim[hidden]{display:none}#txt{white-space:pre-wrap;color:var(--tx)}
+@media (prefers-reduced-motion:reduce){li.an i{animation:none}}
+</style>
+</head>
+<body><main>
+<h1>Teste de Bluetooth com o tablet</h1>
+<p>Mede se este computador consegue falar com o Traço direto, sem internet no tablet e sem instalar nada.</p>
+<ol class="an"><li>No tablet, abra o Traço: Configurações, Avançado, Teste de Bluetooth. Deixe a tela aberta antes do passo 2.</li><li>Se for a primeira vez, adicione o tablet no Bluetooth deste computador.</li><li>Clique em Começar e escolha o tablet na lista.</li></ol>
+<button id="go">Começar</button> <button id="cp" class="s" hidden>Copiar resultado</button>
+<ul id="L" aria-live="polite"></ul>
+<section id="fim" hidden><h2 id="ft"></h2><p id="txt"></p></section>
+</main>
+<script>
+/* Lado do computador do teste de Bluetooth do Traço (js/bt.js e BtLink.kt são o do tablet). Nada sai deste computador além das mensagens para o tablet
+   e de um pedido ao Google, só para saber se o Drive responde aqui. */
+'use strict';
+const $ = (i) => document.getElementById(i), SPP = '00001101-0000-1000-8000-00805f9b34fb', wait = (t) => new Promise((r) => setTimeout(r, t)), br = (n, d = 0) => n.toLocaleString('pt-BR', { maximumFractionDigits: d, minimumFractionDigits: d });
+const P = [['nav', 'Navegador'], ['liga', 'Ligação com o tablet'], ['vai', 'Tempo de ida e volta'], ['img', 'Enviar um recorte'], ['vem', 'Receber do tablet'], ['firme', 'Ligação firme por 30 segundos'], ['drive', 'Google Drive neste computador']], E = {}, out = {};
+for (const [k, n] of P) { const li = document.createElement('li'); li.innerHTML = '<i></i><div><b></b><span></span></div>'; li.querySelector('b').textContent = n; $('L').append(li); E[k] = li; }
+const põe = (k, st, t) => { E[k].className = st; E[k].querySelector('i').textContent = st === 'ok' ? '✓' : st === 'er' ? '!' : ''; E[k].querySelector('span').textContent = t || ''; if (st === 'ok' || st === 'er') out[k] = (st === 'ok' ? '' : 'FALHOU. ') + (t || ''); };
+let port, W, R, buf = '', wants = [], open = false;
+const send = async (o) => { const b = new TextEncoder().encode(JSON.stringify(o) + '\n'); for (let i = 0; i < b.length; i += 16384) await W.write(b.subarray(i, i + 16384)); };
+const want = (f, ms) => new Promise((ok, no) => { const w = { f, ok: (x) => { clearTimeout(t); ok(x); } }, t = setTimeout(() => { wants = wants.filter((x) => x !== w); no(new Error('sem resposta')); }, ms); wants.push(w); });
+const ask = async (o, f, ms) => { const t0 = performance.now(), w = want(f, ms); w.catch(() => {}); await send(o); await w; return performance.now() - t0; };
+async function listen() {
+  const D = new TextDecoder(); try { for (;;) { const { value, done } = await R.read(); if (done) break; buf += D.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); let o; try { o = JSON.parse(l); } catch (_) { continue; } const w = wants.find((x) => x.f(o)); if (w) { wants = wants.filter((x) => x !== w); w.ok(o); } } } } catch (_) {} open = false;
+}
+async function solta() { open = false; try { await R.cancel(); } catch (_) {} try { R.releaseLock(); } catch (_) {} try { W.releaseLock(); } catch (_) {} try { await port.close(); } catch (_) {} port = null; }
+const navegador = () => { const u = navigator.userAgent, m = u.match(/Edg\/(\d+)/) || u.match(/Chrome\/(\d+)/); return [/Edg\//.test(u) ? 'Edge' : m ? 'Chrome' : 'Outro navegador', m ? +m[1] : 0, /Windows/.test(u) ? 'Windows' : /Linux/.test(u) ? 'Linux' : /Mac/.test(u) ? 'Mac' : '']; };
+const porque = (e) => e.name === 'NotFoundError' ? 'Nenhum aparelho escolhido. O tablet só aparece se já foi adicionado no Bluetooth deste computador, com a tela do teste aberta nele.' : e.name === 'SecurityError' || e.name === 'NotAllowedError' ? 'O navegador bloqueou o acesso. Pode ser uma regra da empresa.' : e.name === 'NetworkError' || e.name === 'InvalidStateError' ? 'O tablet não atendeu. Deixe a tela do teste aberta nele e tente de novo.' : e.message || String(e);
+async function roda() {
+  $('go').disabled = true; $('cp').hidden = true; $('fim').hidden = true; for (const k in out) delete out[k]; for (const [k] of P) põe(k, '', ''); let passo = 'nav', nota = 0;
+  const [n, v, so] = navegador();
+  try {
+    if (!('serial' in navigator)) throw new Error(v ? `${n} ${v}: este navegador não oferece a ligação, ou uma regra da empresa a desligou.` : 'Abra esta página no Chrome ou no Edge.'); if (v < 117) throw new Error(`${n} ${v} é antigo: precisa da versão 117 ou mais nova.`);
+    põe('nav', 'ok', `${n} ${v}${so ? ', ' + so : ''}`); passo = 'liga'; põe('liga', 'an', 'Escolha o tablet na janela do navegador');
+    port = await navigator.serial.requestPort({ filters: [{ bluetoothServiceClassId: SPP }] }); põe('liga', 'an', 'Ligando'); const t0 = performance.now();
+    await Promise.race([port.open({ baudRate: 115200, bufferSize: 65536 }), wait(25000).then(() => { throw new Error('O tablet não atendeu em 25 segundos.'); })]); W = port.writable.getWriter(); R = port.readable.getReader(); open = true; buf = ''; wants = []; listen();
+    let oi; { const w = want((o) => o.y === 'oi', 8000); w.catch(() => {}); await send({ y: 'oi' }); oi = await w; } põe('liga', 'ok', `Ligou em ${br((performance.now() - t0) / 1000, 1)} s. Traço ${oi.v || ''}`);
+    passo = 'vai'; põe('vai', 'an', 'Medindo'); const T = []; for (let i = 0; i < 25; i++) { T.push(await ask({ y: 'p', n: i }, (o) => o.y === 'p' && o.n === i, 5000)); await wait(60); } T.sort((a, b) => a - b); const med = T[12], pior = T[24]; põe('vai', 'ok', `${br(med)} ms no normal, ${br(pior)} ms no pior`);
+    passo = 'img'; põe('img', 'an', 'Enviando 150 KB'); const big = 'A'.repeat(150000), ti = Math.min(await ask({ y: 'img', i: 1, b: big }, (o) => o.y === 'img' && o.ok === 1 && o.n === big.length, 60000), await ask({ y: 'img', i: 2, b: big }, (o) => o.y === 'img' && o.ok === 2 && o.n === big.length, 60000)) / 1000; põe('img', 'ok', `${br(ti, 1)} s para um recorte de 150 KB`);
+    passo = 'vem'; põe('vem', 'an', 'Recebendo'); const tv = await ask({ y: 'quer', n: 60000 }, (o) => o.y === 'blob' && o.b.length === 60000, 40000) / 1000; põe('vem', 'ok', `${br(tv, 1)} s para 60 KB`);
+    passo = 'firme'; let perd = 0, k = 1000; const fim = performance.now() + (window.DURA || 30000); while (performance.now() < fim) { põe('firme', 'an', `Faltam ${Math.ceil((fim - performance.now()) / 1000)} s`); k++; const q = k; try { await ask({ y: 'p', n: q }, (o) => o.y === 'p' && o.n === q, 3000); } catch (_) { perd++; if (!open) throw new Error('A ligação caiu no meio.'); } await wait(700); }
+    põe('firme', perd ? 'er' : 'ok', perd ? `${perd} mensagens sem resposta` : 'Nenhuma falha'); nota = med < 150 && ti < 4 && !perd ? 2 : 1;
+  } catch (e) { põe(passo, 'er', porque(e)); }
+  põe('drive', 'an', 'Conferindo'); try { const t = performance.now(), r = await Promise.race([fetch('https://www.googleapis.com/discovery/v1/apis/drive/v3/rest?x=' + Date.now(), { cache: 'no-store' }), wait(12000).then(() => { throw 0; })]); if (!r.ok) throw 0; const b = (await r.blob()).size; põe('drive', 'ok', `Responde em ${br(performance.now() - t)} ms (${br(b / 1024)} KB)`); } catch (_) { põe('drive', 'er', 'Não respondeu. Pode estar bloqueado nesta rede.'); }
+  const txt = P.filter(([k]) => out[k]).map(([k, nm]) => `${nm}: ${out[k]}`).join('\n'); $('ft').textContent = nota === 2 ? 'Funciona bem' : nota === 1 ? 'Funciona, com ressalvas' : 'Não funcionou aqui'; $('txt').textContent = nota === 2 ? 'A ligação é rápida o bastante para o cronômetro e para os recortes. Copie o resultado e mande ao Claude.' : nota === 1 ? 'Ligou, mas algum tempo ficou alto. Copie o resultado e mande ao Claude.' : 'O motivo está marcado acima. Copie o resultado e mande ao Claude.'; $('fim').hidden = false; $('cp').hidden = false; $('cp').onclick = async () => { try { await navigator.clipboard.writeText($('ft').textContent + '\n' + txt); $('cp').textContent = 'Copiado'; setTimeout(() => ($('cp').textContent = 'Copiar resultado'), 1800); } catch (_) { $('txt').textContent = txt; getSelection().selectAllChildren($('fim')); } };
+  if (open) { try { await ask({ y: 'fim', r: { ok: nota, txt: $('ft').textContent + '\n' + txt } }, (o) => o.y === 'fim', 4000); } catch (_) {} } if (port) await solta(); $('go').disabled = false; $('go').textContent = 'Testar de novo';
+}
+$('go').onclick = roda;
+</script></body></html>

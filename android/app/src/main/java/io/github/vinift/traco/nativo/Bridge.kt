@@ -139,6 +139,12 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun lmDrop(id: Int) { lm.drop { reply(id, it) } }
     @JavascriptInterface fun lmReset() = lm.reset()
     @JavascriptInterface fun lmAsk(id: Int, json: String) { lmUsed = true; lm.ask(json) { reply(id, it) } }
+    /* v2.99.0: Bluetooth com o computador (BtLink.kt); avisos "bt" e "btm" */
+    private val btL = lazy { BtLink(a) { t, d -> event(t, d) } }
+    @JavascriptInterface fun btState(): String = btL.value.state()
+    @JavascriptInterface fun btStart(id: Int) = btL.value.start { reply(id, it) }
+    @JavascriptInterface fun btSend(line: String): Boolean = btL.isInitialized() && btL.value.send(line)
+    @JavascriptInterface fun btStop() { if (btL.isInitialized()) btL.value.stop() }
     @JavascriptInterface fun inkDebug(): String = a.ink.debugJson()
     @JavascriptInterface fun inkPts(id: Int): String = a.ink.ptsJson(id)
     @JavascriptInterface fun inkEnd(id: Int, x: Double, y: Double) = a.ink.endFrom(id, x.toFloat(), y.toFloat())

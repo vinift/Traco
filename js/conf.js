@@ -183,6 +183,7 @@ const Conf = {
       { k: 'adv', n: 'Avançado', s: () => { const n = readErrors().length; return `Versão ${App.version}` + (n ? `, ${n} ${n > 1 ? 'erros' : 'erro'}` : ''); }, o: [
         { k: 'plug', n: 'Ferramentas próprias', d: 'Plugins em JavaScript que aparecem na barra', x: 'plugins', t: 'sub', v: () => { const n = S.plugins.filter((p) => p.enabled).length; return n ? `${n} ${n > 1 ? 'ligadas' : 'ligada'}` : 'Abrir'; }, el: () => this.plugins() },
         { k: 'bugs', n: 'Relatórios de problema', d: 'Toque com 4 dedos numa nota para gravar um', t: 'sub', v: 'Ver', el: () => (typeof BugRec !== 'undefined' ? BugRec.listEl() : el('p', { class: 'np-p' }, 'Nada aqui.')) },
+        typeof Bt !== 'undefined' && Bt.can() ? go('bt', 'Teste de Bluetooth', 'Mede a ligação direta com um computador, para usar o Leitor nele', 'Abrir', () => Bt.open()) : null,
         { k: 'errs', n: 'Erros registrados', d: 'Para quando o app travar ou algo sumir', x: 'diagnóstico', t: 'sub', v: () => { const n = readErrors().length; return n ? String(n) : 'Nenhum'; }, el: () => this.errors() },
         B('sentry', 'Mandar os erros sozinho', 'Só a mensagem do erro, a versão e o aparelho; nada das suas notas', true, (v) => { if (!v) ErrSend.save([]); }),
         nat ? go('apk', 'App nativo', () => 'Versão ' + (Native.info.ver || '?') + '. O resto do app atualiza por "Verificar atualização"', 'Baixar o mais novo', () => Native.appUpdate()) : null,

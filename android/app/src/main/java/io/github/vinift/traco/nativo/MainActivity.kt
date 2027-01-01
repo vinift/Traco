@@ -83,6 +83,8 @@ class MainActivity : ComponentActivity() {
     val authLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> authCb?.invoke(r.data); authCb = null }
     /* permissão de notificações */
     val notifyPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var btCb: ((Boolean) -> Unit)? = null
+    val btPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> val c = btCb; btCb = null; c?.invoke(ok) } // v2.99.0: Bluetooth
     /* v1.90: escolher a pasta da cópia (depois de reinstalar o app) */
     var treeCb: ((Boolean) -> Unit)? = null
     val treePick = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u: Uri? -> if (u != null) bak.chooseTree(u); treeCb?.invoke(u != null); treeCb = null }

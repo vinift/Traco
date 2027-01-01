@@ -34,6 +34,7 @@
   - Do lado nativo: front buffer durante o traço; no UP vai para `commit()` (camada "multi", redesenhada a partir da lista `done`); `inkClear` tira da lista e chama `renderMultiBufferedLayer`. Traço que não vai ser gravado (rabisco que apagou): `Native.inkDrop` antes, senão o começo dele pode ficar na camada guardada (v2.76.3).
   - **`StrokeFilter` é a MESMA conta do `addDrawPoint` + `mapPressure` + `penRadius`.** Se mudar a estabilização na web, mude lá também.
   - Configuração `S.nativeInk` (padrão ligada); no app nativo o `lowLatency` (cInk) é ignorado.
+- **Bluetooth** (v2.99.0): `BtLink.kt`, servidor RFCOMM que só existe entre `btStart` e `btStop`; do lado web, `js/bt.js`.
 - **Drive:**
   - `DriveAuth.kt` usa `Identity.getAuthorizationClient`, escopo `drive.file`, sem refresh token.
   - `Drive.native()`, `connect()` e `getToken()` renovam em silêncio (`Native.driveToken(false)`) e marcam `cfg.nativeAuth`.
