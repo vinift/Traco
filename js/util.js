@@ -116,6 +116,7 @@ const ICONS = {
   plug: '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
   front: '<path d="M12 11V2M8 6l4-4 4 4"/><path d="m3 14 9 4 9-4"/><path d="m3 18.5 9 4 9-4"/>', /* v1.5: camadas com seta para cima (antes parecia o copiar) */
   toBack: '<path d="M12 2v9M8 7l4 4 4-4"/><path d="m3 14 9 4 9-4"/><path d="m3 18.5 9 4 9-4"/>', /* v1.76: enviar para trás */
+  pieces: '<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" stroke-dasharray="2.2 2"/><path d="M17.25 13.5v2.2a2 2 0 0 1-2 2h-1.6M15.6 15.6l-2.1 2.1 2.1 2.1"/>', /* v2.105.0: peças do recorte: a da direita vai para baixo */
   topicsFix: '<path d="M3 5h2M8 5h6M3 12h2M8 12h6M3 19h2M8 19h6"/><path d="M19 5v14M16.8 7.2 19 5l2.2 2.2M16.8 16.8 19 19l2.2-2.2"/>', /* v2.104.0: arrumar tópicos */
   spaceIns: '<path d="M3 4h18M3 20h18"/><path d="M12 8v8M9 13l3 3 3-3"/>', /* v1.76: abrir espaço */
   cellTitle: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="3" y="3" width="18" height="6" fill="currentColor" opacity=".35"/><path d="M3 9.5h18" stroke-width="3"/><path d="M3 15h18M9 9v12M15 9v12"/>', /* v2.6: célula de título */

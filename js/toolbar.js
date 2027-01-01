@@ -819,6 +819,7 @@ const UI = {
     { const one = Editor.selElements(); if (one.length === 1 && one[0].type === 'shape') { const vb = B('nodes', 'Editar pontos: vértices, arestas e curvas (a espessura não muda)', () => Editor.toggleVEdit()); if (Editor.vEdit) vb.classList.add('vedit-on'); } }
     if (Editor.selElements().some((e) => !e.lock && mirrorable(e)) || Editor.selElements().filter((e) => e.type === 'shape').length > 1) { const mb = B('mirror', 'Espelhar', () => this.mirrorPop(mb)); } /* v2.56 */
     if (Editor.selElements().some((e) => (e.type === 'text' && !e.sticky) || e.type === 'image')) { const fb = B('frame', 'Moldura (borda e cantos arredondados)', () => this.framePop(fb)); }
+    Pecas.bar(B); /* v2.105.0: peças de um recorte */
     B('copy', 'Copiar', () => Editor.copySel());
     B('cut', 'Recortar', () => Editor.cutSel());
     B('dup', 'Duplicar', () => Editor.duplicateSel());
