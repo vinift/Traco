@@ -30,8 +30,8 @@ const Guia = {
     const o = App.openNote; App.openNote = async function (id, ...a) { while (Guia.busy && Guia.busy.id === id) await Guia.busy.p; return o.call(this, id, ...a); };
     setInterval(() => this.auto(), 60000); setTimeout(() => this.auto(), 20000); if (Today.on()) Today.refresh(); },
   save() { return DB.put('meta', { T: this.T, D: this.D, R: this.R, Q: this.Q, H: this.H }, 'guia').catch((e) => console.warn('guia', e)); },
-  /* aulas de leitura da matéria, em ordem; com simplificada e completa do mesmo número, a simplificada */
-  list(f) { const by = new Map(); for (const h of Estr.lessons({ id: f })) { const k = h.folderId === f && !Estr.onlyQ(h.title) && Shelf.num(h.title); if (k && (!by.has(k) || Estr.simp(h.title))) by.set(k, h); } return [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([k, h]) => ({ k, h })); },
+  /* aulas de leitura da matéria, em ordem; com simplificada e completa do mesmo número, a completa, salvo as de Estr.SIMP (v2.102.0) */
+  list(f) { const by = new Map(); for (const h of Estr.lessons({ id: f })) { const k = h.folderId === f && !Estr.onlyQ(h.title) && Shelf.num(h.title); if (k && (!by.has(k) || Estr.simp(h.title) === Estr.short(h))) by.set(k, h); } return [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([k, h]) => ({ k, h })); },
   segs(h) { const t = this.T[h.id]; return t && t.n === h.pages ? t.s : null; },
   done(h) { const e = Leitura.of(h.id), s = this.segs(h); return !!e && (!!e.fim || (!!s && s.length > 0 && this.seen(e.l, s) >= 0.9)); }, /* não basta estar numa página do fim: ele pode ter ido só olhar as questões */
   /* parte das páginas de teoria que já foi lida (l = faixas lidas, vêm do Leitor) */
@@ -118,7 +118,11 @@ const Guia = {
 
   /* trechos de teoria: até o título de questões; depois do gabarito, o próximo título grande abre teoria de novo */
   theory(P) {
-    const s = []; let k = null; P.forEach((L, i) => { let th = !k, n = 0; for (const l of L) { const t = String(l[0]).trim(); if (!t) continue; n++; if (!Estr.isHdr(l) || (i && i < 5 && !k)) continue; /* índice */ const q = Estr.kind(t); if (q) { if (!k && n < 8) th = false; k = q; } else if (k === 'gab' && /[A-Za-zÀ-ú]{2}/.test(t)) { k = null; th = true; } }
+    /* v2.102.0: "QUESTÕES" sozinho, "EXERCÍCIOS PARA PRATICAR", e o resumo e as referências depois do gabarito não são teoria (Administrativo, Processo Penal, Legislação) */
+    const s = [], tp = (t, k) => { const n = Estr.N(t).replace(/[^A-Z]/g, ''); return Estr.kind(t) || (n === 'QUESTOES' ? 'com' : /^EXERCICIOSPARA/.test(n) ? 'list' : k === 'gab' && /^(RESUMO|REFERENCIAS)/.test(n) ? 'gab' : null); };
+    /* aula sem título nenhum de questões (Administrativo 00 e 02): começam na página que abre com a questão 1, sem título grande depois dela */
+    let cut = P.length; if (!P.some((L, i) => i > 4 && L.some((l) => Estr.isHdr(l) && tp(String(l[0]).trim())))) { const hl = P.reduce((m, L, i) => (i > 4 && L.some((l) => Estr.isHdr(l) && /[A-Za-zÀ-ú]{3}/.test(l[0])) ? i : m), 0), a = P.findIndex((L, i) => { if (i <= Math.max(4, hl)) return false; const x = L.find((l) => l[2] >= 15.5 && String(l[0]).trim()), q = x && Estr.startOf(String(x[0]).trim()); return !!q && q.no === '1'; }); if (a > 0) cut = a; }
+    let k = null; P.forEach((L, i) => { if (i >= cut) return; let th = !k, n = 0; for (const l of L) { const t = String(l[0]).trim(); if (!t) continue; n++; if (!Estr.isHdr(l) || (i && i < 5 && !k)) continue; /* índice */ const q = tp(t, k); if (q) { if (!k && n < 8) th = false; k = q; } else if (k === 'gab' && /[A-Za-zÀ-ú]{2}/.test(t)) { k = null; th = true; } }
       if (th) { const z = s[s.length - 1]; if (z && z[1] === i) z[1] = i + 1; else s.push([i + 1, i + 1]); } }); return s;
   },
 

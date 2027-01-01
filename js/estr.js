@@ -282,6 +282,9 @@ const Estr = {
     return Object.values(Store.heads).filter((h) => h.hasPdf && !h.qb && ids.has(h.folderId) && !h.trashed).sort((a, b) => String(a.title).localeCompare(String(b.title), 'pt', { numeric: true })); },
   /* v2.87.1: aula simplificada = só leitura (pelo nome); as questões vêm da completa de mesmo número na mesma pasta */
   simp(t) { return /\bsimplif/i.test(String(t || '')); },
+  /* v2.102.0 (01/01/2027: "decide isso por mim"): com as duas versões na pasta, lê-se a completa; só estas ficam na simplificada (o porquê: docs/leitor.md) */
+  SIMP: { 'Contabilidade/12': 1 },
+  short(h) { const f = Store.folders.find((x) => x.id === h.folderId); return !!(f && this.SIMP[f.name + '/' + Shelf.num(h.title)]); },
   /* v2.88.0 (pedido de 31/12: a aula 12 de Português "é só de questões… separar isso para eu adicionar no final"): pelo nome, "12 Língua Portuguesa (só questões)" */
   onlyQ(t) { return /\bs[óo]\s+(?:de\s+)?quest/i.test(String(t || '')); },
   /* números das aulas com teoria que ainda não estão no caderno (depois da última que já está) */
