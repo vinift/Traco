@@ -16,14 +16,32 @@ const Native = {
     try { this.info = JSON.parse(TracoNative.info()) || {}; } catch (_) { this.info = {}; }
     document.documentElement.classList.add('native');
     this.polyfill();
+    /* v2.106.1: marca se o app está na tela; no próximo início diz se o Android o fechou na tela ou em segundo plano (TRACO-2) */
+    try { this._was = JSON.parse(localStorage.getItem('traco-tela') || 'null'); } catch (_) { this._was = null; }
+    const seen = () => { try { localStorage.setItem('traco-tela', JSON.stringify({ h: document.hidden ? 1 : 0, t: Date.now() })); } catch (_) {} };
+    seen(); document.addEventListener('visibilitychange', seen);
     setTimeout(() => this.exits(), 1500);
   },
   /* v2.15.5: por que o app fechou da última vez (queda do código, falta de memória, travamento) → vai para os erros do Diagnóstico e dos relatórios */
   EXIT: { 2: 'fechado pelo sistema (sinal)', 3: 'falta de memória', 4: 'queda do app (erro)', 5: 'queda nativa', 6: 'travou (ANR)', 7: 'falha ao iniciar', 9: 'uso excessivo de recursos', 12: 'dependência caiu', 13: 'outro motivo', 14: 'congelado pelo sistema' },
+  /* v2.106.1: o Android só entrega cada saída uma vez → lida uma vez por abertura e guardada (exits e fell usam a mesma) */
+  _exits() { if (this._ex === undefined) this._ex = TracoNative.lastExit ? JSON.parse(TracoNative.lastExit() || '{}') : null; return this._ex; },
+  exitBad(x) { return !!this.EXIT[x.motivo] && !/isolated not needed|SwipeUpClean/i.test(x.desc || ''); }, /* v2.26.2: SwipeUpClean = o usuário fechou o app nos recentes (HyperOS), TRACO-2; v2.23.1: processo auxiliar encerrado pelo Android em segundo plano = normal */
+  /* v2.106.1: o app caiu de verdade desde `at`? true/false pelo registro do Android; null = não dá para saber (navegador, Android antigo) */
+  fell(at) {
+    if (!this.on) return null;
+    try { const j = this._exits(); if (!j || !Array.isArray(j.saidas)) return null; return (!!j.crash && parseInt(j.crash, 10) >= at) || j.saidas.some((x) => x.at >= at && this.exitBad(x)); } catch (_) { return null; }
+  },
   exits() {
-    try { if (!TracoNative.lastExit) return; const j = JSON.parse(TracoNative.lastExit() || '{}');
+    try { const j = this._exits(); if (!j) return;
       if (j.crash) { const [t, th, ...st] = String(j.crash).split('\n'); const e = new Error((st[0] || 'queda').slice(0, 280)); e.stack = st.slice(0, 6).join('\n'); logError(e, `app nativo fechou (${new Date(+t).toLocaleString('pt-BR')}, linha ${th})`); }
-      for (const x of j.saidas || []) { const why = this.EXIT[x.motivo]; if (!why) continue; if (/isolated not needed|SwipeUpClean/i.test(x.desc || '')) continue; /* v2.26.2: SwipeUpClean = o usuário fechou o app nos recentes (HyperOS), TRACO-2 */ /* v2.23.1: processo auxiliar encerrado pelo Android em segundo plano = normal, não é erro */ logError(new Error(`${why}${x.desc ? ' — ' + x.desc : ''} · memória ${x.pss} MB`), `app nativo fechou (${new Date(x.at).toLocaleString('pt-BR')})`); }
+      for (const x of j.saidas || []) {
+        if (!this.exitBad(x)) continue;
+        const w = this._was, on = w && x.at >= w.t ? (w.h ? 'em segundo plano' : 'na tela') : '', sig = x.motivo === 2 && x.status ? ' ' + x.status : '';
+        const er = new Error(`${this.EXIT[x.motivo]}${sig}${x.desc ? ' — ' + x.desc : ''} · memória ${x.pss} MB${on ? ' · app ' + on : ''}`);
+        if (on && w.h && (x.motivo === 3 || (x.motivo === 2 && x.status === 9))) er.local = true; /* v2.106.1: o Android liberando memória com o app fora da tela = normal; fica só no registro do tablet (TRACO-2) */
+        logError(er, `app nativo fechou (${new Date(x.at).toLocaleString('pt-BR')})`);
+      }
     } catch (e) { logError(e, 'lastExit'); }
   },
   /* v1.88: cor do fundo da abertura — o Android guarda e usa na próxima vez que o app abre (sem tela branca) */
